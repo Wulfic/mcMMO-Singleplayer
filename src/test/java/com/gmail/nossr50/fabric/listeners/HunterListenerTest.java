@@ -34,7 +34,9 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+//? if >=26.2 {
 import net.minecraft.world.entity.EntityTypes;
+//?}
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.monster.Creeper;
@@ -149,14 +151,22 @@ class HunterListenerTest {
 
     private Zombie zombie() {
         final Zombie zombie = mock(Zombie.class);
+        //? if >=26.2 {
         Mockito.doReturn(EntityTypes.ZOMBIE).when(zombie).getType();
+        //?} else {
+        /*Mockito.doReturn(EntityType.ZOMBIE).when(zombie).getType();
+        *///?}
         lenient().when(zombie.getUUID()).thenReturn(UUID.randomUUID());
         return zombie;
     }
 
     private Creeper creeper() {
         final Creeper creeper = mock(Creeper.class);
+        //? if >=26.2 {
         Mockito.doReturn(EntityTypes.CREEPER).when(creeper).getType();
+        //?} else {
+        /*Mockito.doReturn(EntityType.CREEPER).when(creeper).getType();
+        *///?}
         lenient().when(creeper.getUUID()).thenReturn(UUID.randomUUID());
         return creeper;
     }
@@ -268,7 +278,11 @@ class HunterListenerTest {
         // Asserted on BOTH sides deliberately: a gate written as `instanceof IronGolemEntity` with
         // the isPlayerCreated() half dropped would pass the first assertion on its own.
         final IronGolem built = mock(IronGolem.class);
+        //? if >=26.2 {
         Mockito.doReturn(EntityTypes.IRON_GOLEM).when(built).getType();
+        //?} else {
+        /*Mockito.doReturn(EntityType.IRON_GOLEM).when(built).getType();
+        *///?}
         lenient().when(built.getUUID()).thenReturn(UUID.randomUUID());
         when(built.isPlayerCreated()).thenReturn(true);
 
@@ -276,7 +290,11 @@ class HunterListenerTest {
         assertEquals(0, killsOf("minecraft:iron_golem"));
 
         final IronGolem villageGolem = mock(IronGolem.class);
+        //? if >=26.2 {
         Mockito.doReturn(EntityTypes.IRON_GOLEM).when(villageGolem).getType();
+        //?} else {
+        /*Mockito.doReturn(EntityType.IRON_GOLEM).when(villageGolem).getType();
+        *///?}
         lenient().when(villageGolem.getUUID()).thenReturn(UUID.randomUUID());
         when(villageGolem.isPlayerCreated()).thenReturn(false);
 
@@ -335,7 +353,11 @@ class HunterListenerTest {
         // and the arg ORDER is exactly what has no other guard.
         assertTrue(message.contains("Mastery 1"), () -> "expected 'Mastery 1' in: " + message);
         assertTrue(message.contains("500"), () -> "expected the kill count in: " + message);
+        //? if >=26.2 {
         assertTrue(message.contains(EntityTypes.ZOMBIE.getDescription().getString()),
+        //?} else {
+        /*assertTrue(message.contains(EntityType.ZOMBIE.getDescription().getString()),
+        *///?}
                 () -> "expected the victim's name in: " + message);
     }
 
@@ -519,14 +541,22 @@ class HunterListenerTest {
 
     private Chicken chicken() {
         final Chicken chicken = mock(Chicken.class);
+        //? if >=26.2 {
         Mockito.doReturn(EntityTypes.CHICKEN).when(chicken).getType();
+        //?} else {
+        /*Mockito.doReturn(EntityType.CHICKEN).when(chicken).getType();
+        *///?}
         lenient().when(chicken.getUUID()).thenReturn(UUID.randomUUID());
         return chicken;
     }
 
     private SnowGolem snowGolem() {
         final SnowGolem golem = mock(SnowGolem.class);
+        //? if >=26.2 {
         Mockito.doReturn(EntityTypes.SNOW_GOLEM).when(golem).getType();
+        //?} else {
+        /*Mockito.doReturn(EntityType.SNOW_GOLEM).when(golem).getType();
+        *///?}
         lenient().when(golem.getUUID()).thenReturn(UUID.randomUUID());
         return golem;
     }

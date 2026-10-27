@@ -1361,8 +1361,12 @@ public final class EntityDamageListener {
             // Away from the attacker: takeKnockback's x/z are the vector *from* the source, and it
             // negates them internally, so pass the attacker-to-target direction as-is.
             target.knockback(knockback,
+                    //? if >=26.2 {
                     attacker.getX() - target.getX(), attacker.getZ() - target.getZ(),
                     source, amount);
+                    //?} else {
+                    /*attacker.getX() - target.getX(), attacker.getZ() - target.getZ());
+                    *///?}
         }
         NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.SUBSKILL_MESSAGE,
                 "Parkour.SubSkill.Smash.Proc");

@@ -28,10 +28,18 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Ghast;
+//? if >=26.2 {
 import net.minecraft.world.entity.monster.cubemob.MagmaCube;
+//?} else {
+/*import net.minecraft.world.entity.monster.MagmaCube;
+*///?}
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
+//? if >=26.2 {
 import net.minecraft.world.entity.monster.cubemob.Slime;
+//?} else {
+/*import net.minecraft.world.entity.monster.Slime;
+*///?}
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.animal.cow.Cow;

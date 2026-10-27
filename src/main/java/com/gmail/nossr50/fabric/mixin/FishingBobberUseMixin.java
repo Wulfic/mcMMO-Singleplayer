@@ -43,7 +43,11 @@ public abstract class FishingBobberUseMixin {
             method = "retrieve", allow = 2,
             at = @At(
                     value = "INVOKE",
+                    //? if >=26.2 {
                     target = "Lnet/minecraft/advancements/triggers/FishingRodHookedTrigger;trigger("
+                    //?} else {
+                    /*target = "Lnet/minecraft/advancements/criterion/FishingRodHookedTrigger;trigger("
+                    *///?}
                             + "Lnet/minecraft/server/level/ServerPlayer;"
                             + "Lnet/minecraft/world/item/ItemStack;"
                             + "Lnet/minecraft/world/entity/projectile/FishingHook;"

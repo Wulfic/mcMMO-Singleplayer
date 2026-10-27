@@ -1,7 +1,11 @@
 package com.gmail.nossr50.fabric.mixin;
 
 import com.gmail.nossr50.fabric.listeners.HusbandryListener;
+//? if >=26.2 {
 import net.minecraft.advancements.triggers.BredAnimalsTrigger;
+//?} else {
+/*import net.minecraft.advancements.criterion.BredAnimalsTrigger;
+*///?}
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.server.level.ServerPlayer;

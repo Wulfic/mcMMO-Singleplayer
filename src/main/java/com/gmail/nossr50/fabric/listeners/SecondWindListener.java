@@ -209,8 +209,12 @@ public final class SecondWindListener {
             target.hurtServer(world, world.damageSources().playerAttack(player),
                     (float) result.dartDamage());
             // Knock the target away from the player, along the horizontal lunge direction.
+            //? if >=26.2 {
             target.knockback(result.dartKnockback(), -look.x, -look.z,
                     world.damageSources().playerAttack(player), (float) result.dartDamage());
+            //?} else {
+            /*target.knockback(result.dartKnockback(), -look.x, -look.z);
+            *///?}
         }
     }
 

@@ -16,7 +16,11 @@ import com.gmail.nossr50.util.sounds.SoundType;
 import com.gmail.nossr50.platform.text.TextUtils;
 import java.util.List;
 import java.util.Optional;
+//? if >=26.2 {
 import net.minecraft.world.entity.EntityTypes;
+//?} else {
+/*import net.minecraft.world.entity.EntityType;
+*///?}
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -146,9 +150,15 @@ public final class CallOfTheWildHandler {
 
     private static Mob createEntity(CallOfTheWildType type, ServerLevel world) {
         return switch (type) {
+            //? if >=26.2 {
             case WOLF -> new Wolf(EntityTypes.WOLF, world);
             case CAT -> new Cat(EntityTypes.CAT, world);
             case HORSE -> new Horse(EntityTypes.HORSE, world);
+            //?} else {
+            /*case WOLF -> new Wolf(EntityType.WOLF, world);
+            case CAT -> new Cat(EntityType.CAT, world);
+            case HORSE -> new Horse(EntityType.HORSE, world);
+            *///?}
         };
     }
 

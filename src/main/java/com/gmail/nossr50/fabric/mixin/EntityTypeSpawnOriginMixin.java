@@ -3,7 +3,11 @@ package com.gmail.nossr50.fabric.mixin;
 import com.gmail.nossr50.platform.MobOrigins;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+//? if >=26.2 {
 import net.minecraft.world.entity.EntitySpawnRequest;
+//?} else {
+/*import net.minecraft.world.entity.EntitySpawnReason;
+*///?}
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -58,14 +62,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityTypeSpawnOriginMixin {
 
     @Inject(
+            //? if >=26.2 {
             method = "create(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/EntitySpawnRequest;)"
+            //?} else {
+            /*method = "create(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/EntitySpawnReason;)"
+            *///?}
                     + "Lnet/minecraft/world/entity/Entity;", allow = 2,
             at = @At("RETURN"))
+    //? if >=26.2 {
     private void mcmmo$stampSpawnOrigin(Level world, EntitySpawnRequest request,
+    //?} else {
+    /*private void mcmmo$stampSpawnOrigin(Level world, EntitySpawnReason reason,
+    *///?}
             CallbackInfoReturnable<Entity> cir) {
         // Two returns, both stamped: the early null when a spawn check refuses, and the factory
         // result. The return value is also null when the entity type sits behind a disabled feature
         // flag; stampOnSpawn handles that, along with the client-side and non-living cases.
+        //? if >=26.2 {
         MobOrigins.stampOnSpawn(world, request.reason(), cir.getReturnValue());
+        //?} else {
+        /*MobOrigins.stampOnSpawn(world, reason, cir.getReturnValue());
+        *///?}
     }
 }
