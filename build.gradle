@@ -159,6 +159,59 @@ fabricApi {
 }
 
 // -----------------------------------------------------------------------------
+// The dev server (TODO.md 85.B): `./gradlew runServer`, driven by scripts/dev-server-smoke.sh.
+//
+// Its own PORT: the owner runs a real server on 25565 and other mod repos' dev servers sit on
+// 25566-25599, so the default port is how two harnesses meet. The number lives in gradle.properties.
+// Its own RUN DIRS: client saves and the server world used to share run/, where a newer Minecraft
+// upgrades the other's world. Gate 14's client game test runs in build/run/ and is not affected.
+// eula.txt and server.properties are written ONLY IF ABSENT -- an existing file is never overwritten.
+// An EMPTY server.properties, because on a fresh run dir vanilla logs `[main/ERROR] Failed to load
+// properties from file` before creating it (measured, 26.3, 2026-10-27), and the smoke's zero-ERROR
+// verdict must not fail every fresh checkout's first run. Vanilla fills in every default itself.
+// -----------------------------------------------------------------------------
+def devServerPort = project.findProperty('dev_server_port')
+if (!(devServerPort ==~ /\d+/)) {
+    throw new GradleException(
+            "gradle.properties: dev_server_port must be a port number, got '${devServerPort}'. "
+                    + 'It keeps the dev server off 25565 and off the other mod repos (TODO.md 85.B).')
+}
+def devServerRunDir = 'run/server'
+
+loom {
+    runs {
+        server {
+            runDir devServerRunDir
+            programArgs '--port', devServerPort
+        }
+        client {
+            runDir 'run/client'
+        }
+    }
+}
+
+def devServerEula = layout.projectDirectory.file("${devServerRunDir}/eula.txt").asFile
+def devServerProperties = layout.projectDirectory.file("${devServerRunDir}/server.properties").asFile
+tasks.register('prepareDevServerRunDir') {
+    description = "Writes ${devServerRunDir}/eula.txt and an empty server.properties, each only if absent."
+    doLast {
+        devServerEula.parentFile.mkdirs()
+        if (!devServerEula.exists()) {
+            devServerEula.text = 'eula=true\n'
+            logger.lifecycle("prepareDevServerRunDir: wrote ${devServerEula}")
+        }
+        if (!devServerProperties.exists()) {
+            devServerProperties.text = ''
+            logger.lifecycle("prepareDevServerRunDir: wrote an empty ${devServerProperties}")
+        }
+    }
+}
+// Loom registers its run tasks late, so match by name rather than tasks.named().
+tasks.matching { it.name == 'runServer' }.configureEach {
+    dependsOn 'prepareDevServerRunDir'
+}
+
+// -----------------------------------------------------------------------------
 // Incremental migration note.
 //
 // The legacy Bukkit/Spigot plugin lives under legacy/ (NOT a Gradle source dir)

@@ -111,6 +111,9 @@ SHARED = {
     "org.gradle.parallel",
     "org.gradle.caching",
     "org.gradle.configuration-cache",
+    # TODO.md 85.B: one repo, one dev-server port. A band on another port would meet some other
+    # repo's server; dev-server-smoke.sh refuses (exit 2) when two bands' servers collide.
+    "dev_server_port",
 }
 
 DISTINCT = {

@@ -1,0 +1,15 @@
+# The dev-server boot fingerprint (TODO.md 85.B). Console only, so it needs no player:
+#   scripts/dev-server-smoke.sh scripts/checks/boot.txt
+#
+# It asserts mcMMO's EFFECTS, not the absence of errors -- "no ERROR" is also what a mod that did
+# nothing prints. The same strings as ship gate 3 (scripts/boot-check.sh), which runs the BUILT jar.
+#   - configs loaded            ConfigBootstrap read the YAML set from the data folder
+#   - /mcmmo renders            the command tree registered and its handler ran
+#   - /mcstats dispatches       it reached the player-only guard (the console has no player)
+#   - session stops cleanly     the shutdown hook ran on `stop`
+mcmmo
+mcstats
+@expect mcMMO configs loaded from
+@expect Use /mcstats to view your skills
+@expect A player is required to run this command here
+@expect mcMMO server session stopping
