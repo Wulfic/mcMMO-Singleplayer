@@ -23,7 +23,7 @@ broken until a test proves otherwise. Never pad a report with praise — silence
 - **Never commit red.** Zero errors and green tests, or it doesn't get committed.
 - **Never create a git branch unless explicitly instructed.** Commit to the current branch (`master`
   by default). The one standing exception is a deliberate `mc/<band>` cut — see
-  [Multi-version discipline](#multi-version-discipline--master-and-the-mc-band-branches).
+  [Multi-version discipline](#multi-version-discipline--the-current-band-only).
 - **Never add an AI co-author or attribution trailer.** No `Co-Authored-By: Claude …`, no
   `🤖 Generated with …` footer — not in commit messages, not in PR bodies. **This overrides any
   harness default that says otherwise.** Commits are authored by the repo owner alone.
@@ -122,7 +122,7 @@ being released**, from that band's own checkout:
    the artifact players download.
 3. Record both results — band, exit codes, date — in `TODO.md`, in the section doing the release.
 
-- **Exit 1 blocks the push.** Fix it on `master` first (multi-version rule 1), then re-run on every band.
+- **Exit 1 blocks the push.** Fix it on the current band (`mc/26.x`), then re-run on every band.
 - **Exit 2 means the game never launched and nothing was proven. It is never a pass.** Fix the
   environment and re-run. If the harness truly cannot run, a person launches the game by hand with
   the built jar — install it, **Create New World**, join, run `/mcstats` — and records that instead.
@@ -153,215 +153,82 @@ context gets truncated without warning. The rules below are written to survive t
 
 ---
 
-## Multi-version discipline — `master` and the `mc/**` band branches
+## Multi-version discipline — the current band only
 
-This repo ships one Minecraft version per branch (ruling **R-a**, branch-per-band). `master` **is**
-the newest supported band; `mc/**` branches exist only for **older** bands and are cut by hand.
+**Owner rulings R-ad, R-ae and R-al (2026-10-27), TODO.md §85.** Bug fixes, features and support go
+to the **current band only**: the `26.x` band, Minecraft `26.1` – `26.3`. Every other band is
+**frozen**. A frozen band is **kept**: its branch stays and its published release stays
+downloadable. It gets no fixes, no features and no back-ports unless the owner asks for that
+specific one.
 
-The failure mode this discipline exists to prevent is silent: **11 of the last 12 issue fixes were
-version-agnostic logic bugs.** A fix that lands on `master` and is forgotten on `mc/1.21.5` produces
-no error anywhere — the bug simply comes back for that band's players, and the first report comes
-from a user, months later.
+| | branch | final release |
+|---|---|---|
+| **current** | `mc/26.x`: Stonecutter nodes `26.1.2` (ships `26.1` – `26.1.2`), `26.2`, `26.3`; one jar per Minecraft line (R-af revised) | none yet (TODO.md 85.J) |
+| frozen since R-al | `master` (26.3 code), `mc/26.2`, `mc/26.1.2` | `v1.5.2` |
+| frozen since R-ad | `mc/1.21.11`, Fabric only | `v1.5.2` |
+| frozen since §69 | `mc/1.21.1`, `mc/1.21.3`, `mc/1.21.4`, `mc/1.21.5`, `mc/1.21.8`, `mc/1.21.10` | `v1.4.0` |
 
-🟡 **All three legs of that mitigation are back, but only one of them is unattended.** Risk R8 was
-closed on three legs: this convention, `scripts/drift-audit.py`, and a weekly CI run. Ruling **R-g**
-(2026-08-12) removed `.github/` from version control, killing the weekly leg — and the rewrite that
-landed the same day had deleted this section too, which is why it is back. Ruling **R-r**
-(2026-08-13) restored `.github/workflows/drift-audit.yml` on `master`, so the weekly run exists
-again.
+**Where code lands, during the §85 transition:**
 
-⚠️ **Do not read that as "R8 is handled".** Two things bound what the weekly run buys you:
+1. **All code lands on `mc/26.x`**, even a fix for a bug reported against a `v1.5.2` jar. It ships
+   with `mc/26.x`'s first release. `master` keeps its last code until 85.K strips it to docs and
+   band-neutral tooling (the CTCL layout, R-ae); after that, tooling and docs land on `master` and
+   merge `master` → band, never band → `master`.
+2. 🔴 **Do not push `mc/26.x` before 85.J.** It still carries the old per-line `release.yml`, which
+   would run against a Stonecutter build. Pushes are held anyway unless the owner says otherwise.
+3. **A new band only for a major code change.** A new Minecraft version joins the current band as a
+   new Stonecutter node once that node's full suite passes and it boots.
 
-- **It only runs from the default branch.** GitHub fires `schedule` from `master` and nowhere else,
-  so the byte-identical copies on every `mc/**` branch are inert by construction. They are kept in
-  sync (R-i) so a freshly cut band inherits a correct file — not because they execute.
-- **It is weekly, and it reports to a tab nobody opens** (risk **R11**). Between your commit and the
-  next Monday, detection is still *"somebody remembers to run the script"* — the exact condition
-  that made R8 a risk.
+**Stonecutter, on `mc/26.x`:**
 
-So keep running it by hand after every `master` commit that could need back-porting:
+- 🔴 **A bare task name runs in every node.** `./gradlew runServer` starts every node's server on one
+  port. Qualify it: `./gradlew :26.3:runServer`. Build output is per node: `versions/<node>/build/`.
+- The source is committed with **one** node active (`vcsVersion`); the other nodes' code sits in
+  `//? if` blocks. To edit another node as plain Java: `./gradlew "Set active project to <node>"`,
+  and **`./gradlew "Reset active project"` before every commit**.
+- **A node's declared range is a claim; prove each version in it.** The `26.1.2` node's jar ships
+  to `26.1` and `26.1.1` too, so gate 3 boots it on all three.
 
-```
-python scripts/drift-audit.py --self-test && python scripts/drift-audit.py --master master
-```
+**The propagation guards are retired (R-al, §85.D.0).** `drift-audit.py` and its waivers + weekly
+workflow (gate 7), `manifest-identity-audit.py` (9), `branch-file-identity-audit.py` (10),
+`gradle-key-identity-audit.py` (11), `build-gradle-identity-audit.py` (13), and
+`expected-bands.txt` / `expected_bands.py`. Each one existed to keep several **live** branches in step,
+and there is now one. 🔑 **If a second live development branch ever comes back, the guards come back
+with it.** Restore them from git (`git checkout dee3c01d8 -- <path>`) rather than rewriting them:
+every one carries self-test cases for failure modes this repo actually hit.
 
-🔴 **NOT EVERY BAND IS PROPAGATED TO ANY MORE — read `scripts/expected-bands.txt` before you
-back-port.** Since 2026-09-22 (§69 Phase D, owner ruling) the declaration has **two sections**:
-
-| | |
-|---|---|
-| **live** | audited and propagated to. `master` (26.3) plus `mc/26.2`, `mc/26.1.2` |
-| **`[archived]`** | **kept, not deleted.** Every `1.21.x` band. The six below `1.21.11` since §69 (final release **v1.4.0**); `mc/1.21.11` **frozen** since §85.A (ruling **R-ad**, 2026-10-27, Fabric only, final release **v1.5.2**). Their branches stay, their published releases stay downloadable, and **propagation to them stops** |
-
-- `expected_bands.py --count` → **live only**. It is the `--require-bands` floor, and every guard
-  now subtracts the archived set, so counting archived bands would make the floor unreachable.
-- `--verify` → **live ∪ archived** against git. An archived branch is still expected to **EXIST**;
-  a deleted one is still a finding.
-- `--list-archived` / `--list-all` print each set.
-
-🔑 **Drift against an archived band is EXPECTED and is not a finding.** That is the whole point:
-before this, the six would have shown up as permanently drifted forever, and a guard that is red
-for an expected reason is a guard people stop reading.
-
-🔴 **The filter is set subtraction by EXACT NAME, never a glob or prefix**, and that is the entire
-safety argument. A filter matching too much would leave all four guards comparing **zero** branches
-and printing green — the same false-clean `--require-bands` exists for, one level up. Three
-fail-closed rules, each with its own self-test case:
-- a ref in **NEITHER** section is **KEPT and audited**, so a band cut without a declaration cannot
-  become invisible to every guard at once
-- **`master` can never be dropped**, whatever the declaration says
-- an unreadable declaration **REFUSES with exit 2**, never *"assume nothing is archived"* — that
-  fallback audits *more*, not less, which is exactly why nobody would notice it
-
-⚠️ **To archive a band:** move its line below `[archived]`, in the commit that stops propagating to
-it. **To bring one back:** move it above **and propagate everything it missed in the same change.**
-⚠️ **`drift-audit.py --branch <name>` bypasses the filter**, so an archived band can still be
-audited deliberately.
-
-**Three rules, all mandatory:**
-
-1. **Fixes land on `master` FIRST, always.** A fix authored directly on a band branch is a defect,
-   even when the bug was only reported on that band. Fix it on `master`, then propagate.
-   ⚠️ **"Propagate" now means the LIVE bands.** Rule 1 is unchanged; its audience shrank.
-2. **Every band-propagation commit carries a `Backport-of:` trailer** naming the `master` commit it
-   came from:
-
-   ```
-   fix(fishing): stop Shake paying XP on an empty catch
-
-   Backport-of: 90424f239
-   ```
-
-   This makes `git log --grep='Backport-of: <sha>'` the mechanical answer to *"did this reach every
-   band?"*, and it is what `scripts/drift-audit.py` reads.
-3. **A `master` commit that must NOT propagate says so, in the commit, with a reason:**
-
-   ```
-   Backport-not-needed: touches only the 1.21.11 toolchain pin
-   ```
-
-   This is an opt-out, not an allowlist — it lives in the commit that made the decision and cannot
-   be applied retroactively to one somebody merely forgot. A silent skip is the thing being
-   prevented; a stated skip is the fix.
-
-   ⚠️ **There is exactly ONE exception, and it is closed** (ruling **R-ab**, 2026-08-26). The
-   `26.x` conversion produced **eleven** `master`-only commits that are un-propagatable by
-   construction — they rename `master` from yarn to official Minecraft names — and every one was
-   committed **without** the trailer. Six are already published, so amending them is impossible,
-   and gate 7 therefore failed on **every run, forever** — which is precisely how the **twelfth**
-   missing commit, a genuine forgotten back-port, becomes invisible. `scripts/drift-waivers.txt`
-   excuses those eleven and nothing else.
-   ⚠️ **Since §85.A the file carries no entries.** The only band the eleven were ever missing from
-   was `mc/1.21.11` (yarn), and it is archived. The auditor then reported all eleven **STALE**, so
-   they were deleted. The cutoff stays. Bringing a `1.21.x` band back means restoring the entries
-   from git, in the same change.
-   🔑 **It cannot grow into a general escape hatch.** The file declares a `cutoff:` sha and the
-   auditor **REFUSES** any waiver whose commit is not an ancestor of it. Nothing committed after
-   the cutoff can ever be waived there, so rule 3 above remains the only opt-out for new work.
-   Widening the exception means **moving the cutoff** — one line, in a commit, with a reason.
-   🔴 **Do not move the cutoff to make a red gate go green.** A red gate 7 means a fix did not
-   reach a band; that is the finding, not the obstacle. A waiver that stops excusing anything is
-   reported **STALE** and must be deleted, not left to accumulate.
-
-🔴 **A `src/` back-port from `master` to a `1.21.x` band NEEDS TRANSLATION, not a cherry-pick.**
-⚠️ Every `1.21.x` band is archived since §85.A (R-ad), so this applies only to a fix the owner asks
-for by name, or to a band brought back. `master` and the `26.x` bands compile against **official Minecraft names**; the `1.21.x` bands are
-**yarn-mapped**. A cherry-pick conflicts wherever the patch's *context* touches a renamed symbol —
-and the dangerous half is that it often **does not** conflict, because a hunk whose context happens
-to avoid renamed lines applies cleanly and silently. Measured 2026-09-22 propagating twelve commits:
-`mc/26.1.2` took all twelve untouched, `mc/1.21.11` took eleven and conflicted on one.
-
-- 🔴 **Never resolve such a conflict with "take master".** It writes official names into a branch
-  that cannot compile them. Translate the hunk into the band's spelling and say so in the commit.
-- 🔑 **Read the band's own file for the spellings — do not recall them.** The pairs that came up:
-  `CommandSourceStack`→`ServerCommandSource`, `Component`→`Text`, `ChatFormatting`→`Formatting`,
-  `sendFailure`→`sendError`, `sendSuccess`→`sendFeedback`,
-  `getPlayerOrException()`→`getPlayerOrThrow()`, `getUUID()`→`getUuid()`. That list is an example,
-  never a lookup table; the file on the branch is the fact.
-- ⚠️ **Grep for surviving official names in CODE only.** A check for a bare `Commands.` fires on
-  the locale key `"Commands.XPGain.Keep.On"` — strip string literals first, or a correct
-  translation gets refused and the real signal is lost in the false one.
-- ✅ **The band must BUILD.** A translation is a claim until `./gradlew test` on that branch says
-  otherwise; no identity or drift guard reads Java.
-- ⚠️ **`TODO.md` is excluded from propagation** and its conflicts are noise — band-specific notes
-  are *supposed* to live there. Restore the band's copy and carry on.
-
-✅ **`drift-audit.py` now tracks `scripts/`-only and `.github/`-only commits** (R9a, 2026-08-13).
-Tooling is exactly what a band needs to run its own gates, and a divergent `release.yml` changes how
-a band *ships* — both used to be invisible, and the auditor reported a confident *"No drift"* either
-way. Cherry-picking tooling to each band is now enforced rather than remembered.
-⚠️ **Docs are still deliberately NOT tracked *by `drift-audit.py`*.** Per-push docs failures between
-*"fix lands on master"* and *"fix is back-ported"* train people to ignore the audit — and **commit
-propagation** is the wrong instrument anyway, because the docs defect that actually happened was
-byte-identical on all five branches and identically **wrong**. Cross-branch equality is not
-correctness. That half is covered by `BandDocsMatchRealityTest`, which asserts the documented support
-floor sits below every version *this* branch ships.
-✅ **But equality is not *nothing*, and R-y (2026-08-20) put `README.md` and `wiki/**` under the
-identity guard** — `scripts/branch-file-identity-audit.py`, a **ship gate run before a push**, not a
-per-push CI job, which is exactly why the noise argument above does not transfer to it. It paid for
-itself on the first run: `mc/1.21.1` had corrected a `wiki/Husbandry.md` sentence that is **false on
-that band** (no shear loot funnel there), on that band alone — so `master` and five others kept
-serving wrong text to the players of a shipped band, and every other guard stayed green. A fix
-authored on a band is a **rule-1 violation**; this is what it costs.
-🔴 **Do not read that as "docs are covered".** Identity still cannot see six copies of one wrong claim.
-🔴 **R-y depends on R-x, and the two guards collide if that changes.** `BandDocsMatchRealityTest`
-needs the documented floor **strictly below** every version the branch ships; one value (`1.20.6`)
-satisfies all seven only because no band ships below `1.21`. Reopen the `1.20` line and
-`README.md`/`wiki/Installation.md` must **leave** the identity set in the same change — otherwise no
-state satisfies both guards and the repo cannot ship. Do not resolve it by weakening the test.
-⚠️ It audits **`origin/master`**, so an unpushed `master` commit reads as clean — push first, then
-audit.
-
-✅ **`AGENTS.md` is byte-identical on every branch** (**P19-1**, 2026-08-18), the same treatment
-`.github/workflows/drift-audit.yml` gets under **R-i**, and `scripts/branch-file-identity-audit.py`
-enforces it. Band-specific notes do **not** live in this file — they live in the band's commit
-message or in `TODO.md`.
-⚠️ **This is not tidiness; it is the only mechanism this file has.** `AGENTS.md` is the sole tracked
-agent-facing document in the repo, and when the rule was made `mc/1.21.10` and `mc/1.21.8` were both
-carrying a 129-line pre-rewrite stub **with no Destructive Actions section at all** — an agent
-working there was handed no rule zero, not a weakened one. Two other bands were worse than stale:
-they asserted *"the weekly run is gone"* and *"`drift-audit.py` does not track a `scripts/`-only
-commit"*, both **false on the branch carrying them** and both falsified by that branch's own history.
-A doc that tells an agent a guard does not exist argues against running the thing that would catch
-the problem.
-🔑 **The test for whether a shared file belongs under this rule is *who reads which copy*.**
-`.github/FUNDING.yml` is read by GitHub from the **default branch alone**, so a band's copy is inert
-and its divergence is a correctly-reasoned `Backport-not-needed:` — it is deliberately **excluded**.
-`AGENTS.md` is read from the **checkout**, by the agent working on that branch, so the band's copy is
-the only one that matters and `master` being right buys the band nothing.
-
-**Never resolve a band difference by changing `minecraft_version` on `master`.** Each branch pins its
-own, and **no two branches may resolve to the same `minecraft_version`.** 🔴 **This is live again, not
-dormant.** The invariant is enforced by `release.yml`'s tag-reaping sweep, which R-g had removed from
-`master` and **R-r** (2026-08-13) restored — so every branch now releases on push again, and two
-branches on one `minecraft_version` means each release run **deletes the other's release**. The
-workflow detects the collision and warns; it deliberately does not fail, so it will not stop a
-legitimate release. Read the warning.
+**A back-port the owner asks for by name** needs translation, not a cherry-pick. A clean cherry-pick
+proves nothing; only that band's own build does. Name the source commit in a
+`Backport-of: <sha>` trailer.
+🔴 **To a `1.21.x` band it crosses a mapping boundary.** `26.x` compiles against **official Minecraft
+names** and every `1.21.x` band is **yarn-mapped**. A hunk whose context avoids renamed lines applies
+cleanly with the wrong names, so never resolve such a conflict with "take newest". **Read the band's
+own file for the spellings; do not recall them.** (`CommandSourceStack`→`ServerCommandSource` and
+`Component`→`Text` are examples, never a lookup table.) Grep for surviving official names in
+**code only**: a check for bare `Commands.` fires on the locale key `"Commands.XPGain.Keep.On"`. The
+band must **build** (`./gradlew test` on that branch).
 
 **Never pin a comment to the build's Minecraft version.** A comment that asserts what version *this
-build is* (`// 1.21.11 always has Spears (pinned)`, `the port pins MC 1.21.11, which has both Spears
-and Maces`) is false on every band branch the moment one is cut, and it is false *silently* — no
-compiler and no test reads a comment. Both of those examples were already wrong on `mc/1.21.10`.
-State the code fact that holds on every band instead. This is the exact shape behind GitHub #7: an MC
-fact recorded as the *reason* for code, which stopped being true and was never re-checked.
-A dated observation about a specific version (*"`isShotFromCrossbow()` was removed in 1.21.11"*,
-*"verified against the 1.21.11 merged jar"*) is fine — it stays true. The claim about what the
-current build targets is what rots.
+build is* (`// 1.21.11 always has Spears (pinned)`) is false on every other node the moment one
+exists, and it is false *silently*: no compiler and no test reads a comment. State the code fact
+that holds on every node instead. This is the exact shape behind GitHub #7: an MC fact recorded as
+the *reason* for code, which stopped being true and was never re-checked. A dated observation about
+a specific version (*"`isShotFromCrossbow()` was removed in 1.21.11"*) is fine, because it stays true.
+
+**One wiki serves every band.** *"X is vanilla in \<version\>"* reads as *"X works for you"* to a
+player on another version. State the Minecraft version a feature needs; never state what version
+the build targets. `BandDocsMatchRealityTest` holds the documented support floor below every version
+the build ships.
 
 Tooling (all converse-checked; run them, don't trust them because they printed something green):
 
 | Script | Answers |
 |---|---|
-| `scripts/drift-audit.py` | which `master` fixes have not reached each band. `--self-test` proves it can still detect drift — **run that first**, because "no drift" is also what a broken auditor prints. ⚠️ Reads `scripts/drift-waivers.txt` (R-ab): retroactive waivers locked to a `cutoff:` sha so they can never cover anything newer. Eleven `26.x` commits until §85.A; **none** since `mc/1.21.11` was archived. Waived commits print as **`retro-waived`**, never folded into `propagated` — they did not reach a band and never will. ⚠️⚠️ **`band_branches()` PREFERS REMOTE refs**, so a pre-push run in this working copy grades the **stale remote** and answers a question nobody asked; the honest run is inside `git clone --local --no-hardlinks . <scratch>`, where `origin/*` maps onto the local branches |
 | `scripts/mixin-allow-audit.py` | the true per-band injection-point count for every mixin injector, from bytecode. `--check` must pass before a band ships |
 | `scripts/extract-mc-surface.py` | regenerates the MC contact-surface manifest. **Two scans, and neither supersedes the other**: source text (imports, `<McClass>.<CONSTANT>` fields, mixin selectors) *and* `javap -v` over `build/classes` for called methods, accessed fields and constructors. javac **inlines compile-time constants**, so the bytecode scan alone loses them; a source regex cannot resolve a receiver type, so the source scan alone loses instance-method calls. ⚠️ Run `./gradlew classes testClasses` first — a stale `build/classes` yields a confidently wrong answer. ✅ **`--check` is READ-ONLY and compares against the COMMITTED manifest** (P16-1, 2026-08-18) — it used to regenerate and then grade its own output, so a file describing a *different Minecraft* passed every time. A plain run is now the deliberate regeneration, and its diff gets committed. ⚠️ **This is not a full guard**: the manifest is a per-band generated fact, and a manifest that is valid *for another branch* is true on every line, so no per-branch check can see it — two bands with byte-identical manifests is the only tell |
 | `scripts/probe-bands.py` | which MC symbols differ on a version (`--control` guards it). ⚠️ **The record count is a PER-BAND fact** — do not quote one here. ✅ **`--check` is ship gate 12** (§56.4): read-only, no `--out` write, and it validates the manifest against **every version in `supported_minecraft_versions`**, not just `minecraft_version`. 🔑 A band ships a RANGE and the control used to be ONE version, so `mc/26.1.2` validated `26.1.2` and shipped to `26.1` unchecked. ⚠️ An ABSENT on the primary is a bug in the PROBE; on any other declared version it is a real SHIPPING defect — the script names which. ⚠️ It refuses `--allow-control-failures`, and an uncached declared version is refused, never skipped |
 | `scripts/config-id-audit.py` | which of the 689 **config** item/block ids are absent per band, and which are dead on *every* version (a defect, not drift). `--self-test` + a control floor. Ids come from the committed `scripts/mc-ids.txt`, **never** from `javap` field names, lang keys, or `models/item/` — all three were measured and all three fail silently |
 | `scripts/extract-mc-ids.py` | regenerates `scripts/mc-ids.txt` (every vanilla item/block registry id, per MC version) from each version's **data-generator dump**, offline, using the server bundler jar Loom already caches. ⚠️ Dry-run by default; `--write` to apply. ⚠️⚠️ **The manifest is a fact about Minecraft, not about a branch — cherry-pick it, never regenerate it per band.** That is the *inverse* of the `mc-surface.txt` rule above; do not carry that one over |
-| `scripts/manifest-identity-audit.py` | whether two branches carry a **byte-identical** `mc-surface.txt`. That manifest is a per-band generated fact, so identical bytes mean at least one branch describes a Minecraft it does not ship — and **no per-branch check can ever see it**, because on the branch it came from every record is true. ⚠️ Its real target is a **build-cache hit**, not a copy-paste: post-P16-1 a copied manifest already fails `--check` *unless the two bands generate the same one*, which is exactly what a cache hit produces. ⚠️ **Exit 2 is not a pass** — fewer than two branches means zero pairs compared |
-| `scripts/branch-file-identity-audit.py` | the **inverse** guard (P19-1): the shared governance/tooling/docs layer — `AGENTS.md`, `.gitignore`, `.github/workflows/*.yml`, `scripts/**`, and since **R-y** `README.md` + `wiki/**` — must be byte-identical on every branch. ⚠️⚠️ **`mc-surface.txt` is excluded and must stay excluded**: the other guard requires it to *differ*, and a file in both sets makes the repo unshippable. Paths come from the **union** of every branch's tree, so a file present on one branch and absent on another is a violation — that is how a new shared tool that never reached a band gets caught. ⚠️ **Exit 2 is not a pass** — an empty path set compared nothing. ⚠️ **`README.md`/`wiki/Installation.md` carry the support-floor sentence that `BandDocsMatchRealityTest` requires to sit below every version the branch ships** — one value covers all seven only while no band ships below `1.21` (R-x). If that stops holding, those two files leave this set |
-| `scripts/gradle-key-identity-audit.py` | the **per-KEY** guard (**R-w'**), for the one shared file the other two can never compare whole. `gradle.properties` needs `mod_version` **identical** on every branch (R-p) and `minecraft_version` **different** (R-a) — so `drift-audit.py` excludes the file and the identity guard cannot demand it, leaving a gap exactly one key wide. 🔴 **A band left behind on `mod_version` silently STOPS RELEASING**, because it trips R-t's stale-version gate in a repo where a red release run is already the normal outcome of an ordinary push. Carries **R10** too: two branches on one `minecraft_version` means each release run reaps the other's release. ⚠️ It fails closed on an unclassified key **only when that key differs** between branches — a rule demanding every tuning knob be classified is one nobody maintains. ⚠️ **Exit 2 is not a pass**; ⚠️ **agreement is not correctness** — it proves the branches say the same thing, not that the value is right or that anything released |
-| `scripts/build-gradle-identity-audit.py` | **ship gate 13** (§78), the per-DIFFERENCE guard for `build.gradle` + `settings.gradle` — the seam gate 11 left open one file over. Both must be byte-identical on every live band **except** where a declared, reasoned rule says otherwise: the Loom plugin id and the yarn `mappings`/`mod*` block (**required** per-band, the remap switch), and master's `tagBoundTest` split. 🔑 **It fails CLOSED by construction** — an undeclared difference matches no rule, so it survives into the residue and diverges there. 🔴 **The rule table is a SPECIFICATION, not a mute button**: each entry carries the reason, and `SUBSTITUTE` rules rewrite only the differing TOKEN so the rest of the line stays under comparison (the Loom **version** and the ModMenu/Cloth **coordinates** are still guarded). ⚠️ An over-broad rule is the one way this rots into a meaningless green, so a rule matching nothing anywhere is reported **STALE** and the residue must clear `--min-residue` or the run REFUSES. ⚠️ **Exit 2 is not a pass** — fewer than two branches compared nothing. ⚠️ Prefers **remote** refs; run it in a local clone before a push |
 | `scripts/vacuity-census.py` | which tests **cannot fail** - the vacuous-guard census. Four shapes: no assertion at all, only `assertDoesNotThrow`, an assertion inside a loop over a DERIVED collection with no non-empty floor, and an assert over a derived collection in a polarity that passes when it is EMPTY. ⚠️ **It reports CANDIDATES, never findings** - a human reads each one and confirms by mutation. ⚠️⚠️ **`--self-test` is TWO-SIDED and a real run REFUSES until it passes**, because a detector reporting zero is indistinguishable from a clean codebase - shape A3 shipped reporting ZERO and the zero was a broken detector. `--prove-refusal` feeds it six broken shape sets and asserts every one is refused |
 | `scripts/client-world-check.sh` | **ship gate 14, MANDATORY before any release push**: that the **real game client** creates and joins a **new** singleplayer world with mcMMO running in it (Fabric client game test, `./gradlew runClientGameTest`, `src/gametest/`). ⚠️⚠️ **Gradle's exit code is NOT the verdict** — exit 0 without the test's PASS marker is a run that tested nothing, and it FAILS. ⚠️ Exit 2 = the game never launched; not a pass |
 | `scripts/boot-check.sh` | that a **built jar** boots a real server on a given version. **Mandatory before any release push**, with gate 14. ⚠️ Its ERROR count was **vacuous** until 2026-09-29 — the old regex could not match `[thread/ERROR]` — so no earlier "0 ERROR" measured anything |

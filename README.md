@@ -362,7 +362,7 @@ folder resets progression for that world only.
 ./gradlew build
 ```
 
-Requires JDK 21. The remapped mod jar lands in `build/libs/`. The JUnit suite runs as part of
+Requires JDK 25 (the `1.21.x` branches: JDK 21). The mod jar lands in `build/libs/`. The JUnit suite runs as part of
 `build`, so a failing test fails the build. Useful targets:
 
 ```bash
@@ -393,9 +393,10 @@ A branch pins its own `minecraft_version`, its own `java_version` and its own ba
 no further configuration. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line carries no
 such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
 
-Fixes land on `master` first and are propagated to the band branches, each propagation commit
-carrying a `Backport-of: <sha>` trailer naming the `master` commit it came from. Releases are
-published per band and tagged `mc<minecraft version>-v<mod version>`. The tag deliberately differs
+Fixes and features go to the `26.x` line only. Every `1.21.x` branch is frozen: its last release
+stays downloadable, and it gets no further fixes. The `26.x` line is being consolidated onto one
+branch that builds a jar for each of `26.1.x`, `26.2` and `26.3`. Until that branch ships, the
+branches above carry the current `26.x` releases. Releases are published per band and tagged `mc<minecraft version>-v<mod version>`. The tag deliberately differs
 from the jar name: the jar is what a player reads, the tag is what the release automation keys on —
 its `mc<version>-v` prefix is how each Minecraft line finds and retires its own previous release.
 

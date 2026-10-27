@@ -1096,6 +1096,19 @@ Tier 2: many sessions. It changes the build, the release pipeline, the branch to
   behaviour.
 - **Session 25 scope (owner): commit locally, NO push.** The owner's `.gitignore` line
   (`scratchpad/`) stays uncommitted.
+- 🔴 **R-al (owner, 2026-10-27, session 26): the propagation guards retire NOW, on `master`, before
+  the cut.** Owner: *"i think we can cleanup lot of the propagation guards, since moving forward we
+  are only supporting the current minecraft version. i.e 26.x versions currently."* Confirmed by name:
+  gate 7 (`drift-audit.py`, `drift-waivers.txt`, the weekly `drift-audit.yml`, the `Backport-of:` /
+  `Backport-not-needed:` trailer rules), gate 9 (`manifest-identity-audit.py`), gate 10
+  (`branch-file-identity-audit.py` + the byte-identical rule P19-1 / R-y), gate 11
+  (`gradle-key-identity-audit.py`), gate 13 (`build-gradle-identity-audit.py`), and
+  `expected-bands.txt` / `expected_bands.py`. This pulls the guard half of 85.K forward.
+  **Consequence, owner-confirmed:** from this point `master`, `mc/26.2` and `mc/26.1.2` are
+  **frozen**: no code and no back-ports. Their `v1.5.2` releases stay up until 85.L. A fix needed
+  before `mc/26.x` ships lands on `mc/26.x` and ships with it.
+- **Push hold, standing (owner, session 26):** *"holding pushing to git moving forward unless i say
+  otherwise, unless you need to test something to confirm it works via a live test."*
 
 ### What was measured before planning (2026-10-27, `master` at `d2160f22f`)
 
@@ -1416,6 +1429,74 @@ remains the proof.
   **advisory** and never fails on them (carpet is loaded). But the advisory has printed `0` on every
   run, so its "review the ERROR lines" prompt has never fired. Fix: reuse `log_errors`' anchored form.
 
+### 85.D — plan (session 26), written before the code
+
+**85.D.0 — retire the propagation guards (R-al), on `master`.** Two commits:
+1. `chore(85.D.0)`: `git rm` exactly these 9 paths: `scripts/drift-audit.py`,
+   `scripts/drift-waivers.txt`, `.github/workflows/drift-audit.yml`,
+   `scripts/branch-file-identity-audit.py`, `scripts/gradle-key-identity-audit.py`,
+   `scripts/build-gradle-identity-audit.py`, `scripts/manifest-identity-audit.py`,
+   `scripts/expected-bands.txt`, `scripts/expected_bands.py`. Then fix every live reference
+   (`git grep`, measured: comments only, in `build.gradle:340`, `gradle.properties:35`,
+   `derive-official-names.py`, `extract-mc-surface.py`, `gameplay-smoke.sh`, `mixin-allow-audit.py`,
+   `probe-bands.py`, `BandDocsMatchRealityTest`, `ConfigIdManifestTest`,
+   `WorkflowYamlWellFormedTest`). ⚠️ `extract-mc-surface.py:515` writes its text into the generated
+   manifest's header, so editing it changes `mc-surface.txt`. Leave that string alone, or
+   regenerate the manifest in the same commit.
+2. `docs(85.D.0)`: AGENTS.md (rewrite *Multi-version discipline* to "current band only", drop the
+   retired rows from the tooling table), README:397, `wiki/Building-from-Source.md` §§ on archiving +
+   back-ports, this file's ship-gate list (gates 7/9/10/11/13 marked retired), risk rows R8/R10/R11.
+- **Undo:** `git revert` the commit, or `git checkout dee3c01d8 -- <the 9 paths>`.
+- **Proof:** `./gradlew build` exit 0 with totals equal to 85.B (1948 + 13). `WorkflowYamlWellFormedTest`
+  still scans a non-empty set (`release.yml`). `git grep` finds no reference to a deleted path outside
+  `plans/completed/` and this file's history.
+- **Not propagated:** `mc/26.2` / `mc/26.1.2` are frozen (R-al). Their AGENTS.md copies keep the old
+  rules. Nobody works there any more, and that is recorded, not fixed.
+
+✅ **85.D.0 — RESULT (session 26, local only).** `master` `7736960bc` (the 9 files deleted, comments
+fixed) plus a docs commit (AGENTS.md *Multi-version discipline* rewritten as "current band only", the 5
+tooling rows dropped; README; wiki; this file's gates 7/9/10/11/13 and R8 marked retired in place).
+`./gradlew build` exit 0 after each commit: `test` 1948 + `tagBoundTest` 13 = **1,961**, both
+executed, equal to 85.B. Found on the way and fixed: README said *"Requires JDK 21"* on a branch
+that compiles at 25, and the wiki still called `mc/1.21.11` "current" (85.A had missed it).
+
+**85.D.1 — cut `mc/26.x` from `master`'s tip** (after D.0). This is the deliberate band cut AGENTS.md
+allows. `release.yml` **stays** on the branch: `WorkflowYamlWellFormedTest` fails closed on an empty
+workflow set, and the push hold means nothing fires. 🔴 **Pushing `mc/26.x` before 85.J would run the
+old `release.yml` on a Stonecutter build.** 85.J replaces it.
+
+**85.D.2 — Stonecutter, Fabric only, a single project** (`create(rootProject)`, node dirs
+`versions/<node>/`). `src/` stays where it is, so 85.E moves each file once (into `common/` or
+`fabric/`), not twice. `vcsVersion = 26.3`, so the checked-in code is today's `master` code and the
+older forms sit in `//? if` blocks. Plugin pins come from the portal / maven.kikugie.dev, with the
+coordinates checked. `loom-back-compat` isn't needed, because every node is unobfuscated
+(`net.fabricmc.fabric-loom`). Per-node keys in `gradle.properties` (`fabric_version.<node>`,
+`supported_minecraft_versions.<node>`, `modmenu_version.<node>`, `cloth_config_version.<node>`)
+take **each branch's current values, no bumps**. One commit per node, each green:
+1. **26.3 only.** Controller + central script; the node builds the same jar and the same suite
+   (1961) as `master`. Every guard test that reads `gradle.properties` / `build.gradle` (14 files,
+   grepped) learns the per-node keys.
+2. **+ 26.2.** `//? if` blocks for the 26.2↔26.3 differences, main and test (16 files, see the 85.C
+   table). `mcmmo.mixins.json`'s `HoeTillingActionsAccessor` entry and `fabric.mod.json`'s
+   `minecraft` / `fabricloader` values become per-node (processResources expand, or an overlay;
+   picked by what `MixinManifestDeclarationTest` can still read). Suite = 26.2's 1957.
+3. **+ 26.1.2.** The 26.1.2↔26.2 differences (16 files). Suite = 26.1.2's 1957.
+4. **85.C's (a) unifications for real:** CallOfTheWild + Enderman by registry id; the `items`
+   accessor on every node. Each one shrinks a `//?` block to nothing.
+5. **R-ak:** Husbandry's full-inventory drop → `spawnAtLocation` on every node, with a test that fails
+   on the old call. Caveat pass: grep `wiki/` for the thrown-item wording.
+6. **Scripts that run "the" project:** `dev-server-smoke.sh` and `client-world-check.sh` gain
+   `--node <v>` and run `:<v>:runServer` / `:<v>:runClientGameTest`. A bare task runs **every** node on
+   one port. `boot-check.sh` already takes a jar + version.
+- **Proof, per node:** `./gradlew :<v>:build` exit 0, with suite totals equal to that branch's §84
+  numbers (+ R-ak's test); dev-server smoke exit 0; gate 14 exit 0. **Gate 3 on all five versions**,
+  each with its own line's jar (the 26.1.2 jar on 26.1, 26.1.1 and 26.1.2).
+- 🔑 **Correction to 85.D's proof line above:** gate 14 runs the source tree's client, which is the
+  node's own Minecraft, so it can't reach 26.1 / 26.1.1. That is AGENTS.md's already-stated gate 14
+  scope (*"each band's `minecraft_version` only"*). Gate 3 covers those two.
+- **Deferred to 85.E, stated:** gates 4 / 12 (`extract-mc-surface.py`, `probe-bands.py`) assume one
+  manifest per branch, and they need a manifest per node. Not run in 85.D.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
@@ -1517,6 +1598,7 @@ every branch including `master`, so a push now *builds and runs the suite* again
 **1 only**, it runs **after** the push rather than before it, and a red run reports to a tab nobody
 watches (**R11**). Run the list first; the workflow is a backstop, never the check.
 
+🪦 **Gates 7, 9, 10, 11 and 13 are RETIRED (R-al, §85.D.0)** along with the weekly `drift-audit.yml`: they kept several live branches in step, and there is now one development branch. **Gate 1 (per push, via `release.yml`) is the only unattended leg left.** The paragraph below is history.
 ⚠️ **Only gates 1, 7, 9, 10 and 11 have any unattended leg at all, and four of those are weekly.**
 Gate 1 fires per push via `release.yml`; gates **7**, **9**, **10** and **11** run from
 `.github/workflows/drift-audit.yml`, which GitHub fires **weekly and only from the default branch** —
@@ -1629,7 +1711,7 @@ noun:** `grep -nE '(eleven|twelve|thirteen|[0-9]+) gates' TODO.md` against
    band declaring a different number of gates legitimately differs by that much. **Read the count out
    of `PHASES` rather than trusting this line**, and a total *below* the floor is the scorer's own
    anti-vacuity failure, not a phase failure.
-7. `python scripts/expected_bands.py --self-test` **then** `--verify`, **then**
+7. 🪦 **RETIRED (R-al, §85.D.0)**: the script is deleted. Recover it from `dee3c01d8` if a second live development branch ever returns. The text below is kept as history. `python scripts/expected_bands.py --self-test` **then** `--verify`, **then**
    `python scripts/drift-audit.py --self-test` **then**
    `--master master --require-bands "$(python scripts/expected_bands.py --count)"` — **0 MISSING on
    every band**. ⚠️ It audits `origin/master`, so **push first, then audit**.
@@ -1642,13 +1724,13 @@ noun:** `grep -nE '(eleven|twelve|thirteen|[0-9]+) gates' TODO.md` against
 8. `scripts/ci-watch.sh --mutate` **then** `scripts/ci-watch.sh HEAD` — **after** the push; the only
    gate downstream of it. ⚠️ **Run it FROM the branch you pushed**, or it fails closed at exit 3
    (*cannot tell*). `CI_WATCH_BASE=<sha before the push>` is the override when the reflog is gone.
-9. `python scripts/manifest-identity-audit.py --self-test` **then**
+9. 🪦 **RETIRED (R-al, §85.D.0)**: the script is deleted. Recover it from `dee3c01d8` if a second live development branch ever returns. The text below is kept as history. `python scripts/manifest-identity-audit.py --self-test` **then**
    `--require-bands "$(python scripts/expected_bands.py --count)"` —
    **0 collisions**; every branch's `scripts/mc-surface.txt` distinct.
    ⚠️ **Defaults to `origin/**`, so push first — or pass `--local`.**
    ⚠️ **Exit 2 is not a pass** — fewer than two branches means zero pairs compared.
    🔑 **Distinct is not correct.** Six manifests that all differ can all six be wrong.
-10. `python scripts/branch-file-identity-audit.py --self-test` **then**
+10. 🪦 **RETIRED (R-al, §85.D.0)**: the script is deleted. Recover it from `dee3c01d8` if a second live development branch ever returns. The text below is kept as history. `python scripts/branch-file-identity-audit.py --self-test` **then**
     `--require-bands "$(python scripts/expected_bands.py --count)"` —
     **0 differing paths**. The **inverse** of gate 9: `AGENTS.md`, `.gitignore`,
     `.github/workflows/*.yml`, `scripts/**` and — since **R-y** — `README.md` + `wiki/**` are one
@@ -1667,7 +1749,7 @@ noun:** `grep -nE '(eleven|twelve|thirteen|[0-9]+) gates' TODO.md` against
     ⚠️ **Exit 2 is not a pass**, and this gate has an extra way to hit it: an empty path set means the
     include globs matched nothing.
     🔑 **Identical is not correct.** Six copies that agree can be six copies of the same wrong file.
-11. `python scripts/gradle-key-identity-audit.py --self-test` **then**
+11. 🪦 **RETIRED (R-al, §85.D.0)**: the script is deleted. Recover it from `dee3c01d8` if a second live development branch ever returns. The text below is kept as history. `python scripts/gradle-key-identity-audit.py --self-test` **then**
     `--require-bands "$(python scripts/expected_bands.py --count)"` —
     **0 violations**. The **per-KEY** guard (**R-w'**), and the reason it is a third script rather
     than a flag on gate 9 or 10: `gradle.properties` is the one shared file that can never be
@@ -1708,7 +1790,7 @@ noun:** `grep -nE '(eleven|twelve|thirteen|[0-9]+) gates' TODO.md` against
     ⚠️ **Exit 1 means `minecraft_version` is not in `supported_minecraft_versions`** — the branch
     compiling against a version it does not claim to ship to. Fix `gradle.properties`, not the script.
 
-13. `python scripts/build-gradle-identity-audit.py --self-test` **then**
+13. 🪦 **RETIRED (R-al, §85.D.0)**: the script is deleted. Recover it from `dee3c01d8` if a second live development branch ever returns. The text below is kept as history. `python scripts/build-gradle-identity-audit.py --self-test` **then**
     `--require-bands "$(python scripts/expected_bands.py --count)"` — **exit 0**. `build.gradle` and
     `settings.gradle` byte-identical on every live band **except** where a declared, reasoned rule
     says otherwise (the Loom plugin id, the yarn mapping/`mod*` configurations, `tagBoundTest`).
@@ -1780,7 +1862,7 @@ away as "probably the flake". Remedy (`-XX:+EnableDynamicAgentLoading` or fewer 
 | R5 | Item-ID drift silently disables config rows | ✅ **CLOSED** — `config-id-audit.py` off a committed registry manifest, plus two per-band tests. ⚠️ Stays closed only while the manifest is **cherry-picked, never regenerated per band**. ⚠️ R-v's requirement to regenerate it for `1.20.x` is **withdrawn (R-x)**. `26.x` will still need its own regeneration, under **official** names — see 9.3 |
 | R6 | Component-API cliff needs reimplementation | ✅ **CLOSED BY SCOPE (R-x, 2026-08-20)** — closed by moving the range, not by solving it. R-v had re-opened it at full height and the reasoning was sound: below `1.20.5` the DataComponents API does not exist at all, and 19 `DataComponentTypes` records plus the entire `ItemEnchantmentsComponent` layer have no predecessor there — only a different data model. **That cliff now sits outside the supported range**; every in-scope version has components. ⚠️ **Re-opens at full height the instant anyone proposes a floor below `1.20.5`.** The measurement is preserved in §22; the cost is not, because it was never taken |
 | R7 | Live playtest disrupted | ✅ Phase 0 tag + instance backup |
-| R8 | A fix lands on `master` and is silently never back-ported | 🟡 **DOWNGRADED, not closed.** All three legs exist: the convention, `drift-audit.py`, and the weekly run — which fires only from `master` and has now fired unattended (run `32005557735`). ⚠️ **The unattended leg is weekly and reports to a tab nobody opens (R11)**, so between a commit and the next Monday detection is still *"somebody remembers"*. **Each new LIVE band multiplies this** — ⚠️ the numbers that stood here (*"7 today, 8 once `26.x` lands"*) are spent: it is **4 live** of ten branches since §69 Phase D, and the floor now comes from `scripts/expected-bands.txt` (a **set**, not a hand-typed count) rather than being raised per cut |
+| R8 | A fix lands on `master` and is silently never back-ported | ✅ **RETIRED with its subject (R-al, §85.D.0):** one development branch (`mc/26.x`), every other band frozen, so there is nothing to back-port to. It re-opens if a second live branch returns, and its guards come back from git with it. History: 🟡 **DOWNGRADED, not closed.** All three legs exist: the convention, `drift-audit.py`, and the weekly run — which fires only from `master` and has now fired unattended (run `32005557735`). ⚠️ **The unattended leg is weekly and reports to a tab nobody opens (R11)**, so between a commit and the next Monday detection is still *"somebody remembers"*. **Each new LIVE band multiplies this** — ⚠️ the numbers that stood here (*"7 today, 8 once `26.x` lands"*) are spent: it is **4 live** of ten branches since §69 Phase D, and the floor now comes from `scripts/expected-bands.txt` (a **set**, not a hand-typed count) rather than being raised per cut |
 | R9 | A fix outside `src/` never reaches a band, and the docs deny a band that ships | 🟡 **RE-OPENED IN PART by Phase 21.** R9a (propagation of `scripts/`+`.github/`) and R9b (`BandDocsMatchRealityTest`) both hold. But Phase 21 found a **third** hole: **a docs edit propagates iff its commit also touched `src/`** — the effective policy was never *"docs are not propagated"*, it was a coin flip that reads as a deliberate exclusion in every document describing it. ⚠️ `BandDocsMatchRealityTest` is not broken and **could never catch it**: it asks *"is what this branch's docs say true HERE?"* and was correctly green on all five. **Cross-branch equality is not correctness; correctness-per-branch is not equality.** The open owner call in *Other open work* is the candidate fix |
 | R10 | Two branches resolving to the same `minecraft_version` | 🟡 **DISCHARGED FOR NOW, and the reason it was thought LIVE is itself the lesson.** Measured 2026-08-24: `origin/master` is at `26.2` and `mc/1.21.11` is **absent from the remote**, so no two branches share a value. ⚠️ **That measurement is spent — `mc/1.21.11` HAS been pushed, and `master` has moved to `26.3` with `mc/26.2` cut beneath it.** Re-measured 2026-09-23 (§82): the ten branches hold ten distinct `minecraft_version` values, so R10 is discharged **again, for a different reason**. 🔴 **It is not the same hazard it was.** The live collision risk is now the `Latest` **release badge**, which has been won by the wrong band **twice** (§80, §81) — a separate open row. The plan had asserted for four days that both sat at `1.21.11` — true when written, false the moment `master` was pushed at `26.2`, and nothing reported the change. ⚠️ **It re-arms the instant `mc/1.21.11` is pushed**, which is why the two must diverge *before* either goes out. The tag-reaping sweep is live on every branch, `release.yml` detects a collision and emits a `::warning::` — deliberately not a failure, so **nothing stops it** |
 | R11 | A band's release fails and nobody finds out | 🟡 **DOWNGRADED, still open.** It has happened once: §10.7 failed **four** band releases and was invisible for a day behind green local builds, a green ship gate, a green drift audit and a clean `git status`. `scripts/ci-watch.sh` (gate 8) reports four states rather than a boolean, because *"I could not see a run"* and *"the run passed"* are the two R11 conflates. ⚠️ **It is still a person running a command. A real close needs a notification, not a workflow** |

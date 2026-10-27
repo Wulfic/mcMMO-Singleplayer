@@ -98,7 +98,7 @@ Each supported Minecraft version band is its own branch. `master` **is** the new
 | `master` | 26.3 | current |
 | `mc/26.2` | 26.2 | current |
 | `mc/26.1.2` | 26.1 – 26.1.2 | current |
-| `mc/1.21.11` | 1.21.11 | current |
+| `mc/1.21.11` | 1.21.11 | **frozen** (Fabric only) |
 | `mc/1.21.10` | 1.21.9 – 1.21.10 | **archived** |
 | `mc/1.21.8` | 1.21.6 – 1.21.8 | **archived** |
 | `mc/1.21.5` | 1.21.5 | **archived** |
@@ -106,11 +106,11 @@ Each supported Minecraft version band is its own branch. `master` **is** the new
 | `mc/1.21.3` | 1.21.2 – 1.21.3 | **archived** |
 | `mc/1.21.1` | 1.21 – 1.21.1 | **archived** |
 
-**An archived branch is kept, not deleted**, and its published v1.4.0 release stays downloadable. What stops is propagation: fixes are no longer back-ported to it, so it will drift from `master` by design. The audit tooling knows this — `scripts/expected-bands.txt` declares the two sets and every guard below subtracts the archived ones, so their drift is not reported as a finding. A branch in **neither** section is still audited, so cutting a band without declaring it cannot hide it.
+**An archived branch is kept, not deleted**, and its published release stays downloadable. It gets no further fixes, so it drifts from the current line by design.
 
 A branch pins its own `minecraft_version`, its own `java_version` and its own band range in `fabric.mod.json`. Checking one out and running `./gradlew build` produces that band's jar with no further configuration — there is no preprocessor and no version switch to set. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
 
-**Fixes land on `master` first, always**, then propagate to the band branches. Each propagation commit carries a `Backport-of: <sha>` trailer naming the `master` commit it came from, which makes `git log --grep='Backport-of: <sha>'` a mechanical answer to *"did this fix reach every band?"*. A `master` commit that deliberately must not propagate says so in the commit instead. This matters more than it looks: almost every bug this project gets is version-agnostic logic, so a fix that lands on one band and is forgotten on another produces no error anywhere — the bug just quietly comes back for that band's players.
+**Fixes and features go to the `26.x` line only.** `mc/1.21.11` is frozen like the archived bands, at `v1.5.2`, and stays Fabric only. The `26.x` line is being consolidated onto one branch that builds a jar for each of `26.1.x`, `26.2` and `26.3`, using one preprocessed source tree. Until it ships, `master`, `mc/26.2` and `mc/26.1.2` carry the current `26.x` releases and receive no new code.
 
 Releases are published per band and tagged `mc<minecraft version>-v<mod version>`, so each Minecraft line keeps its own latest build. The tag and the jar name deliberately differ — the jar is what a player reads (`mcmmo-<version>+mc1.21.6-1.21.8.jar`), while the tag's `mc<version>-v` prefix is what the release automation matches on to find and retire that line's previous release.
 
