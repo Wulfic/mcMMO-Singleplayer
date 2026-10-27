@@ -1640,6 +1640,156 @@ re-checked in M4), anything on another loader.
   `wiki/Installation.md` says *Java 21 or newer* (26.x needs 25) and calls `1.21.11` *under current
   development* (frozen since R-ad).
 
+### 85.R-am — plan (session 30, milestone 4), written before any code
+
+Tier 2: a config-format migration that touches every loader. **No code in this milestone.**
+
+**Rulings this plan rests on** (owner, sessions 27 – 30):
+
+| | ruling |
+|---|---|
+| scope | **menu settings only**: the settings the in-game menu edits today move to a TOML `ModConfigSpec`. The 12 mcMMO YAML files stay YAML |
+| type | **COMMON**: one global TOML, so a setting applies to every world, as it does today |
+| YAML keys | **left in place, ignored, logged**. A YAML value that differs from the TOML gets a warning. Nothing in the player's YAML is rewritten |
+| seed | **once, from the player's YAML**: when the TOML does not exist yet, the moved keys take the player's current YAML values |
+| Fabric/Quilt menu | ModMenu stays an **optional** entry point opening the FCAP screen. Cloth leaves |
+| FCAP delivery | **required, separate install** on Fabric/Quilt and Forge, declared in metadata, never jar-in-jar |
+| Forge menu | **our own screen** (no library offers one on Forge 26.x, below) |
+| defaults I stated, not objected to | code against **NeoForge's** `ModConfigSpec` API (native on NeoForge, FCAP elsewhere); every moved setting `worldRestart()`, which is today's *"takes effect on the next world load"* |
+
+**Measured (session 30, never recalled):**
+
+- **FCAP release matrix** (Modrinth, `version_type: release`): `26.1.5` (26.1 / 26.1.1 / 26.1.2), `26.2.1`
+  (26.2), `26.3.1` (26.3), each on fabric, forge and neoforge. The Fabric build requires Fabric API
+  (`>=0.160.6` on 26.3) and `fabricloader >=0.19.4`, recommends ModMenu, and bundles NightConfig
+  `core` + `toml` 3.8.x. MPL-2.0.
+- **What each FCAP 26.3.1 jar carries** (its class listing + `javap`):
+  - Fabric: `net.neoforged.neoforge.common.ModConfigSpec`, `net.neoforged.fml.config.ModConfig$Type`,
+    the ported `net.neoforged.neoforge.client.gui.ConfigurationScreen`,
+    `fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry#register(String, ModConfig.Type,
+    IConfigSpec[, String fileName])` and `...api.v5.client.ConfigScreenFactoryRegistry#register(String,
+    BiFunction<String, Screen, Screen>)`. 🔑 **FCAP's own `modmenu` entrypoint** (`ModMenuApiImpl`)
+    hands every registered factory to ModMenu through `getProvidedConfigScreenFactories`. So
+    registering `ConfigurationScreen::new` **is** the optional ModMenu entry. mcMMO needs no ModMenu
+    code and no ModMenu compile dependency.
+  - Forge: `ModConfigSpec` + `fuzs.forgeconfigapiport.forge.api.v5.NeoForgeConfigRegistry#register(String,
+    net.minecraftforge.fml.config.ModConfig.Type, IConfigSpec[, String])`. **No screen.**
+  - NeoForge: none of this is needed, because `ModConfigSpec` and `ConfigurationScreen` are native.
+- **Forge 26.x has no config-screen library.** Forge's own tree (branches `26.1`, `26.3`) has only
+  `net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory(BiFunction<Minecraft, Screen, Screen>)`,
+  an `IExtensionPoint`, plus `ModListScreen`. On Modrinth (release builds), Configured is Fabric-only on
+  26.x, and Cloth Config and YACL are Fabric + NeoForge only. ⚠️ `ConfigScreenHandler.java` has a
+  different blob on `26.1` and `26.3`, so 85.H re-reads it per node from the patched jar.
+- **The code:** the catalogue is `McMMOSettings.all()`, which spans `config.yml`, `experience.yml`,
+  `advanced.yml` and `coreskills.yml`. One row (`boolMirrored`) fans out to several YAML paths. The game
+  reads those files only through `ConfigLoader` subclasses built in `ConfigBootstrap.loadAll`, at server
+  start. `ConfigLoader` saves only **inside its constructor** (lines 101, 127, 176, 260). The one other
+  `config.save` is `RankConfig`, and that file is not in the catalogue. **No client-side class reads
+  any of the four files**, so a COMMON config (never synced to a client) meets the *Configs* rule: the
+  value comes from the server's file. Neither `ConfigRetunes` entry targets a catalogue key.
+- **No Skills-tab row can be version-locked on 26.x**: Spears and Maces exist on every version, so
+  `isLockedByVersion` is never true here. The FCAP screen has no read-only row, and nothing is lost.
+  `SkillAvailability`'s force-disable stays.
+
+**Design**
+
+1. **Model (`common`, loader-free).** A new `McMMOSettingsSpec` builds one `ModConfigSpec` from
+   `McMMOSettings.all()`, so the catalogue stays the single source of truth and its existing guards
+   (`McMMOSettingsTest`, `CatalogueKeysReachCodeTest`, `CoreSkillsCatalogueTest`) keep pinning it.
+   - One TOML section per category, and the key is a new **stable `id`** field on `ConfigSetting`
+     (`[a-z0-9_]+`, e.g. `mining_xp_multiplier`). It is not derived from the label or the YAML path,
+     so renaming either can't orphan a player's saved value.
+   - `define` / `defineInRange` take the catalogue's default, min and max, and every entry is
+     `worldRestart()`.
+   - Label and tooltip become translation keys `mcmmo.configuration.<id>` (+ `.tooltip`) in
+     `en_us.json`, the keys `ConfigurationScreen` reads.
+   - File: `config/mcmmo/settings.toml`, next to the YAMLs. ⚠️ Not yet proven: that FCAP and NeoForge
+     accept a sub-directory file name. If either refuses, fall back to `config/mcmmo-common.toml` and
+     record which one refused.
+   - The loader-free scan of `common` allowlists `net.neoforged.neoforge.common` and
+     `net.neoforged.fml.config` by name, and nothing else (the *Configs* rule).
+2. **Overlay (`ConfigLoader`).** `ConfigBootstrap.loadAll` takes a snapshot of the spec's values
+   (`Map<file, Map<path, value>>`, mirrors expanded) and passes it into each `ConfigLoader`.
+   - The overlay runs as the constructor's **last** step, after its last save, and writes into the
+     in-memory `config` only. **It is never saved.** A comment at the call site says why it must stay
+     last.
+   - Logging: the first world load of a game session logs each moved key once at INFO (*"<file>:<path>
+     is set in settings.toml; the YAML value is ignored"*). A YAML value that differs from the TOML is
+     a WARN on every load.
+   - If the spec never loaded (an empty snapshot), the overlay applies nothing, logs ERROR, and the game
+     runs on the YAML values. It fails toward the player's own file, never toward defaults.
+3. **Seed (once).** The platform records `fresh = !Files.exists(tomlPath)` **before** it registers the
+   spec. In the config's Loading event, if `fresh`:
+   - each catalogue key whose YAML file exists takes that file's value, then the TOML is saved once;
+   - an out-of-range or mistyped YAML value keeps the default and logs a WARN;
+   - the seeded count is logged.
+   A non-fresh TOML is never touched, and the YAML is never written. 🔑 Deleting `settings.toml`
+   re-imports from the YAML. The README says so, and that is the player's undo.
+4. **Platform seam, per loader** (the config half of 85.E's seam list):
+
+| loader | register | screen |
+|---|---|---|
+| Fabric / Quilt | `ConfigRegistry.INSTANCE.register("mcmmo", COMMON, spec, "mcmmo/settings.toml")` | `ConfigScreenFactoryRegistry.INSTANCE.register("mcmmo", ConfigurationScreen::new)`; ModMenu shows it through FCAP |
+| NeoForge | the mod container's `registerConfig` (verify by `javap` at 85.G) | `IConfigScreenFactory` → `ConfigurationScreen` (verify at 85.G) |
+| Forge | `NeoForgeConfigRegistry.INSTANCE.register(...)` | our `McMMOSettingsScreen` through `ConfigScreenHandler.ConfigScreenFactory` |
+
+5. **Forge screen (owner, session 30).** `McMMOSettingsScreen` lives in `common`'s client package, built
+   from vanilla widgets and the spec's `ConfigValue`s only. Only Forge registers it.
+   - Layout: a category list, then one screen per category. A `CycleButton` for a boolean, an `EditBox`
+     with range validation for an int or a double. Tooltips come from the catalogue, and the screen
+     carries the *"takes effect on the next world load"* line.
+   - Done saves through the spec. Cancel discards.
+   - No search and no undo: that is NeoForge's screen, not ours to re-create.
+6. **Removed:** `ClothConfigScreenBuilder`, `McMMOModMenuIntegration`, `McMMOInfoScreen` (and with it
+   the `Blaze3D.openPath` / `openUri` version seam), `ConfigDocument`, `ConfigSession`, the `modmenu`
+   entrypoint, Cloth from the build and ModMenu's `compileOnly`. ModMenu stays `localRuntime` so dev
+   runs can click through it.
+   🔴 **`ConfigSessionTest` dies with `ConfigSession`.** Deleting a test is an absolute stop, so the
+   owner confirms it by name at R-am.1. The behaviours it covers that survive (a value round trip, no
+   write for an unchanged value) move to the new seed/overlay tests first.
+7. **Metadata + pins:** `fcap_version.<node>` = `26.1.5` / `26.2.1` / `26.3.1`.
+   `depends.forgeconfigapiport >= <pin>` in `fabric.mod.json` and in Forge's `mods.toml`. NeoForge
+   declares nothing, because the API is native. A metadata test asserts the dependency on each loader.
+
+**Tests (each one watched failing first):**
+
+| test | fails when |
+|---|---|
+| `SettingsSpecMatchesCatalogueTest` | a catalogue row has no TOML entry, or a different default, range or type; ids are not unique or not `[a-z0-9_]+` |
+| `SettingsIdStabilityTest` + a committed id list | a shipped id is renamed or removed, because that would orphan players' values. Ids may be added |
+| `SettingsOverlayTest` | a getter returns the YAML value for a moved key; a mirror is not applied; **the YAML file's bytes change** (sha before = after); a differing value logs no WARN; an empty snapshot changes anything or logs no ERROR |
+| `SettingsSeedTest` | `fresh` YAML values are not imported; a **non-fresh TOML is modified** (bytes compared); an out-of-range value is imported; the YAML is written |
+| `NoRetuneTargetsMovedKeyTest` | a `ConfigRetunes` entry targets a catalogue key: a retune rewrites the YAML, which the TOML now overrides, so it would silently do nothing |
+| translation test | an id lacks `mcmmo.configuration.<id>`, or a tooltip lacks its `.tooltip` |
+| loader-free scan of `common` | `common` imports a config package beyond the two allowlisted |
+
+**Live proof, per loader as each lands:** dev-server smoke with a commands file whose `@expect` depends
+on a TOML value (a skill master switch off → its `/mcstats` line is absent), plus a run with the TOML
+value flipped back. Gate 14 (Fabric) opens `ConfigurationScreen` for `mcmmo` and asserts it builds one
+section per category. ClientSmoke on NeoForge does the same. On Forge it opens `McMMOSettingsScreen`,
+flips a boolean, saves, and asserts the TOML changed on disk.
+
+**Sequence, each a reviewable milestone:**
+- **R-am.1** comes after 85.E's split: model + overlay + seed in `common`, plus Fabric registration and
+  the removals. Proven on Fabric, then on Quilt in 85.F.
+- **R-am.2** is in 85.G: NeoForge registration + screen.
+- **R-am.3** is in 85.H: Forge registration + `McMMOSettingsScreen`.
+
+**Blast radius + rollback:**
+- Seeding writes one **new** file and refuses if the file exists: `SettingsSeedTest` feeds it an
+  existing TOML and asserts its bytes are unchanged.
+- No step writes the player's YAML: `SettingsOverlayTest` and `SettingsSeedTest` compare bytes.
+- **A player's undo:** downgrade the jar and every value comes from the untouched YAML again. Only the
+  edits made in the TOML since are lost. Delete `settings.toml` to re-import from the YAML.
+- **The code's undo:** `git revert` of each R-am commit, because the removed classes live in git.
+
+**NOT doing:**
+- Moving any other YAML key or file, or changing any default.
+- Live reload mid-session, or a SERVER-type synced config.
+- Re-creating NeoForge's screen features on Forge.
+- A screen for the 1.21.x bands.
+- Bundling FCAP.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
