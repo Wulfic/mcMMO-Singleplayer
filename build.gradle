@@ -253,6 +253,28 @@ processResources {
     filesMatching('fabric.mod.json') {
         expand version: modVersion, loaderVersion: nodeLoaderVersion, minecraftRange: nodeMinecraftRange
     }
+
+    // Mixins this node cannot load (TODO.md 85.D): their class is `//? if`-gated out of the node, so their
+    // mcmmo.mixins.json entry goes too, or Mixin fails at startup on a class that does not exist.
+    // gradle.properties `mixins_dropped.<node>=<Name>[,<Name>...]`; absent drops nothing.
+    // 🔴 REFUSES a name the manifest does not list: a stale drop would hide that the manifest moved on.
+    def droppedMixins = (project.findProperty("mixins_dropped.${node}") ?: '').toString()
+            .split(',')*.trim().findAll { it }
+    inputs.property 'droppedMixins', droppedMixins.join(',')
+    def processedMixins = new File(destinationDir, 'mcmmo.mixins.json')
+    doLast {
+        if (!droppedMixins.isEmpty()) {
+            def manifest = new groovy.json.JsonSlurper().parse(processedMixins)
+            droppedMixins.each { name ->
+                if (!manifest.mixins.remove(name)) {
+                    throw new GradleException("mixins_dropped names '${name}', which mcmmo.mixins.json does "
+                            + "not list. Remove it from gradle.properties, or restore the entry.")
+                }
+            }
+            processedMixins.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
+            logger.info("processResources: dropped ${droppedMixins} from ${processedMixins}")
+        }
+    }
     // Legacy Bukkit resource files (plugin.yml, locale/**, *.yml configs) are
     // migrated in later phases; only fabric.mod.json + mixin configs matter now.
 }

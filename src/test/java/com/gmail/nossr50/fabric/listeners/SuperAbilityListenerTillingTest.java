@@ -2,15 +2,23 @@ package com.gmail.nossr50.fabric.listeners;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+//? if >=26.3 {
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+//?}
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+//? if <26.3 {
+/*import com.gmail.nossr50.fabric.mixin.HoeTillingActionsAccessor;
+*///?}
 import com.gmail.nossr50.util.McTestRegistries;
+//? if >=26.3 {
 import java.util.LinkedHashSet;
+//?}
 import java.util.Set;
 import java.util.stream.Collectors;
+//? if >=26.3 {
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -20,12 +28,29 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
+//?} else {
+/*import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.HoeItem;
+*///?}
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+//? if >=26.3 {
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+//?} else {
+/*import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+*///?}
 import net.minecraft.world.phys.BlockHitResult;
+//? if <26.3 {
+/*import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+*///?}
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -55,6 +80,7 @@ class SuperAbilityListenerTillingTest {
     private static final BlockPos POS = new BlockPos(10, 64, 10);
     private static final BlockPos ABOVE = POS.above();
 
+    //? if >=26.3 {
     /**
      * The blocks a hoe tills on this Minecraft version.
      *
@@ -77,12 +103,17 @@ class SuperAbilityListenerTillingTest {
                 Blocks.ROOTED_DIRT);
     }
 
+    //?}
     @BeforeAll
     static void bootstrap() {
+        //? if >=26.3 {
         // ⚠️ bootstrapWithTags, not bootstrap: isTillAction reads ItemTags.HOES and the
         // transform's own predicate is a MatchingBlockTagPredicate. This class therefore runs in the
         // tagBoundTest Gradle task, in its own JVM -- see build.gradle.
         McTestRegistries.bootstrapWithTags();
+        //?} else {
+        /*McTestRegistries.bootstrap();
+        *///?}
     }
 
     // --- the fix ------------------------------------------------------------
@@ -96,10 +127,22 @@ class SuperAbilityListenerTillingTest {
 
     @Test
     void everyBlockVanillaCanTillCountsAsATill() {
+        //? if >=26.3 {
         for (Block tillable : tillable()) {
+        //?} else {
+        /*// Whatever is in vanilla's table today, a hoe click on it tills — so none of them may ready.
+        // Driven off the live table rather than a hand-written list, so a block Mojang adds is covered
+        // the moment it appears instead of quietly re-opening the issue for that one block.
+        for (Block tillable : HoeTillingActionsAccessor.getTillingActions().keySet()) {
+        *///?}
             assertTrue(tills(new ItemStack(Items.DIAMOND_HOE), tillable),
+                    //? if >=26.3 {
                     "a hoe click on " + BuiltInRegistries.BLOCK.getKey(tillable)
                             + " tills, so it must not re-ready the hoe");
+                    //?} else {
+                    /*"a hoe click on " + BuiltInRegistries.BLOCK.getKey(tillable) + " tills, so it must not "
+                            + "re-ready the hoe");
+                    *///?}
         }
     }
 
@@ -123,14 +166,26 @@ class SuperAbilityListenerTillingTest {
                 ItemStack.EMPTY);                       // Berserk (ToolType.FISTS is a bare hand)
 
         for (ItemStack held : notHoes) {
+            //? if >=26.3 {
             for (Block tillable : tillable()) {
+            //?} else {
+            /*for (Block tillable : HoeTillingActionsAccessor.getTillingActions().keySet()) {
+            *///?}
                 assertFalse(tills(held, tillable),
+                        //? if >=26.3 {
                         held.getItem() + " on " + BuiltInRegistries.BLOCK.getKey(tillable)
                                 + " is not a till. Calling it one suppresses the ready, and "
                                 + "right-clicking the ground is how the pickaxe/shovel/axe/sword/fist "
                                 + "super abilities arm.");
+                        //?} else {
+                        /*held.getItem() + " on " + BuiltInRegistries.BLOCK.getKey(tillable) + " is not a till "
+                                + "— vanilla only consults the tilling table for a HoeItem. Calling "
+                                + "it one suppresses the ready, and right-clicking the ground is how "
+                                + "the pickaxe/shovel/axe/sword/fist super abilities arm.");
+                        *///?}
             }
         }
+    //? if >=26.3 {
     }
 
     @Test
@@ -157,6 +212,7 @@ class SuperAbilityListenerTillingTest {
                         + "test proves nothing about the held-item gate");
         assertFalse(tills(new ItemStack(Items.DIAMOND_AXE), Blocks.OAK_LOG),
                 "an axe stripping a log is not a till — calling it one makes Tree Feller unreadyable");
+    //?}
     }
 
     // --- the legit "ready hoe → strike → Green Terra" flow stays intact ------
@@ -178,12 +234,14 @@ class SuperAbilityListenerTillingTest {
         assertFalse(tills(new ItemStack(Items.DIAMOND_HOE), Blocks.GRASS_BLOCK, Direction.UP,
                         Blocks.STONE.defaultBlockState()),
                 "a covered grass block cannot be tilled, so the click is a ready");
+    //? if >=26.3 {
     }
 
     @Test
     void aHoeClickFromUnderneathIsNotATill() {
         // The disallowedFaces half of vanilla's own loop, which isTillAction reproduces. Tilling from
         // below is refused, so that click still readies.
+    //?}
         assertFalse(tills(new ItemStack(Items.DIAMOND_HOE), Blocks.GRASS_BLOCK, Direction.DOWN,
                         Blocks.AIR.defaultBlockState()),
                 "a grass block clicked from below cannot be tilled, so the click is a ready");
@@ -192,19 +250,34 @@ class SuperAbilityListenerTillingTest {
     // --- we run vanilla's OWN provider, not a hardcoded rule -----------------
 
     @Test
+    //? if >=26.3 {
     void rootedDirtTillsEvenWhenCovered() {
         // rooted_dirt drops hanging roots and vanilla does not care what is on top of it, unlike the
         // grass/dirt entries. Pinning it proves isTillAction runs each transform's OWN provider rather
         // than one hardcoded "is it uncovered" rule — which is what keeps the answer correct when
         // Mojang edits the data.
         assertTrue(tills(new ItemStack(Items.DIAMOND_HOE), Blocks.ROOTED_DIRT, Direction.UP,
+    //?} else {
+    /*void rootedDirtTillsFromUnderneathAndCovered() {
+        // rooted_dirt is the entry whose predicate is a bare `return true` (bytecode: iconst_1;
+        // ireturn) rather than canTillFarmland — it drops hanging roots and vanilla does not care
+        // about the side or what is on top. Pinning it proves isTillAction runs each entry's OWN
+        // predicate, which is what keeps the answer correct when Mojang edits the table. Substituting
+        // the public HoeItem#canTillFarmland for the pair's predicate would leave this red.
+        assertTrue(tills(new ItemStack(Items.DIAMOND_HOE), Blocks.ROOTED_DIRT, Direction.DOWN,
+    *///?}
                         Blocks.STONE.defaultBlockState()),
+                //? if >=26.3 {
                 "rooted dirt tills even when covered, so it must not re-ready the hoe");
+                //?} else {
+                /*"rooted dirt tills from any angle even when covered, so it must not re-ready the hoe");
+                *///?}
     }
 
     // --- the assumptions the fix rests on -----------------------------------
 
     @Test
+    //? if >=26.3 {
     void everyVanillaHoeIsInTheHoesTag() {
         // The gate is now `typeHolder().is(ItemTags.HOES)`, because 26.3 deleted HoeItem. If a version
         // bump ever drops a hoe out of that tag, isTillAction answers "not a hoe" for a real hoe and
@@ -215,11 +288,23 @@ class SuperAbilityListenerTillingTest {
                 Items.GOLDEN_HOE, Items.DIAMOND_HOE, Items.NETHERITE_HOE, Items.COPPER_HOE)) {
             assertTrue(new ItemStack(hoe).typeHolder().is(ItemTags.HOES),
                     hoe + " is not in ItemTags.HOES — isTillAction's held-item gate is now dead and "
+    //?} else {
+    /*void vanillaHoesAreHoeItemInstances() {
+        // The whole gate is `instanceof HoeItem`. Items are increasingly data-driven (a hoe is built
+        // through Item.Settings#hoe), so if a version bump ever turns the vanilla hoes into plain
+        // Items carrying a component, isTillAction would answer "not a hoe" for every real hoe and
+        // GitHub #1 would silently reopen with no other test noticing.
+        for (net.minecraft.world.item.Item hoe : Set.of(Items.WOODEN_HOE, Items.STONE_HOE, Items.IRON_HOE,
+                Items.GOLDEN_HOE, Items.DIAMOND_HOE, Items.NETHERITE_HOE)) {
+            assertTrue(hoe instanceof HoeItem,
+                    hoe + " is no longer a HoeItem — isTillAction's held-item gate is now dead and "
+    *///?}
                             + "every till re-readies the hoe again");
         }
     }
 
     @Test
+    //? if >=26.3 {
     void aHoeActuallyCarriesTheBlockTransformerComponent() {
         // The other half of the gate, and the one that fails LOUDLY rather than silently if the
         // component is renamed or stops being attached: the whole lookup returns null and every till
@@ -243,7 +328,17 @@ class SuperAbilityListenerTillingTest {
 
         final Set<Block> actuallyTillable = candidates.stream()
                 .filter(block -> tills(new ItemStack(Items.DIAMOND_HOE), block))
+    //?} else {
+    /*void tillingTableStillHoldsTheGroundBlocksTheOverSuppressionArgumentAssumes() {
+        // Documents the table this MC version actually ships, because the shape of the fix is argued
+        // from its contents: these are common ground blocks, which is why the held-item gate is
+        // mandatory rather than belt-and-braces. If this list changes, re-read that argument — a
+        // future table of rare blocks would not need the same care, and a wider one needs more.
+        final Set<String> tillable = HoeTillingActionsAccessor.getTillingActions().keySet().stream()
+                .map(block -> BuiltInRegistries.BLOCK.getKey(block).getPath())
+    *///?}
                 .collect(Collectors.toSet());
+        //? if >=26.3 {
 
         assertEquals(tillable(), actuallyTillable,
                 "vanilla's tillable set no longer matches this file's declaration. Update tillable() "
@@ -254,10 +349,15 @@ class SuperAbilityListenerTillingTest {
     @Test
     void theDeclaredSetIsStillTheCommonGroundTheOverSuppressionArgumentAssumes() {
         // Documents the set by name, because the shape of the fix is argued from its contents.
+        //?}
         assertEquals(Set.of("grass_block", "dirt", "coarse_dirt", "dirt_path", "rooted_dirt"),
+                //? if >=26.3 {
                 tillable().stream()
                         .map(block -> BuiltInRegistries.BLOCK.getKey(block).getPath())
                         .collect(Collectors.toSet()));
+                //?} else {
+                /*tillable);
+                *///?}
     }
 
     // --- helpers ------------------------------------------------------------
@@ -268,14 +368,27 @@ class SuperAbilityListenerTillingTest {
     }
 
     private static boolean tills(ItemStack held, Block target, Direction side, BlockState above) {
+        //? if >=26.3 {
         // ⚠️ The level is built BEFORE the when(...) that consumes it. levelWith() stubs, and
         // nesting one stubbing inside another's argument throws UnfinishedStubbingException --
         // which reports at this line and blames the wrong call. Measured, not theorised.
         final ServerLevel level = levelWith(target, above);
+        //?} else {
+        /*final ServerLevel world = mock(ServerLevel.class);
+        when(world.getBlockState(ABOVE)).thenReturn(above);
+
+        *///?}
         final ServerPlayer player = mock(ServerPlayer.class);
         when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(held);
+        //? if >=26.3 {
         when(player.level()).thenReturn(level);
+        //?} else {
+        /*// ItemUsageContext's public constructor reads the world off the player (getEntityWorld, not
+        // getWorld — verified with javap), and vanilla's predicates read it back off the context.
+        when(player.level()).thenReturn(world);
+        *///?}
 
+        //? if >=26.3 {
         final BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(POS), side, POS, false);
         return SuperAbilityListener.isTillAction(player, InteractionHand.MAIN_HAND, hit);
     }
@@ -307,5 +420,11 @@ class SuperAbilityListenerTillingTest {
         when(level.getBlockState(ABOVE)).thenReturn(above);
         when(level.getRandom()).thenReturn(net.minecraft.util.RandomSource.create());
         return level;
+        //?} else {
+        /*final BlockHitResult hit =
+                new BlockHitResult(Vec3.atCenterOf(POS), side, POS, false);
+        return SuperAbilityListener.isTillAction(player, InteractionHand.MAIN_HAND, hit,
+                target.defaultBlockState());
+        *///?}
     }
 }

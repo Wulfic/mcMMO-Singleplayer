@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.fabric.mixin.BrewingStandBrewTimeAccessor;
+//? if <26.3 {
+/*import com.gmail.nossr50.fabric.mixin.HoeTillingActionsAccessor;
+*///?}
 import com.gmail.nossr50.util.McTestRegistries;
 import java.util.Arrays;
 import java.util.List;
@@ -30,6 +33,9 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
+//? if <26.3 {
+/*import net.minecraft.world.item.HoeItem;
+*///?}
 import net.minecraft.world.inventory.FurnaceResultSlot;
 import net.minecraft.world.level.ServerExplosion;
 import org.junit.jupiter.api.BeforeAll;
@@ -449,6 +455,33 @@ class MixinApplicationTest {
     }
 
     @Test
+    //? if <26.3 {
+    /*void hoeTillingActionsAccessorApplies() {
+        // GitHub #1's gate: SuperAbilityListener asks vanilla's own TILLING_ACTIONS table whether a
+        // right-click is about to till, so it can suppress the hoe re-ready on a till without
+        // breaking the readying gesture. Nothing during boot loads HoeItem, so class-loading it here
+        // is what forces the accessor to apply.
+        assertDoesNotThrow(() -> Class.forName(HoeItem.class.getName(), true,
+                MixinApplicationTest.class.getClassLoader()));
+
+        // An applied accessor mixin makes the target implement the interface. Without it the accessor
+        // body throws AssertionError on first use, which on this path is a right-click on dirt — so
+        // the failure would be a crash in the player's hand rather than anything visible at boot.
+        assertTrue(HoeTillingActionsAccessor.class.isAssignableFrom(HoeItem.class),
+                "HoeTillingActionsAccessor did not apply to HoeItem — mcMMO could not tell a till "
+                        + "from a hoe-ready, so GitHub #1 (every till re-readies the hoe and burns "
+                        + "Green Terra's cooldown by accident) would reopen");
+
+        // The field name is the part that can drift silently: an @Accessor naming a field that no
+        // longer exists fails at apply time, but only once something loads the class. Reading it here
+        // proves the mapping still resolves and returns vanilla's real table rather than an empty one.
+        assertTrue(HoeTillingActionsAccessor.getTillingActions().containsKey(Blocks.GRASS_BLOCK),
+                "TILLING_ACTIONS no longer holds grass_block — the accessor resolved to the wrong "
+                        + "field or an empty map, and every till would re-ready the hoe again");
+    }
+
+    @Test
+    *///?}
     void husbandryMilkMixinAppliesToEveryMilkableSpecies() {
         // ⚠️ THERE IS NO MILKING FUNNEL, so CowMilkMixin names its targets explicitly and this test is
         // the only thing standing between that list and a silent shortfall.

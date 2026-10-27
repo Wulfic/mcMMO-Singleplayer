@@ -4,9 +4,16 @@ import com.gmail.nossr50.fabric.listeners.AlchemyListener;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.item.ItemStack;
+//? if >=26.3 {
 import net.minecraft.server.level.ServerLevel;
+//?} else {
+/*import net.minecraft.world.item.alchemy.PotionBrewing;
+*///?}
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.BlockPos;
+//? if <26.3 {
+/*import net.minecraft.world.level.Level;
+*///?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -45,6 +52,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BrewingStandBlockEntity.class)
 public abstract class BrewingStandBlockEntityMixin {
 
+    //? if >=26.3 {
     /**
      * ⚠️ <b>Minecraft 26.3 changed all three signatures.</b> {@code isBrewable} and {@code doBrew}
      * used to be handed the slots as a {@code NonNullList<ItemStack>}; they now take the block entity
@@ -58,27 +66,48 @@ public abstract class BrewingStandBlockEntityMixin {
         return ((BrewingStandBrewTimeAccessor) stand).mcmmo$getItems();
     }
 
+    //?}
     @Inject(method = "isBrewable", allow = 1, at = @At("HEAD"), cancellable = true)
+    //? if >=26.3 {
     private static void mcmmo$forceMcMMOBrewRecognition(ServerLevel level,
             BrewingStandBlockEntity stand, CallbackInfoReturnable<Boolean> cir) {
         if (AlchemyListener.isValidBrew(mcmmo$slotsOf(stand))) {
+    //?} else {
+    /*private static void mcmmo$forceMcMMOBrewRecognition(PotionBrewing registry,
+            NonNullList<ItemStack> slots, CallbackInfoReturnable<Boolean> cir) {
+        if (AlchemyListener.isValidBrew(slots)) {
+    *///?}
             cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "doBrew", allow = 1, at = @At("HEAD"), cancellable = true)
+    //? if >=26.3 {
     private static void mcmmo$onBrewCraft(ServerLevel level, BlockPos pos,
             BrewingStandBlockEntity stand, CallbackInfo ci) {
         final NonNullList<ItemStack> slots = mcmmo$slotsOf(stand);
+    //?} else {
+    /*private static void mcmmo$onBrewCraft(Level world, BlockPos pos,
+            NonNullList<ItemStack> slots, CallbackInfo ci) {
+    *///?}
         if (AlchemyListener.isValidBrew(slots)) {
+            //? if >=26.3 {
             AlchemyListener.onBrewCraft(level, pos, slots);
+            //?} else {
+            /*AlchemyListener.onBrewCraft(world, pos, slots);
+            *///?}
             ci.cancel();
         }
     }
 
     @Inject(method = "serverTick", allow = 1, at = @At("HEAD"))
+    //? if >=26.3 {
     private static void mcmmo$applyCatalysisBrewSpeed(ServerLevel level, BlockPos pos,
             BlockState state, BrewingStandBlockEntity blockEntity, CallbackInfo ci) {
+    //?} else {
+    /*private static void mcmmo$applyCatalysisBrewSpeed(Level world, BlockPos pos, BlockState state,
+            BrewingStandBlockEntity blockEntity, CallbackInfo ci) {
+    *///?}
         AlchemyListener.applyCatalysis(pos, blockEntity);
     }
 }

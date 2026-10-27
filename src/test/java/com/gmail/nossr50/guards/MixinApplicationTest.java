@@ -157,8 +157,13 @@ class MixinApplicationTest {
         // above is the whole point, and moving this number to match a red test without it
         // would delete the guard.
         final Map<String, String> targets = targetsByMixin();
+        //? if >=26.3 {
         assertTrue(targets.size() >= 36,
                 () -> "expected the full mixin target population (36 distinct classes); parsed only "
+        //?} else {
+        /*assertTrue(targets.size() >= 37,
+                () -> "expected the full mixin target population (37 distinct classes); parsed only "
+        *///?}
                         + targets.size()
                         + ". A parser that matches nothing passes the load test trivially.");
         assertTrue(targets.keySet().stream().allMatch(n -> n.startsWith("net.minecraft.")),

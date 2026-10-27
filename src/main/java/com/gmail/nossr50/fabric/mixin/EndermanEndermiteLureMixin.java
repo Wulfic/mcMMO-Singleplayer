@@ -5,7 +5,11 @@ import com.gmail.nossr50.fabric.McMMOMod;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.CombatUtils;
 import net.minecraft.world.entity.LivingEntity;
+//? if >=26.3 {
 import net.minecraft.world.entity.monster.Enderman;
+//?} else {
+/*import net.minecraft.world.entity.monster.EnderMan;
+*///?}
 import net.minecraft.world.entity.monster.Endermite;
 import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
@@ -45,7 +49,11 @@ public abstract class EndermanEndermiteLureMixin {
             return;
         }
         final Mob self = (Mob) (Object) this;
+        //? if >=26.3 {
         if (!(self instanceof Enderman)) {
+        //?} else {
+        /*if (!(self instanceof EnderMan)) {
+        *///?}
             return;
         }
         // Checked at the write as well as at the read so the flag is never stamped at all while the

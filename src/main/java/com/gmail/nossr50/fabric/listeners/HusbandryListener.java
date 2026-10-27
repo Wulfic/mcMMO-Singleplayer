@@ -33,7 +33,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
+//? if >=26.3 {
 import net.minecraft.util.Prediction;
+//?}
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -1078,7 +1080,11 @@ public final class HusbandryListener {
     /** Hand a bonus stack to the player, dropping it at their feet if they have no room. */
     private static void giveOrDrop(ServerPlayer player, ItemStack stack) {
         if (!player.getInventory().add(stack)) {
+            //? if >=26.3 {
             player.drop(stack, false, Prediction.SERVER_ONLY);
+            //?} else {
+            /*player.drop(stack, false);
+            *///?}
         }
     }
 

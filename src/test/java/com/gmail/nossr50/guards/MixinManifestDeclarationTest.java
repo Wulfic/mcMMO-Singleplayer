@@ -89,8 +89,10 @@ import com.gmail.nossr50.util.NodePaths;
  */
 class MixinManifestDeclarationTest {
 
+    // The PROCESSED manifest: what ships. processResources drops a node's mixins_dropped entries
+    // (TODO.md 85.D), so the source file lists mixins a node never loads.
     private static final Path MANIFEST =
-            NodePaths.mainResources().resolve(Path.of("mcmmo.mixins.json"));
+            NodePaths.processedResources().resolve(Path.of("mcmmo.mixins.json"));
 
     private static final Path MAIN_SOURCES = NodePaths.mainJava();
 

@@ -1,7 +1,9 @@
 package com.gmail.nossr50.fabric.mixin;
 
+//? if >=26.3 {
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
+//?}
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -27,6 +29,7 @@ public interface BrewingStandBrewTimeAccessor {
     /** Overwrite the ticks left on the current brew. */
     @Accessor("brewTime")
     void setBrewTime(int brewTime);
+    //? if >=26.3 {
 
     /**
      * The stand's five inventory slots.
@@ -40,4 +43,5 @@ public interface BrewingStandBrewTimeAccessor {
      */
     @Accessor("items")
     NonNullList<ItemStack> mcmmo$getItems();
+    //?}
 }

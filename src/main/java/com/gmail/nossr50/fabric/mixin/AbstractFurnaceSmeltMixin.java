@@ -92,7 +92,11 @@ public abstract class AbstractFurnaceSmeltMixin {
                     // getBurnDuration(ServerLevel, ItemStack). javac saw nothing -- the mixin
                     // compiled and computed=0, i.e. Fuel Efficiency was silently doing nothing.
                     target = "Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;getBurnDuration("
+                            //? if >=26.3 {
                             + "Lnet/minecraft/server/level/ServerLevel;"
+                            //?} else {
+                            /*+ "Lnet/minecraft/world/level/block/entity/FuelValues;"
+                            *///?}
                             + "Lnet/minecraft/world/item/ItemStack;)I"))
     private static int mcmmo$applyFuelEfficiency(int burnTime, ServerLevel world, BlockPos pos,
             BlockState state, AbstractFurnaceBlockEntity blockEntity) {

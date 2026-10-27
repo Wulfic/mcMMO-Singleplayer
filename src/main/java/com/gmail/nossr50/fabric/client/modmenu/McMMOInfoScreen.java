@@ -9,7 +9,11 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+//? if >=26.3 {
 import com.mojang.blaze3d.Blaze3D;
+//?} else {
+/*import net.minecraft.util.Util;
+*///?}
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -67,7 +71,11 @@ public final class McMMOInfoScreen extends Screen {
     private void openConfigFolder() {
         try {
             Files.createDirectories(configDir);
+            //? if >=26.3 {
             Blaze3D.openPath(configDir);
+            //?} else {
+            /*Util.getPlatform().openUri(configDir.toUri());
+            *///?}
         } catch (IOException | RuntimeException e) {
             McMMOMod.LOGGER.warn("Could not open the mcMMO config folder {}", configDir, e);
         }

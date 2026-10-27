@@ -42,12 +42,17 @@ public abstract class LavaFluidStoneFormationMixin {
                     + "Lnet/minecraft/world/level/material/FluidState;)V",
             at = @At(
                     value = "INVOKE",
+                    //? if >=26.3 {
                     // ⚠️ 26.3 swapped the call here from setBlock(pos, state, flags) to
                     // setBlockAndUpdate(pos, state). Nothing about that is visible to javac --
                     // this mixin compiled clean and bound to NOTHING, and only allow = 1 turned
                     // it into a loud "Scanned 0 target(s)" instead of a silently dead gate.
                     target = "Lnet/minecraft/world/level/LevelAccessor;setBlockAndUpdate"
                             + "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"),
+                    //?} else {
+                    /*target = "Lnet/minecraft/world/level/LevelAccessor;setBlock"
+                            + "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"),
+                    *///?}
             allow = 1)
     private void mcmmo$onLavaFormedStone(LevelAccessor world, BlockPos pos, BlockState state,
             Direction direction, FluidState fluidState, CallbackInfo ci) {

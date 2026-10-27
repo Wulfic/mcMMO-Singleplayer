@@ -9,6 +9,9 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
 import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.fabric.McMMOMod;
+//? if <26.3 {
+/*import com.gmail.nossr50.fabric.mixin.HoeTillingActionsAccessor;
+*///?}
 import com.gmail.nossr50.platform.Materials;
 import com.gmail.nossr50.skills.herbalism.Herbalism;
 import com.gmail.nossr50.skills.herbalism.HerbalismManager;
@@ -20,7 +23,14 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
+//? if <26.3 {
+/*import com.mojang.datafixers.util.Pair;
+*///?}
 import java.util.Optional;
+//? if <26.3 {
+/*import java.util.function.Consumer;
+import java.util.function.Predicate;
+*///?}
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -28,8 +38,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.player.Inventory;
+//? if <26.3 {
+/*import net.minecraft.world.item.HoeItem;
+*///?}
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+//? if <26.3 {
+/*import net.minecraft.world.item.context.UseOnContext;
+*///?}
 import net.minecraft.world.item.Items;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,11 +53,13 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.BlockPos;
+//? if >=26.3 {
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.BlockTransformer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
+//?}
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -96,6 +114,7 @@ import net.minecraft.world.level.Level;
  */
 public final class SuperAbilityListener {
 
+    //? if >=26.3 {
     /**
      * Random source for the read-only {@code isTillAction} query, deliberately NOT the level's.
      *
@@ -106,6 +125,7 @@ public final class SuperAbilityListener {
      */
     private static final RandomSource TILL_QUERY_RANDOM = RandomSource.create();
 
+    //?}
     private SuperAbilityListener() {
     }
 
@@ -155,7 +175,11 @@ public final class SuperAbilityListener {
         // tool on every till — a message and a sound every few seconds, and a permanently armed hoe
         // whose next left-click on a crop spent Green Terra's 240-second cooldown by accident.
         if (McMMOMod.getGeneralConfig().getAbilitiesEnabled() && BlockUtils.canActivateTools(state)
+                //? if >=26.3 {
                 && !isTillAction(player, hand, hitResult)) {
+                //?} else {
+                /*&& !isTillAction(player, hand, hitResult, state)) {
+                *///?}
             if (BlockUtils.canActivateHerbalism(state)) {
                 mmoPlayer.processAbilityActivation(PrimarySkillType.HERBALISM);
             }
@@ -649,15 +673,28 @@ public final class SuperAbilityListener {
      *
      * @return whether vanilla will till this block with this click
      */
+    //? if >=26.3 {
     static boolean isTillAction(Player player, InteractionHand hand, BlockHitResult hitResult) {
         final ItemStack held = player.getItemInHand(hand);
         if (!held.typeHolder().is(ItemTags.HOES)) {
+    //?} else {
+    /*static boolean isTillAction(Player player, InteractionHand hand, BlockHitResult hitResult,
+            BlockState state) {
+        if (!(player.getItemInHand(hand).getItem() instanceof HoeItem)) {
+    *///?}
             return false;
         }
+        //? if >=26.3 {
         final Holder<BlockTransformer> transformer = held.get(DataComponents.BLOCK_TRANSFORMER);
         if (transformer == null) {
+        //?} else {
+        /*final Pair<Predicate<UseOnContext>, Consumer<UseOnContext>> tilling =
+                HoeTillingActionsAccessor.getTillingActions().get(state.getBlock());
+        if (tilling == null) {
+        *///?}
             return false;
         }
+        //? if >=26.3 {
         final Level level = player.level();
         final BlockPos pos = hitResult.getBlockPos();
         for (BlockTransformer.BlockTransformData transform : transformer.value().transforms()) {
@@ -670,6 +707,9 @@ public final class SuperAbilityListener {
             }
         }
         return false;
+        //?} else {
+        /*return tilling.getFirst().test(new UseOnContext(player, hand, hitResult));
+        *///?}
     }
 
     /**

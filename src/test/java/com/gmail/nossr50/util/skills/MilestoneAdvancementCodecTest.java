@@ -52,7 +52,11 @@ class MilestoneAdvancementCodecTest {
     @BeforeAll
     static void bootstrapMinecraft() {
         McTestRegistries.bootstrap();
+        //? if >=26.3 {
         ops = RegistryOps.create(JsonOps.INSTANCE, VanillaRegistries.createWorldLookup());
+        //?} else {
+        /*ops = RegistryOps.create(JsonOps.INSTANCE, VanillaRegistries.createLookup());
+        *///?}
     }
 
     @Test
@@ -89,7 +93,11 @@ class MilestoneAdvancementCodecTest {
     void theRootDecodesWithItsTabBackground() throws IOException {
         final Advancement root = decode(readClasspath(ROOT_RESOURCE)).getOrThrow();
         assertTrue(root.parent().isEmpty(), "the milestone root must have no parent");
+        //? if >=26.3 {
         assertTrue(root.display().orElseThrow().background().isPresent(),
+        //?} else {
+        /*assertTrue(root.display().orElseThrow().getBackground().isPresent(),
+        *///?}
                 "the milestone root decoded without a background; Minecraft 26.3 refuses that");
     }
 

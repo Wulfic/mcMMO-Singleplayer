@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
+//? if >=26.3 {
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.registries.Registries;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+//?}
 
 /**
  * Shared one-time Minecraft bootstrap for unit tests that touch live vanilla registries (item/block
@@ -51,7 +53,9 @@ import java.util.zip.ZipFile;
 public final class McTestRegistries {
 
     private static boolean bootstrapped;
+    //? if >=26.3 {
     private static boolean tagsBound;
+    //?}
 
     private McTestRegistries() {}
 
@@ -63,6 +67,7 @@ public final class McTestRegistries {
         Bootstrap.bootStrap();
         bindDataComponents();
         bootstrapped = true;
+    //? if >=26.3 {
     }
 
     /**
@@ -87,6 +92,7 @@ public final class McTestRegistries {
             bindVanillaTags();
             tagsBound = true;
         }
+    //?}
     }
 
     /**
@@ -132,7 +138,11 @@ public final class McTestRegistries {
      * {@link #itemComponentsAreBound()} exists to rule out.
      */
     private static void bindDataComponents() {
+        //? if >=26.3 {
         final HolderLookup.Provider provider = VanillaRegistries.createWorldLookup();
+        //?} else {
+        /*final HolderLookup.Provider provider = VanillaRegistries.createLookup();
+        *///?}
         for (DataComponentInitializers.PendingComponents<?> pending
                 : BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(provider)) {
             pending.apply();
@@ -232,6 +242,7 @@ public final class McTestRegistries {
         return BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.withDefaultNamespace("zombie"))
                 && BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.withDefaultNamespace("cow"));
     }
+    //? if >=26.3 {
 
     /**
      * Binds vanilla's <b>item and block tags</b>, which {@link Bootstrap#bootStrap()} does not bind.
@@ -375,4 +386,5 @@ public final class McTestRegistries {
     public static boolean itemTagsAreBound() {
         return BuiltInRegistries.ITEM.get(ItemTags.HOES).map(HolderSet::size).orElse(0) > 0;
     }
+    //?}
 }
