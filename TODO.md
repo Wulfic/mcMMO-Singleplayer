@@ -1562,9 +1562,26 @@ from 26.2) and which runs our `EntityTypeSpawnOriginMixin`, so summons would gai
 The alternative is an unchecked cast into the `Wolf`/`Cat`/`Horse` constructors. Neither is a
 unification.
 
-⬜ **85.D remaining:** dev-server smoke `--node 26.1.2`, gate 14 per node (3 game windows), gate 3 on 26.1 / 26.1.1 /
-26.1.2 / 26.2 / 26.3 with each line's jar, then the snapshot-range fix flagged under the template
-import above. `release.yml` on `mc/26.x` still reads `minecraft_version`: never push before 85.J.
+✅ **85.D launch proofs — RESULT (session 28, milestone 2, 2026-10-27, `mc/26.x` at `b68da6db4`, local only).**
+Every self-test first: dev-server-smoke 28/28, client-world-check 9/9, boot-check 20/20, each exit 0.
+
+| proof | 26.1 | 26.1.1 | 26.1.2 | 26.2 | 26.3 |
+|---|---|---|---|---|---|
+| dev-server smoke `--node <n>` + `boot.txt` (source tree) | n/a | n/a | **0** (this session) | 0 (s26) | 0 (s26) |
+| gate 14 `client-world-check.sh --node <n>` (real client, new world) | n/a | n/a | **0** | **0** | **0** |
+| gate 3 `boot-check.sh` on the node's built jar, via `version-sweep.sh --gates 3` | **0** | **0** | **0** | **0** | **0** |
+
+- Each log names its own Minecraft (`Loading Minecraft <v>`), so no run proved a different version.
+- Jars (sha256 prefix): 26.1.2 node `dada3d2b2372`, 26.2 `e4e01477a0d2`, 26.3 `1968a17d0c67`.
+- Gate 3 took the newest Fabric API per version from maven metadata (26.1 `0.145.1+26.1`, 26.1.1
+  `0.145.4+26.1.1`, 26.1.2 `0.155.3+26.1.2`, 26.2 `0.161.0+26.2`, 26.3 `0.165.0+26.3`), not the build
+  pins. That is what a player installs. 0 ERROR/FATAL lines on all five, bar the harness's own
+  superflat line.
+- Scope, stated: gate 14 reaches each node's own Minecraft only, so 26.1 and 26.1.1 are proven
+  server-side (gate 3). Fabric only, because 85.E–85.H add the other loaders.
+
+⬜ **85.D remaining:** the snapshot-range fix flagged under the template import above (milestone 3).
+`release.yml` on `mc/26.x` still reads `minecraft_version`: never push before 85.J.
 
 ### What I am NOT doing
 
