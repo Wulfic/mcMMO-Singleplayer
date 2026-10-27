@@ -46,17 +46,12 @@
 
 cutoff: bdc429115236527749608abe04c51f105b08185c
 
-# --- The 26.x rename: master speaks official Minecraft names, every band speaks yarn -----------
-fcb2d4bbffdcd94024098858a58ffa1b0d6ed473  Pins master to the 26.2 toolchain. A band pins its own; gradle.properties is BAND_LOCAL by construction.
-30b3eb3c25bc76d182b5f51dc4982ad1257d61c1  9.3 rename sizer -- classifies yarn->official call sites. Meaningless on a branch that has no official names.
-9b02b7b23f7fa629d3b644a3a4a1647443b9375a  9.3 mixin selector writer -- rewrites yarn selectors to official. Would unbind every injector on a yarn band.
-72cbdc867a106ea9828ba22380f9884dd7ecafc0  9.3 the 64 selector renames themselves. Same reason: the yarn names it replaces are the CORRECT ones on a band.
-07266070d6cc935b1ddddc674b849e9a08b906a1  9.3 four 26.x signature changes plus a class move. The old signatures are what the bands compile against.
-8abf23e659a4c4a39dd7df44609a4799676deb9f  9.3 four @Shadow members left in yarn. Fixing them to official breaks a yarn band's mixins.
-409e999a55135e3742aef33127d1d9fa28fa6806  9.3 the spawn-origin seam moved to a chain that INVERTED in 26.x. The bands' chain did not invert.
-
-# --- Section 33: repairing the suite for 26.x, after the rename --------------------------------
-1fc86d86c87878119b8d113d63f2406ca75b997e  33.1 -- 26.x binds DataComponents onto the registry HOLDER. Below 26.x they bind onto the entry.
-f688b91a08d05aa80631ce7e29df83b794218b1c  33.2 -- the version grammar. Already correct on every band; this commit brought master level with them.
-b62c50917f5dfa873b389d53e7cf6578aa765dbb  33.4 -- a narrow overload deleted in 26.x while a wider one survives. The narrow form still exists on the bands.
-d5fb36dbfb76c6c64a10610f77babc13fdfaae6e  33.5 -- a yarn method name surviving as a STRING LITERAL. On a yarn band that literal is right.
+# --- NO ENTRIES since TODO.md section 85.A (2026-10-27) ----------------------------------------
+# The eleven waivers here excused 26.x-conversion commits (the yarn->official rename and the
+# section 33 suite repairs) that could never reach a YARN band. The only yarn band still live was
+# mc/1.21.11. Ruling R-ad froze it into [archived], the auditor stopped grading it, and all eleven
+# were reported STALE: excusing nothing. Per the rule above, they were deleted, not kept.
+#
+# The cutoff stays, so the mechanism stays exactly as strict. If a 1.21.x band is ever brought
+# back to the live set, restore the eleven entries IN THE SAME CHANGE:
+#     git show 56daca4e2:scripts/drift-waivers.txt
