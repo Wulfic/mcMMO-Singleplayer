@@ -17,9 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
+import net.fabricmc.loader.impl.game.minecraft.McVersionLookup;
 import org.junit.jupiter.api.Test;
 import com.gmail.nossr50.util.NodePaths;
 
@@ -55,13 +59,15 @@ import com.gmail.nossr50.util.NodePaths;
  * guard. {@link #theBuildWiringIsPresent()} fails if that hand-off is ever removed, so the
  * cross-check cannot be silently disconnected.
  *
- * <p><b>What this guard deliberately does NOT assert.</b> It does not require the predicate's upper
- * bound to stop exactly at the highest declared version. {@code ~1.21.11} accepts {@code 1.21.12}
- * and beyond, on purpose: that is the idiom for "this line, from here up", and tightening it would be
- * a change to what the loader enforces, which is out of scope for a naming change. What <em>is</em>
- * asserted is that the predicate is not open-ended — see
- * {@link #theRangeIsNotUnboundedAboveTheBand()}, which fails a bare {@code >=1.21.6} while passing
- * {@code ~1.21.11}.
+ * <p><b>Exact releases, and nothing else (TODO.md 85.D milestone 3).</b> This guard used to permit
+ * {@code ~26.3}, the idiom for "this line, from here up". Measured against the loader's own version
+ * normalization, that idiom admits {@code 26.3.1-pre-1} and {@code 26.3.1-rc-1} (and the untested
+ * release {@code 26.3.1}), and {@code >=26.1 <26.2} admits {@code 26.2-snapshot-1}: a pre-release sorts
+ * below its release, so every upper bound lets one in. {@code depends.minecraft} is now
+ * {@code supported_minecraft_versions} itself, as an array of exact versions;
+ * {@link #theLoaderRangeIsExactlyTheDeclaredReleases()} holds that, and
+ * {@link #theLoaderRefusesEveryNonReleaseIdAroundTheBand()} probes the ids the loader would really
+ * see.
  *
  * <p>⚠️ <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}.</b> That package is the
  * one declared by {@code mcmmo.mixins.json}, and the suite runs under {@code fabric-loader-junit}'s
@@ -91,10 +97,6 @@ class BandVersionLabelTest {
     private static final Pattern MOD_VERSION =
             Pattern.compile("^\\s*mod_version\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);
 
-    /** The {@code "minecraft": "<predicate>"} entry inside {@code depends}. */
-    private static final Pattern MINECRAFT_DEPEND =
-            Pattern.compile("\"minecraft\"\\s*:\\s*\"([^\"]+)\"");
-
     /**
      * A Minecraft release version.
      *
@@ -122,12 +124,12 @@ class BandVersionLabelTest {
     @Test
     void everyDeclaredBandVersionSatisfiesTheLoaderPredicate() throws Exception {
         final List<String> declared = declaredBandVersions();
-        final String predicateSource = minecraftDependPredicate();
-        final VersionPredicate predicate = VersionPredicate.parse(predicateSource);
+        final List<String> predicateSource = minecraftDependPredicates();
+        final List<VersionPredicate> predicate = parsePredicates(predicateSource);
 
         final List<String> rejected = new ArrayList<>();
         for (String version : declared) {
-            if (!predicate.test(Version.parse(version))) {
+            if (!loaderAccepts(predicate, Version.parse(version))) {
                 rejected.add(version);
             }
         }
@@ -135,7 +137,7 @@ class BandVersionLabelTest {
         assertTrue(
                 rejected.isEmpty(),
                 "gradle.properties advertises Minecraft " + rejected + " in the jar name, but "
-                        + FABRIC_MOD_JSON + "'s depends.minecraft (\"" + predicateSource + "\") REFUSES "
+                        + FABRIC_MOD_JSON + "'s depends.minecraft (" + predicateSource + ") REFUSES "
                         + "them. The download would be broken for exactly the players who trusted the "
                         + "filename. Fix whichever of the two is wrong — they are one fact.");
     }
@@ -178,8 +180,8 @@ class BandVersionLabelTest {
     @Test
     void theRangeDoesNotReachBelowTheDeclaredMinimum() throws Exception {
         final List<String> declared = declaredBandVersions();
-        final String predicateSource = minecraftDependPredicate();
-        final VersionPredicate predicate = VersionPredicate.parse(predicateSource);
+        final List<String> predicateSource = minecraftDependPredicates();
+        final List<VersionPredicate> predicate = parsePredicates(predicateSource);
 
         final String below = previousPatch(declared.getFirst());
         if (below == null) {
@@ -187,8 +189,8 @@ class BandVersionLabelTest {
         }
 
         assertFalse(
-                predicate.test(Version.parse(below)),
-                "depends.minecraft (\"" + predicateSource + "\") also accepts Minecraft " + below
+                loaderAccepts(predicate, Version.parse(below)),
+                "depends.minecraft (" + predicateSource + ") also accepts Minecraft " + below
                         + ", which is BELOW the declared band minimum " + declared.getFirst()
                         + ". The jar runs there but its name never says so, so those players cannot "
                         + "tell this build is for them.");
@@ -196,22 +198,83 @@ class BandVersionLabelTest {
 
     /**
      * A predicate with no upper bound claims every future Minecraft version, including ones that will
-     * break it. This permits the {@code ~1.21.11} idiom (bounded at the next minor) and fails a bare
-     * {@code >=1.21.6}.
+     * break it. Fails a bare {@code >=1.21.6}. Kept beside the exactness checks below because it
+     * names the failure in the terms a reader of an open range needs.
      */
     @Test
     void theRangeIsNotUnboundedAboveTheBand() throws Exception {
         final List<String> declared = declaredBandVersions();
-        final String predicateSource = minecraftDependPredicate();
-        final VersionPredicate predicate = VersionPredicate.parse(predicateSource);
+        final List<String> predicateSource = minecraftDependPredicates();
+        final List<VersionPredicate> predicate = parsePredicates(predicateSource);
 
         final String nextMinorZero = nextMinor(declared.getLast());
         assertFalse(
-                predicate.test(Version.parse(nextMinorZero)),
-                "depends.minecraft (\"" + predicateSource + "\") accepts " + nextMinorZero
+                loaderAccepts(predicate, Version.parse(nextMinorZero)),
+                "depends.minecraft (" + predicateSource + ") accepts " + nextMinorZero
                         + ", so it is effectively unbounded above this band. A Minecraft version that "
                         + "does not exist yet cannot have been tested; the loader would let it boot "
                         + "anyway.");
+    }
+
+    /**
+     * {@code depends.minecraft} is {@code supported_minecraft_versions}, item for item: one exact
+     * version per declared release. Every declared entry is a bare release
+     * ({@link #theDeclaredListIsAscendingAndHasNoGaps()}), so equality also says no item is a range
+     * operator, a wildcard or a snapshot id.
+     */
+    @Test
+    void theLoaderRangeIsExactlyTheDeclaredReleases() {
+        assertEquals(
+                declaredBandVersions(),
+                minecraftDependPredicates(),
+                FABRIC_MOD_JSON + "'s depends.minecraft must list exactly supported_minecraft_versions, "
+                        + "one bare version per item. build.gradle writes it from that key; a range here "
+                        + "(~26.3, >=26.1 <26.2) admits pre-releases the loader would boot unproven.");
+    }
+
+    /**
+     * The loader refuses every non-release id around the band: each declared version's own
+     * snapshot, pre-release and release candidate, the same for the next patch and the next minor,
+     * and those two untested releases themselves. Each id goes through the loader's own
+     * normalization first, because {@code 26.4-snapshot-6} is matched as {@code 26.4-alpha.6}.
+     */
+    @Test
+    void theLoaderRefusesEveryNonReleaseIdAroundTheBand() throws Exception {
+        final List<String> predicateSource = minecraftDependPredicates();
+        final List<String> admitted =
+                admittedNonReleaseIds(parsePredicates(predicateSource), declaredBandVersions());
+        assertTrue(
+                admitted.isEmpty(),
+                "depends.minecraft (" + predicateSource + ") lets the loader boot " + admitted
+                        + ". None is a release this band was proven on. Full releases only (AGENTS.md, "
+                        + "Build matrix): declare exact versions.");
+    }
+
+    /**
+     * The probe above must fire on the ranges it replaced, or an empty result proves nothing. Also
+     * pins the normalization it relies on: if the loader ever matches snapshot ids differently, this
+     * fails before the probe silently stops matching anything.
+     */
+    @Test
+    void theNonReleaseProbeFiresOnTheRangesItReplaced() throws Exception {
+        assertEquals("26.4-alpha.6", normalizedMinecraftId("26.4-snapshot-6"));
+        assertEquals("26.3.1-rc.1", normalizedMinecraftId("26.3.1-rc-1"));
+        assertEquals("26.3", normalizedMinecraftId("26.3"));
+
+        final List<String> line261 = List.of("26.1", "26.1.1", "26.1.2");
+        final List<String> wasNode2612 =
+                admittedNonReleaseIds(parsePredicates(List.of(">=26.1 <26.2")), line261);
+        assertTrue(wasNode2612.contains("26.2-snapshot-1 (26.2-alpha.1)"),
+                ">=26.1 <26.2 admits the next minor's snapshot; the probe reported " + wasNode2612);
+        final List<String> wasNode263 =
+                admittedNonReleaseIds(parsePredicates(List.of("~26.3")), List.of("26.3"));
+        assertTrue(wasNode263.contains("26.3.1-pre-1 (26.3.1-pre.1)")
+                        && wasNode263.contains("26.3.1 (26.3.1)"),
+                "~26.3 admits the next patch's pre-release and the untested hotfix; the probe reported "
+                        + wasNode263);
+
+        assertEquals(List.of(), admittedNonReleaseIds(parsePredicates(line261), line261),
+                "an exact array of the declared releases admits none of the probe ids");
     }
 
     // -----------------------------------------------------------------------------------------
@@ -505,7 +568,8 @@ class BandVersionLabelTest {
                 "a bare >=1.21.6 does accept 1.22.0 — this is the condition that test rejects");
         assertFalse(
                 VersionPredicate.parse("~1.21.11").test(Version.parse("1.22.0")),
-                "~1.21.11 is bounded at the next minor — this is why the tilde idiom is permitted");
+                "~1.21.11 is bounded at the next minor (but admits the next patch's pre-releases, "
+                        + "which theLoaderRefusesEveryNonReleaseIdAroundTheBand() catches)");
 
         // The gap case: nextPatch is what theDeclaredListIsAscendingAndHasNoGaps() compares against.
         assertEquals("1.21.7", nextPatch("1.21.6"));
@@ -622,10 +686,85 @@ class BandVersionLabelTest {
         return resolved.equals(declared) || resolved.equals(stripSnapshot(declared));
     }
 
-    private static String minecraftDependPredicate() {
-        final Matcher matcher = MINECRAFT_DEPEND.matcher(read(FABRIC_MOD_JSON));
-        assertTrue(matcher.find(), "fabric.mod.json declares no depends.minecraft");
-        return matcher.group(1);
+    /**
+     * The built {@code depends.minecraft}, as the list of predicate strings the loader reads. A JSON
+     * array is an OR of its items; a lone string is read as a one-item list, so a regression to the
+     * old form is still evaluated (and then refused by the exactness checks) rather than unparsed.
+     */
+    private static List<String> minecraftDependPredicates() {
+        final JsonObject depends =
+                JsonParser.parseString(read(FABRIC_MOD_JSON)).getAsJsonObject().getAsJsonObject("depends");
+        assertNotNull(depends, FABRIC_MOD_JSON + " declares no depends block");
+        final JsonElement minecraft = depends.get("minecraft");
+        assertNotNull(minecraft, FABRIC_MOD_JSON + " declares no depends.minecraft");
+
+        final List<String> sources = new ArrayList<>();
+        if (minecraft.isJsonArray()) {
+            for (JsonElement item : minecraft.getAsJsonArray()) {
+                sources.add(item.getAsString());
+            }
+        } else {
+            sources.add(minecraft.getAsString());
+        }
+        assertFalse(sources.isEmpty(), FABRIC_MOD_JSON + "'s depends.minecraft is an empty array");
+        return sources;
+    }
+
+    private static List<VersionPredicate> parsePredicates(List<String> sources) throws Exception {
+        final List<VersionPredicate> predicates = new ArrayList<>();
+        for (String source : sources) {
+            predicates.add(VersionPredicate.parse(source));
+        }
+        return predicates;
+    }
+
+    /** The loader's reading of a {@code depends} array: the dependency holds if any item matches. */
+    private static boolean loaderAccepts(List<VersionPredicate> predicates, Version version) {
+        return predicates.stream().anyMatch(predicate -> predicate.test(version));
+    }
+
+    /**
+     * The id the loader matches {@code depends.minecraft} against when the game reports
+     * {@code id}. This is loader internals ({@code impl}) on purpose: the probe must see exactly what
+     * the loader sees, and a re-implemented normalization would be a second rule that drifts.
+     */
+    private static String normalizedMinecraftId(String id) {
+        return McVersionLookup.normalizeVersion(id, McVersionLookup.getRelease(id));
+    }
+
+    /**
+     * Every non-release Minecraft id around {@code declared} that {@code predicates} would let boot,
+     * as {@code "<id> (<normalized>)"}. Probed: each declared version's {@code -snapshot-1},
+     * {@code -pre-1} and {@code -rc-1}; the same for the next patch and the next minor; and the next
+     * patch and next minor releases, which exist on no list this band was proven on.
+     */
+    private static List<String> admittedNonReleaseIds(List<VersionPredicate> predicates, List<String> declared)
+            throws Exception {
+        final String last = declared.getLast();
+        final int[] parts = split(last);
+        final String hotfix = nextPatch(last);
+        final String nextMinorRelease = parts[0] + "." + (parts[1] + 1);
+
+        final List<String> bases = new ArrayList<>(declared);
+        bases.add(hotfix);
+        bases.add(nextMinorRelease);
+        final List<String> probes = new ArrayList<>();
+        for (String base : bases) {
+            probes.add(base + "-snapshot-1");
+            probes.add(base + "-pre-1");
+            probes.add(base + "-rc-1");
+        }
+        probes.add(hotfix);
+        probes.add(nextMinorRelease);
+
+        final List<String> admitted = new ArrayList<>();
+        for (String id : probes) {
+            final String normalized = normalizedMinecraftId(id);
+            if (loaderAccepts(predicates, Version.parse(normalized))) {
+                admitted.add(id + " (" + normalized + ")");
+            }
+        }
+        return admitted;
     }
 
     private static String nextPatch(String version) {

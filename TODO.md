@@ -1583,6 +1583,63 @@ Every self-test first: dev-server-smoke 28/28, client-world-check 9/9, boot-chec
 ⬜ **85.D remaining:** the snapshot-range fix flagged under the template import above (milestone 3).
 `release.yml` on `mc/26.x` still reads `minecraft_version`: never push before 85.J.
 
+### 85.D milestone 3 — plan (session 29), written before the code
+
+**Measured first** (fabric-loader 0.19.5's own `McVersionLookup.normalizeVersion` + `VersionPredicate`,
+scratch probe): the loader matches `depends.minecraft` against the **normalized** id, so
+`26.4-snapshot-6` is `26.4-alpha.6`, `26.3-pre-1` is `26.3-pre.1`, `26.3-rc-1` is `26.3-rc.1`. Today:
+
+| node | `minecraft_range` | admits (normalized) |
+|---|---|---|
+| 26.3 | `~26.3` | `26.3.1-pre.1`, `26.3.1-rc.1`, and the untested release `26.3.1` |
+| 26.2 | `~26.2` | `26.2.1-rc.1`, `26.2.1` |
+| 26.1.2 | `>=26.1 <26.2` | `26.2-alpha.1`, `26.2-pre.1`, `26.2-rc.1`, `26.1.3-rc.1` |
+
+🔑 `~26.3` does reject `26.4-alpha.6`, so the next-minor snapshot alone would not have caught the
+tilde nodes: the hole there is the **next patch's** pre-releases. The test probes both.
+
+**Change (owner shape, session 28): one source of truth.**
+1. `gradle.properties`: delete the three `minecraft_range.<node>` keys and their comment; reword the
+   `supported_minecraft_versions` comment (it is no longer "redundant with" anything; it is the source).
+2. `build.gradle`: drop `minecraftRange`; refuse at configuration any `supported_minecraft_versions`
+   entry that is not a bare release (`^\d+\.\d+(\.\d+)?$`), so a snapshot id cannot even be declared;
+   expand `fabric.mod.json` with the list joined as JSON string items.
+3. `fabric.mod.json`: `"minecraft": ["${minecraftVersions}"]` (source stays valid JSON). A JSON array
+   in `depends` is an OR of exact versions.
+4. `BandVersionLabelTest`: read `depends.minecraft` with Gson as a list (string or array); every
+   existing check evaluates "any predicate matches". New: (a) the list **equals** the declared
+   versions and every entry is a bare release; (b) the loader refuses every non-release id around
+   the band, derived from the declared list (`<v>-snapshot-1`, `-pre-1`, `-rc-1` for each declared
+   version, for its next patch and for the next minor, plus the next patch and next minor releases),
+   **normalized through the loader's own `McVersionLookup`**; (c) converse: the same check over the
+   old `~26.3` and `>=26.1 <26.2` reports admitted ids, so (b) cannot pass by being inert.
+5. Caveat pass: grep README + wiki for `~26`, `minecraft_range`, "26.3.1", "later 26.x".
+
+**Proof:** suite per node (3); mutation: put `"~26.3"` back in the processed metadata path → (a) and (b)
+fail; gate 3 (`version-sweep.sh --gates 3`) on all five versions with each node's rebuilt jar, since
+the loader now enforces a new predicate; round trip through 26.2 / 26.1.2 clean.
+**Consequence, stated:** a Mojang hotfix (e.g. `26.3.1`) is refused until it is added to the list and
+proven. That is the rule's point, not a side effect.
+**NOT doing:** the `fabricloader` floor, the ModMenu beta pin (R-am removes Cloth; ModMenu's pin is
+re-checked in M4), anything on another loader.
+
+✅ **85.D milestone 3 — RESULT (session 29, 2026-10-27, local only).** Built metadata, per node jar:
+`["26.3"]`, `["26.2"]`, `["26.1", "26.1.1", "26.1.2"]`.
+
+| proof | result |
+|---|---|
+| suite, `test` + `tagBoundTest`, each task executed | 26.3 **1968**, 26.2 **1964**, 26.1.2 **1964** (= milestone 1 + 3 new), 0 failed |
+| mutation 1: `"~${minecraftVersions}"` (old string form) | 2 of 17 fail: exactness + non-release probe; it names `26.3.1-snapshot-1`, `-pre-1`, `-rc-1`, `26.3.1` |
+| mutation 2: `supported_minecraft_versions.26.3=26.3,26.4-snapshot-6` | configuration refuses, exit 1, names the id |
+| gate 3 on the rebuilt jars (`version-sweep.sh --gates 3`, self-tests 20/20 each) | **0** on 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3; each log `Loading Minecraft <v>`; 0 ERROR/FATAL |
+
+- Jars (sha256 prefix): 26.1.2 `dfcb78306dd9`, 26.2 `3f2d2495015c`, 26.3 `6c95ba877b0b`.
+- No `//?` block touched, so the Stonecutter round trip has nothing to move. Gate 14 not re-run: this
+  change is loader metadata, and gate 3 is the check that runs the real loader on the built jar.
+- Caveat pass: no README or wiki text describes the ranges. **Found, not fixed (owner call):**
+  `wiki/Installation.md` says *Java 21 or newer* (26.x needs 25) and calls `1.21.11` *under current
+  development* (frozen since R-ad).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

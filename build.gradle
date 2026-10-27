@@ -53,6 +53,15 @@ if (bandVersions.isEmpty()) {
             "supported_minecraft_versions.${node} lists no version. It must list every Minecraft "
                     + "version this node's jar runs on, ascending and comma-separated.")
 }
+// Full releases only (AGENTS.md, Build matrix). These are also fabric.mod.json's depends.minecraft, so
+// a snapshot, pre-release or release-candidate id here would be a loader-accepted claim nobody proved.
+def notReleases = bandVersions.findAll { !(it ==~ /\d+\.\d+(\.\d+)?/) }
+if (!notReleases.isEmpty()) {
+    throw new GradleException(
+            "supported_minecraft_versions.${node} lists ${notReleases}, which are not bare Minecraft "
+                    + "release versions (major.minor or major.minor.patch). Only full releases may be "
+                    + "declared: a snapshot, pre-release or release candidate is never supported.")
+}
 def bandLabel = bandVersions.size() == 1
         ? "mc${bandVersions.first()}"
         : "mc${bandVersions.first()}-${bandVersions.last()}"
@@ -94,7 +103,6 @@ def loaderVersion = nodeProp('loader_version')
 def fabricApiVersion = nodeProp('fabric_version')
 def modmenuVersion = nodeProp('modmenu_version')
 def clothConfigVersion = nodeProp('cloth_config_version')
-def minecraftRange = nodeProp('minecraft_range')
 
 dependencies {
     minecraft "com.mojang:minecraft:${node}"
@@ -245,13 +253,18 @@ processResources {
     // reads a Gradle script object at EXECUTION time, which the configuration cache rejects.
     def modVersion = project.version
     inputs.property 'version', modVersion
-    // Per node (TODO.md 85.D): the loader floor and the Minecraft range the loader enforces.
+    // Per node (TODO.md 85.D): the loader floor and the Minecraft versions the loader enforces. The
+    // versions are supported_minecraft_versions itself, joined as the items of a JSON string array
+    // (fabric.mod.json wraps them in ["..."]): an array of bare versions is an OR of exact matches, so
+    // the loader accepts the declared releases and nothing else -- no snapshot, pre-release or
+    // untested hotfix (milestone 3). bandVersions holds only bare releases, checked above, so no
+    // item can carry a quote.
     def nodeLoaderVersion = loaderVersion
-    def nodeMinecraftRange = minecraftRange
+    def nodeMinecraftVersions = bandVersions.join('", "')
     inputs.property 'loaderVersion', nodeLoaderVersion
-    inputs.property 'minecraftRange', nodeMinecraftRange
+    inputs.property 'minecraftVersions', nodeMinecraftVersions
     filesMatching('fabric.mod.json') {
-        expand version: modVersion, loaderVersion: nodeLoaderVersion, minecraftRange: nodeMinecraftRange
+        expand version: modVersion, loaderVersion: nodeLoaderVersion, minecraftVersions: nodeMinecraftVersions
     }
 
     // Mixins this node cannot load (TODO.md 85.D): their class is `//? if`-gated out of the node, so their
