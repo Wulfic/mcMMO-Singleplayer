@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
 import com.gmail.nossr50.util.NodePaths;
 
 /**
