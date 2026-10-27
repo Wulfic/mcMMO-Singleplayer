@@ -15,24 +15,30 @@
 # exist it shows an error screen (bytecode-read on 26.3), it never creates one.
 #
 # Usage:
-#   scripts/client-world-check.sh               # this branch's minecraft_version, from the source tree
+#   scripts/client-world-check.sh               # the ACTIVE Stonecutter node, from the source tree
+#   scripts/client-world-check.sh --node 26.2   # one named node (TODO.md 85.D)
 #   scripts/client-world-check.sh --self-test   # prove the verdict logic, both polarities; launches nothing
 #
 # A game window OPENS. That is the point, not a side effect: this is the game, launched.
 #
-# ⚠️ SCOPE, stated rather than hidden: it runs `minecraft_version` only, from the source tree
-# (`runClientGameTest`), not the built jar and not every version in `supported_minecraft_versions`.
-# The server-side range sweep (version-sweep.sh -> gate 3) remains the instrument for the range.
+# ⚠️ SCOPE, stated rather than hidden: it runs the node's own Minecraft only (the version the node is
+# named after), from the source tree (`:<node>:runClientGameTest`), not the built jar and not every
+# version in the node's `supported_minecraft_versions`. Gate 3 on the built jar covers the range.
+# 🔴 The task is always node-QUALIFIED: a bare `runClientGameTest` launches EVERY node's client.
 #
 # EXIT CODES -- the same contract as boot-check.sh; 1 and 2 are not interchangeable:
 #   0  the client created and joined a new world, mcMMO's session was that world's server, the
 #      joined player had an mcMMO profile, and the PASS marker was logged
 #   1  FAIL -- the game launched and the check failed, crashed, or never logged its PASS marker
 #   2  NOTHING PROVEN -- the game never launched (Gradle failed first: compile error, a download, no
-#      display). Never report this as a pass, and never as a verdict on the mod.
+#      display), or the node is not declared in settings.gradle. Never report this as a pass, and
+#      never as a verdict on the mod.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# mcmmo_node, require_node: the per-node lookup (MCMMO_NODE).
+# shellcheck source=lib/node-props.sh
+. "$REPO/scripts/lib/node-props.sh"
 GAMETEST_SRC="$REPO/src/gametest/java/com/gmail/nossr50/gametest/WorldLoadClientGameTest.java"
 
 # 🔑 Logged by WorldLoadClientGameTest ONLY after every check passed. Change both together.
@@ -40,6 +46,9 @@ PASS_MARKER='mcMMO client world check: PASSED'
 # Fabric Loader's first line. Its presence is the difference between "the game ran and said no" (1)
 # and "the game never ran" (2).
 LAUNCH_MARKER='Loading Minecraft '
+
+# The Gradle task for the node in effect. A function so --self-test asserts the qualification.
+client_task() { echo ":$(mcmmo_node):runClientGameTest"; }
 
 # --- the verdict -----------------------------------------------------------------------------------
 # Echoes pass | fail | env. A function so --self-test drives the REAL logic with synthetic logs.
@@ -98,24 +107,39 @@ if [[ "${1:-}" == "--self-test" ]]; then
         echo "  FAIL  $GAMETEST_SRC does not declare the PASS marker \"$PASS_MARKER\""; fail=$((fail+1))
     fi
 
+    # 🔴 The task must be node-qualified: a bare runClientGameTest launches every node's client.
+    if [[ "$(client_task)" == ":$(mcmmo_node):runClientGameTest" && -n "$(mcmmo_node)" ]]; then
+        echo "  PASS  the task is node-qualified ($(client_task))"; pass=$((pass+1))
+    else
+        echo "  FAIL  the task is '$(client_task)', not node-qualified"; fail=$((fail+1))
+    fi
+    if ( MCMMO_NODE=1.0.0-not-a-node; require_node ) 2>/dev/null; then
+        echo "  FAIL  an undeclared node was accepted"; fail=$((fail+1))
+    else
+        echo "  PASS  a node settings.gradle does not declare is refused"; pass=$((pass+1))
+    fi
+
     echo
     echo "  $pass passed, $fail failed"
-    # A self-test that ran nothing proves nothing: seven checks are declared above.
-    [[ "$fail" -eq 0 && "$pass" -eq 7 ]]; exit $?
+    # A self-test that ran nothing proves nothing: nine checks are declared above.
+    [[ "$fail" -eq 0 && "$pass" -eq 9 ]]; exit $?
 fi
 
-[[ $# -eq 0 ]] || { echo "usage: scripts/client-world-check.sh [--self-test]" >&2; exit 2; }
+if [[ "${1:-}" == "--node" ]]; then export MCMMO_NODE="${2:-}"; shift 2; fi
+[[ $# -eq 0 ]] || { echo "usage: scripts/client-world-check.sh [--self-test | --node <v>]" >&2; exit 2; }
+require_node || exit 2
 [[ -f "$GAMETEST_SRC" ]] || { echo "❌ ENVIRONMENT: $GAMETEST_SRC is missing -- this branch has no gate 14 game test" >&2; exit 2; }
 
-MC="$(grep -E '^minecraft_version=' "$REPO/gradle.properties" | head -n1 | cut -d= -f2- | tr -d '[:space:]')"
-OUT="$REPO/build/client-world-check"
+MC="$(mcmmo_node)"
+TASK="$(client_task)"
+OUT="$REPO/build/client-world-check/$MC"
 LOG="$OUT/run.log"
 mkdir -p "$OUT" || { echo "❌ ENVIRONMENT: cannot create $OUT" >&2; exit 2; }
 
-echo "=== client-world-check (ship gate 14): Minecraft $MC -- a game window will open"
+echo "=== client-world-check (ship gate 14): Minecraft $MC ($TASK) -- a game window will open"
 echo "=== log: $LOG"
 # ⚠️ Gradle's own exit code, captured directly -- `./gradlew ... | tee` would hand back tee's.
-( cd "$REPO" && timeout 1500 ./gradlew --no-daemon --stacktrace runClientGameTest ) > "$LOG" 2>&1
+( cd "$REPO" && timeout 1500 ./gradlew --no-daemon --stacktrace "$TASK" ) > "$LOG" 2>&1
 rc=$?
 echo "=== gradle exit: $rc"
 
@@ -127,7 +151,7 @@ grep -E "mcMMO client world check|Registry loading errors|Failed to load registr
 case "$verdict" in
     pass)
         echo "=== ✅ client-world-check PASSED for $MC: a new world was created and joined with mcMMO running"
-        shot="$(find "$REPO/build/run" -name 'mcmmo-gate14-new-world*.png' 2>/dev/null | head -1)"
+        shot="$(find "$REPO/versions/$MC/build/run" -name 'mcmmo-gate14-new-world*.png' 2>/dev/null | head -1)"
         [[ -n "$shot" ]] && echo "=== screenshot: $shot"
         exit 0 ;;
     env)

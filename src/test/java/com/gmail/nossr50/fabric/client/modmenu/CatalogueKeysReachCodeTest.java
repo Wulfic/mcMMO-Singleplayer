@@ -19,7 +19,8 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The third direction</b> of the ModMenu catalogue guard, and the one that actually stops the
@@ -71,7 +72,7 @@ import org.junit.jupiter.api.Test;
  */
 class CatalogueKeysReachCodeTest {
 
-    private static final Path MAIN_SOURCES = Path.of("src", "main", "java");
+    private static final Path MAIN_SOURCES = NodePaths.mainJava();
     private static final Path CONFIG_PACKAGE =
             MAIN_SOURCES.resolve(Path.of("com", "gmail", "nossr50", "config"));
 

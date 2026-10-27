@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The CR-strip guard</b> (multi-version TODO §66): no shell script under {@code scripts/} may
@@ -62,7 +63,7 @@ import org.junit.jupiter.api.Test;
  */
 class ShellCrStripHazardTest {
 
-    private static final Path SCRIPTS = Path.of("scripts");
+    private static final Path SCRIPTS = NodePaths.repo("scripts");
 
     /** The five source characters {@code $ ' \ r '} — the form that re-lexes away. */
     private static final String BARE_CR = "$'\\r'";

@@ -8,4 +8,23 @@ pluginManagement {
     }
 }
 
+plugins {
+    // Pinned 2026-10-27 from the Gradle Plugin Portal (0.9.8 is its newest release; ../Commitment builds on
+    // it). Needs Gradle 9.0 or newer. TODO.md 85.D, ruling R-aj.
+    id 'dev.kikugie.stonecutter' version '0.9.8'
+}
+
 rootProject.name = 'mcMMO'
+
+// One node per Minecraft line, named after the version it compiles against (TODO.md 85.D, R-af revised:
+// one jar per line). `versions/<node>/` is that node's Gradle project; the root build.gradle is applied to
+// each node as its build script, and stonecutter.gradle is the root project's.
+// The sources are checked in for vcsVersion; every other node's code sits in `//? if` blocks.
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+    create(rootProject) {
+        versions '26.3'
+        vcsVersion = '26.3'
+    }
+}

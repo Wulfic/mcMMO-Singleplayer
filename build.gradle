@@ -1,6 +1,27 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.13'
+    // The version is in stonecutter.gradle, which loads Loom once for every node (TODO.md 85.D).
+    id 'net.fabricmc.fabric-loom'
     id 'java'
+}
+
+// -----------------------------------------------------------------------------
+// This file is the build script of EVERY Stonecutter node (settings.gradle: centralScript), one per
+// Minecraft line. `node` is that line's Minecraft version; per-node values are gradle.properties keys
+// written `<name>.<node>`. Paths: a node's project dir is versions/<node>/, so anything at the repo
+// root is rootProject.file(...), never a bare relative path.
+//
+// 🔴 REFUSES a missing per-node key. Falling back to another node's value, or to an unsuffixed key,
+// would compile one line against another line's Fabric API and still build green.
+// -----------------------------------------------------------------------------
+def node = stonecutter.current.version
+def nodeProp = { String name ->
+    def key = "${name}.${node}"
+    def value = project.findProperty(key)
+    if (value == null || value.toString().trim().isEmpty()) {
+        throw new GradleException("gradle.properties declares no ${key}. Every node needs its own "
+                + "${name}; it is per Minecraft line and must not be copied from another node.")
+    }
+    return value.toString().trim()
 }
 
 // -----------------------------------------------------------------------------
@@ -25,22 +46,12 @@ plugins {
 // task's execution-time closure is what the configuration cache rejects — see the same scar on
 // processResources below.
 //
-// findProperty, not project.<name>: a bare dereference of a missing property throws
-// MissingPropertyException naming only the property, which is a confusing failure on a band branch
-// that took this logic in a cherry-pick without gradle.properties. Fail with the fix instead.
-def declaredBandVersions = project.findProperty('supported_minecraft_versions')
-if (declaredBandVersions == null) {
-    throw new GradleException(
-            'gradle.properties is missing supported_minecraft_versions. Every branch must declare the '
-                    + "Minecraft versions ITS OWN band's jar runs on, ascending and comma-separated "
-                    + '(e.g. supported_minecraft_versions=1.21.6,1.21.7,1.21.8). The value is per-band '
-                    + 'and must not be copied from another branch.')
-}
-def bandVersions = declaredBandVersions.toString().split(',')*.trim().findAll { it }
+// nodeProp refuses a missing or empty key with the fix in its message.
+def bandVersions = nodeProp('supported_minecraft_versions').split(',')*.trim().findAll { it }
 if (bandVersions.isEmpty()) {
     throw new GradleException(
-            'supported_minecraft_versions is empty in gradle.properties. It must list every Minecraft '
-                    + "version this band's jar runs on, ascending and comma-separated.")
+            "supported_minecraft_versions.${node} lists no version. It must list every Minecraft "
+                    + "version this node's jar runs on, ascending and comma-separated.")
 }
 def bandLabel = bandVersions.size() == 1
         ? "mc${bandVersions.first()}"
@@ -79,14 +90,20 @@ configurations {
     }
 }
 
+def loaderVersion = nodeProp('loader_version')
+def fabricApiVersion = nodeProp('fabric_version')
+def modmenuVersion = nodeProp('modmenu_version')
+def clothConfigVersion = nodeProp('cloth_config_version')
+def minecraftRange = nodeProp('minecraft_range')
+
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    minecraft "com.mojang:minecraft:${node}"
     // NO `mappings` line. From 26.1 Minecraft ships unobfuscated, so Loom consumes it directly and
     // there is no mappings artifact to name -- yarn does not publish for 26.x at all (meta returns
     // []), and officialMojangMappings() is equally meaningless here. See TODO.md section 27.
     // Nothing needs remapping either, so these are plain `implementation`, not `modImplementation`.
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation "net.fabricmc:fabric-loader:${loaderVersion}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
 
     // YAML config backend. mcMMO's configs are .yml (ported from Bukkit's YamlConfiguration);
     // snakeyaml replaces that engine. `include` nests it in the built jar (Fabric Jar-in-Jar)
@@ -100,10 +117,10 @@ dependencies {
     // are the player's own choice to install. The `modmenu` entrypoint class is lazily loaded only
     // by ModMenu, and Cloth classes are referenced only behind a FabricLoader.isModLoaded("cloth-
     // config") guard, so the mod runs cleanly when either/both are absent.
-    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
-    localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
-    compileOnly "me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}"
-    localRuntime("me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}") {
+    compileOnly "com.terraformersmc:modmenu:${modmenuVersion}"
+    localRuntime "com.terraformersmc:modmenu:${modmenuVersion}"
+    compileOnly "me.shedaniel.cloth:cloth-config-fabric:${clothConfigVersion}"
+    localRuntime("me.shedaniel.cloth:cloth-config-fabric:${clothConfigVersion}") {
         // cloth-config-fabric declares ModMenu as an optional dep; avoid pulling a second copy.
         exclude(group: 'net.fabricmc.fabric-api')
     }
@@ -120,7 +137,7 @@ dependencies {
     // testable without an in-game client — plain JUnit fails with an IllegalAccessError because it
     // loads MC classes off the app classloader with the access wideners un-applied. Versioned to
     // the loader. See CONVERSION_TODO.md Phase 12.
-    testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+    testImplementation "net.fabricmc:fabric-loader-junit:${loaderVersion}"
 
     // Mockito for MC-free unit tests that need to stand in for the platform/ adapters (final
     // wrappers over net.minecraft types like ServerPlayerEntity, which can't be built without a
@@ -176,7 +193,10 @@ if (!(devServerPort ==~ /\d+/)) {
             "gradle.properties: dev_server_port must be a port number, got '${devServerPort}'. "
                     + 'It keeps the dev server off 25565 and off the other mod repos (TODO.md 85.B).')
 }
-def devServerRunDir = 'run/server'
+// One run root PER NODE at the repo root (run/<node>/), so a newer Minecraft never upgrades another
+// node's world. runDir is relative to the node's project dir (versions/<node>/), hence relativePath.
+def nodeRunRoot = rootProject.file("run/${node}")
+def devServerRunDir = project.relativePath(new File(nodeRunRoot, 'server'))
 
 loom {
     runs {
@@ -185,13 +205,13 @@ loom {
             programArgs '--port', devServerPort
         }
         client {
-            runDir 'run/client'
+            runDir project.relativePath(new File(nodeRunRoot, 'client'))
         }
     }
 }
 
-def devServerEula = layout.projectDirectory.file("${devServerRunDir}/eula.txt").asFile
-def devServerProperties = layout.projectDirectory.file("${devServerRunDir}/server.properties").asFile
+def devServerEula = new File(nodeRunRoot, 'server/eula.txt')
+def devServerProperties = new File(nodeRunRoot, 'server/server.properties')
 tasks.register('prepareDevServerRunDir') {
     description = "Writes ${devServerRunDir}/eula.txt and an empty server.properties, each only if absent."
     doLast {
@@ -225,8 +245,13 @@ processResources {
     // reads a Gradle script object at EXECUTION time, which the configuration cache rejects.
     def modVersion = project.version
     inputs.property 'version', modVersion
+    // Per node (TODO.md 85.D): the loader floor and the Minecraft range the loader enforces.
+    def nodeLoaderVersion = loaderVersion
+    def nodeMinecraftRange = minecraftRange
+    inputs.property 'loaderVersion', nodeLoaderVersion
+    inputs.property 'minecraftRange', nodeMinecraftRange
     filesMatching('fabric.mod.json') {
-        expand version: modVersion
+        expand version: modVersion, loaderVersion: nodeLoaderVersion, minecraftRange: nodeMinecraftRange
     }
     // Legacy Bukkit resource files (plugin.yml, locale/**, *.yml configs) are
     // migrated in later phases; only fabric.mod.json + mixin configs matter now.
@@ -318,6 +343,22 @@ tasks.withType(Test).configureEach {
     // wiring rather than re-reading gradle.properties and agreeing with itself.
     systemProperty 'mcmmo.build.javaVersion', resolvedJavaLevel
     systemProperty 'mcmmo.build.compilerArgs', resolvedCompilerArgs
+    // TODO.md 85.D. Which Stonecutter node this suite runs for, and where its files are. Tests run in
+    // versions/<node>/, so a bare Path.of("README.md") finds nothing, and a non-active node's sources
+    // are Stonecutter's generated copy, not src/. NodePaths (src/test) reads these four.
+    // Absolute paths are set in doFirst, like fabric.modsFolder below, to keep them out of the cache key.
+    systemProperty 'mcmmo.build.node', node
+    inputs.property 'mcmmo.build.node', node
+    def repoRoot = rootDir.absolutePath
+    def mainJavaDirs = sourceSets.main.java.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
+    def mainResourceDirs = sourceSets.main.resources.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
+    def processedResources = tasks.named('processResources', ProcessResources).get().destinationDir.absolutePath
+    doFirst {
+        systemProperty 'mcmmo.repoRoot', repoRoot
+        systemProperty 'mcmmo.mainJava', mainJavaDirs
+        systemProperty 'mcmmo.mainResources', mainResourceDirs
+        systemProperty 'mcmmo.processedResources', processedResources
+    }
     inputs.property 'mcmmo.build.version', resolvedVersion
     inputs.property 'mcmmo.build.javaVersion', resolvedJavaLevel
     // Without this the guard is served a CACHED PASS after the args change -- the same defect
@@ -560,7 +601,8 @@ jar {
     // Same configuration-cache rule as processResources: resolve the name up front, not in the
     // rename closure, which runs at execution time.
     def archiveName = project.base.archivesName.get()
-    from('LICENSE') {
+    // rootProject: a bare 'LICENSE' resolves against versions/<node>/ and silently adds nothing.
+    from(rootProject.file('LICENSE')) {
         rename { "${it}_${archiveName}" }
     }
 }

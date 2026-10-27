@@ -14,7 +14,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>Proves this band's own documentation does not deny that this band exists</b> — risk R9's
@@ -54,13 +55,14 @@ import org.junit.jupiter.api.Test;
  */
 class BandDocsMatchRealityTest {
 
-    private static final Path GRADLE_PROPERTIES = Path.of("gradle.properties");
-    private static final Path README = Path.of("README.md");
-    private static final Path INSTALLATION = Path.of("wiki", "Installation.md");
+    private static final Path GRADLE_PROPERTIES = NodePaths.repo("gradle.properties");
+    private static final Path README = NodePaths.repo("README.md");
+    private static final Path INSTALLATION = NodePaths.repo("wiki", "Installation.md");
 
     /** {@code supported_minecraft_versions=1.21.6,1.21.7,1.21.8}, ignoring comment lines. */
     private static final Pattern SUPPORTED = Pattern.compile(
-            "^\\s*supported_minecraft_versions\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);
+            "^\\s*" + Pattern.quote(NodePaths.nodeKey("supported_minecraft_versions"))
+                    + "\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);
 
     /**
      * The support-floor sentence. Matches both bolding styles in use — {@code README.md} writes

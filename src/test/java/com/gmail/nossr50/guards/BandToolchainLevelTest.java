@@ -13,7 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The per-band toolchain guard</b> (ruling R-aa, multi-version TODO &sect;41.1): the JDK level
@@ -51,10 +52,10 @@ import org.junit.jupiter.api.Test;
 class BandToolchainLevelTest {
 
     /** Relative to the project dir, which Gradle sets as the test working directory. */
-    private static final Path GRADLE_PROPERTIES = Path.of("gradle.properties");
+    private static final Path GRADLE_PROPERTIES = NodePaths.repo("gradle.properties");
 
     private static final Path RELEASE_WORKFLOW =
-            Path.of(".github", "workflows", "release.yml");
+            NodePaths.repo(".github", "workflows", "release.yml");
 
     /** {@code java_version=25} — ignores comment lines. */
     private static final Pattern JAVA_VERSION =

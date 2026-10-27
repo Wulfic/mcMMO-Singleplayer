@@ -25,6 +25,7 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * Drift + validity guard for the bundled milestone advancement datapack (the optional Advancement
@@ -47,7 +48,7 @@ class MilestoneAdvancementResourcesTest {
 
     private static final String RESOURCE_BASE = "/data/mcmmo/advancement/milestone/";
     private static final Path SOURCE_BASE =
-            Path.of("src", "main", "resources", "data", "mcmmo", "advancement", "milestone");
+            NodePaths.mainResources().resolve(Path.of("data", "mcmmo", "advancement", "milestone"));
     private static final String LOCALE_RESOURCE =
             "/com/gmail/nossr50/locale/locale_en_US.properties";
     private static final Set<String> VALID_FRAMES = Set.of("task", "goal", "challenge");

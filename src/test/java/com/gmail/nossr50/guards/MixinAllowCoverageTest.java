@@ -14,7 +14,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The risk-R4 guard</b> (multi-version TODO §5.4): every mixin injector must declare {@code allow}.
@@ -60,7 +61,7 @@ import org.junit.jupiter.api.Test;
  */
 class MixinAllowCoverageTest {
 
-    private static final Path MAIN_SOURCES = Path.of("src", "main", "java");
+    private static final Path MAIN_SOURCES = NodePaths.mainJava();
 
     /**
      * Every annotation that binds to instructions and therefore accepts {@code allow}.

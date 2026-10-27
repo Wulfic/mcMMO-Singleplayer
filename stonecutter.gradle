@@ -1,0 +1,10 @@
+plugins {
+    id 'dev.kikugie.stonecutter'
+    // Loaded once here so every node shares one Loom classloader; build.gradle applies it per node. Every
+    // node is a 26.x Minecraft, which ships unobfuscated, so it is the plain plugin (no remapping) on all.
+    id 'net.fabricmc.fabric-loom' version '1.17.13' apply false
+}
+
+// The node the sources are checked in for. Switching it rewrites the `//? if` blocks in src/, and
+// Stonecutter edits this line itself. Reset it (`./gradlew "Reset active project"`) before every commit.
+stonecutter.active "26.3"

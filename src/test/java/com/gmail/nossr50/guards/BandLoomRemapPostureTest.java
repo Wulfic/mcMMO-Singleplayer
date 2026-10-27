@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>Proves this branch asks Loom for the remap behaviour its own Minecraft version requires</b> —
@@ -100,8 +101,7 @@ import org.junit.jupiter.api.Test;
  */
 class BandLoomRemapPostureTest {
 
-    private static final Path BUILD_GRADLE = Path.of("build.gradle");
-    private static final Path GRADLE_PROPERTIES = Path.of("gradle.properties");
+    private static final Path BUILD_GRADLE = NodePaths.repo("build.gradle");
 
     /** Applying this id forces {@code disableObfuscation=true} and finalizes it. */
     static final String NO_REMAP_ID = "net.fabricmc.fabric-loom";
@@ -135,8 +135,6 @@ class BandLoomRemapPostureTest {
     private static final Pattern FABRIC_API = Pattern.compile(
             "^\\s*(\\w+)\\s+[\"']net\\.fabricmc\\.fabric-api:fabric-api:", Pattern.MULTILINE);
 
-    private static final Pattern MINECRAFT_VERSION = Pattern.compile(
-            "^\\s*minecraft_version\\s*=\\s*(\\S+)\\s*$", Pattern.MULTILINE);
 
     /** What one {@code build.gradle} declares about remapping. */
     record Posture(String loomPluginId, boolean mappingsDeclared, String loaderConfiguration,
@@ -284,10 +282,9 @@ class BandLoomRemapPostureTest {
         assertTrue(version.matches("\\d+\\.\\d+.*"), "unparseable minecraft_version=" + version);
     }
 
+    /** The Minecraft version this node compiles against: the node's own name (TODO.md 85.D). */
     private static String thisBranchMinecraftVersion() {
-        final Matcher matcher = MINECRAFT_VERSION.matcher(read(GRADLE_PROPERTIES));
-        assertTrue(matcher.find(), "gradle.properties declares no minecraft_version");
-        return matcher.group(1);
+        return NodePaths.node();
     }
 
     // -------------------------------------------------------------------------------------------

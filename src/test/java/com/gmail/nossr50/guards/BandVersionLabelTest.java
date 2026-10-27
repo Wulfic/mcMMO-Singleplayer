@@ -20,7 +20,8 @@ import java.util.regex.Pattern;
 import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The band-label guard</b> (multi-version TODO §10.2c): the Minecraft versions stamped into the
@@ -70,13 +71,13 @@ import org.junit.jupiter.api.Test;
 class BandVersionLabelTest {
 
     /** Relative to the project dir, which Gradle sets as the test working directory. */
-    private static final Path GRADLE_PROPERTIES = Path.of("gradle.properties");
+    private static final Path GRADLE_PROPERTIES = NodePaths.repo("gradle.properties");
 
     private static final Path FABRIC_MOD_JSON =
-            Path.of("src", "main", "resources", "fabric.mod.json");
+            NodePaths.processedResources().resolve(Path.of("fabric.mod.json"));
 
     private static final Path RELEASE_WORKFLOW =
-            Path.of(".github", "workflows", "release.yml");
+            NodePaths.repo(".github", "workflows", "release.yml");
 
     /** {@code 1.0.0} or {@code 1.0.0-SNAPSHOT} — three unpadded numeric segments, nothing else. */
     private static final Pattern FORK_MOD_VERSION =
@@ -84,7 +85,8 @@ class BandVersionLabelTest {
 
     /** {@code supported_minecraft_versions=1.21.6,1.21.7,1.21.8} — ignores comment lines. */
     private static final Pattern BAND_VERSIONS =
-            Pattern.compile("^\\s*supported_minecraft_versions\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);
+            Pattern.compile("^\\s*" + Pattern.quote(NodePaths.nodeKey("supported_minecraft_versions"))
+                    + "\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);
 
     private static final Pattern MOD_VERSION =
             Pattern.compile("^\\s*mod_version\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);

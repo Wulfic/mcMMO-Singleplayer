@@ -12,7 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The config-table guard</b> (multi-version TODO &sect;56.1): the two config tables promise the
@@ -50,10 +51,10 @@ class ConfigDocsMatchLoaderTest {
     private static final String ROW_KEY = "`hidden.yml`";
 
     private static final List<Path> DOCS = List.of(
-            Path.of("README.md"),
-            Path.of("wiki", "Configuration.md"));
+            NodePaths.repo("README.md"),
+            NodePaths.repo("wiki", "Configuration.md"));
 
-    private static final Path RESOURCES = Path.of("src", "main", "resources");
+    private static final Path RESOURCES = NodePaths.mainResources();
 
     /**
      * The code fact everything below hangs on: {@code hidden.yml} has no disk copy because

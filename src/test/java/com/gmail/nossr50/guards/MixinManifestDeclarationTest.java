@@ -17,7 +17,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>Proves every mixin is actually DECLARED</b> — the inverse of {@link MixinApplicationTest},
@@ -89,11 +90,11 @@ import org.junit.jupiter.api.Test;
 class MixinManifestDeclarationTest {
 
     private static final Path MANIFEST =
-            Path.of("src", "main", "resources", "mcmmo.mixins.json");
+            NodePaths.mainResources().resolve(Path.of("mcmmo.mixins.json"));
 
-    private static final Path MAIN_SOURCES = Path.of("src", "main", "java");
+    private static final Path MAIN_SOURCES = NodePaths.mainJava();
 
-    private static final Path MC_SURFACE = Path.of("scripts", "mc-surface.txt");
+    private static final Path MC_SURFACE = NodePaths.repo("scripts", "mc-surface.txt");
 
     private static final String DECLARED_PACKAGE = "com.gmail.nossr50.fabric.mixin";
 

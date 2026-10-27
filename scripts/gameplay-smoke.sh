@@ -353,7 +353,9 @@ JAR="${1:-}"
 [[ -n "$JAR" && -f "$JAR" ]] || { echo "usage: scripts/gameplay-smoke.sh <mcmmo.jar> [mcversion] [loader] [fabricapi]" >&2; exit 2; }
 JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
 
-prop() { grep -E "^$1=" "$REPO/gradle.properties" | head -n1 | cut -d= -f2- | tr -d '[:space:]'; }
+# prop: the per-node gradle.properties lookup (MCMMO_NODE; unset = the active Stonecutter node).
+# shellcheck source=lib/node-props.sh
+. "$REPO/scripts/lib/node-props.sh"
 MC="${2:-$(prop minecraft_version)}"
 LOADER="${3:-$(prop loader_version)}"
 FAPI="${4:-$(prop fabric_version)}"

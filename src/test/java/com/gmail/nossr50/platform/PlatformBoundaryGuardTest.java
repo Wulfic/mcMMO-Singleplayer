@@ -13,7 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The Phase 2 build guard</b> (multi-version TODO §2.3): no Minecraft or Fabric type may be named
@@ -54,7 +55,7 @@ import org.junit.jupiter.api.Test;
  */
 class PlatformBoundaryGuardTest {
 
-    private static final Path MAIN_SOURCES = Path.of("src", "main", "java");
+    private static final Path MAIN_SOURCES = NodePaths.mainJava();
 
     /** The two packages allowed to name a Minecraft type. Matched on the path, not the package line. */
     private static final List<String> BOUNDARY_SEGMENTS = List.of("/fabric/", "/platform/");

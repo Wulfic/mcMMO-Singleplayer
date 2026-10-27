@@ -20,7 +20,8 @@ import java.util.regex.Pattern;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * TODO 8.4 — the per-band guard on {@code scripts/mc-ids.txt}.
@@ -65,19 +66,18 @@ import org.junit.jupiter.api.Test;
 class ConfigIdManifestTest {
 
     /** Relative to the project dir, which Gradle sets as the test working directory. */
-    private static final Path MANIFEST = Path.of("scripts", "mc-ids.txt");
+    private static final Path MANIFEST = NodePaths.repo("scripts", "mc-ids.txt");
 
-    private static final Path GRADLE_PROPERTIES = Path.of("gradle.properties");
+    private static final Path GRADLE_PROPERTIES = NodePaths.repo("gradle.properties");
 
     /**
      * {@code supported_minecraft_versions=26.1,26.1.1,26.1.2} — the whole band, not the pinned
      * build. Ignores comment lines, same as its siblings in {@link BandVersionLabelTest}.
      */
     private static final Pattern SUPPORTED_VERSIONS = Pattern.compile(
-            "^\\s*supported_minecraft_versions\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);
+            "^\\s*" + Pattern.quote(NodePaths.nodeKey("supported_minecraft_versions"))
+                    + "\\s*=\\s*(\\S.*?)\\s*$", Pattern.MULTILINE);
 
-    private static final Pattern MINECRAFT_VERSION =
-            Pattern.compile("^\\s*minecraft_version\\s*=\\s*(\\S+)\\s*$", Pattern.MULTILINE);
 
     private static final String BLOCK = "block";
     private static final String ITEM = "item";
@@ -357,11 +357,9 @@ class ConfigIdManifestTest {
         return out;
     }
 
-    private static String pinnedMinecraftVersion() throws IOException {
-        final Matcher m = MINECRAFT_VERSION.matcher(
-                Files.readString(GRADLE_PROPERTIES, StandardCharsets.UTF_8));
-        assertTrue(m.find(), "no minecraft_version in " + GRADLE_PROPERTIES);
-        return m.group(1);
+    /** The Minecraft version this node compiles against: the node's own name (TODO.md 85.D). */
+    private static String pinnedMinecraftVersion() {
+        return NodePaths.node();
     }
 
     /**

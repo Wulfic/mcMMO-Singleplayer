@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>Every workflow file must be a workflow GitHub will actually start.</b>
@@ -51,7 +52,7 @@ import org.yaml.snakeyaml.Yaml;
 class WorkflowYamlWellFormedTest {
 
     /** Relative to the project dir, which Gradle sets as the test working directory. */
-    private static final Path WORKFLOWS_DIR = Path.of(".github", "workflows");
+    private static final Path WORKFLOWS_DIR = NodePaths.repo(".github", "workflows");
 
     /**
      * The detector, used by both the real scan and the controls below.

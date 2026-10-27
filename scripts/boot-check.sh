@@ -24,7 +24,9 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-prop() { grep -E "^$1=" "$REPO/gradle.properties" | head -n1 | cut -d= -f2- | tr -d '[:space:]'; }
+# prop: the per-node gradle.properties lookup (MCMMO_NODE; unset = the active Stonecutter node).
+# shellcheck source=lib/node-props.sh
+. "$REPO/scripts/lib/node-props.sh"
 
 # --- server.properties, with the port ------------------------------------------------------------
 # A function rather than an inline printf so --self-test can assert the port actually REACHES the

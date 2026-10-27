@@ -50,7 +50,9 @@ MODE="${1:-both}"
 INGREDIENT="${2:-minecraft:golden_apple}"
 BASE="${3:-minecraft:awkward}"
 
-prop() { grep -E "^$1=" "$REPO/gradle.properties" | head -n1 | cut -d= -f2- | tr -d '[:space:]'; }
+# prop: the per-node gradle.properties lookup (MCMMO_NODE; unset = the active Stonecutter node).
+# shellcheck source=lib/node-props.sh
+. "$REPO/scripts/lib/node-props.sh"
 
 # A band ships a RANGE and gradle.properties pins ONE version of it, so reading these three
 # straight off the file meant this gate could only ever test a band's PRIMARY. Its two siblings
@@ -147,7 +149,7 @@ env_refusal() {  # rc_control, rc_treated
 # Override with BREW_SMOKE_JAR=path (an env var, not a 4th positional, so the most important
 # argument is not buried behind two optional ones). BREW_SMOKE_LIBS exists for the self-test.
 resolve_mod_jar() {
-    local libs="${BREW_SMOKE_LIBS:-$REPO/build/libs}"
+    local libs="${BREW_SMOKE_LIBS:-$REPO/versions/$(mcmmo_node)/build/libs}"
     if [[ -n "${BREW_SMOKE_JAR:-}" ]]; then
         if [[ ! -f "$BREW_SMOKE_JAR" ]]; then
             echo "error: BREW_SMOKE_JAR=$BREW_SMOKE_JAR is not a file" >&2

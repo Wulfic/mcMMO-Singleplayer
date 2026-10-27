@@ -26,6 +26,7 @@ place to fix it.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -38,11 +39,40 @@ LOOM_MAVEN = (
 # --------------------------------------------------------------------------------------------
 # Locating the jar
 # --------------------------------------------------------------------------------------------
+def declared_nodes() -> list[str]:
+    """Every Stonecutter node settings.gradle declares (TODO.md 85.D)."""
+    text = (REPO / "settings.gradle").read_text(encoding="utf-8")
+    nodes: list[str] = []
+    for m in re.finditer(r"^\s*versions\s+(.*)$", text, re.M):
+        nodes += [v.strip(" '\"\t\r") for v in m.group(1).split(",") if v.strip(" '\"\t\r")]
+    return nodes
+
+
+def mcmmo_node() -> str:
+    """The Stonecutter node in effect: MCMMO_NODE, else stonecutter.gradle's `stonecutter.active`.
+
+    A node is one Minecraft line, named after the version it compiles against; its values are
+    gradle.properties keys written `<name>.<node>`. REFUSES a node settings.gradle does not declare:
+    looking one up would find no suffixed key and fall back to a shared one, or to nothing.
+    """
+    node = os.environ.get("MCMMO_NODE", "").strip()
+    if not node:
+        m = re.search(r'^stonecutter\.active "([^"]+)"',
+                      (REPO / "stonecutter.gradle").read_text(encoding="utf-8"), re.M)
+        if not m:
+            raise SystemExit("error: no Stonecutter node -- set MCMMO_NODE, or check stonecutter.gradle")
+        node = m.group(1)
+    if node not in declared_nodes():
+        raise SystemExit(f"error: node {node!r} is not declared in settings.gradle "
+                         f"(declared: {', '.join(declared_nodes())})")
+    return node
+
+
 def gradle_prop(name: str) -> str:
-    for line in (REPO / "gradle.properties").read_text(encoding="utf-8").splitlines():
-        if line.startswith(f"{name}="):
-            return line.split("=", 1)[1].strip()
-    raise SystemExit(f"error: {name} missing from gradle.properties")
+    value = gradle_prop_opt(name)
+    if value is None:
+        raise SystemExit(f"error: {name} missing from gradle.properties (as {name}.<node> or {name})")
+    return value
 
 
 DEOBF_MAVEN = (
@@ -62,11 +92,19 @@ def gradle_prop_opt(name: str) -> str | None:
     and yarn publishes nothing for it (meta returns []), so build.gradle names no mappings
     artifact. That absence is how this script learns which naming the branch's mixin selectors are
     written in. Do not "fix" it into a default.
+
+    Per node (TODO.md 85.D): `<name>.<node>` wins over a shared `<name>`. There is no
+    minecraft_version key: the node's name IS the Minecraft version.
     """
+    node = mcmmo_node()
+    if name == "minecraft_version":
+        return node
+    props: dict[str, str] = {}
     for line in (REPO / "gradle.properties").read_text(encoding="utf-8").splitlines():
-        if line.startswith(f"{name}="):
-            return line.split("=", 1)[1].strip()
-    return None
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            props.setdefault(key.strip(), value.strip())
+    return props.get(f"{name}.{node}", props.get(name))
 
 
 def choose_jar(mc: str, yarn_mappings: str | None, merged: list[str], deobf: list[str]) -> str:

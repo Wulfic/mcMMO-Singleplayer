@@ -14,7 +14,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The fork-pointer guard</b> (multi-version TODO &sect;14.1): the links this project hands a
@@ -58,7 +59,7 @@ class ModContactLinksTest {
 
     /** Relative to the project dir, which Gradle sets as the test working directory. */
     private static final Path FABRIC_MOD_JSON =
-            Path.of("src", "main", "resources", "fabric.mod.json");
+            NodePaths.mainResources().resolve(Path.of("fabric.mod.json"));
 
     /** The repository that actually publishes this jar. */
     private static final String OWN_REPO = "https://github.com/Wulfic/mcMMO-Singleplayer";
@@ -84,13 +85,13 @@ class ModContactLinksTest {
      * silently passes because it read nothing is the vacuity this repo has been bitten by repeatedly.
      */
     private static final Path[] PLAYER_FACING_DOCS = {
-        Path.of("README.md"),
-        Path.of("wiki", "Home.md"),
-        Path.of("wiki", "Troubleshooting.md"),
-        Path.of("wiki", "Installation.md"),
-        Path.of("wiki", "Differences-from-mcMMO.md"),
-        Path.of("wiki", "Building-from-Source.md"),
-        Path.of("wiki", "_Footer.md"),
+        NodePaths.repo("README.md"),
+        NodePaths.repo("wiki", "Home.md"),
+        NodePaths.repo("wiki", "Troubleshooting.md"),
+        NodePaths.repo("wiki", "Installation.md"),
+        NodePaths.repo("wiki", "Differences-from-mcMMO.md"),
+        NodePaths.repo("wiki", "Building-from-Source.md"),
+        NodePaths.repo("wiki", "_Footer.md"),
     };
 
     // --- the jar's own metadata ----------------------------------------------
@@ -212,10 +213,10 @@ class ModContactLinksTest {
     @Test
     void thePagesThatAskForBugReportsSayWhereToFileThem() {
         final Path[] pagesThatAskForReports = {
-            Path.of("README.md"),
-            Path.of("wiki", "Home.md"),
-            Path.of("wiki", "Troubleshooting.md"),
-            Path.of("wiki", "Building-from-Source.md"),
+            NodePaths.repo("README.md"),
+            NodePaths.repo("wiki", "Home.md"),
+            NodePaths.repo("wiki", "Troubleshooting.md"),
+            NodePaths.repo("wiki", "Building-from-Source.md"),
         };
 
         for (final Path doc : pagesThatAskForReports) {

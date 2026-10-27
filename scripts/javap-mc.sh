@@ -116,9 +116,11 @@ done
 split_args "$@"
 
 if [[ -z "$MC_VERSION" ]]; then
-    MC_VERSION="$(grep -E '^minecraft_version=' "$REPO/gradle.properties" 2>/dev/null \
-        | head -n1 | cut -d= -f2- | tr -d '[:space:]')"
-    [[ -n "$MC_VERSION" ]] || die "no version given and minecraft_version missing from gradle.properties"
+    # The node in effect IS the Minecraft version (MCMMO_NODE; unset = the active Stonecutter node).
+    # shellcheck source=lib/node-props.sh
+    . "$REPO/scripts/lib/node-props.sh"
+    MC_VERSION="$(mcmmo_node)"
+    [[ -n "$MC_VERSION" ]] || die "no version given and no Stonecutter node (stonecutter.gradle's stonecutter.active)"
 fi
 
 [[ ${#ARGS[@]} -gt 0 ]] || die "no class given. Usage: scripts/javap-mc.sh [version] [-p] <fqcn>"

@@ -33,7 +33,9 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-prop() { grep -E "^$1=" "$REPO/gradle.properties" | head -n1 | cut -d= -f2- | tr -d '[:space:]'; }
+# prop: the per-node gradle.properties lookup (MCMMO_NODE; unset = the active Stonecutter node).
+# shellcheck source=lib/node-props.sh
+. "$REPO/scripts/lib/node-props.sh"
 
 FAPI_METADATA_URL="https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml"
 
@@ -105,7 +107,7 @@ verdict_line() {  # dry, any_mod_failure, any_env_failure
 # --- the mcMMO jar -------------------------------------------------------------------------------
 # Same rule brew-smoke.sh settled: refuse an ambiguous build/libs rather than taking the first hit.
 resolve_jar() {
-    local libs="$REPO/build/libs" hits n
+    local libs="$REPO/versions/$(mcmmo_node)/build/libs" hits n
     hits="$(find "$libs" -maxdepth 1 -name 'mcmmo-*.jar' ! -name '*-sources.jar' ! -name '*baseline*' 2>/dev/null)"
     n="$(printf '%s\n' "$hits" | grep -c .)"
     if [[ "$n" == "1" ]]; then printf '%s\n' "$hits"; return 0; fi

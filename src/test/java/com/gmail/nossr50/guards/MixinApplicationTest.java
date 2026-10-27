@@ -20,7 +20,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Test;
+import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>Proves every mixin actually applies</b> — the runtime half of the risk-R4 work
@@ -70,7 +71,7 @@ import org.junit.jupiter.api.Test;
  */
 class MixinApplicationTest {
 
-    private static final Path MAIN_SOURCES = Path.of("src", "main", "java");
+    private static final Path MAIN_SOURCES = NodePaths.mainJava();
 
     /** {@code @Mixin(Foo.class)} / {@code @Mixin({A.class, B.class})} / a fully-qualified form. */
     private static final Pattern MIXIN_ANNOTATION = Pattern.compile("@Mixin\\s*\\(");

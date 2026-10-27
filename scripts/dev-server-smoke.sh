@@ -6,6 +6,7 @@
 #   scripts/dev-server-smoke.sh                                   # boot + canary + stop
 #   scripts/dev-server-smoke.sh scripts/checks/boot.txt           # ... plus a commands file
 #   scripts/dev-server-smoke.sh --loader fabric scripts/checks/boot.txt
+#   scripts/dev-server-smoke.sh --node 26.2 scripts/checks/boot.txt   # one Stonecutter node
 #   scripts/dev-server-smoke.sh --self-test                       # the verdict, synthetic logs
 #
 # Exit codes -- read them, never the last sentence printed:
@@ -13,7 +14,11 @@
 #                matched, ZERO ERROR/FATAL lines (bar @allow-error), Gradle exited BUILD SUCCESSFUL
 #   1  THE MOD   the server launched and one of the above did not hold
 #   2  NOTHING   port busy, Gradle died before the server launched, a loader with no project on
-#                this branch, a missing commands file. Never a pass, never a verdict on the mod.
+#                this branch, a node settings.gradle does not declare, a missing commands file.
+#                Never a pass, never a verdict on the mod.
+#
+# --node picks the Stonecutter node (TODO.md 85.D); without it, the ACTIVE node (stonecutter.gradle).
+# 🔴 The task is always node-QUALIFIED: a bare `runServer` starts EVERY node's server on one port.
 #
 # Commands file, one line each:
 #   <command>          typed into the server console, after `Done (`, one per second
@@ -41,17 +46,18 @@ CR=$(printf '\r')
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-prop() {  # key -> value from gradle.properties, whitespace (and CR) stripped
-    grep -E "^$1=" "$REPO/gradle.properties" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '[:space:]'
-}
+# prop, mcmmo_node, require_node, declared_nodes: the per-node lookup (MCMMO_NODE).
+# shellcheck source=lib/node-props.sh
+. "$REPO/scripts/lib/node-props.sh"
 
 # --- loader -> how to start its dev server --------------------------------------------------------
-# Prints "task|run dir|init-line regex". Returns 2 for anything this branch cannot start.
+# Prints "task|run dir|init-line regex" for the node in effect. Returns 2 for anything this branch
+# cannot start.
 # 🔴 FAIL CLOSED. Until 85.E splits the build, the root project IS the Fabric project. The moment a
 # loader subproject appears, this table is stale: answering with the old task would boot the wrong
 # project and grade it as the right one, so it refuses until someone teaches it the new layout.
 resolve_loader() {  # loader [repo]
-    local loader="$1" repo="${2:-$REPO}" sub
+    local loader="$1" repo="${2:-$REPO}" sub node
     for sub in fabric quilt neoforge forge common; do
         if [[ -f "$repo/$sub/build.gradle" ]]; then
             echo "this branch has a '$sub' subproject: resolve_loader still describes the single-project layout. Teach it the split (TODO.md 85.E) before trusting a run." >&2
@@ -59,7 +65,10 @@ resolve_loader() {  # loader [repo]
         fi
     done
     case "$loader" in
-        fabric) echo ":runServer|run/server|mcMMO \\(Fabric\\) initializing" ;;
+        fabric)
+            require_node || return 2
+            node="$(mcmmo_node)"
+            echo ":${node}:runServer|run/${node}/server|mcMMO \\(Fabric\\) initializing" ;;
         quilt)
             echo "no Quilt dev server: Quilt runs the Fabric jar (R-ag) and is proven with the built jar (TODO.md 85.F)." >&2
             return 2 ;;
@@ -231,9 +240,11 @@ if [[ "${1:-}" == "--self-test" ]]; then
     lchk "an unknown loader is refused" 2 bukkit
     mkdir -p "$tmp/split/fabric"; : > "$tmp/split/fabric/build.gradle"
     lchk "fabric in a SPLIT tree is refused until taught (fail closed)" 2 fabric "$tmp/split"
+    node="$(mcmmo_node)"
     task="$(resolve_loader fabric 2>/dev/null | cut -d'|' -f1)"
-    if [[ "$task" == ":runServer" ]]; then echo "  PASS  fabric starts ONE qualified task (:runServer)"; pass=$((pass+1))
-    else echo "  FAIL  fabric resolved to task '$task'"; fail=$((fail+1)); fi
+    if [[ "$task" == ":${node}:runServer" ]]; then echo "  PASS  fabric starts ONE node-qualified task (:${node}:runServer)"; pass=$((pass+1))
+    else echo "  FAIL  fabric resolved to task '$task', wanted :${node}:runServer"; fail=$((fail+1)); fi
+    MCMMO_NODE=1.0.0-not-a-node lchk "a node settings.gradle does not declare is refused" 2 fabric
 
     echo "dev-server-smoke self-test: the port"
     port="$(prop dev_server_port)"
@@ -246,7 +257,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     # as "0 failed" -- the vacuity this repo keeps catching (§75).
     total=$((pass+fail))
     echo "dev-server-smoke self-test: $pass passed, $fail failed ($total ran)"
-    if (( total < 27 )); then echo "  FAIL  only $total cases ran; expected at least 27"; exit 1; fi
+    if (( total < 28 )); then echo "  FAIL  only $total cases ran; expected at least 28"; exit 1; fi
     (( fail == 0 )) || exit 1
     exit 0
 fi
@@ -257,6 +268,7 @@ COMMANDS_FILE=""
 while (( $# )); do
     case "$1" in
         --loader) LOADER="${2:-}"; shift 2 ;;
+        --node) export MCMMO_NODE="${2:-}"; shift 2 ;;
         -*) echo "unknown option $1" >&2; exit 2 ;;
         *) COMMANDS_FILE="$1"; shift ;;
     esac
@@ -279,7 +291,7 @@ if netstat -an 2>/dev/null | grep -qE "[:.]${PORT}[[:space:]].*LISTEN"; then
 fi
 
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"
-WORK="$REPO/build/dev-server-smoke"
+WORK="$REPO/build/dev-server-smoke/$(mcmmo_node)"
 LOG="$REPO/$RUN_DIR/logs/latest.log"
 OUT="$WORK/gradle.out"
 CONSOLE="$WORK/console.txt"
