@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| **Minecraft** | 1.21.11 and 26.1 – 26.3 under current development; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — see [Supported versions](#supported-versions) |
+| **Minecraft** | 26.1 – 26.3 under current development; 1.21.11 **frozen** at v1.5.2; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — see [Supported versions](#supported-versions) |
 | **Fabric Loader** | ≥ 0.19.3 |
 | **Fabric API** | required |
-| **Java** | 21 or newer |
+| **Java** | 25 or newer on the `26.x` bands; 21 or newer on `1.21.x` |
 
 ## Supported versions
 
@@ -15,14 +15,14 @@ mcMMO-SP ships **one build per version band**. A band is a run of Minecraft vers
 
 | Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
 |---|---|---|---|---|
-| **26.3** | `mcmmo-<version>+mc26.3.jar` | `0.161.0+26.3` | `21.0.0-beta.1` | `26.3.158` |
+| **26.3** | `mcmmo-<version>+mc26.3.jar` | `0.161.0+26.3` | `21.0.0` | `26.3.158` |
 | **26.2** | `mcmmo-<version>+mc26.2.jar` | `0.158.0+26.2` | `20.0.1` | `26.2.155` |
 | **26.1 – 26.1.2** | `mcmmo-<version>+mc26.1-26.1.2.jar` | `0.155.2+26.1.2` | `18.0.0` | `26.1.154` |
 | **1.21.11** | `mcmmo-<version>+mc1.21.11.jar` | `0.141.4+1.21.11` | `17.0.0` | `21.11.153` |
 
 ### Archived bands — final release **v1.4.0**
 
-These six bands are **no longer updated**, and their **jars are still published and still work**. v1.4.0 is their final release: download it from the [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) exactly as before, and install it exactly as described below. What stopped is new development — later fixes and features land on the bands in the table above.
+These six bands are **no longer updated**, and their **jars are still published and still work**. v1.4.0 is their final release: download it from the [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) exactly as before, and install it exactly as described below. What stopped is new development — later fixes and features land on the `26.x` bands in the table above. `1.21.11` is **frozen**: its v1.5.2 jar stays downloadable, and it gets no further updates.
 
 | Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
 |---|---|---|---|---|

@@ -2,7 +2,7 @@
 
 ## Requirements
 
-**JDK 21.** That's it — Gradle wrapper handles everything else.
+**JDK 25** (the `1.21.x` branches: JDK 21). That's it — Gradle wrapper handles everything else.
 
 ## Build
 

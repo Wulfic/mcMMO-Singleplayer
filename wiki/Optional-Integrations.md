@@ -17,10 +17,10 @@ Both mods are versioned per Minecraft release, so the pair you want depends on w
 
 | Your Minecraft | Mod Menu | Cloth Config | |
 |---|---|---|---|
-| **26.3** | `21.0.0-beta.1` | `26.3.158` | current |
+| **26.3** | `21.0.0` | `26.3.158` | current |
 | **26.2** | `20.0.1` | `26.2.155` | current |
 | **26.1 – 26.1.2** | `18.0.0` | `26.1.154` | current |
-| **1.21.11** | `17.0.0` | `21.11.153` | current |
+| **1.21.11** | `17.0.0` | `21.11.153` | **frozen** |
 | **1.21.9 – 1.21.10** | `16.0.1` | `20.0.149` | **archived** |
 | **1.21.6 – 1.21.8** | `15.0.2` | `19.0.147` | **archived** |
 | **1.21.5** | `14.0.2` | `18.0.145` | **archived** |

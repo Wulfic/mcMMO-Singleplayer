@@ -1790,6 +1790,69 @@ flips a boolean, saves, and asserts the TOML changed on disk.
 - A screen for the 1.21.x bands.
 - Bundling FCAP.
 
+✅ **M4 ACCEPTED as written (owner, session 31).** `ConfigSessionTest`'s deletion is still asked by name
+when R-am.1 starts.
+
+### 85.D milestone 5 — plan (session 31), written before the code
+
+**Rulings (owner, session 31):** ModMenu moves on **26.3 only**. 85.E copies `../Commitment`'s layout
+(M6 is that plan, no code). The two carried 85.B script defects are fixed in 85.E's script pass.
+
+**Measured (Modrinth API, 2026-10-27):** ModMenu `21.0.0` is `release` for 26.3 (2026-09-23). Its
+`fabric.mod.json` `depends` is byte-for-byte the beta's: `fabricloader >=0.19.2`, `minecraft >=26.3-`,
+4 FAPI modules. So nothing else moves. 26.2 `20.0.1` and 26.1.2 `18.0.0` are already releases. Newer
+patches `20.0.3` / `18.0.2` exist and are **not** taken (ruling).
+
+**Change:**
+1. `gradle.properties`: `modmenu_version.26.3=21.0.0`; replace the "BETA on 26.3" comment with the dated
+   release fact.
+2. **New guard `ReleaseOnlyPinsTest`** (AGENTS *Build matrix*: "full releases where one exists"). It
+   reads every dependency or plugin pin in `gradle.properties` (`*_version` keys, minus `mod_version`
+   and `java_version`, which are not dependencies), `settings.gradle` and `stonecutter.gradle`
+   (`id '…' version '…'`), and refuses any pin carrying `alpha|beta|rc|pre|snapshot` (case-insensitive)
+   unless an in-test allowlist entry names it with a date and a reason. The allowlist is empty today.
+   - A non-empty floor: it must find ≥ 1 pin in each of the three files, so a broken regex can't pass
+     by finding nothing.
+   - A converse: the same scan, run over planted text (`modmenu_version.26.3=21.0.0-beta.1`, a plugin
+     `version '1.0-SNAPSHOT'`), must report both.
+   - `build.gradle`: `settings.gradle` and `stonecutter.gradle` become declared `:test` inputs, or the
+     guard gets a cached pass.
+3. Docs (README.md + wiki): the 26.3 Mod Menu cell → `21.0.0` (README:27, Installation.md:18,
+   Optional-Integrations.md:20). `1.21.11` is **frozen** (R-ad, final release `v1.5.2`), not "under
+   current development" (README:9, Installation.md:7, the "later fixes land on the bands above"
+   sentences, Optional-Integrations' `1.21.11` row). Java: Installation.md:10 says `21 or newer`, and
+   26.x needs 25. Building-from-Source.md:5 says `JDK 21`. Both get README:365's wording. The floor
+   sentence (`1.21.10 and older are not supported`) stays identical in both files
+   (`BandDocsMatchRealityTest`).
+
+**Proof:** guard watched failing first (red with the beta pin, green after the bump); `./gradlew build`
+on every node, with totals = M3's + the new test's cases; `dependencies` shows `modmenu:21.0.0` on
+26.3; gate 14 `--node 26.3` after `--self-test` (ModMenu loads in that client via `localRuntime`), and
+the log names `modmenu 21.0.0`. Caveat pass: grep README + wiki for `beta`, `current development`,
+`JDK 21`.
+
+**NOT doing:** the "one build per band" / jar-name framing (85.I / 85.M rewrite it), the Cloth column
+(R-am.1 removes it), ModMenu on 26.2 / 26.1.2, the Quilt beta loader (85.F adds that pin, and with it
+the first allowlist entry).
+
+✅ **85.D milestone 5 — RESULT (session 31, 2026-10-27, local only).**
+
+| proof | result |
+|---|---|
+| `ReleaseOnlyPinsTest` before the bump (26.3) | **red**, 1 of 5: names exactly `gradle.properties:modmenu_version.26.3=21.0.0-beta.1` |
+| suite after, `./gradlew :<n>:build --no-parallel`, Gradle exit 0, `test` + `tagBoundTest` each executed | 26.3 **1973**, 26.2 **1969**, 26.1.2 **1969** (= M3 + 5), 0 failed |
+| `dependencyInsight` 26.3 | `com.terraformersmc:modmenu:21.0.0`, status `release` |
+| gate 14 `client-world-check.sh --node 26.3` (self-test 9/9 first) | **exit 0**; log `Loading Minecraft 26.3`, `- modmenu 21.0.0` |
+
+- Caveat pass (README + wiki: `beta`, `current development`, `JDK 21`, `Java 21`, `21 or newer`): every
+  hit left is a true `1.21.x` statement or the floor sentence.
+- ⚠️ The first build ran all three nodes in **one parallel** invocation and every `:test` died with
+  *"paging file is too small"* (Windows commit charge, not RAM). Its XML showed 0 failures over fewer
+  tests. Re-run with `--no-parallel`. Recorded in `gotchas.md`. A node total counts only with Gradle exit
+  0 **and** the expected count.
+- Gate 3 not run: no shipped-jar content changed (ModMenu is `compileOnly` + `localRuntime`, never
+  bundled, and the metadata did not move).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
