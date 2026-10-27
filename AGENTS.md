@@ -190,8 +190,8 @@ back-port.** Since 2026-09-22 (§69 Phase D, owner ruling) the declaration has *
 
 | | |
 |---|---|
-| **live** | audited and propagated to. `master` (26.3) plus `mc/26.2`, `mc/26.1.2`, `mc/1.21.11` |
-| **`[archived]`** | **kept, not deleted.** The six `1.21.x` bands below `1.21.11`. Their branches stay, their published **v1.4.0** releases stay downloadable, and **propagation to them stops** |
+| **live** | audited and propagated to. `master` (26.3) plus `mc/26.2`, `mc/26.1.2` |
+| **`[archived]`** | **kept, not deleted.** Every `1.21.x` band. The six below `1.21.11` since §69 (final release **v1.4.0**); `mc/1.21.11` **frozen** since §85.A (ruling **R-ad**, 2026-10-27, Fabric only, final release **v1.5.2**). Their branches stay, their published releases stay downloadable, and **propagation to them stops** |
 
 - `expected_bands.py --count` → **live only**. It is the `--require-bands` floor, and every guard
   now subtracts the archived set, so counting archived bands would make the floor unreachable.
@@ -260,7 +260,8 @@ audited deliberately.
    reported **STALE** and must be deleted, not left to accumulate.
 
 🔴 **A `src/` back-port from `master` to a `1.21.x` band NEEDS TRANSLATION, not a cherry-pick.**
-`master` and the `26.x` bands compile against **official Minecraft names**; the `1.21.x` bands are
+⚠️ Every `1.21.x` band is archived since §85.A (R-ad), so this applies only to a fix the owner asks
+for by name, or to a band brought back. `master` and the `26.x` bands compile against **official Minecraft names**; the `1.21.x` bands are
 **yarn-mapped**. A cherry-pick conflicts wherever the patch's *context* touches a renamed symbol —
 and the dangerous half is that it often **does not** conflict, because a hunk whose context happens
 to avoid renamed lines applies cleanly and silently. Measured 2026-09-22 propagating twelve commits:
@@ -508,6 +509,8 @@ belongs *in this file* — not in a skill, and not in `.agent/memory/`.
 | `code-explore` | "Where is X?", "does this already exist?", finding the pattern to follow |
 | `research-docs` | Any third-party API, SDK, or config option |
 | `build-run` | Install, build, typecheck, lint, dev server |
+| `dev-server` | Proving a change on a live dev server, booting a built jar on a real loader server, the client create-world check; **before any release push** |
+| `mc-port` | Targeting or porting to a Minecraft version or loader (Fabric, Quilt, NeoForge, Forge), pins, mappings, mixin targets that move |
 | `debug-errors` | Build fails, type errors, exceptions, red diagnostics |
 | `test-iterate` | Writing tests, fixing a red suite, TDD, E2E |
 | `code-review` | Before commit, before PR, security or OWASP pass |

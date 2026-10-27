@@ -37,7 +37,8 @@
 #
 # "Archived" means KEEP THE BRANCH, STOP AUDITING IT. It does NOT mean deleted, and it does
 # not mean unreleased: every archived band keeps its published v1.4.0 release, marked final
-# in the docs. Ruling 2 says fixes propagate to the 26.x bands and mc/1.21.11 only.
+# in the docs. Ruling 2 said fixes propagate to the 26.x bands and mc/1.21.11 only; since
+# TODO.md section 85.A (ruling R-ad) mc/1.21.11 is archived too, so only the 26.x bands.
 #
 # Lines before any [section] header are LIVE. That is deliberate: it is the historic format,
 # so an older copy of this file parses as all-live rather than as an empty set.
@@ -64,11 +65,14 @@
 # To archive a band: move its line below [archived], in the commit that stops propagating to
 # it. To bring one back: move it above, and propagate everything it missed in the same change.
 
-mc/1.21.11
 mc/26.1.2
 mc/26.2
 
 [archived]
+# Frozen 2026-10-27, TODO.md section 85.A, ruling R-ad: "1.21.11 stays as fabric only. we
+# are freezing 1.21.11." Final release: v1.5.2. Covers MC 1.21.11. Fabric only.
+mc/1.21.11
+
 # Archived 2026-09-22, section 69 phase D. Final release: v1.4.0. The branches and their
 # published jars stay; only the auditing stops. Between them these six cover MC 1.21, 1.21.1,
 # 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6, 1.21.7, 1.21.8, 1.21.9 and 1.21.10 -- 11 versions.
