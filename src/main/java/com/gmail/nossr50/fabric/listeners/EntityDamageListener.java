@@ -40,7 +40,6 @@ import com.gmail.nossr50.platform.text.TextUtils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
@@ -68,6 +67,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.VisibleForTesting;
 import com.gmail.nossr50.platform.PlatformSoundCategory;
+import com.gmail.nossr50.loader.LoaderEvents;
 
 /**
  * The K1/K2 damage hook: mcMMO's window into the vanilla damage pipeline. Driven by a mixin on
@@ -136,8 +136,8 @@ public final class EntityDamageListener {
      * (see {@link #onAllowDamage}). Everything else here is driven by the {@code modifyAppliedDamage}
      * mixin, which cannot cancel.
      */
-    public static void register() {
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register(EntityDamageListener::onAllowDamage);
+    public static void register(LoaderEvents events) {
+        events.onAllowDamage(EntityDamageListener::onAllowDamage);
     }
 
     /**

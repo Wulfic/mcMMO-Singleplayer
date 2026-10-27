@@ -34,11 +34,11 @@ import com.gmail.nossr50.util.skills.SkillUtils;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
@@ -107,14 +107,14 @@ public final class BlockBreakListener {
     private BlockBreakListener() {
     }
 
-    /** Register the block-break hooks. Called once at mod load from {@code McMMOMod#onInitialize}. */
-    public static void register() {
+    /** Register the block-break hooks. Called once at mod load from {@code McMMOMod#init}. */
+    public static void register(LoaderEvents events) {
         // BEFORE runs while the block (and the rest of its plant) is still standing. Two things need
         // that: Hylian Luck, which must REPLACE a block's normal drop rather than supplement it — the
         // AFTER seam has already spawned that drop — and the multi-block plant snapshot, since vanilla
         // has begun removing the rest of the plant by the time AFTER fires.
-        PlayerBlockBreakEvents.BEFORE.register(BlockBreakListener::beforeBlockBroken);
-        PlayerBlockBreakEvents.AFTER.register(BlockBreakListener::onBlockBroken);
+        events.onBeforeBlockBreak(BlockBreakListener::beforeBlockBroken);
+        events.onAfterBlockBreak(BlockBreakListener::onBlockBroken);
     }
 
     /**

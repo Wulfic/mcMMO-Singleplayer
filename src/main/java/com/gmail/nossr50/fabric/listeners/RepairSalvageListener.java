@@ -23,10 +23,10 @@ import com.gmail.nossr50.util.skills.SkillGating;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
 import com.gmail.nossr50.util.text.StringUtils;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -103,8 +103,8 @@ public final class RepairSalvageListener {
     }
 
     /** Register the anvil-use interaction hook. Called once at mod load from {@code McMMOMod}. */
-    public static void register() {
-        UseBlockCallback.EVENT.register(RepairSalvageListener::onUseBlock);
+    public static void register(LoaderEvents events) {
+        events.onUseBlock(RepairSalvageListener::onUseBlock);
     }
 
     /** Which of mcMMO's two anvils a click landed on. */

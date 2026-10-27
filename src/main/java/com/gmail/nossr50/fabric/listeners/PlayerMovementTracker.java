@@ -11,14 +11,13 @@ import com.gmail.nossr50.skills.husbandry.HusbandryManager;
 import com.gmail.nossr50.skills.stealth.StealthManager;
 import com.gmail.nossr50.skills.unarmored.UnarmoredManager;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
@@ -167,11 +166,11 @@ public final class PlayerMovementTracker {
 
     /**
      * Register the sweep and its teardown. Called once at mod load from
-     * {@link com.gmail.nossr50.fabric.McMMOMod#onInitialize}.
+     * {@link com.gmail.nossr50.fabric.McMMOMod#init}.
      */
-    public static void register() {
-        ServerTickEvents.END_SERVER_TICK.register(PlayerMovementTracker::onServerTick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onQuit(handler.player));
+    public static void register(LoaderEvents events) {
+        events.onEndServerTick(PlayerMovementTracker::onServerTick);
+        events.onPlayerDisconnect(PlayerMovementTracker::onQuit);
     }
 
     /** Drop all per-player movement state (server stop). */

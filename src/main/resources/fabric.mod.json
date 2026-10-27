@@ -18,7 +18,7 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "com.gmail.nossr50.fabric.McMMOMod"
+      "com.gmail.nossr50.fabric.McMMOFabric"
     ],
     "client": [
       "com.gmail.nossr50.fabric.client.McMMOClient"

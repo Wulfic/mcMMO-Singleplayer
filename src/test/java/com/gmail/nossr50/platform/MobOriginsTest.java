@@ -11,7 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
-import com.gmail.nossr50.fabric.McMMOAttachments;
+import com.gmail.nossr50.loader.EntityData;
+import com.gmail.nossr50.loader.TestLoader;
 import com.gmail.nossr50.util.McTestRegistries;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -34,7 +36,14 @@ class MobOriginsTest {
     @BeforeAll
     static void bootstrapRegistries() {
         McTestRegistries.bootstrap();
-        McMMOAttachments.register();
+    }
+
+    private EntityData entityData;
+
+    @BeforeEach
+    void installEntityData() {
+        entityData = mock(EntityData.class);
+        TestLoader.useEntityData(entityData);
     }
 
     /** A server-side world — the only kind the gate acts on. */
@@ -93,14 +102,14 @@ class MobOriginsTest {
                 EntitySpawnReason.CHUNK_GENERATION, EntitySpawnReason.CONVERSION, EntitySpawnReason.EVENT }) {
             MobOrigins.stampOnSpawn(serverWorld(), qualifying, zombie);
         }
-        verify(zombie, never()).setAttached(eq(McMMOAttachments.MOB_ORIGIN), any());
+        verify(entityData, never()).setMobOrigin(eq(zombie), any());
     }
 
     @Test
     void aDisqualifyingOriginIsStampedOnce() {
         final LivingEntity zombie = mock(Zombie.class);
         MobOrigins.stampOnSpawn(serverWorld(), EntitySpawnReason.SPAWNER, zombie);
-        verify(zombie).setAttached(McMMOAttachments.MOB_ORIGIN, MobOrigin.SPAWNER.storageKey());
+        verify(entityData).setMobOrigin(zombie, MobOrigin.SPAWNER.storageKey());
     }
 
     @Test
@@ -114,7 +123,7 @@ class MobOriginsTest {
         final LivingEntity zombie = mock(Zombie.class);
 
         MobOrigins.stampOnSpawn(clientWorld, EntitySpawnReason.SPAWNER, zombie);
-        verify(zombie, never()).setAttached(eq(McMMOAttachments.MOB_ORIGIN), any());
+        verify(entityData, never()).setMobOrigin(eq(zombie), any());
 
         MobOrigins.stampOnSpawn(serverWorld(), EntitySpawnReason.SPAWNER, null);
     }
@@ -122,12 +131,12 @@ class MobOriginsTest {
     @Test
     void anUnmarkedMobCountsAndAMarkedOneDoesNot() {
         final LivingEntity unmarked = mock(Zombie.class);
-        when(unmarked.getAttached(McMMOAttachments.MOB_ORIGIN)).thenReturn(null);
+        when(entityData.mobOrigin(unmarked)).thenReturn(null);
         assertSame(MobOrigin.NATURAL, MobOrigins.of(unmarked));
         assertTrue(MobOrigins.countsTowardMastery(unmarked));
 
         final LivingEntity fromSpawner = mock(Zombie.class);
-        when(fromSpawner.getAttached(McMMOAttachments.MOB_ORIGIN))
+        when(entityData.mobOrigin(fromSpawner))
                 .thenReturn(MobOrigin.SPAWNER.storageKey());
         assertSame(MobOrigin.SPAWNER, MobOrigins.of(fromSpawner));
         org.junit.jupiter.api.Assertions.assertFalse(MobOrigins.countsTowardMastery(fromSpawner));
@@ -138,7 +147,7 @@ class MobOriginsTest {
         // getType() is stubbed because it is a format argument on the warn this path logs, and an
         // unstubbed call on a strict mock is its own failure — the MetadataStore null-key lesson.
         final LivingEntity odd = mock(Zombie.class);
-        when(odd.getAttached(McMMOAttachments.MOB_ORIGIN)).thenReturn("PLAYER_TAMED_MOB");
+        when(entityData.mobOrigin(odd)).thenReturn("PLAYER_TAMED_MOB");
         assertSame(MobOrigin.UNKNOWN, MobOrigins.of(odd),
                 "a marker this build cannot parse must stay disqualified, not silently become "
                         + "NATURAL and re-open the farm that wrote it");
@@ -150,13 +159,13 @@ class MobOriginsTest {
         // EntityType.create(world, SpawnReason.CONVERSION), which qualifies — so without this the
         // farm launders its own origin one conversion later.
         final LivingEntity spawnerZombie = mock(Zombie.class);
-        when(spawnerZombie.getAttached(McMMOAttachments.MOB_ORIGIN))
+        when(entityData.mobOrigin(spawnerZombie))
                 .thenReturn(MobOrigin.SPAWNER.storageKey());
         final LivingEntity drowned = mock(Zombie.class);
 
         MobOrigins.carryThroughConversion(spawnerZombie, drowned);
 
-        verify(drowned).setAttached(McMMOAttachments.MOB_ORIGIN, MobOrigin.SPAWNER.storageKey());
+        verify(entityData).setMobOrigin(drowned, MobOrigin.SPAWNER.storageKey());
     }
 
     @Test
@@ -165,12 +174,12 @@ class MobOriginsTest {
         // a legitimate conversion would put a marker on a mob that has no business carrying one, and
         // the next reader of that marker is a chunk load.
         final LivingEntity naturalZombie = mock(Zombie.class);
-        when(naturalZombie.getAttached(McMMOAttachments.MOB_ORIGIN)).thenReturn(null);
+        when(entityData.mobOrigin(naturalZombie)).thenReturn(null);
         final LivingEntity drowned = mock(Zombie.class);
 
         MobOrigins.carryThroughConversion(naturalZombie, drowned);
 
-        verify(drowned, never()).setAttached(eq(McMMOAttachments.MOB_ORIGIN), any());
+        verify(entityData, never()).setMobOrigin(eq(drowned), any());
         // A failed conversion returns null and must not throw.
         MobOrigins.carryThroughConversion(naturalZombie, null);
     }
@@ -182,7 +191,7 @@ class MobOriginsTest {
         // does get one — harmless, and not worth a second predicate.
         final ArmorStand stand = mock(ArmorStand.class);
         MobOrigins.stampOnSpawn(serverWorld(), EntitySpawnReason.DISPENSER, stand);
-        verify(stand).setAttached(McMMOAttachments.MOB_ORIGIN,
+        verify(entityData).setMobOrigin(stand,
                 MobOrigin.PLAYER_PLACED.storageKey());
     }
 }

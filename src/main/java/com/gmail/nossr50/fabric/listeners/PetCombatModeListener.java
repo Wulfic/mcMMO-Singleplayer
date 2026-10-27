@@ -11,7 +11,7 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import com.gmail.nossr50.loader.LoaderEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
@@ -76,8 +76,8 @@ public final class PetCombatModeListener {
     }
 
     /** Register the pet-interaction hook. Called once at mod load from {@code McMMOMod}. */
-    public static void register() {
-        UseEntityCallback.EVENT.register(PetCombatModeListener::onUseEntity);
+    public static void register(LoaderEvents events) {
+        events.onUseEntity(PetCombatModeListener::onUseEntity);
     }
 
     /**

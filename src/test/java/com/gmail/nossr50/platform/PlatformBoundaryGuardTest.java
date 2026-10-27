@@ -18,7 +18,7 @@ import com.gmail.nossr50.util.NodePaths;
 
 /**
  * <b>The Phase 2 build guard</b> (multi-version TODO §2.3): no Minecraft or Fabric type may be named
- * outside {@code fabric/} and {@code platform/}.
+ * outside {@code fabric/}, {@code platform/} and {@code loader/}.
  *
  * <p>Phase 2 sealed 26 leak sites to zero. This is what keeps them at zero. Under the branch-per-band
  * strategy (ruling R-a) every file that names a Minecraft type is a file that can <em>diverge per
@@ -31,6 +31,10 @@ import com.gmail.nossr50.util.NodePaths;
  * Minecraft type, it belongs in {@code platform/} (or {@code fabric/}), or the logic that needs it
  * belongs outside — that decision is the point of the boundary, and it must not be settleable by
  * appending a line here.
+ *
+ * <p>{@code loader/} is the third boundary package, not an exemption (85.E, owner ruling session 32):
+ * it is the loader seam, interfaces whose whole job is to carry Minecraft types between common code and
+ * each loader's events. It holds no game logic.
  *
  * <p><b>Scope: {@code src/main/java} only</b> (ruling P2-e), matching the TODO's own acceptance
  * criterion. Test-side Minecraft imports stay legal — {@code McTestRegistries} and
@@ -57,8 +61,8 @@ class PlatformBoundaryGuardTest {
 
     private static final Path MAIN_SOURCES = NodePaths.mainJava();
 
-    /** The two packages allowed to name a Minecraft type. Matched on the path, not the package line. */
-    private static final List<String> BOUNDARY_SEGMENTS = List.of("/fabric/", "/platform/");
+    /** The packages allowed to name a Minecraft type. Matched on the path, not the package line. */
+    private static final List<String> BOUNDARY_SEGMENTS = List.of("/fabric/", "/platform/", "/loader/");
 
     /** {@code import [static] net.minecraft…;} — the acceptance criterion's form. */
     private static final Pattern MC_IMPORT = Pattern.compile(
@@ -79,7 +83,7 @@ class PlatformBoundaryGuardTest {
             }
         }
         assertTrue(violations.isEmpty(),
-                () -> "These files import a Minecraft/Fabric type outside fabric/ + platform/. Move "
+                () -> "These files import a Minecraft/Fabric type outside fabric/ + platform/ + loader/. Move "
                         + "the Minecraft-typed part behind an adapter in platform/ — do not add an "
                         + "exemption here (ruling P2-c):\n  " + String.join("\n  ", violations));
     }
@@ -95,7 +99,7 @@ class PlatformBoundaryGuardTest {
         }
         assertTrue(violations.isEmpty(),
                 () -> "These files name a Minecraft/Fabric type by its fully-qualified name outside "
-                        + "fabric/ + platform/, which skips the import the other check looks for:\n  "
+                        + "fabric/ + platform/ + loader/, which skips the import the other check looks for:\n  "
                         + String.join("\n  ", violations));
     }
 
@@ -156,7 +160,7 @@ class PlatformBoundaryGuardTest {
 
         final long boundary = all.size() - nonBoundarySources().size();
         assertTrue(boundary > 50,
-                () -> "expected fabric/ + platform/ to hold the Minecraft-typed code; found only "
+                () -> "expected fabric/ + platform/ + loader/ to hold the Minecraft-typed code; found only "
                         + boundary + " files there");
         assertTrue(nonBoundarySources().size() > 100,
                 "expected a substantial Minecraft-free tree outside the boundary");
@@ -164,7 +168,7 @@ class PlatformBoundaryGuardTest {
 
     @Test
     void theBoundaryItselfStillNamesMinecraft() {
-        // The converse of the property: if fabric/ + platform/ stopped containing Minecraft imports,
+        // The converse of the property: if fabric/ + platform/ + loader/ stopped containing Minecraft imports,
         // the detector is broken (or the sources are not where we think), not the mod Minecraft-free.
         final long withMcImports = sources(PlatformBoundaryGuardTest::isBoundary).stream()
                 .filter(file -> MC_IMPORT.matcher(strip(read(file))).find())

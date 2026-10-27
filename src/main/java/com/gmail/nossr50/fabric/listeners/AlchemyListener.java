@@ -9,10 +9,10 @@ import com.gmail.nossr50.skills.alchemy.AlchemyPotionBrewer;
 import com.gmail.nossr50.skills.alchemy.CatalysisTimer;
 import com.gmail.nossr50.util.Permissions;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -61,8 +61,8 @@ public final class AlchemyListener {
     }
 
     /** Register the owner-tracking interaction hook. Called once at mod load from {@code McMMOMod}. */
-    public static void register() {
-        UseBlockCallback.EVENT.register(AlchemyListener::onUseBlock);
+    public static void register(LoaderEvents events) {
+        events.onUseBlock(AlchemyListener::onUseBlock);
     }
 
     /** Drop all tracked brewing-stand owners (called on server stop so the next world starts clean). */

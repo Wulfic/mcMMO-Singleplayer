@@ -1,11 +1,14 @@
 package com.gmail.nossr50.fabric;
 
+import com.gmail.nossr50.loader.EntityData;
 import com.mojang.serialization.Codec;
 import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The mod's persistent Fabric data attachments — mcMMO state that has to live on a Minecraft object
@@ -32,9 +35,12 @@ import net.minecraft.core.UUIDUtil;
  * {@code "Skipping invalid attachments"} warning and never comes back, so registering lazily — on
  * first use, say — would silently discard the markers of every animal bred in a previous session,
  * which is the exact failure this class exists to prevent. {@link #register()} is therefore called
- * from {@code McMMOMod#onInitialize}, before any server can start.
+ * from {@code McMMOFabric#onInitialize}, before any server can start.
+ *
+ * <p>This is {@link EntityData} on Fabric: common code reaches these attachments only through
+ * {@link #INSTANCE}, which {@code McMMOFabric} installs.
  */
-public final class McMMOAttachments {
+public final class McMMOAttachments implements EntityData {
 
     /**
      * The {@link UUID} of the player who bred an animal — Husbandry's D-H6 "bred by" marker.
@@ -91,7 +97,30 @@ public final class McMMOAttachments {
     public static final AttachmentType<String> MOB_ORIGIN = AttachmentRegistry.createPersistent(
             Identifier.fromNamespaceAndPath(McMMOMod.MOD_ID, "mob_origin"), Codec.STRING);
 
+    /** The {@link EntityData} that {@code McMMOFabric} installs. */
+    public static final McMMOAttachments INSTANCE = new McMMOAttachments();
+
     private McMMOAttachments() {
+    }
+
+    @Override
+    public void setBredBy(Entity animal, UUID breeder) {
+        animal.setAttached(BRED_BY, breeder);
+    }
+
+    @Override
+    public @Nullable UUID removeBredBy(Entity animal) {
+        return animal.removeAttached(BRED_BY);
+    }
+
+    @Override
+    public @Nullable String mobOrigin(Entity entity) {
+        return entity.getAttached(MOB_ORIGIN);
+    }
+
+    @Override
+    public void setMobOrigin(Entity entity, String storageKey) {
+        entity.setAttached(MOB_ORIGIN, storageKey);
     }
 
     /**

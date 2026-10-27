@@ -5,10 +5,10 @@ import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.skills.cooking.CookingManager;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -81,8 +81,8 @@ public final class CookingListener {
     }
 
     /** Register campfire owner tracking. Called once at mod load from {@code McMMOMod}. */
-    public static void register() {
-        UseBlockCallback.EVENT.register(CookingListener::onUseBlock);
+    public static void register(LoaderEvents events) {
+        events.onUseBlock(CookingListener::onUseBlock);
     }
 
     /** Drop the tracked campfire owners so the next world session starts clean. */

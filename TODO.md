@@ -1906,14 +1906,14 @@ the *Minecraft* seam, so the name was taken):
 | `Loader` | install-once holder (Commitment's `Platform` pattern): a second `install` throws, and so does access before install, each with a message |
 
 🔑 **Why an interface, not one registrar per loader.** Each listener keeps a
-`register(LoaderEvents)` in `common`, and `McMMOCore.init` calls them in today's order. The wiring list
+`register(LoaderEvents)` in `common`, and `McMMOMod.init` calls them in today's order. The wiring list
 and its order then exist **once**. A loader only implements `LoaderEvents`, which is about 15
 one-line forwards. With a registrar per loader, a listener added on Fabric and forgotten on NeoForge
 would be a feature that is missing without any warning. This stays inside the ruling: the per-loader
 part is thin, and the logic is in `common`.
 
 **Which files go where.** A file goes to `fabric/` **iff** it imports `net.fabricmc`,
-`com.terraformersmc` or `me.shedaniel` once E.1 is done. That is 7 files: `McMMOMod` (entrypoint),
+`com.terraformersmc` or `me.shedaniel` once E.1 is done. That is 7 files: `McMMOFabric` (entrypoint),
 `McMMOClient`, `FabricLoaderEvents`, `FabricLoaderServices`, `McMMOAttachments` (now `EntityData`'s
 Fabric impl), `ClothConfigScreenBuilder` and `McMMOModMenuIntegration`. Every other main file and every
 resource except `fabric.mod.json` goes to `common`. Tests go to `fabric/src/test` iff they import a
@@ -1926,9 +1926,10 @@ its own case asserting **no** Fabric API). Every other test goes to `common`. `s
 ```
 E.1 seam      Still ONE project, no file moves, so the seam is proven on the build that exists.
               + loader/{LoaderEvents,LoaderServices,EntityData,Loader}.java
-              + fabric/McMMOCore.java: McMMOMod's loader-free body (server start/stop, scheduler, the
-                ordered register list). McMMOMod keeps only: install the Fabric impls, call init.
-                McMMOMod.X static references (MOD_ID, LOGGER, accessors) repoint to McMMOCore.
+              + fabric/McMMOFabric.java (ModInitializer): install the Fabric impls, call McMMOMod.init.
+                McMMOMod STAYS the loader-free hub (ruling, session 33: its 200 referencing files
+                keep their call sites; E.3 moves its package once). fabric.mod.json `main` ->
+                McMMOFabric.
               + fabric/{FabricLoaderEvents,FabricLoaderServices}.java; McMMOAttachments implements
                 EntityData.
               ~ 13 listeners + PlayerSessionListener + PlayerMovementTracker + McMMOCommands:
@@ -1937,7 +1938,7 @@ E.1 seam      Still ONE project, no file moves, so the seam is proven on the bui
               ~ HusbandryListener, platform/MobOrigins: the 5 injected calls -> Loader.entityData().
               ~ McMMOMod: FabricLoader.getConfigDir() -> Loader.services().configDir().
               + test LoaderTest: double install throws, access before install throws.
-              + test RegistrationOrderTest: McMMOCore.init against a recording LoaderEvents asserts
+              + test RegistrationOrderTest: McMMOMod.init against a recording LoaderEvents asserts
                 today's order, copied from McMMOMod:197-265 BEFORE the edit. Mutation: swap two
                 register calls -> red, before it counts.
    Proof:     each node `:<n>:build --no-parallel` exit 0, totals = M5 + the new tests; dev-server
@@ -1976,13 +1977,14 @@ E.2 move      Stonecutter branches `common` + `fabric` (Commitment's layout). NO
 
 E.3 rename    Separate commit (ruling). Only packages, plus the strings that name them.
               ~ common: fabric/{listeners,commands,mixin,client} and the loader-free root files
-                (McMMOCore, CotwSummon, ConfigBootstrap, PlayerSessionListener)
+                (McMMOMod, CotwSummon, ConfigBootstrap, PlayerSessionListener)
                 -> com.gmail.nossr50.mc.{listeners,commands,mixin,client,...}; the loader-free
                 settings model (McMMOSettings, ConfigSetting, ConfigSession, ConfigDocument,
                 McMMOInfoScreen) -> mc.client.settings. Tests follow their subject's package.
               ~ fabric keeps com.gmail.nossr50.fabric, so fabric.mod.json's entrypoints don't move.
               ~ mcmmo.mixins.json + mcmmo.client.mixins.json `package`; the tagBoundTest filter;
-                PlatformBoundaryGuardTest segments -> /mc/ + /platform/ (its javadoc too).
+                PlatformBoundaryGuardTest segments -> /mc/ + /platform/ + /loader/ (its javadoc too;
+                E.1 added /loader/, see the E.1 result).
               Before the commit: grep for "com.gmail.nossr50.fabric string literals and for any
               class name persisted to disk. Each hit is listed and resolved.
    Proof:     totals = E.2's per class; the jar's class count equal, the names differing only by
@@ -2015,6 +2017,10 @@ E.4 scripts   Each script is fixed, then its --self-test runs, then a real run.
               EQUAL to 85.D's plus the named new tests, gates 3 + 14 on every version.
 ```
 
+**Ruling (owner, session 33):** M6 accepted. The hub keeps the name `McMMOMod`; the thin Fabric
+entrypoint is a new `McMMOFabric`, replacing the `McMMOCore` split above (200 files would have been
+edited twice, here and again in E.3).
+
 **Milestones:** M7 = E.1, M8 = E.2, M9 = E.3, M10 = E.4, each paused for review. Local commits on
 `mc/26.x` only, no push.
 
@@ -2039,6 +2045,50 @@ change on any frozen branch. Not the one-shot migration tools (`rename-to-offici
 - ⚠️ Stonecutter: `Reset active project` before every commit; `//? if` blocks move with their file.
 - ⚠️ Jar byte-equality can fail for a reason that is not a defect (e.g. entry order or a manifest
   attribute). Any differing entry is named and explained, never waved through.
+
+### 85.E milestone 7 (E.1, the loader seam) — RESULT (session 33, 2026-10-27)
+
+Still one project, no file moved. Only these 7 main files now import `net.fabricmc` /
+`com.terraformersmc` / `me.shedaniel`: `McMMOFabric`, `FabricLoaderEvents`, `FabricLoaderServices`,
+`McMMOAttachments`, `McMMOClient`, `ClothConfigScreenBuilder`, `McMMOModMenuIntegration`. There are 0
+interface-injected attachment calls outside `McMMOAttachments`.
+
+- `loader/{LoaderEvents,LoaderServices,EntityData,Loader}`. The 17 event signatures were read with
+  `javap` from each node's Fabric API (0.161.0+26.3, 0.158.0+26.2, 0.155.2+26.1.2), and they are
+  **identical on all three**, so there are no `//? if` blocks in the seam. Every parameter is a
+  Minecraft type; join/disconnect unwrap Fabric's packet listener to `ServerPlayer`.
+- **Owner ruling (start of session 33):** the hub keeps the name `McMMOMod`, with `static init(LoaderEvents)`.
+  The new `McMMOFabric` installs the Fabric impls and calls it. `fabric.mod.json` `main` -> `McMMOFabric`.
+  The boot line is `"mcMMO ({}) initializing."` with the loader's name, byte-identical on Fabric (gates
+  3, 6 and dev-server-smoke grep it).
+- 16 `register()` -> `register(LoaderEvents)`, no handler body changed. 5 attachment calls ->
+  `Loader.entityData()`.
+- **Three changes from the plan as written** (decisions.md):
+  1. `Loader.install` is idempotent for the SAME instances and throws for different ones
+     (Commitment's `Platform`), because test classes in one fork share the test loader.
+  2. `/loader/` is a third `PlatformBoundaryGuardTest` segment, not an exemption (session-32 package
+     ruling). E.3 keeps it.
+  3. No `LoaderServices.version()`: nothing reads it.
+- Tests: + `RegistrationOrderTest` (1, the 27 registrations in shipped order), + `LoaderTest` (5),
+  + `McMMOAttachmentsTest.theEntityDataSeamReadsAndWritesTheRightAttachment` (1), + test fixture
+  `loader/TestLoader` (forwards `EntityData` to a per-test delegate; fails closed without one).
+  `MobOriginsTest`, `HunterListenerTest`, `EntityDamageListenerHunterTest` and `HusbandryListenerTest`
+  now verify and stub a mocked `EntityData` instead of `setAttached` / `getAttached` on the entity.
+  Husbandry's per-mock slot is replaced by an identity map behind the mock.
+- **Mutations, each seen red, then reverted with the file byte-identical:** swapping the Cooking and
+  Repair `register` calls in `init` fails `RegistrationOrderTest` with its own message; pointing
+  `setMobOrigin` at `BRED_BY` fails the new attachments case (`wanted mcmmo:mob_origin`).
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:<n>:build --no-parallel` | exit 0 | exit 0 | exit 0 |
+| suite (`test` + `tagBoundTest`), 0 fail / 0 skip | **1980** = 1973 + 7 | **1976** = 1969 + 7 | **1976** = 1969 + 7 |
+| dev-server-smoke `boot.txt` (self-test 28/28 exit 0) | exit 0 | exit 0 | exit 0 |
+| gate 14 client-world-check (self-test 9/9 exit 0) | exit 0 | — | — |
+| gate 6 gameplay-smoke on the built jar, port 25581 (self-test 19/19) | exit 0, 36 pass, 0 ERROR | — | — |
+
+Gates 14 and 6 ran on 26.3 only, as the plan scoped them. Gate 3 is not part of E.1's proof; E.2 runs it
+on every node.
 
 ### What I am NOT doing
 

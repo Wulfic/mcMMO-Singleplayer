@@ -8,14 +8,13 @@ import com.gmail.nossr50.skills.smelting.SmeltingManager;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.entity.player.Player;
@@ -118,15 +117,14 @@ public final class SmeltingListener {
      * Register the owner-tracking interaction hook and the smelted-ore-product indexing hooks. Called
      * once at mod load from {@code McMMOMod}.
      */
-    public static void register() {
-        UseBlockCallback.EVENT.register(SmeltingListener::onUseBlock);
+    public static void register(LoaderEvents events) {
+        events.onUseBlock(SmeltingListener::onUseBlock);
         // The index is built the moment recipes are available rather than lazily on first extraction:
         // it is a one-off pass, it keeps the extraction path allocation-free, and it means the boot
         // log says out loud whether the scan found anything.
-        ServerLifecycleEvents.SERVER_STARTED.register(SmeltingListener::indexSmeltedOreProducts);
+        events.onServerStarted(SmeltingListener::indexSmeltedOreProducts);
         // A data-pack reload can add, remove or re-target smelting recipes, so rebuild from the new set.
-        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register(
-                (server, resourceManager, success) -> indexSmeltedOreProducts(server));
+        events.onEndDataPackReload((server, success) -> indexSmeltedOreProducts(server));
     }
 
     /**

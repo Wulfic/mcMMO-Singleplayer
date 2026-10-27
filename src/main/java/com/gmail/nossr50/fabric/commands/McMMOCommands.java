@@ -16,6 +16,7 @@ import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.skills.SkillAvailability;
 import com.gmail.nossr50.util.skills.SkillGating;
 import com.gmail.nossr50.util.skills.SkillTools;
+import com.gmail.nossr50.loader.LoaderEvents;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -26,7 +27,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,10 +85,9 @@ public final class McMMOCommands {
     private McMMOCommands() {
     }
 
-    /** Register every mcMMO command. Called once at mod load from {@code McMMOMod#onInitialize}. */
-    public static void register() {
-        CommandRegistrationCallback.EVENT.register(
-                (dispatcher, registryAccess, environment) -> registerAll(dispatcher));
+    /** Register every mcMMO command. Called once at mod load from {@code McMMOMod#init}. */
+    public static void register(LoaderEvents events) {
+        events.onRegisterCommands((dispatcher, context, selection) -> registerAll(dispatcher));
     }
 
     /**

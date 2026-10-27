@@ -6,8 +6,8 @@ import com.gmail.nossr50.datatypes.interactions.NotificationType;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.treasure.HusbandryTreasure;
-import com.gmail.nossr50.fabric.McMMOAttachments;
 import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.loader.Loader;
 import com.gmail.nossr50.platform.ItemSpecBuilder;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.skills.husbandry.HusbandryManager;
@@ -215,7 +215,7 @@ public final class HusbandryListener {
      * the only baby in the game its breeder could not be paid for, which reads as a bug rather than
      * as balance.
      *
-     * <p>The marker is a <b>persistent data attachment</b> ({@link McMMOAttachments#BRED_BY}), so it
+     * <p>The marker is a <b>persistent data attachment</b> ({@code McMMOAttachments#BRED_BY}), so it
      * is written into the calf's own NBT and survives the world being closed and reopened — D-H6,
      * reversed on 2026-07-29. It used to be a {@code MetadataStore} entry, which meant a calf bred
      * before a restart quietly paid nothing when it matured; twenty minutes of vanilla growth is
@@ -241,7 +241,7 @@ public final class HusbandryListener {
             return; // Egg-laying breeder: the clutch is not an entity we can mark.
         }
         if (paid) {
-            child.setAttached(McMMOAttachments.BRED_BY, breeder.getUUID());
+            Loader.entityData().setBredBy(child, breeder.getUUID());
         }
 
         final int acceleratedAge = husbandry.applyGrowthAcceleration(child.getAge());
@@ -455,7 +455,7 @@ public final class HusbandryListener {
      * <b>The marker gate</b> is what makes it <em>this player's</em> livestock rather than every wild
      * baby in the world coming of age. Since the marker became a persistent attachment it also
      * survives the world being closed and reopened, so the twenty-minute wait no longer has a hidden
-     * "and do not quit" clause attached to it — see {@link McMMOAttachments#BRED_BY}.
+     * "and do not quit" clause attached to it — see {@code McMMOAttachments#BRED_BY}.
      *
      * @param animal      the animal whose age is changing
      * @param previousAge the age it currently has — negative while it is a baby
@@ -467,7 +467,7 @@ public final class HusbandryListener {
         }
         // Read and consumed in one call, so this animal can never pay a second time even if
         // something later drives it back across the boundary.
-        final UUID breederId = animal.removeAttached(McMMOAttachments.BRED_BY);
+        final UUID breederId = Loader.entityData().removeBredBy(animal);
         if (breederId == null) {
             return; // Nobody bred this one; it grew up on its own.
         }

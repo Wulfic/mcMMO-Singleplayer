@@ -3,6 +3,9 @@ package com.gmail.nossr50.fabric;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
 import com.gmail.nossr50.util.McTestRegistries;
@@ -11,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import org.junit.jupiter.api.BeforeAll;
@@ -111,5 +115,27 @@ class McMMOAttachmentsTest {
         assertTrue(codec.parse(NbtOps.INSTANCE, StringTag.valueOf("NOT_A_REAL_ORIGIN")).isSuccess(),
                 "an unrecognised stored value must still decode, so that MobOrigins gets the chance "
                         + "to fail closed on it rather than Fabric discarding the marker entirely");
+    }
+
+    @Test
+    void theEntityDataSeamReadsAndWritesTheRightAttachment() {
+        // Common code reaches these attachments only through EntityData (85.E), and the listener and
+        // MobOrigins tests now mock that seam. This is what still proves each seam method lands on
+        // the attachment a saved world holds: a swapped BRED_BY / MOB_ORIGIN would pass every other
+        // test and silently drop or misread every marker.
+        final Entity animal = mock(Entity.class);
+        final UUID breeder = UUID.randomUUID();
+
+        McMMOAttachments.INSTANCE.setBredBy(animal, breeder);
+        verify(animal).setAttached(McMMOAttachments.BRED_BY, breeder);
+
+        when(animal.removeAttached(McMMOAttachments.BRED_BY)).thenReturn(breeder);
+        assertEquals(breeder, McMMOAttachments.INSTANCE.removeBredBy(animal));
+
+        McMMOAttachments.INSTANCE.setMobOrigin(animal, MobOrigin.SPAWNER.storageKey());
+        verify(animal).setAttached(McMMOAttachments.MOB_ORIGIN, MobOrigin.SPAWNER.storageKey());
+
+        when(animal.getAttached(McMMOAttachments.MOB_ORIGIN)).thenReturn(MobOrigin.BRED.storageKey());
+        assertEquals(MobOrigin.BRED.storageKey(), McMMOAttachments.INSTANCE.mobOrigin(animal));
     }
 }

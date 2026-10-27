@@ -14,13 +14,13 @@ import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import com.gmail.nossr50.platform.PlatformSoundCategory;
+import com.gmail.nossr50.loader.LoaderEvents;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -122,9 +122,9 @@ public final class HunterListener {
     private HunterListener() {
     }
 
-    /** Register the kill counter. Called once from {@code McMMOMod#onInitialize}. */
-    public static void register() {
-        ServerLivingEntityEvents.AFTER_DEATH.register(HunterListener::onDeath);
+    /** Register the kill counter. Called once from {@code McMMOMod#init}. */
+    public static void register(LoaderEvents events) {
+        events.onAfterDeath(HunterListener::onDeath);
     }
 
     /**

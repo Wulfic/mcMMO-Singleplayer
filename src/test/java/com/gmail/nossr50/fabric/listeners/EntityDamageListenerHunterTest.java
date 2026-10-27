@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.gmail.nossr50.platform.text.TextUtils;
@@ -18,7 +19,8 @@ import com.gmail.nossr50.datatypes.mobs.MobOrigin;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
-import com.gmail.nossr50.fabric.McMMOAttachments;
+import com.gmail.nossr50.loader.EntityData;
+import com.gmail.nossr50.loader.TestLoader;
 import com.gmail.nossr50.fabric.McMMOMod;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.skills.hunter.HunterManager;
@@ -76,9 +78,6 @@ class EntityDamageListenerHunterTest {
     @BeforeAll
     static void bootstrapRegistries() {
         McTestRegistries.bootstrap();
-        // Needed only by the end-to-end test below, which banks its kills through the real
-        // AFTER_DEATH handler — and that reads the stage-1 spawn-origin attachment.
-        McMMOAttachments.register();
     }
 
     private static final float EPSILON = 1.0E-4F;
@@ -97,8 +96,12 @@ class EntityDamageListenerHunterTest {
     private ServerPlayer attacker;
     private AdvancedConfig advancedConfig;
 
+    private EntityData entityData;
+
     @BeforeEach
     void setUp(@TempDir Path dataFolder) {
+        entityData = mock(EntityData.class);
+        TestLoader.useEntityData(entityData);
         playerId = UUID.randomUUID();
 
         final GeneralConfig generalConfig = mock(GeneralConfig.class);
@@ -415,7 +418,7 @@ class EntityDamageListenerHunterTest {
         // while making the damage a player sees depend on an invisible property of their target.
         seedKills(ZOMBIE_ID, TOP_TIER_KILLS);
         final Zombie farmed = zombie();
-        when(farmed.getAttached(McMMOAttachments.MOB_ORIGIN))
+        when(entityData.mobOrigin(farmed))
                 .thenReturn(MobOrigin.SPAWNER.storageKey());
 
         assertEquals(10F + (float) TOP_TIER_BONUS,

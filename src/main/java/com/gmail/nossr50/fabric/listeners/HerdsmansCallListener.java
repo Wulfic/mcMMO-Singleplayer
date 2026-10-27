@@ -12,7 +12,7 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import com.gmail.nossr50.loader.LoaderEvents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -57,8 +57,8 @@ public final class HerdsmansCallListener {
     private HerdsmansCallListener() {
     }
 
-    public static void register() {
-        UseItemCallback.EVENT.register(HerdsmansCallListener::onUseItem);
+    public static void register(LoaderEvents events) {
+        events.onUseItem(HerdsmansCallListener::onUseItem);
     }
 
     private static InteractionResult onUseItem(Player player, Level world, InteractionHand hand) {

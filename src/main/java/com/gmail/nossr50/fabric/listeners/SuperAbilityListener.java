@@ -23,6 +23,7 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
+import com.gmail.nossr50.loader.LoaderEvents;
 //? if <26.3 {
 /*import com.mojang.datafixers.util.Pair;
 *///?}
@@ -31,9 +32,6 @@ import java.util.Optional;
 /*import java.util.function.Consumer;
 import java.util.function.Predicate;
 *///?}
-import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
@@ -129,11 +127,11 @@ public final class SuperAbilityListener {
     private SuperAbilityListener() {
     }
 
-    /** Register the interaction hooks. Called once at mod load from {@code McMMOMod#onInitialize}. */
-    public static void register() {
-        UseBlockCallback.EVENT.register(SuperAbilityListener::onUseBlock);
-        UseItemCallback.EVENT.register(SuperAbilityListener::onUseItem);
-        AttackBlockCallback.EVENT.register(SuperAbilityListener::onAttackBlock);
+    /** Register the interaction hooks. Called once at mod load from {@code McMMOMod#init}. */
+    public static void register(LoaderEvents events) {
+        events.onUseBlock(SuperAbilityListener::onUseBlock);
+        events.onUseItem(SuperAbilityListener::onUseItem);
+        events.onAttackBlock(SuperAbilityListener::onAttackBlock);
     }
 
     /** Right-click a block → ready the tool for whichever skill the block can activate. */

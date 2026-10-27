@@ -7,8 +7,7 @@ import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import com.gmail.nossr50.loader.LoaderEvents;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -33,13 +32,12 @@ public final class PlayerSessionListener {
 
     /**
      * Register the join/respawn/disconnect handlers. Called once at mod load from
-     * {@link McMMOMod#onInitialize}.
+     * {@link McMMOMod#init}.
      */
-    public static void register() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> onJoin(handler.player));
-        ServerPlayerEvents.AFTER_RESPAWN.register(
-                (oldPlayer, newPlayer, alive) -> onRespawn(newPlayer));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onQuit(handler.player));
+    public static void register(LoaderEvents events) {
+        events.onPlayerJoin(PlayerSessionListener::onJoin);
+        events.onAfterRespawn((oldPlayer, newPlayer, alive) -> onRespawn(newPlayer));
+        events.onPlayerDisconnect(PlayerSessionListener::onQuit);
     }
 
     private static void onJoin(ServerPlayer vanilla) {

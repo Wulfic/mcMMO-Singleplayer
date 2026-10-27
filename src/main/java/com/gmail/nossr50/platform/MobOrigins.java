@@ -1,7 +1,7 @@
 package com.gmail.nossr50.platform;
 
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
-import com.gmail.nossr50.fabric.McMMOAttachments;
+import com.gmail.nossr50.loader.Loader;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -75,7 +75,7 @@ public final class MobOrigins {
      * every mob the world spawned by its own rules.
      */
     public static @NotNull MobOrigin of(@NotNull Entity entity) {
-        final String stored = entity.getAttached(McMMOAttachments.MOB_ORIGIN);
+        final String stored = Loader.entityData().mobOrigin(entity);
         if (stored == null) {
             return MobOrigin.NATURAL;
         }
@@ -119,7 +119,7 @@ public final class MobOrigins {
             // about to restore.
             return;
         }
-        entity.setAttached(McMMOAttachments.MOB_ORIGIN, origin.storageKey());
+        Loader.entityData().setMobOrigin(entity, origin.storageKey());
         announceFirstMark(origin, reason);
     }
 
@@ -145,7 +145,7 @@ public final class MobOrigins {
         if (origin.countsTowardMastery()) {
             return;
         }
-        to.setAttached(McMMOAttachments.MOB_ORIGIN, origin.storageKey());
+        Loader.entityData().setMobOrigin(to, origin.storageKey());
     }
 
     /**

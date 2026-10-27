@@ -13,8 +13,8 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.List;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -73,8 +73,8 @@ public final class SecondWindListener {
     /** How far either side of the lunge path an entity can be and still be caught by Dart. */
     private static final double DART_HIT_RADIUS = 1.5;
 
-    public static void register() {
-        UseItemCallback.EVENT.register(SecondWindListener::onUseItem);
+    public static void register(LoaderEvents events) {
+        events.onUseItem(SecondWindListener::onUseItem);
     }
 
     private static InteractionResult onUseItem(Player player, Level world, InteractionHand hand) {

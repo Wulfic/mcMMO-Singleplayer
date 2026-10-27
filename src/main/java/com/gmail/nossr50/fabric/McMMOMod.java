@@ -44,11 +44,9 @@ import com.gmail.nossr50.util.TransientEntityTracker;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.skills.SkillAvailability;
 import com.gmail.nossr50.util.skills.SkillTools;
+import com.gmail.nossr50.loader.Loader;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.nio.file.Path;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jetbrains.annotations.NotNull;
@@ -57,7 +55,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Common (client + server) entry point for the mcMMO Fabric mod.
+ * Common (client + server) core of mcMMO, started by each loader's entrypoint through
+ * {@link #init}.
  *
  * <p>Replaces the legacy {@code com.gmail.nossr50.mcMMO} {@code JavaPlugin} and doubles
  * as the central service locator that the legacy code reached through the {@code mcMMO.p}
@@ -66,18 +65,18 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Lifecycle mapping (see CONVERSION_TODO.md Phase 1):
  * <ul>
- *   <li>{@code JavaPlugin#onEnable}  -> {@link ServerLifecycleEvents#SERVER_STARTING}
- *       ({@link #onServerStarting}) plus one-time {@link #onInitialize} registration.</li>
- *   <li>{@code JavaPlugin#onDisable} -> {@link ServerLifecycleEvents#SERVER_STOPPING}
+ *   <li>{@code JavaPlugin#onEnable}  -> {@link LoaderEvents#onServerStarting}
+ *       ({@link #onServerStarting}) plus one-time {@link #init} registration.</li>
+ *   <li>{@code JavaPlugin#onDisable} -> {@link LoaderEvents#onServerStopping}
  *       ({@link #onServerStopping}).</li>
  * </ul>
  *
  * <p>In singleplayer the integrated server starts/stops each time a world is opened/closed,
  * so per-world manager init and data save/teardown belong in the lifecycle handlers, not in
- * {@link #onInitialize} (which fires once at mod load). Manager wiring is filled in as each
+ * {@link #init} (which runs once at mod load). Manager wiring is filled in as each
  * subsystem is ported in later phases; the call sites are marked with {@code // PORT:}.
  */
-public class McMMOMod implements ModInitializer {
+public class McMMOMod {
 
     public static final String MOD_ID = "mcmmo";
     public static final Logger LOGGER = LoggerFactory.getLogger("mcMMO");
@@ -186,83 +185,84 @@ public class McMMOMod implements ModInitializer {
     private static volatile SalvageableManager salvageableManager;
     private static volatile CallOfTheWild callOfTheWild;
 
-    @Override
-    public void onInitialize() {
-        LOGGER.info("mcMMO (Fabric) initializing.");
-
-        // FIRST, and before any server can start: persistent data attachments are resolved by
-        // identifier as an entity is read from disk, and an unregistered identifier is dropped with
-        // a warning rather than kept. Registering these late — lazily on first use, say — would
-        // silently discard mcMMO state written into last session's world. See McMMOAttachments.
-        McMMOAttachments.register();
+    /**
+     * Register every mcMMO handler, once at mod load. The loader's entrypoint calls this after
+     * installing its {@link Loader} implementations.
+     *
+     * <p>⚠️ <b>The order below is behaviour</b>: handlers of one event run in registration order on
+     * every loader, and for the interaction callbacks the first non-{@code PASS} result wins.
+     * {@code RegistrationOrderTest} pins it.
+     */
+    public static void init(LoaderEvents events) {
+        LOGGER.info("mcMMO ({}) initializing.", Loader.services().name());
 
         // Register lifecycle hooks once at mod load. The handlers run every time the
         // (integrated) server starts/stops, which in singleplayer is per world session.
-        ServerLifecycleEvents.SERVER_STARTING.register(this::onServerStarting);
-        ServerLifecycleEvents.SERVER_STOPPING.register(this::onServerStopping);
+        events.onServerStarting(McMMOMod::onServerStarting);
+        events.onServerStopping(McMMOMod::onServerStopping);
 
         // Phase 11: pump the task scheduler once per server tick. Registered once at mod load; the
         // event only fires while a server is running, and the task queue is scheduled at server
         // start / cleared at server stop, so no tasks run outside a world session.
-        ServerTickEvents.END_SERVER_TICK.register(s -> scheduler.tick());
+        events.onEndServerTick(s -> scheduler.tick());
 
         // Phase 5 / Phase 3: per-player session lifecycle (load-on-join, save-on-quit). Registered
         // once here; the handlers fire per player and read the store bound at server start.
-        PlayerSessionListener.register();
+        PlayerSessionListener.register(events);
 
         // Phase 4: register the Brigadier command tree (/mcmmo, /mcstats, /addlevels, /addxp).
-        McMMOCommands.register();
+        McMMOCommands.register(events);
 
         // Phase 3: gameplay XP hook — block-break gathering XP. (Combat XP is paid per hit from the
         // K1 damage seam, so EntityDamageListener + its mixin carry it; there is no kill hook.)
-        BlockBreakListener.register();
+        BlockBreakListener.register(events);
         // K6 (Phase 11): super-ability activation trigger — right-click readies a tool, left-click
         // (block damage) with the prepared tool fires the ability.
-        SuperAbilityListener.register();
+        SuperAbilityListener.register(events);
         // K7: Smelting XP — track furnace owners on right-click; the furnace-smelt mixin awards XP.
-        SmeltingListener.register();
+        SmeltingListener.register(events);
         // Pass 2 (Cooking): track campfire owners on right-click; the campfire mixin awards XP and
         // rolls Master Chef. A campfire is not an AbstractFurnaceBlockEntity, so Smelting's hook
         // above does not see it. The crafting-grid half of Cooking needs no registration — it is
         // driven entirely by CraftingResultSlotMixin.
-        CookingListener.register();
+        CookingListener.register(events);
         // K7: Repair (and later Salvage) — right-click the anvil block with a repairable item held.
-        RepairSalvageListener.register();
+        RepairSalvageListener.register(events);
         // K7: Alchemy XP — track brewing-stand owners on right-click; the brewing-stand mixin drives
         // the mcMMO brew (custom potions + stage XP) via the block entity's canCraft/craft statics.
-        AlchemyListener.register();
+        AlchemyListener.register(events);
         // K1: the cancel-only half of the damage hook — Unarmed's Arrow Deflect vetoes an incoming
         // arrow outright. The rest of that listener rides the modifyAppliedDamage mixin, which can
         // reduce damage but not cancel it.
-        EntityDamageListener.register();
+        EntityDamageListener.register(events);
         // §C: Archery Arrow Retrieval — the death half (hand the arrows back). Its launch half is
         // driven by ProjectileSpawnMixin, vanilla having no projectile-launch event.
-        ProjectileListener.register();
+        ProjectileListener.register(events);
         // Pass 2 / Hunter stage 3: the per-mob kill counters, on the same AFTER_DEATH event
         // ProjectileListener uses (Fabric events fan out, so the two handlers are independent).
         // This is mcMMO's only other death hook — combat XP is paid per hit from the K1 damage seam,
         // but mastery counts corpses, so it genuinely needs the kill and not the swing.
-        HunterListener.register();
+        HunterListener.register(events);
         // Pass 2 / F1: the per-tick movement sampler behind Agility's Land/Water/Air domains. The
         // first continuous-state hook in the mod — every Pass-1 skill rides a discrete event, so
         // there was nothing sampling player movement before this.
-        PlayerMovementTracker.register();
+        PlayerMovementTracker.register(events);
         // Pass 2: Agility's Second Wind super ability — right-click the trigger item to fire the
         // body matching how the player is currently moving.
-        SecondWindListener.register();
+        SecondWindListener.register(events);
         // Pass 2: Stealth's Smoke Bomb super ability, on the same use-item seam. Its trigger item
         // MUST differ from Second Wind's (gunpowder vs feather, both configurable) — sharing one
         // would activate whichever registered first and print the other's refusal message.
-        SmokeBombListener.register();
+        SmokeBombListener.register(events);
         // Pass 2: Husbandry's Herdsman's Call super ability, the third listener on that same seam.
         // Its trigger item must differ from BOTH of the above (goat horn vs gunpowder vs feather) —
         // HerdsmansCallListenerTest pins the three apart so a config edit cannot collide them.
-        HerdsmansCallListener.register();
+        HerdsmansCallListener.register(events);
         // Taming: the passive/aggressive pet combat-mode toggle. The mod's only UseEntityCallback,
         // and the second listener (after RepairSalvageListener) that has to CLAIM its click on both
         // logical sides rather than observe it — here it is vanilla's wolf sit-toggle being
         // suppressed, so a client-side PASS would visibly sit the pet and then snap it back.
-        PetCombatModeListener.register();
+        PetCombatModeListener.register(events);
 
         // PORT Phase 3 (with Phase 10 skills): register the Fabric-native gameplay hooks that
         // drive the legacy listeners, routing each to the ported skill managers. Preferred
@@ -278,7 +278,7 @@ public class McMMOMod implements ModInitializer {
     }
 
     /** Equivalent of {@code onEnable}: per-session init when a world's server starts. */
-    private void onServerStarting(MinecraftServer startingServer) {
+    private static void onServerStarting(MinecraftServer startingServer) {
         server = startingServer;
         // Unbind the previous session's placed-block store before anything below can throw. A world
         // whose stop handler never ran (a crash) leaves the old store bound, and if this start then
@@ -286,9 +286,9 @@ public class McMMOMod implements ModInitializer {
         placedBlockStore = null;
         try {
             LOGGER.info("mcMMO enabling for server session.");
-            // Phase 8: load config files from <configDir>/mcmmo. Resolved via FabricLoader so the
+            // Phase 8: load config files from <configDir>/mcmmo. Resolved via the loader so the
             // configs live alongside every other mod's config, not inside the world save.
-            ConfigBootstrap.loadAll(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID));
+            ConfigBootstrap.loadAll(Loader.services().configDir().resolve(MOD_ID));
             // Ask this Minecraft version which skills it can actually furnish, now that the item
             // registry is certainly populated. Deliberately probed once here rather than lazily on
             // the first XP award -- see SkillAvailability, which explains why an absence read at the
@@ -347,7 +347,7 @@ public class McMMOMod implements ModInitializer {
      * strictly better than no mcMMO. The un-pruned config still works — it just degrades the way it
      * did before this existed, resolving at use time instead.
      */
-    private void pruneConfigEntriesUnavailableOnThisVersion() {
+    private static void pruneConfigEntriesUnavailableOnThisVersion() {
         try {
             if (treasureConfig != null) {
                 treasureConfig.pruneUnavailableEntries();
@@ -365,7 +365,7 @@ public class McMMOMod implements ModInitializer {
     }
 
     /** Equivalent of {@code onDisable}: per-session save + teardown when the server stops. */
-    private void onServerStopping(MinecraftServer stoppingServer) {
+    private static void onServerStopping(MinecraftServer stoppingServer) {
         try {
             LOGGER.info("mcMMO server session stopping, saving and cleaning up data.");
             // Phase 11: stop the tick pump's queue before the final save so no autosave races the

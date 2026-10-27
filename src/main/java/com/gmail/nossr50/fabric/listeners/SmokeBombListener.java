@@ -12,7 +12,7 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import com.gmail.nossr50.loader.LoaderEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
@@ -51,8 +51,8 @@ public final class SmokeBombListener {
     private SmokeBombListener() {
     }
 
-    public static void register() {
-        UseItemCallback.EVENT.register(SmokeBombListener::onUseItem);
+    public static void register(LoaderEvents events) {
+        events.onUseItem(SmokeBombListener::onUseItem);
     }
 
     private static InteractionResult onUseItem(Player player, Level world, InteractionHand hand) {

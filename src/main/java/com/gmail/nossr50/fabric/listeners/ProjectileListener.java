@@ -7,8 +7,8 @@ import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.archery.Archery;
 import com.gmail.nossr50.skills.archery.ArcheryManager;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.UUID;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.LivingEntity;
@@ -54,9 +54,9 @@ public final class ProjectileListener {
     private ProjectileListener() {
     }
 
-    /** Register the death half of Arrow Retrieval. Called once from {@code McMMOMod#onInitialize}. */
-    public static void register() {
-        ServerLivingEntityEvents.AFTER_DEATH.register(ProjectileListener::onDeath);
+    /** Register the death half of Arrow Retrieval. Called once from {@code McMMOMod#init}. */
+    public static void register(LoaderEvents events) {
+        events.onAfterDeath(ProjectileListener::onDeath);
     }
 
     /**

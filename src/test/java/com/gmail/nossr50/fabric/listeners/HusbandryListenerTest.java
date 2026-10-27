@@ -22,7 +22,8 @@ import static org.mockito.Mockito.when;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.subskills.taming.CallOfTheWildType;
-import com.gmail.nossr50.fabric.McMMOAttachments;
+import com.gmail.nossr50.loader.EntityData;
+import com.gmail.nossr50.loader.TestLoader;
 import com.gmail.nossr50.fabric.McMMOMod;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformPlayer;
@@ -38,8 +39,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -115,9 +117,23 @@ class HusbandryListenerTest {
     /** Every animal handed to {@code getEntitiesByClass}, regardless of the box or predicate. */
     private final List<Animal> worldAnimals = new ArrayList<>();
 
+    /** The bred-by markers, per entity, as the loader would store them on each animal. */
+    private final Map<Entity, UUID> bredBy = new IdentityHashMap<>();
+    private EntityData entityData;
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
+        entityData = mock(EntityData.class);
+        // A working store, not a bare mock: Mockito answers an unstubbed call with null, so a
+        // bare mock would swallow the bred-by write and hand back nothing, and every raise
+        // assertion below would go green for the wrong reason.
+        bredBy.clear();
+        lenient().doAnswer(invocation -> bredBy.put(invocation.getArgument(0),
+                invocation.getArgument(1))).when(entityData).setBredBy(any(), any());
+        lenient().doAnswer(invocation -> bredBy.remove(invocation.<Entity>getArgument(0)))
+                .when(entityData).removeBredBy(any());
+        TestLoader.useEntityData(entityData);
         uuid = UUID.randomUUID();
         world = mock(ServerLevel.class);
 
@@ -225,7 +241,7 @@ class HusbandryListenerTest {
         lenient().when(husbandry.getMultiBreedRadius()).thenReturn(radius);
     }
 
-    /** A calf with a breeding age and a working attachment slot for the bred-by marker. */
+    /** A calf with a breeding age. Its bred-by marker lives in {@link #bredBy}. */
     private AgeableMob calf(int breedingAge) {
         final Cow baby = mock(Cow.class);
         //? if >=26.2 {
@@ -235,30 +251,13 @@ class HusbandryListenerTest {
         *///?}
         lenient().when(baby.getAge()).thenReturn(breedingAge);
         lenient().when(baby.level()).thenReturn(world);
-        stubAttachments(baby);
         return baby;
     }
 
-    /**
-     * Give a mock a working one-slot attachment table, so the bred-by marker round-trips through it
-     * the way it does on a real entity.
-     *
-     * <p>⚠️ Not optional decoration. Mockito answers every unstubbed method with {@code null}, so
-     * without this a mock would swallow {@code setAttached} and then hand back nothing — every raise
-     * assertion below would go green for the wrong reason, and the pays-once and marker-gate tests
-     * would be indistinguishable from each other. One slot is enough: the listener attaches exactly
-     * one type.
-     *
-     * <p>Bare {@code any()} rather than {@code any(Class)} throughout, because
-     * {@code removeAttached} is the write of a {@code null} value and a typed matcher does not match
-     * {@code null} in Mockito 5.
-     */
-    private static void stubAttachments(Entity entity) {
-        final AtomicReference<Object> slot = new AtomicReference<>();
-        lenient().doAnswer(invocation -> slot.getAndSet(invocation.getArgument(1)))
-                .when(entity).setAttached(any(), any());
-        lenient().doAnswer(invocation -> slot.get()).when(entity).getAttached(any());
-        lenient().doAnswer(invocation -> slot.getAndSet(null)).when(entity).removeAttached(any());
+    /** Neither marker was written onto {@code entity}. */
+    private void assertNothingStoredOn(Entity entity) {
+        verify(entityData, never()).setBredBy(eq(entity), any());
+        verify(entityData, never()).setMobOrigin(eq(entity), any());
     }
 
     /** Breed a calf and hand back the marked child, with acceleration stubbed out as a no-op. */
@@ -341,7 +340,7 @@ class HusbandryListenerTest {
 
         HusbandryListener.onAnimalsBred(breeder(), summon, eligibleCow(), child);
 
-        verify(child, never()).setAttached(eq(McMMOAttachments.BRED_BY), any());
+        verify(entityData, never()).setBredBy(eq(child), any());
     }
 
     @Test
@@ -417,7 +416,7 @@ class HusbandryListenerTest {
 
         HusbandryListener.onAnimalsBred(breeder(), eligibleCow(), eligibleCow(), child);
 
-        verify(child).setAttached(McMMOAttachments.BRED_BY, uuid);
+        verify(entityData).setBredBy(child, uuid);
     }
 
     @Test
@@ -426,7 +425,7 @@ class HusbandryListenerTest {
         // Its marker arrived with the entity off disk, which is exactly what a reloaded world hands
         // the listener. Before HU16 was reversed this calf was indistinguishable from a wild one.
         final AgeableMob reloadedCalf = calf(-1);
-        reloadedCalf.setAttached(McMMOAttachments.BRED_BY, uuid);
+        bredBy.put(reloadedCalf, uuid);
 
         HusbandryListener.onBreedingAgeChange(reloadedCalf, -1, 0);
         verify(husbandry).onRaise("Cow");
@@ -491,7 +490,7 @@ class HusbandryListenerTest {
 
         HusbandryListener.onAnimalsBred(breeder(), eligibleCow(), eligibleCow(), child);
 
-        verify(child, never()).setAttached(any(), any());
+        assertNothingStoredOn(child);
         HusbandryListener.onBreedingAgeChange(child, -1, 0);
         verify(husbandry, never()).onRaise(any());
     }
@@ -525,7 +524,7 @@ class HusbandryListenerTest {
 
         HusbandryListener.onAnimalsBred(breeder(), parent, eligibleCow(), child);
 
-        verify(twin, never()).setAttached(any(), any());
+        assertNothingStoredOn(twin);
         HusbandryListener.onBreedingAgeChange(twin, -1, 0);
         verify(husbandry, never()).onRaise(any());
     }
@@ -701,7 +700,6 @@ class HusbandryListenerTest {
         /*Mockito.doReturn(EntityType.SHEEP).when(sheep).getType();
         *///?}
         lenient().when(sheep.level()).thenReturn(world);
-        stubAttachments(sheep);
         return sheep;
     }
 
@@ -1464,7 +1462,7 @@ class HusbandryListenerTest {
         verify(husbandry, never()).onBreed(any(), anyLong());
         verify(husbandry, never()).onRaise(any());
         verify(husbandry, never()).onFeedBaby(any());
-        verify(egg, never()).setAttached(any(), any());
+        assertNothingStoredOn(egg);
     }
 
     // --- Stage 5: Hidden Bounty -----------------------------------------------------------------

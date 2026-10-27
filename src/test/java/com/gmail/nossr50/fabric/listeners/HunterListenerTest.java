@@ -21,7 +21,8 @@ import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
-import com.gmail.nossr50.fabric.McMMOAttachments;
+import com.gmail.nossr50.loader.EntityData;
+import com.gmail.nossr50.loader.TestLoader;
 import com.gmail.nossr50.fabric.McMMOMod;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.skills.hunter.HunterManager;
@@ -73,10 +74,6 @@ class HunterListenerTest {
     @BeforeAll
     static void bootstrapRegistries() {
         McTestRegistries.bootstrap();
-        // The gate reads a persistent data attachment, which resolves by identifier — unregistered,
-        // every lookup below would answer null and every "this mob is farmed" test would pass for
-        // the wrong reason.
-        McMMOAttachments.register();
     }
 
     private static final String ZOMBIE_ID = "minecraft:zombie";
@@ -92,8 +89,12 @@ class HunterListenerTest {
     private PlatformPlayer platformPlayer;
     private ServerPlayer killer;
 
+    private EntityData entityData;
+
     @BeforeEach
     void setUp() {
+        entityData = mock(EntityData.class);
+        TestLoader.useEntityData(entityData);
         playerId = UUID.randomUUID();
 
         // Real config objects are files on disk; the listener only asks these two questions.
@@ -180,7 +181,7 @@ class HunterListenerTest {
 
     /** Stamp a disqualifying spawn origin on a mob, exactly as stage 1's mixin does. */
     private void markOrigin(LivingEntity victim, MobOrigin origin) {
-        when(victim.getAttached(McMMOAttachments.MOB_ORIGIN)).thenReturn(origin.storageKey());
+        when(entityData.mobOrigin(victim)).thenReturn(origin.storageKey());
     }
 
     private int killsOf(String mobId) {
@@ -327,7 +328,7 @@ class HunterListenerTest {
         // The companion to the test above, and the reason it is not vacuous: an unmarked mob is
         // MobOrigin.NATURAL, which is every mob the world spawned by its own rules.
         final Zombie wild = zombie();
-        when(wild.getAttached(McMMOAttachments.MOB_ORIGIN)).thenReturn(null);
+        when(entityData.mobOrigin(wild)).thenReturn(null);
 
         HunterListener.onDeath(wild, killedBy(killer));
 
