@@ -1107,6 +1107,28 @@ Tier 2: many sessions. It changes the build, the release pipeline, the branch to
   **Consequence, owner-confirmed:** from this point `master`, `mc/26.2` and `mc/26.1.2` are
   **frozen**: no code and no back-ports. Their `v1.5.2` releases stay up until 85.L. A fix needed
   before `mc/26.x` ships lands on `mc/26.x` and ships with it.
+- 🔴 **R-am (owner, 2026-10-27, session 26): the config screen moves to the Forge config stack**,
+  which REVISES R-ah (Cloth where possible). Owner: *"for the config menu we will bee moving to
+  using forge config menu stuff"*. Read here as one Forge-style config library on all four
+  loaders, which is the template's new *Configs* rule (AGENTS.md). ⚠️ **Not verified yet, and the
+  rule requires it:** the library is chosen by its **release matrix** (26.1.x / 26.2 / 26.3 ×
+  Fabric / NeoForge / Forge, full releases, from metadata), recorded in `decisions.md`, and declared
+  required. A gap means the split-by-loader fallback, and that is a Tier 2 decision. Confirm the
+  exact library with the owner when the matrix is read. Plan slot: a new step between 85.E and
+  85.G, because it touches every loader.
+- **Template import (owner, session 26):** `../Minecraft-Template` `bdb141f` → AGENTS.md gains
+  *Build matrix* (Stonecutter, four loaders on every node, never snapshots, full-release pins) and
+  *Configs*. 5 skills refreshed in both trees (`mc-port`, `code-review`, `dev-server`,
+  `git-github` with `main`→`master` re-applied, `research-docs`); backup of the previous copies in
+  the session-26 scratchpad. **What the new rules flag in today's build (open, 85.D/85.E):**
+  - 🔴 **Ranges that admit a snapshot:** `minecraft_range.26.3=~26.3` and `.26.2=~26.2` (both
+    `<26.4`/`<26.3` upper bounds), `.26.1.2=>=26.1 <26.2`. Declare exact releases (e.g.
+    `26.1 || 26.1.1 || 26.1.2`), plus a test that each node's metadata rejects the next version's
+    snapshot id.
+  - ⚠️ **Betas pinned:** ModMenu `21.0.0-beta.1` on 26.3 (dated 2026-09-21, the only 26.3 build
+    then; re-check for a release); Quilt Loader `0.31.0-beta.4` (85.F, no release exists). Each
+    needs a dated comment and a TODO item, and this is that item.
+  - ⚠️ Fabric only on every node until 85.E – 85.H; ModMenu + Cloth leave the build under R-am.
 - **Push hold, standing (owner, session 26):** *"holding pushing to git moving forward unless i say
   otherwise, unless you need to test something to confirm it works via a live test."*
 
@@ -1496,6 +1518,27 @@ take **each branch's current values, no bumps**. One commit per node, each green
   scope (*"each band's `minecraft_version` only"*). Gate 3 covers those two.
 - **Deferred to 85.E, stated:** gates 4 / 12 (`extract-mc-surface.py`, `probe-bands.py`) assume one
   manifest per branch, and they need a manifest per node. Not run in 85.D.
+
+✅ **85.D.1 + 85.D.2 steps 1–3 — RESULT (session 26, local only, on `mc/26.x`).**
+
+| commit | what | proof |
+|---|---|---|
+| `1fc71f6d0` | Stonecutter 0.9.8, node 26.3; `nodeProp`, `NodePaths`, `scripts/lib/node-props.sh`, `--node` on dev-server-smoke + client-world-check, loomjar node-aware | suite 1961; jar = master's bar 4 manifest attrs; dev-server smoke `--node 26.3` exit 0 |
+| `e0c5dffee` | restore LF blobs in 11 test files (1fc71f6d0 stored them CRLF; gotchas.md) | `-w --ignore-cr-at-eol` diff empty |
+| `0faad8516` | node 26.2: `//? if >=26.3` blocks, HoeTillingActionsAccessor back, `mixins_dropped.26.3` | 26.2 suite **1957**; jar ≡ `mc/26.2`'s; dev-server smoke `--node 26.2` exit 0 |
+| `c28ac5b28` | node 26.1.2: `//? if >=26.2` blocks | 26.1.2 suite **1957**; jar ≡ `mc/26.1.2`'s |
+| `59fa7ce5b` | CombatMultiplierCoverageTest if-only block | round trip through 26.1.2 byte-identical |
+
+- **"≡" means:** scratch `jarcmp.py`: same entries, classes equal under `javap -v` minus line-number
+  tables, resources equal CR-stripped. Its control (26.2 node vs 26.3 node) names all 8 real
+  differences, including the two `@At`-only mixins that `javap -c` missed.
+- **Round trip:** `"Set active project to <node>"` + `"Reset active project"` returns a byte-identical
+  tree for 26.2 and 26.1.2. Run it after every block edit, on a committed tree.
+
+⬜ **85.D remaining:** step 4 (the three (a) unifications), step 5 (R-ak drop + test + wiki caveat),
+dev-server smoke `--node 26.1.2`, gate 14 per node (3 game windows), gate 3 on 26.1 / 26.1.1 /
+26.1.2 / 26.2 / 26.3 with each line's jar, then the snapshot-range fix flagged under the template
+import above. `release.yml` on `mc/26.x` still reads `minecraft_version`: never push before 85.J.
 
 ### What I am NOT doing
 

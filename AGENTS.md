@@ -18,6 +18,14 @@ broken until a test proves otherwise. Never pad a report with praise — silence
   that band, and `scripts/boot-check.sh` exits **0** on its built jar. No green suite, CI run or
   structural gate substitutes for it. See
   [Launch the game before a release push](#launch-the-game-before-a-release-push).
+- **Stonecutter, four loaders, releases only.** Every mod is a Stonecutter build that ships
+  Fabric, Quilt, NeoForge and Forge for every Minecraft version it supports. Minecraft is
+  full releases only, never a snapshot, pre-release or release candidate. Loaders, build
+  plugins and dependencies are full releases wherever one exists. See
+  [Build matrix](#build-matrix-stonecutter-four-loaders-releases-only).
+- **One config, every loader.** A mod with a config builds it on one library that runs on
+  all four loaders; only if none does, a loader-free model with a backend per loader. See
+  [Configs](#configs).
 - **Log every error path.** If it can fail and there's no log, that's a bug.
 - **Zero suppressions.** No `@ts-ignore`, `as any`, `# type: ignore`, empty `catch`, `eslint-disable`, or `--no-verify`. If you think you need one, you've misdiagnosed the problem.
 - **Never commit red.** Zero errors and green tests, or it doesn't get committed.
@@ -237,6 +245,64 @@ Tooling (all converse-checked; run them, don't trust them because they printed s
 
 ---
 
+## Build matrix: Stonecutter, four loaders, releases only
+
+**Imported from `../Minecraft-Template` `bdb141f` (owner, 2026-10-27).** ⚠️ `mc/26.x` does not meet
+all of this yet: today it builds Fabric only, and TODO.md §85.E – 85.H add the rest. Until then,
+treat a gap below as open work, never as permission.
+
+- **Every mod is a Stonecutter build**, even with one Minecraft version. Layout: a loader-free
+  `common` branch plus one branch per loader jar (`fabric`, `neoforge`, `forge`), each with a node
+  per Minecraft version of the current band. No hand-copied source trees per version or loader.
+  Stonecutter conditions in `common` are on the Minecraft version only; loader differences live in
+  the loader branches, behind the platform seam.
+- **Every build ships Fabric, Quilt, NeoForge and Forge on every node.** Quilt runs the Fabric jar
+  (a separate Quilt jar only if a Quilt-only API is needed), but it is a loader in its own right for
+  proof: the dev server, client world check and built-jar boot run on Quilt Loader too, and the
+  Fabric jar is published for Quilt. **No loader is dropped from a node to get a release out.** If a
+  loader has no build for a Minecraft version, that version doesn't join the band: stop and ask.
+- **Minecraft: full releases only, never snapshots.** A version is supportable only when Mojang's
+  `version_manifest_v2.json` lists it with `"type": "release"`; pre-releases and release
+  candidates are typed `snapshot` there too. No snapshot node, no porting ahead against a snapshot,
+  no dependency built for one, and **no declared range that admits one**: a pre-release sorts below
+  its release, so an upper bound `<X.Y` or `[X.W,X.Y)` admits `X.Y-snapshot-1`. Declare exact
+  release versions, and a test asserts each loader's metadata rejects the next version's snapshot id.
+- **Loaders, build plugins and dependencies: full releases where one exists.** Fabric Loader
+  `"stable": true`; NeoForge without `-beta`; Forge's `-recommended` promotion over `-latest`;
+  Quilt Loader without `-beta`; Fabric API and other mods with Modrinth `version_type: release`;
+  Stonecutter, Loom, ModDevGradle and ForgeGradle with no `-alpha`/`-beta`/`-rc`/`-SNAPSHOT`.
+  Where a node has no full release, take the newest beta with a dated comment saying why, and an
+  open `TODO.md` item to move to the release when it ships. Alpha and `-SNAPSHOT` builds need the
+  owner's say-so.
+
+## Configs
+
+A mod that needs a config is built around **one config library that runs on all four loaders on
+every Minecraft version of the current band**, so the config is defined once in `common` and every
+loader reads the same keys, defaults and file.
+
+- **Pick it by its release matrix over the current band**, not its project page: for every version
+  the build lists × every loader, a full-release build exists (Quilt may ride the Fabric build). A
+  project's loader list is the union across all its versions and says nothing about one version.
+  Record the matrix in the plan and the choice in `.agent/memory/decisions.md`; the library's name
+  never goes into these rules.
+- **Re-check the matrix whenever the band changes**: a version joins, or the band moves to a new
+  major line. Still full? Nothing to do. A gap? Changing library is a Tier 2 decision, never a quiet
+  swap, and the version waits until the gap is resolved.
+- **Declare it required** in every loader's mod metadata, so a missing library fails at load with a
+  message instead of a `NoClassDefFoundError` mid-game. The loader-free scan of `common` allowlists
+  the library's API package by name, and nothing else.
+- **No library covers all four on every version of the band? Split by loader.** A loader-free
+  config model in `common` (keys, defaults, ranges, comments) is the single source of truth, with
+  one thin backend per loader behind the platform seam: the loader's native spec on NeoForge and
+  Forge, the best full-release library on Fabric/Quilt. A test builds every backend from the model
+  and asserts the same keys and defaults, so loaders can't drift.
+- **Prove it on every loader.** The dev-server check changes a value and `@expect`s the behaviour
+  that value controls. Values the client depends on come from the server, never from the client's
+  own file.
+
+---
+
 ## Workflow — Scale the Process to the Task
 
 ### Tier 0 — Trivial
@@ -268,7 +334,9 @@ Bug fix, bounded feature, refactor under ~5 files. **This is the default tier.**
 
 ### Tier 2 — Complex
 New subsystem, architecture change, migration, anything over ~5 files or crossing a
-service boundary.
+service boundary. **In a mod, always Tier 2:** a new Minecraft version or band, a new loader,
+a new networking protocol, a world-data or config-format migration, choosing or changing
+the config library, a release.
 
 Tier 1, plus:
 - **A written plan reviewed before any code.** File-by-file, with the rollback path.
@@ -382,7 +450,7 @@ belongs *in this file* — not in a skill, and not in `.agent/memory/`.
 | `research-docs` | Any third-party API, SDK, or config option |
 | `build-run` | Install, build, typecheck, lint, dev server |
 | `dev-server` | Proving a change on a live dev server, booting a built jar on a real loader server, the client create-world check; **before any release push** |
-| `mc-port` | Targeting or porting to a Minecraft version or loader (Fabric, Quilt, NeoForge, Forge), pins, mappings, mixin targets that move |
+| `mc-port` | Minecraft versions, bands, the Stonecutter four-loader matrix, release-only pins, the config library, mappings, mixin targets that move, the current-band support policy |
 | `debug-errors` | Build fails, type errors, exceptions, red diagnostics |
 | `test-iterate` | Writing tests, fixing a red suite, TDD, E2E |
 | `code-review` | Before commit, before PR, security or OWASP pass |
@@ -441,6 +509,9 @@ Not done until **all** of these are true:
 - [ ] Full suite green — no regressions
 - [ ] **If it ships in a release: the game was launched** — `client-world-check.sh` and
       `boot-check.sh` exit 0 on every band being released, recorded in `TODO.md`
+- [ ] Every node builds and is proven on Fabric, Quilt, NeoForge and Forge; no snapshot
+      Minecraft anywhere; no pre-release pin where a full release exists, and every one
+      left has a dated reason
 - [ ] Every error path logs something useful
 - [ ] **Every destructive path is guarded** — dry-run default, confirmation showing counts,
       refusal on an empty filter, logging with the recovery path
