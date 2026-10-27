@@ -5,11 +5,6 @@ import com.gmail.nossr50.fabric.McMMOMod;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.CombatUtils;
 import net.minecraft.world.entity.LivingEntity;
-//? if >=26.3 {
-import net.minecraft.world.entity.monster.Enderman;
-//?} else {
-/*import net.minecraft.world.entity.monster.EnderMan;
-*///?}
 import net.minecraft.world.entity.monster.Endermite;
 import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,8 +32,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p><b>The seam:</b> {@code MobEntity#setTarget(LivingEntity)} is public and is the single funnel
  * every targeting path bottoms out in, so it catches the goal-driven aggro, retaliation and any
  * other route without needing to know which one fired. {@code EndermanEntity} does not override it,
- * hence the mixin sits on {@code MobEntity} and filters by type — two {@code instanceof} checks on a
- * call that only happens when a mob changes its mind about who to attack.
+ * hence the mixin sits on {@code MobEntity} and filters by type — an {@code instanceof} on the target
+ * and a registry-id compare on the mob ({@link CombatUtils#isEnderman}), on a call that only happens
+ * when a mob changes its mind about who to attack.
  */
 @Mixin(Mob.class)
 public abstract class EndermanEndermiteLureMixin {
@@ -49,11 +45,7 @@ public abstract class EndermanEndermiteLureMixin {
             return;
         }
         final Mob self = (Mob) (Object) this;
-        //? if >=26.3 {
-        if (!(self instanceof Enderman)) {
-        //?} else {
-        /*if (!(self instanceof EnderMan)) {
-        *///?}
+        if (!CombatUtils.isEnderman(self)) {
             return;
         }
         // Checked at the write as well as at the read so the flag is never stamped at all while the

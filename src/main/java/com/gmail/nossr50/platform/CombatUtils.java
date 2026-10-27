@@ -21,6 +21,7 @@ import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.NotNull;
@@ -49,6 +50,21 @@ public final class CombatUtils {
      * upstream never reads its own.
      */
     public static final String ENDERMITE_LURED_KEY = "mcmmo_exploited_endermen";
+
+    /**
+     * The enderman's registry id. {@code EndermanEndermiteLureMixin} matches on it rather than on
+     * the class, because the class name is not the same on every Minecraft version (it was renamed
+     * from {@code EnderMan} to {@code Enderman} in 26.3).
+     */
+    public static final Identifier ENDERMAN_ID = Identifier.withDefaultNamespace("enderman");
+
+    /**
+     * Whether {@code entity} is an enderman, by registry id. Entity to id, never id to entity: the
+     * entity-type registry is defaulted, and a lookup that misses returns the pig.
+     */
+    public static boolean isEnderman(Entity entity) {
+        return ENDERMAN_ID.equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+    }
 
     /**
      * Set for the duration of an mcMMO-dealt {@link #safeDealDamage} call, so the K1 damage hook can

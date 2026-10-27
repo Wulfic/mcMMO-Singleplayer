@@ -1,9 +1,7 @@
 package com.gmail.nossr50.fabric.mixin;
 
-//? if >=26.3 {
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
-//?}
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -29,7 +27,6 @@ public interface BrewingStandBrewTimeAccessor {
     /** Overwrite the ticks left on the current brew. */
     @Accessor("brewTime")
     void setBrewTime(int brewTime);
-    //? if >=26.3 {
 
     /**
      * The stand's five inventory slots.
@@ -37,11 +34,12 @@ public interface BrewingStandBrewTimeAccessor {
      * <p>⚠️ Added for Minecraft 26.3, which stopped PASSING the slots to the brewing statics:
      * {@code isBrewable} and {@code doBrew} used to take a {@code NonNullList<ItemStack>} and now
      * take the block entity itself, so the injection handlers have to read the field the same way
-     * {@code brewTime} above is read. The field is {@code private} with no getter.
+     * {@code brewTime} above is read. The field is {@code private} with no getter. It has the same
+     * name and type on every 26.x version (javap, 26.1 through 26.3), so the accessor is declared on
+     * every node even where only the newer handlers call it.
      *
      * @return the live backing list; treat it as read-only
      */
     @Accessor("items")
     NonNullList<ItemStack> mcmmo$getItems();
-    //?}
 }
