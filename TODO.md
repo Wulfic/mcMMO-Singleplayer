@@ -1071,10 +1071,18 @@ Tier 2: many sessions. It changes the build, the release pipeline, the branch to
   `*ClientSmoke`, creates a **new** superflat world through the real client, writes `PASS`/`FAIL` to a
   result file, and runs under Xvfb in CI. That meets AGENTS.md's launch-the-game rule. **Port it; no
   recurring manual launches.**
-- **Still open:** **R-ah**, the config screen off Fabric. Recommendation: port it where Cloth Config
-  exists for that loader and version (measure first), otherwise ship no in-game screen there and say
-  so in the README. The second open call is **what happens to the superseded per-line releases**
-  (85.L).
+- **R-ah — the config screen off Fabric (owner, 2026-10-27, session 25):** *"use the cloth where
+  possible, if no cloth is possible look for an alternative to utilize for the other loaders."* So
+  Cloth Config wherever it exists for that loader × version (measured, not recalled). Where it does
+  not exist, **find another config-screen library for that loader**, and do not fall back to "no
+  screen". "No screen" is acceptable only once a search for an alternative has come up empty, and
+  that search is recorded here.
+- **The band name (owner, session 25): `mc/26.x`.** Confirmed, so 85.D does not need to ask.
+- **85.L (owner, session 25): delete the superseded per-line releases once the band release is
+  verified.** Back the jars up first, as §84.5 did. It is still an outward-facing action, so each
+  deletion is quoted with its target list before it runs.
+- **Session 25 scope (owner): commit locally, NO push.** The owner's `.gitignore` line
+  (`scratchpad/`) stays uncommitted.
 
 ### What was measured before planning (2026-10-27, `master` at `d2160f22f`)
 
@@ -1229,6 +1237,42 @@ The new band branch is cut in 85.D. Until then everything is a measurement or ha
                 Fabric only, the archived bands. Install page per loader. Caveat-expiry pass: grep
                 the symptom ("Fabric only", "requires Fabric API", "master is the newest band").
 ```
+
+### ✅ 85.A — RESULT (2026-10-27, session 25, LOCAL ONLY, nothing pushed)
+
+Two commits on `master`, each cherry-picked to `mc/26.2` and `mc/26.1.2` with a `Backport-of:`
+trailer. `mc/1.21.11` is untouched, which is the freeze.
+
+| `master` | `mc/26.2` | `mc/26.1.2` | what |
+|---|---|---|---|
+| `56daca4e2` | `a6715a2dc` | `6336c14f5` | `mc/1.21.11` → `[archived]`; AGENTS.md live table, translation-rule note, `dev-server` + `mc-port` in the skills table |
+| `3886c6a13` | `845a30c87` | `a57552181` | delete the eleven R-ab waivers; AGENTS.md's two descriptions of the file |
+
+🔑 **The second commit was not in the plan, and the gate is what found it.** After the first commit,
+gate 7 read **0 MISSING on both live bands and still exited 1**, because all eleven
+`scripts/drift-waivers.txt` entries were now **STALE**. They excused `26.x`-conversion commits that
+could never reach a yarn band, and `mc/1.21.11` was the last live yarn band. R-ab says a stale waiver
+gets deleted, so they were. The cutoff stays, and the file names the commit to restore them from.
+
+**Proof, from a fresh `git clone --local --no-hardlinks` (so `origin/*` = the unpushed local
+branches), floor `--count` = **2**:**
+
+| gate | self-test | run | reading |
+|---|---|---|---|
+| 7 `expected_bands.py` | exit 0 | `--verify` exit 0 | 9 declared: 2 live, 7 archived; also exit 0 against the real origin |
+| 7 `drift-audit.py` | exit 0 | **exit 0** | 26.1.2: 76 propagated, 0 MISSING · 26.2: 26 propagated, 0 MISSING · 0 retro-waived, 0 STALE |
+| 9 manifest identity | exit 0 | exit 0 | no collisions |
+| 10 branch-file identity | exit 0 | exit 0 | 56 shared paths byte-identical |
+| 11 gradle-key identity | exit 0 | exit 0 | 12 keys, 10 shared / 2 distinct |
+| 13 build-gradle identity | exit 0 | exit 0 | no STALE rule; residue 452/457 and 12/12 |
+
+- **No Gradle run, on purpose:** neither commit touches a file the build or any test reads (grepped
+  `src/` for `expected-bands`, `drift-waivers` and `AGENTS.md`: comments only). Gates 1/3/14 are
+  release gates, and nothing is released.
+- **`release.yml`:** none of `AGENTS.md`, `scripts/expected-bands.txt` or `scripts/drift-waivers.txt`
+  matches its `paths:` list, so pushing these commits later fires no release.
+- ⚠️ **Push order when the owner lifts the no-push:** push all three branches together. Gate 10 grades
+  `origin`, and a partial push reads as drift.
 
 ### What I am NOT doing
 
