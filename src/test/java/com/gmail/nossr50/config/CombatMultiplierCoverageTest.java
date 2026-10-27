@@ -18,13 +18,12 @@ import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
+// The static EntityType<T> constants moved from EntityType into a separate EntityTypes holder in
+// 26.2. Same official mapping, different class -- a per-version difference between two
+// OFFICIAL-named versions, not an official-vs-yarn one.
 //? if >=26.2 {
 import net.minecraft.world.entity.EntityTypes;
-//?} else {
-/*// The static EntityType<T> constants live on EntityType itself on this band; 26.2 split them out
-// into a separate EntityTypes holder. Same official mapping, different class -- so this import is
-// a per-band difference even between two OFFICIAL-named versions, not an official-vs-yarn one.
-*///?}
+//?}
 import net.minecraft.world.entity.monster.Monster;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
