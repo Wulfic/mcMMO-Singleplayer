@@ -1081,6 +1081,19 @@ Tier 2: many sessions. It changes the build, the release pipeline, the branch to
 - **85.L (owner, session 25): delete the superseded per-line releases once the band release is
   verified.** Back the jars up first, as §84.5 did. It is still an outward-facing action, so each
   deletion is quoted with its target list before it runs.
+- 🔴 **R-af REVISED (owner, session 25, after 85.C's numbers): SHAPE 2, one jar per Minecraft line.**
+  85.C's stop rule picked shape 1 (4 seams against ~10), and the owner chose shape 2 anyway. So
+  `mc/26.x` builds **three jars, 26.1.x / 26.2 / 26.3, each for all loaders**. Each jar is compiled
+  against its own Minecraft, so there's no runtime adapter pick and no cross-version linkage risk.
+  The cost is that players pick the jar matching their version.
+- **R-aj (owner, session 25): built with STONECUTTER**, the setup Commitment, enchanting-2 and
+  the-continent already use. Commitment pairs it with per-loader nodes, so it's the working model.
+  This lifts the *"No Stonecutter migration"* line below.
+- **R-ak (owner, session 25): Husbandry's full-inventory drop uses `Entity#spawnAtLocation`** (on all
+  five 26.x versions) instead of `Player#drop`, which changed in 26.3. The item lands at the player's
+  feet instead of being thrown: a deliberate, small behaviour change on every version, and one seam
+  fewer. It lands on `mc/26.x` in 85.D with a test, and the caveat pass greps the wiki for the old
+  behaviour.
 - **Session 25 scope (owner): commit locally, NO push.** The owner's `.gitignore` line
   (`scratchpad/`) stays uncommitted.
 
@@ -1176,10 +1189,13 @@ The new band branch is cut in 85.D. Until then everything is a measurement or ha
                 here, with the shape the stop rule picks.
      Gate:      OWNER SIGN-OFF on the jar shape, with the numbers, before 85.D.
 85.D band       cut mc/26.x from master's tip (master = the 26.3 code). From here ALL code lands on
-                mc/26.x. Merge 26.1 + 26.2 support into it in the shape 85.C chose. Fabric only.
-                Declare `supported_minecraft_versions` = 26.1 ... 26.3.
-     Proof:     ONE Fabric jar; suite green; gates 3 + 14 exit 0 on EACH of 26.1, 26.1.1, 26.1.2,
-                26.2, 26.3 (gate 12 validates the manifest on every declared version).
+                mc/26.x. Convert it to STONECUTTER (R-aj) with three version nodes: 26.1.2 (ships
+                26.1-26.1.2), 26.2, 26.3. Carry 85.C's table as `//?` blocks: 3 seams + 6 mixin
+                pairs, the 3 (a) unifications done for real, and R-ak's drop. Fabric only. Model:
+                ../Commitment (read its build, never recall it).
+     Proof:     THREE Fabric jars; the suite green ON EACH NODE (each node compiles its own test
+                tree, so 85.C's test-tree question goes away); gates 3 + 14 exit 0 on EACH of 26.1,
+                26.1.1, 26.1.2, 26.2, 26.3, each with its own line's jar.
 85.E split      mc/26.x -> `common` + `fabric` (+ the version-adapter sets), NO behaviour change.
                 The 20 fabric/ files reach the loader through small seams in common: lifecycle,
                 player events, entity events, attachments, networking, commands, config screen.
@@ -1204,10 +1220,11 @@ The new band branch is cut in 85.D. Until then everything is a measurement or ha
                 attachments, checked explicitly. ClientSmoke as in 85.G.
      Proof:     as 85.G, per Forge major (62 / 63 / 64 / 65 / 66). Narrow Forge's declared range to
                 what booted.
-85.I one jar    package every loader into ONE jar (CTCL's `releaseJars`). The jar name lists the
-                loaders its metadata actually declares. Split per loader family (shape 3) only
-                where a range differs.
-     Proof:     the RELEASE jar itself: boot + client check on every loader x version pin.
+85.I jars      per MC line, package every loader into ONE jar (CTCL's `releaseJars`): three jars
+                in all (R-af revised). Each jar's name lists its version range and the loaders its
+                metadata actually declares. Split per loader family (shape 3) only where a range
+                differs.
+     Proof:     each RELEASE jar itself: boot + client check on every loader x version it claims.
 85.J release    port CTCL's tools/release.py + ci.yml shape to mc/26.x: a run on each band push;
                 verify matrix = loader x pin; publish refuses unless the staged jars == the planned
                 jars and each jar's metadata declares <version>+<range>. One tag
@@ -1274,9 +1291,135 @@ branches), floor `--count` = **2**:**
 - ⚠️ **Push order when the owner lifts the no-push:** push all three branches together. Gate 10 grades
   `origin`, and a partial push reads as drift.
 
+### 85.B — plan (session 25), written before the code
+
+**Overlap decided: no merge. `gameplay-smoke.sh`/`boot-check.sh` stay, and the new script is
+separate.** Those two run the **built jar** on a freshly downloaded loader server (rung 6), and
+gameplay-smoke needs carpet. `dev-server-smoke.sh` runs the **source tree** through `runServer`
+(rung 3) with console-only commands. The shared parts are copied by contract and not re-invented:
+the `/(ERROR|FATAL)\]` matcher, the `FAILED TO BIND` → exit 2 rule, and the Windows process
+mechanics (`tail -f` on a regular file, never a mkfifo, never `wait`, reap only our own tail by PID).
+
+The repo setup the `dev-server` skill's Part A asks for, all missing today:
+1. `dev_server_port=25580` in `gradle.properties`. Taken across the owner's repos, measured: 25565,
+   25566, 25567, 25571, 25575, 25577, 25599. It is passed as `--port` on the server run.
+2. `loom.runs`: server → `run/server`, client → `run/client`. Today both share `run/`. Gate 14 runs in
+   `build/run/` and is not touched.
+3. `prepareDevServerRunDir`: writes `run/server/eula.txt` and an empty `server.properties`, each
+   **only if absent**, and `runServer` depends on it. It must be configuration-cache safe.
+4. `scripts/dev-server-smoke.sh [--loader fabric] [commands-file]`: exit 0/1/2, a fresh log via a
+   marker, a built-in console canary, `@expect` / `@allow-error` / `@sh`, `stop` on stdin, never kills
+   java. `--loader` resolves to a qualified task (`fabric` → `:runServer` until 85.E's split); a
+   loader with no project on this branch is exit 2, not a skip.
+5. `--self-test`: drives the real verdict function with synthetic logs in both polarities, including
+   ERROR, FATAL, an INFO line that merely says `[ERROR]`, a stale log, a port bind failure, a dead
+   console and a missing `@expect`.
+6. `scripts/checks/boot.txt`: the fingerprint. `/mcmmo` renders and `/mcstats` dispatches.
+
+**Proof:** `--self-test` exit 0; a real Fabric run exit 0; the same check with the effect reverted
+(the `/mcmmo` locale string temporarily changed) exits **1**, and then the edit is reverted.
+**Propagation:** `build.gradle`, `gradle.properties` (shared key), `scripts/**` and `AGENTS.md` go to
+`mc/26.2` + `mc/26.1.2`, and each band builds before its commit.
+
+### ✅ 85.B — RESULT (session 25, LOCAL ONLY)
+
+`master` `44a7e1588`. Measured on `master` (26.3):
+
+| check | result |
+|---|---|
+| `dev-server-smoke.sh --self-test` | **exit 0**, 27/27 ran. Two mutants each turn it red: the old bare `\[ERROR\]` regex (4 cases fail) and a dropped freshness check (1 fails). A first mutant attempt via `sed` **never applied** (0 lines changed); it was redone in Python with an applied-count assert |
+| run 1, fresh `run/server` | exit **1**: two harness defects, both fixed. Vanilla's first-boot `[main/ERROR] Failed to load properties` (now an empty `server.properties` is pre-written), and the `All dimensions are saved` fingerprint, which 26.3 no longer logs |
+| run 2, fresh `run/server` again (run 1's dir renamed to `run/server.85b-run1`) | **exit 0**: server on `*:25580`, canary echoed, 4/4 `@expect`, **0 ERROR lines in the log**, `BUILD SUCCESSFUL` |
+| run 3, `/mcmmo` reply reverted in source | **exit 1**, exactly `@expect Use /mcstats to view your skills` failed. Source restored, `git diff -- src/` empty |
+| `./gradlew build` | exit 0 · `test` **1948** + `tagBoundTest` **13** = **1,961**, both tasks executed (not cached), equal to §84 |
+
+⚠️ **Push consequence:** this commit touches `build.gradle` + `gradle.properties`, which are in
+`release.yml`'s `paths:`. A push fires each branch's release run, and R-t's stale-version gate will
+refuse it (`1.5.2` already shipped), so each run goes red without publishing. 85.A's commits don't
+fire it. Owner call when the push hold lifts: push as-is and accept three red runs, or hold the push
+until 85.J's version bump.
+
+### ✅ 85.C — the measurement (session 25): the stop rule picked SHAPE 1; **the owner chose SHAPE 2** (R-af revised)
+
+Five instruments, because each one is blind where another sees:
+
+| instrument | what it read | result |
+|---|---|---|
+| `git diff` of `src/main` across the three branches | source | **15** Java files differ, not the 16 recorded above, plus `fabric.mod.json` and `mcmmo.mixins.json` |
+| a constant-pool linkage check (scratch `linkage.py`, new) | the **shipped** `mcmmo-1.5.2+mc26.3.jar`, every `net/minecraft` field/method ref resolved through supertypes in each version's merged jar | **13 refs + 6 classes fail somewhere, all inside 8 of our 355 classes.** 0 broken overrides (the 1 class with an MC supertype, `McMMOInfoScreen`, overrides 3 methods, all present on all 5) |
+| `mixin-allow-audit.py --mc <v>` over `master`'s mixins | injection points from bytecode | 26.3: 0 ZERO · 26.2: **2** ZERO · 26.1 / 26.1.1 / 26.1.2: **5** ZERO each |
+| `probe-bands.py` over `master`'s manifest | declarations, main **and test** tree | 26.1 = 26.1.1 = 26.1.2 resolve byte-identically, so **3 Minecraft lines, not 5**. 111 varying records, most test-only |
+| the same linkage check over Fabric API (`fapi_linkage.py`, new) | our 19 FAPI refs vs each version's FAPI bundle (0.145.1 … 0.161.0) | **0 fail.** FAPI adds no seams |
+
+🔑 **Why the linkage check exists:** a source-identical line can fail to link. `Potions.HEALING` is
+`Holder$Reference` on 26.1.x and `Holder` from 26.2. Both compile from the same source, but the field
+descriptors differ, so 26.3-compiled code throws `NoSuchFieldError` on 26.1. No source diff can
+show that. (That one is test-only, since `main` never references it.)
+🔑 **Why the probe is still needed:** `BrewingStandBlockEntityMixin` targets `isBrewable` **by name**,
+so the allow-audit counts it as binding on 26.2, but its handler signature only fits 26.3. Only the
+probe's declaration diff caught it.
+
+**Classification.** "Where" is the version boundary; `≤26.2 | 26.3` means one form before 26.3 and one from it.
+
+| # | ours | the difference | where | class |
+|---|---|---|---|---|
+| 1 | `CallOfTheWildHandler` | `EntityType.WOLF` → `EntityTypes.WOLF` (constants moved class) | 26.1.x \| 26.2+ | **(a)** `BuiltInRegistries.ENTITY_TYPE` by id, present on all 5 |
+| 2 | `EndermanEndermiteLureMixin` | class `EnderMan` → `Enderman` | ≤26.2 \| 26.3 | **(a)** compare the entity type's registry id, not the class |
+| 3 | `BrewingStandBrewTimeAccessor` | new `items` accessor | field on all 5 | **(a)** |
+| 4 | `EntityDamageListener`, `SecondWindListener` | `knockback(DDD)` → `knockback(DDD, DamageSource, F)` | 26.1.x \| 26.2+ | **(b) seam 1** |
+| 5 | `HusbandryListener` | `drop(stack, Z)` → `+ Prediction` | ≤26.2 \| 26.3 | **(b) seam 2**. `Entity#spawnAtLocation` exists on all 5 and would make it (a), but it drops at the feet instead of throwing: a behaviour change, owner's call |
+| 6 | `McMMOInfoScreen` (client) | `Util.getPlatform().openUri` → `Blaze3D.openPath` | ≤26.2 \| 26.3 | **(b) seam 3** |
+| 7 | `SuperAbilityListener` + `HoeTillingActionsAccessor` | `HoeItem.TILLABLES` → the `BLOCK_TRANSFORMER` component | ≤26.2 \| 26.3 | **(b) seam 4**; the accessor becomes a ≤26.2-only gated mixin |
+| 8 | `AbstractFurnaceSmeltMixin` | `@At` target descriptor | ≤26.2 \| 26.3 | mixin variant |
+| 9 | `LavaFluidStoneFormationMixin` | `@At` target method | ≤26.2 \| 26.3 | mixin variant |
+| 10 | `BrewingStandBlockEntityMixin` | 3 handler signatures | ≤26.2 \| 26.3 | mixin variant |
+| 11 | `BredAnimalsCriterionMixin` | target class package | 26.1.x \| 26.2+ | mixin variant |
+| 12 | `EntityTypeSpawnOriginMixin` | target descriptor + `EntitySpawnRequest` | 26.1.x \| 26.2+ | mixin variant |
+| 13 | `FishingBobberUseMixin` | `@At` target package | 26.1.x \| 26.2+ | mixin variant |
+
+**(c) neither: none.** Against the stop rule: **4 adapter seams** (rule: ~10), and every mixin
+difference is a whole-class alternative an `IMixinConfigPlugin` can pick by version (6 pairs plus 1
+gated accessor). **→ the rule picked Shape 1.**
+
+🔑 **The owner chose Shape 2 (R-af revised) with Stonecutter (R-aj), and R-ak turned #5 into an (a).**
+So 85.D carries **3 seams + 6 mixin pairs** as `//?` blocks across three nodes. Each node compiles
+against its own Minecraft, which retires two of the open points below: the test-tree question (each
+node compiles and runs its own suite) and the runtime adapter pick. What still holds is that each
+jar ships to a RANGE (the 26.1.x jar → 26.1, 26.1.1, 26.1.2), and booting each claimed version
+remains the proof.
+
+⚠️ **What this does NOT prove, and 85.D has to:**
+- **Linking is not working.** Behaviour can change under an unchanged signature. Booting every
+  version (gates 3 + 14 + the dev-server smoke) is still the only proof.
+- 🔴 **The TEST tree is compiled against ONE version.** Most of the probe's 111 varying records are
+  test references (`Potions` descriptors, `VanillaRegistries#createWorldLookup`). The suite has run
+  against 26.3 only. Whether 85.D runs it per version (three test source sets? a classpath swap?) is
+  undecided. It is the largest open design question in 85.D, and it is not in the seam count.
+- **ModMenu + Cloth Config** (client, optional) were not measured per version.
+- The tools and raw outputs are kept in `run/harness/85c/` (gitignored, this working copy only):
+  `linkage.py`, `fapi_linkage.py`, the linkage report, the probe table, three mixin-audit runs.
+- The linkage check is scratch tooling. Under shape 2 its job shrinks to *each jar against every
+  version in its own range*, which is cheap and still worth a gate, with a self-test where a planted
+  missing ref must fail. Decide at 85.D.
+
+### ⬜ Carried out of 85.B (found while building it, not fixed in it)
+
+- ⚠️ **26.3 never logs `All dimensions are saved`.** Measured across `build/boot-check/*/`: every
+  `1.21.x` and `26.1`–`26.2` log has it, and 26.3's has none. `boot-check.sh:459`,
+  `brew-smoke.sh:520` and `gameplay-smoke.sh:540` each poll for it for up to 90 s after `stop`, so
+  on 26.3 each one waits out the whole 90 s. None of them **asserts** on it, so no verdict is wrong;
+  the cost is wall-clock time. Fix: poll for the run's own exit, or for vanilla `Stopping server`
+  (present on all 17 versions), as `dev-server-smoke.sh` does.
+- 🔴 **Gate 6's ERROR count is still §83's vacuous regex.** `gameplay-smoke.sh:548` +
+  `:568` use `\[ERROR\]|\[FATAL\]`, which cannot match `[thread/ERROR]`. §83 fixed it in
+  `boot-check.sh` and not in the sibling. Severity is bounded: gate 6 treats ERROR lines as
+  **advisory** and never fails on them (carpet is loaded). But the advisory has printed `0` on every
+  run, so its "review the ERROR lines" prompt has never fired. Fix: reuse `log_errors`' anchored form.
+
 ### What I am NOT doing
 
-- **No Stonecutter migration**, unless 85.C's stop rule fires; then the owner decides.
+- ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
+  `mc/26.x`.
 - **Nothing on any `1.21.x` branch after 85.A.**
 - **No Quilt-specific build and no QSL. No snapshot targets.**
 - **No new gameplay.** Behaviour parity only. A feature a loader can't reproduce becomes a stated gap
