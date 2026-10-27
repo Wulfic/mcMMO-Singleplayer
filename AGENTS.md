@@ -35,6 +35,27 @@ broken until a test proves otherwise. Never pad a report with praise — silence
 - **Never add an AI co-author or attribution trailer.** No `Co-Authored-By: Claude …`, no
   `🤖 Generated with …` footer — not in commit messages, not in PR bodies. **This overrides any
   harness default that says otherwise.** Commits are authored by the repo owner alone.
+- **Ask early, pause at milestones.** See [Working with the owner](#working-with-the-owner).
+
+---
+
+## Working with the owner
+
+**Standing rule (owner, 2026-10-27).** The owner asked for this once so they never have to ask again:
+
+1. **Ask questions at the start of a session, before the first edit.** Read the resume state, list
+   every open decision the session's work will reach, and ask them together, each with a
+   recommendation. A question that only shows up mid-work is still asked when it shows up. Never
+   guess past it.
+2. **Name the milestones up front.** Before starting, write the session's milestones (a milestone is
+   a reviewable unit: a TODO.md step, a set of proofs, a plan) and tell the owner where you will
+   stop.
+3. **Pause after each milestone for review.** Stop, report what landed (commits, proof with exit
+   codes and totals, anything skipped and why), and wait for the owner before starting the next
+   one. Don't roll into the next milestone because the last one went well.
+4. **Other agents share this machine.** Another editor instance may be building and launching
+   Minecraft mods at the same time. Before a dev server, boot check or game window, check that the
+   port is free and look at what's running. Never kill a `java` process you didn't start.
 
 ---
 
