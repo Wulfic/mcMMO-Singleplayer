@@ -1853,6 +1853,193 @@ the first allowlist entry).
 - Gate 3 not run: no shipped-jar content changed (ModMenu is `compileOnly` + `localRuntime`, never
   bundled, and the metadata did not move).
 
+### 85.E — plan (session 32, milestone 6), written before any code
+
+**Rulings (owner, session 32):** M5 accepted. Listener **logic goes to `common`, with thin per-loader
+registration**. The **rename is its own commit**, after a move that changes no behaviour, to the root
+**`com.gmail.nossr50.mc.*`**. A plain per-package rename collides because `commands/` already exists and
+is MC-free. Gates 4 + 12 get **per-node manifests in this step's script pass**. Model: `../Commitment`
+@ `033e1fa`, read from its `settings.gradle`, `common/build.gradle`, `fabric/build.gradle` and
+`platform/Platform.java`, not recalled.
+
+**Measured before planning (mc/26.x @ `fcedef832`):**
+
+- `com/gmail/nossr50/fabric/` = **80 main files, 16,130 lines**: listeners 24, mixin 42, client 8,
+  commands 1, root 5. Only **20** import `net.fabricmc`. Fabric API is **16 types**, almost all in a
+  `register()` method: `UseBlockCallback` ×5, `UseItemCallback` ×4, `ServerLivingEntityEvents`
+  (`ALLOW_DAMAGE`, `AFTER_DEATH`) ×3, `ServerTickEvents.END_SERVER_TICK` ×2, `ServerLifecycleEvents`
+  (`STARTING`, `STARTED`, `STOPPING`, `END_DATA_PACK_RELOAD`), `ServerPlayConnectionEvents`
+  (`JOIN`, `DISCONNECT`) ×2, `ServerPlayerEvents.AFTER_RESPAWN`, `PlayerBlockBreakEvents` (`BEFORE`,
+  `AFTER`), `AttackBlockCallback`, `UseEntityCallback`, `CommandRegistrationCallback`,
+  `AttachmentRegistry`, `FabricLoader` (`getConfigDir`, `isModLoaded`), `Mod/ClientModInitializer`.
+- **No code fires a Fabric event** (no `invoker()`). Every other hit is a comment.
+- 🔴 **Five calls carry no import**: Fabric *interface-injects* `getAttached` / `setAttached` /
+  `removeAttached` into `Entity`. `HusbandryListener:244,470`, `platform/MobOrigins:78,122,148`. An
+  import count misses them, and `common` will not compile with them, so they need a seam.
+- **Registration order is behaviour.** Fabric API runs callbacks in registration order (the first
+  non-`PASS` `UseBlockCallback` wins). Today the order is in one place, `McMMOMod.onInitialize` lines
+  197–265.
+- `client/modmenu/`: only `ClothConfigScreenBuilder` (Cloth) and `McMMOModMenuIntegration` (ModMenu,
+  `FabricLoader`) are loader-bound. `McMMOSettings`, `ConfigSetting`, `ConfigSession`, `ConfigDocument`
+  and `McMMOInfoScreen` are MC-only, and 5 test files use them.
+- Name-bound strings: `build.gradle`'s `tagBoundTest` filter, the `package` in `mcmmo.mixins.json`,
+  `extract-mc-surface.py`'s `MIXIN_DIR`, `PlatformBoundaryGuardTest`'s `/fabric/` segment.
+- Ten test files read build files or resolved build properties (`BandLoomRemapPostureTest`,
+  `BandToolchainLevelTest`, `BandVersionLabelTest`, `CompilerErrorCapTest`, `MixinApplicationTest`,
+  `MockitoAgentPreinstalledTest`, `ReleaseOnlyPinsTest`, `TestModsDirectoryTest`,
+  `WorkflowYamlWellFormedTest`, `SuperAbilityListenerTillingTest`).
+- Scripts that assume one project: `node-props.sh` `declared_nodes` (reads *every* `versions` line, and
+  there will be two), `dev-server-smoke.sh:71`, `client-world-check.sh:51,154`, `brew-smoke.sh:152`,
+  `version-sweep.sh:110`, `mixin-allow-audit.py:616` / `mixin_parse.py:421` (`--root src/main/java`),
+  `extract-mc-surface.py:130-134`, `probe-bands.py` (one `mc-surface.txt`), `vacuity-census.py:611`,
+  `gen-milestone-advancements.sh:57-59`.
+- Suite baseline (M5, `test` + `tagBoundTest`): **26.3 1973 · 26.2 1969 · 26.1.2 1969**.
+
+**Design: the seam.** It is a new package `com.gmail.nossr50.loader` in `common` (mcMMO's `platform/` is
+the *Minecraft* seam, so the name was taken):
+
+| file | what it is |
+|---|---|
+| `LoaderEvents` | one registration method per event above, each taking a functional interface declared in the same file with **Minecraft-typed** parameters. The signatures are read with `javap` from each node's Fabric API jar, never recalled. Where Fabric passes a Fabric type (`JOIN`'s packet handler), the seam passes the type mcMMO actually reads (`ServerPlayer`) |
+| `LoaderServices` | `name()`, `version()`, `configDir()` |
+| `EntityData` | bred-by get/set/remove, mob-origin get/set. Fabric keeps today's attachment ids, so saved worlds keep their data |
+| `Loader` | install-once holder (Commitment's `Platform` pattern): a second `install` throws, and so does access before install, each with a message |
+
+🔑 **Why an interface, not one registrar per loader.** Each listener keeps a
+`register(LoaderEvents)` in `common`, and `McMMOCore.init` calls them in today's order. The wiring list
+and its order then exist **once**. A loader only implements `LoaderEvents`, which is about 15
+one-line forwards. With a registrar per loader, a listener added on Fabric and forgotten on NeoForge
+would be a feature that is missing without any warning. This stays inside the ruling: the per-loader
+part is thin, and the logic is in `common`.
+
+**Which files go where.** A file goes to `fabric/` **iff** it imports `net.fabricmc`,
+`com.terraformersmc` or `me.shedaniel` once E.1 is done. That is 7 files: `McMMOMod` (entrypoint),
+`McMMOClient`, `FabricLoaderEvents`, `FabricLoaderServices`, `McMMOAttachments` (now `EntityData`'s
+Fabric impl), `ClothConfigScreenBuilder` and `McMMOModMenuIntegration`. Every other main file and every
+resource except `fabric.mod.json` goes to `common`. Tests go to `fabric/src/test` iff they import a
+Fabric/ModMenu/Cloth type **or** guard something only fabric's build produces: `McMMOAttachmentsTest`,
+`BandVersionLabelTest` (the jar's version), `MixinApplicationTest` (mixins apply only where
+`fabric.mod.json` is) and `BandLoomRemapPostureTest` (fabric's Loom + Fabric API posture; `common` gets
+its own case asserting **no** Fabric API). Every other test goes to `common`. `src/gametest` goes to
+`fabric/`.
+
+```
+E.1 seam      Still ONE project, no file moves, so the seam is proven on the build that exists.
+              + loader/{LoaderEvents,LoaderServices,EntityData,Loader}.java
+              + fabric/McMMOCore.java: McMMOMod's loader-free body (server start/stop, scheduler, the
+                ordered register list). McMMOMod keeps only: install the Fabric impls, call init.
+                McMMOMod.X static references (MOD_ID, LOGGER, accessors) repoint to McMMOCore.
+              + fabric/{FabricLoaderEvents,FabricLoaderServices}.java; McMMOAttachments implements
+                EntityData.
+              ~ 13 listeners + PlayerSessionListener + PlayerMovementTracker + McMMOCommands:
+                register() -> register(LoaderEvents); their Fabric imports go. Handlers named from
+                another package become public; no handler body changes.
+              ~ HusbandryListener, platform/MobOrigins: the 5 injected calls -> Loader.entityData().
+              ~ McMMOMod: FabricLoader.getConfigDir() -> Loader.services().configDir().
+              + test LoaderTest: double install throws, access before install throws.
+              + test RegistrationOrderTest: McMMOCore.init against a recording LoaderEvents asserts
+                today's order, copied from McMMOMod:197-265 BEFORE the edit. Mutation: swap two
+                register calls -> red, before it counts.
+   Proof:     each node `:<n>:build --no-parallel` exit 0, totals = M5 + the new tests; dev-server
+              smoke per node; gate 14 on 26.3 (the client entrypoint changed); gate 6
+              gameplay-smoke on 26.3 (every earning path's registration moved).
+
+E.2 move      Stonecutter branches `common` + `fabric` (Commitment's layout). NO Java body changes.
+              ~ settings.gradle: branch('common') + branch('fabric'), versions 26.1.2/26.2/26.3,
+                vcsVersion 26.3.
+              ~ build.gradle -> git mv to fabric/build.gradle (keeps its history), then split:
+                + gradle/node-shared.gradle, applied by both: nodeProp, the band-version parse and
+                  the release-only refusal, Java level, -Xmaxerrs, the Test block (mockito agent,
+                  mcmmo.build.* properties).
+                + common/build.gradle: Loom, minecraft, fabric-loader (Mixin + fabric-loader-junit
+                  only), snakeyaml `implementation`, test deps, `test` + `tagBoundTest`, publishes
+                  commonJava / commonResources. NO Fabric API.
+                  fabric/build.gradle: Fabric API, ModMenu/Cloth compileOnly + localRuntime,
+                  snakeyaml `include`, compiles common's sources + resources into its jar,
+                  fabric.mod.json expansion, mixins_dropped, runs, fabricApi configureTests,
+                  jar + LICENSE, its own `test`.
+              ~ git mv per the placement rule above: src/main -> common/src/main + fabric/src/main;
+                src/test -> common/src/test + fabric/src/test; src/gametest -> fabric/src/gametest.
+              ~ NodePaths: mainJava() = common's; + fabricMainJava().
+              + test LoaderFreeTest (common): no net.fabricmc / net.neoforged / net.minecraftforge /
+                org.quiltmc / com.terraformersmc / me.shedaniel import or qualified reference in
+                common/src/main/java. Inputs declared (inputs.dir), or Gradle serves a cached pass.
+                A floor on the files scanned. A self-test plants an import and must see red.
+              ~ Dev-server run dir -> run/fabric/<node>/server (a loader per dir from 85.G on). The
+                old run/<node>/ dirs are LEFT, not deleted. Root versions/<node>/ (untracked build
+                output) is LEFT too.
+   Proof:     `git diff -M --cached --summary` shows every moved .java / resource as a 100% rename,
+              except the build files and NodePaths. Blobs LF (gotcha: 1fc71f6d0 stored CRLF).
+              Totals per node: common + fabric = E.1's + LoaderFreeTest, and compared PER CLASS, not
+              only by sum. The shipped jar's entries are byte-identical to E.1's jar, per node (entry
+              contents, not the zip). Dev-server smoke, gate 14 and gate 3 on every node.
+
+E.3 rename    Separate commit (ruling). Only packages, plus the strings that name them.
+              ~ common: fabric/{listeners,commands,mixin,client} and the loader-free root files
+                (McMMOCore, CotwSummon, ConfigBootstrap, PlayerSessionListener)
+                -> com.gmail.nossr50.mc.{listeners,commands,mixin,client,...}; the loader-free
+                settings model (McMMOSettings, ConfigSetting, ConfigSession, ConfigDocument,
+                McMMOInfoScreen) -> mc.client.settings. Tests follow their subject's package.
+              ~ fabric keeps com.gmail.nossr50.fabric, so fabric.mod.json's entrypoints don't move.
+              ~ mcmmo.mixins.json + mcmmo.client.mixins.json `package`; the tagBoundTest filter;
+                PlatformBoundaryGuardTest segments -> /mc/ + /platform/ (its javadoc too).
+              Before the commit: grep for "com.gmail.nossr50.fabric string literals and for any
+              class name persisted to disk. Each hit is listed and resolved.
+   Proof:     totals = E.2's per class; the jar's class count equal, the names differing only by
+              prefix; mixin-allow-audit --check per node; dev-server smoke, gates 14 + 3 on every node.
+
+E.4 scripts   Each script is fixed, then its --self-test runs, then a real run.
+              ~ node-props.sh: nodes per branch; refuse if common and fabric declare different nodes.
+              ~ dev-server-smoke.sh: :fabric:<node>:runServer, run/fabric/<node>/server.
+              ~ client-world-check.sh: :fabric:<node>:runClientGameTest; the screenshot path.
+              ~ brew-smoke.sh:152, version-sweep.sh:110: fabric/versions/<node>/build/libs.
+              ~ CARRIED 85.B (1): boot-check.sh:459, brew-smoke.sh:520, gameplay-smoke.sh:540 stop
+                polling `All dimensions are saved` (26.3 never logs it, so each waits 90 s). They
+                wait for the process exit or `Stopping server`, as dev-server-smoke does. Proof:
+                26.3 wall-clock before/after, measured.
+              ~ CARRIED 85.B (2): gameplay-smoke.sh:548,568 ERROR regex -> boot-check's anchored
+                log_errors form; a self-test case with a `[Server thread/ERROR]` line must count 1.
+              ~ mixin-allow-audit.py / mixin_parse.py: default root common/src/main/java; refuse a
+                root holding zero mixins.
+              ~ gate 4 extract-mc-surface.py: source trees common + fabric (main + test); class trees
+                <branch>/versions/<node>/build/classes; --node; manifests scripts/mc-surface/<node>.txt
+                (git mv mc-surface.txt -> 26.3.txt; generate 26.2 + 26.1.2 and commit them).
+              ~ gate 12 probe-bands.py: reads the node's manifest, checks every version in that node's
+                supported_minecraft_versions; a missing node manifest is refused.
+              ~ vacuity-census.py: scans both test trees by default; the two-sided self-test still
+                gates it.
+              ~ gen-milestone-advancements.sh: common/ paths. config-id-audit.py: paths checked.
+              ~ AGENTS.md Stonecutter bullets: `:fabric:26.3:runServer`, `<branch>/versions/<node>/build/`.
+   Proof:     every touched --self-test exit 0; per node: gates 3, 4 (--check), 12 (--check), 14,
+              dev-server smoke, mixin-allow-audit --check; gate 6 on 26.3. 85.E's row proof: suite
+              EQUAL to 85.D's plus the named new tests, gates 3 + 14 on every version.
+```
+
+**Milestones:** M7 = E.1, M8 = E.2, M9 = E.3, M10 = E.4, each paused for review. Local commits on
+`mc/26.x` only, no push.
+
+**Rollback:** every step is one or more local commits, never pushed, so `git revert <sha>` undoes it.
+Nothing is deleted. Files move by `git mv` (history kept). The old run dirs and the root `versions/`
+build output stay where they are.
+
+**What I am NOT doing in 85.E:** no NeoForge, Forge or Quilt project (85.F–H). No R-am work: ModMenu +
+Cloth move into `fabric/` untouched, and R-am.1 removes them. No gameplay or behaviour change. No
+rewrite of comments that name a Fabric event: they stay true while Fabric is the only loader, and the
+per-loader pass belongs to 85.G, once NeoForge's equivalents are read. No `release.yml`, no push. No
+change on any frozen branch. Not the one-shot migration tools (`rename-to-official.py`,
+`derive-official-names.py`, `rename-damage-audit.py`, `mixin-target-sizer.py`), which are not gates.
+
+**Risks:**
+- 🔴 A `common` test that relied on Fabric applying mixins (because `fabric.mod.json` was on its
+  classpath) can fail, or worse, **pass without testing anything** once mixins stop applying in
+  common's test JVM. That is why E.2 compares per class, and any class whose count or result moves
+  is read.
+- 🔴 Registration order: `RegistrationOrderTest` holds it. Gate 6 is the live cross-check.
+- ⚠️ Windows commit memory: one node per Gradle run with `--no-parallel` (gotchas.md, M5).
+- ⚠️ Stonecutter: `Reset active project` before every commit; `//? if` blocks move with their file.
+- ⚠️ Jar byte-equality can fail for a reason that is not a defect (e.g. entry order or a manifest
+  attribute). Any differing entry is named and explained, never waved through.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
