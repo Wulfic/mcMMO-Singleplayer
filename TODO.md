@@ -1116,6 +1116,17 @@ Tier 2: many sessions. It changes the build, the release pipeline, the branch to
   required. A gap means the split-by-loader fallback, and that is a Tier 2 decision. Confirm the
   exact library with the owner when the matrix is read. Plan slot: a new step between 85.E and
   85.G, because it touches every loader.
+- ✅ **R-am matrix READ (session 27, Modrinth API, `version_type: release` only): Forge Config API
+  Port is full on every node.** `26.1.5` (game versions 26.1 / 26.1.1 / 26.1.2) · `26.2.1` (26.2) ·
+  `26.3.1` (26.3), each on **fabric, forge and neoforge**. Quilt rides the Fabric build.
+  🔴 **R-am scope (owner, session 27): menu settings only.** The settings the in-game menu edits today
+  move to a `ModConfigSpec` (TOML) on all loaders, with a one-time migration of their current values
+  from `config.yml`. The 12 mcMMO YAML files stay YAML. ModMenu + Cloth leave the build. That's a
+  config-format migration, so it's Tier 2: a written plan, its decision record and owner review come
+  before any code (session 27, milestone 4).
+- **Session 27 milestones (owner-confirmed), each followed by a review pause:** (1) 85.D steps 4 + 5,
+  (2) 85.D proofs (dev-server smoke 26.1.2, gate 14 per node, gate 3 on all five versions),
+  (3) exact-release `minecraft_range` + a rejecting test, (4) R-am plan, no code.
 - **Template import (owner, session 26):** `../Minecraft-Template` `bdb141f` → AGENTS.md gains
   *Build matrix* (Stonecutter, four loaders on every node, never snapshots, full-release pins) and
   *Configs*. 5 skills refreshed in both trees (`mc-port`, `code-review`, `dev-server`,
@@ -1535,8 +1546,23 @@ take **each branch's current values, no bumps**. One commit per node, each green
 - **Round trip:** `"Set active project to <node>"` + `"Reset active project"` returns a byte-identical
   tree for 26.2 and 26.1.2. Run it after every block edit, on a committed tree.
 
-⬜ **85.D remaining:** step 4 (the three (a) unifications), step 5 (R-ak drop + test + wiki caveat),
-dev-server smoke `--node 26.1.2`, gate 14 per node (3 game windows), gate 3 on 26.1 / 26.1.1 /
+✅ **85.D steps 4 + 5 — RESULT (session 27, milestone 1, local only).**
+
+| commit | what | proof |
+|---|---|---|
+| `7ad1b7b29` | Enderman by registry id (`CombatUtils.isEnderman`); `items` accessor on every node (javap: same field on all 5) | new `CombatUtilsEndermanIdTest`; mutation `"endermen"` fails 2/2 |
+| `f41754c4d` | R-ak: `giveOrDrop` → `spawnAtLocation(level, stack)` (javap: same on all 5) | new `HusbandryGiveOrDropTest`; mutation (old `drop` call) fails it |
+
+Suites, each task executed: 26.3 **1952 + 13 = 1965**, 26.2 **1953 + 8 = 1961**, 26.1.2 **1953 + 8 =
+1961** (each = the step-3 total + 4). The round trip through 26.2 and 26.1.2 is byte-clean. Caveat pass:
+no README or wiki text described the thrown drop.
+🔑 **85.C's (a) for CallOfTheWild was wrong; it stays a `//?` block.** Creating by id needs
+`EntityType.create`, whose signature also differs (`EntitySpawnReason` on 26.1.x, `EntitySpawnRequest`
+from 26.2) and which runs our `EntityTypeSpawnOriginMixin`, so summons would gain a MOB_ORIGIN stamp.
+The alternative is an unchecked cast into the `Wolf`/`Cat`/`Horse` constructors. Neither is a
+unification.
+
+⬜ **85.D remaining:** dev-server smoke `--node 26.1.2`, gate 14 per node (3 game windows), gate 3 on 26.1 / 26.1.1 /
 26.1.2 / 26.2 / 26.3 with each line's jar, then the snapshot-range fix flagged under the template
 import above. `release.yml` on `mc/26.x` still reads `minecraft_version`: never push before 85.J.
 
