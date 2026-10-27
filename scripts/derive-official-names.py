@@ -50,12 +50,9 @@ THE PART THAT IS EASY TO GET SILENTLY WRONG
 
 WHAT THE OUTPUT IS FOR, AND WHY IT IS NOT COMMITTED
 
-  The table is derived from `scripts/mc-surface.txt`, a **per-branch** fact that
-  `manifest-identity-audit.py` requires to DIFFER between branches. Everything under `scripts/**`
-  is in `branch-file-identity-audit.py`, which requires byte-identity on every branch. A file that
-  is both is unshippable by construction -- the same collision that keeps `mc-surface.txt` out of
-  the identity set. So this SCRIPT is committed and its OUTPUT is scratch: stdout by default, and
-  `-o <path>` to write somewhere deliberately.
+  The table is derived from `scripts/mc-surface.txt`, a **per-build** generated fact, so this
+  SCRIPT is committed and its OUTPUT is scratch: stdout by default, and `-o <path>` to write
+  somewhere deliberately.
 
 WHAT A HIGH COVERAGE NUMBER DOES **NOT** MEAN
 

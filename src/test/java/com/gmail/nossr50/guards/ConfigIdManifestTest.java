@@ -152,8 +152,8 @@ class ConfigIdManifestTest {
      * versions that band puts in players' hands.
      *
      * <p><b>The two facts lived in different files and nothing compared them.</b>
-     * {@code supported_minecraft_versions} is read by {@link BandDocsMatchRealityTest},
-     * {@link BandVersionLabelTest} and {@code scripts/gradle-key-identity-audit.py}; the manifest's
+     * {@code supported_minecraft_versions} is read by {@link BandDocsMatchRealityTest}
+     * and {@link BandVersionLabelTest}; the manifest's
      * version list is read by {@code config-id-audit.py}. Each source was internally consistent and
      * each was individually green. This assertion is the join between them.
      *

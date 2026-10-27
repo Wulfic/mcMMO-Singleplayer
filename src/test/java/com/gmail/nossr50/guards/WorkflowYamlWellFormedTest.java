@@ -28,8 +28,8 @@ import org.yaml.snakeyaml.Yaml;
  * whole file, and every run ends in {@code startup_failure} after {@code 0s}.
  *
  * <p>&#128308; <b>Nothing in this repository could see that.</b> The YAML is well-formed, so no
- * parser complains. {@code branch-file-identity-audit.py} (ship gate 10) compares the file across
- * branches byte-for-byte and is perfectly happy when all nine carry the same broken copy —
+ * parser complains. {@code branch-file-identity-audit.py} (ship gate 10, retired in TODO.md &sect;85.D.0) compared the file across
+ * branches byte-for-byte and was perfectly happy when all nine carry the same broken copy —
  * <em>identical is not correct</em>. The drift audit itself is the thing that stopped running, so
  * it cannot report its own death, and it reports to a tab nobody opens (risk <b>R11</b>). The
  * failure is therefore silent in the one direction that matters: the weekly run is the <em>only

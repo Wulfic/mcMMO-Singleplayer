@@ -599,7 +599,7 @@ def check(condition: bool, label: str) -> None:
     """Every assertion below goes through here, so the count cannot drift from reality.
 
     The per-kind tally is DERIVED from the label prefix, never written into the PASS line by hand.
-    Same funnel as `build-gradle-identity-audit.py` (section 78) and `mixin-allow-audit.py`.
+    Same funnel as `mixin-allow-audit.py`.
     """
     global _CHECKS
     _CHECKS += 1
@@ -828,7 +828,7 @@ def main() -> int:
     # line is pure ASCII and printed fine for months; the ❌ that reports a real ABSENT dies with
     # UnicodeEncodeError, turning a specific finding into a traceback and exit 1 instead of the
     # exit 3 a caller greps for. Measured, not assumed: 56.4's --check verdict crashed here on its
-    # first piped run. Same fix drift-audit.py, the three identity audits and this file now share.
+    # first piped run.
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")

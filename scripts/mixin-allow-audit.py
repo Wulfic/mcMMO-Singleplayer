@@ -370,8 +370,8 @@ def check(condition: bool, label: str) -> None:
 
     The per-kind tally is DERIVED from the label prefix rather than written into the PASS line by
     hand -- a hardcoded prose tally beside a computed floor is a number with nothing asserting it.
-    Same funnel as `build-gradle-identity-audit.py` (section 78); copied deliberately rather than
-    re-invented, so the two read the same when someone audits both.
+    Same funnel as `probe-bands.py`; copied deliberately rather than re-invented, so the two read
+    the same when someone audits both.
     """
     global _CHECKS
     _CHECKS += 1

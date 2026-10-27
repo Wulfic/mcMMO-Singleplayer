@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
  * went on saying <i>"Minecraft 1.21.4 and older are not supported"</i> for a whole session. That
  * band's own players were told their jar did not exist, on the page they would read first.
  *
- * <h2>⚠️ Why `drift-audit.py` structurally cannot catch this, and neither can a cross-branch diff</h2>
+ * <h2>⚠️ Why `drift-audit.py` (retired in TODO.md &sect;85.D.0) structurally could not catch this, and neither can a cross-branch diff</h2>
  * The obvious reading is "a docs fix was forgotten on a band", and it is <b>wrong</b>. The docs were
  * <b>byte-identical on all five branches</b> — and identically wrong. Every drift audit in that
  * window read clean and was right to; so would {@code git diff master <band> -- README.md wiki/}.

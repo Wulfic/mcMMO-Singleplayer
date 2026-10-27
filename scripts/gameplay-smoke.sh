@@ -371,7 +371,7 @@ echo "=== gameplay-smoke: MC $MC / loader $LOADER / fabric-api $FAPI"
 echo "=== jar: $JAR"
 command -v sha256sum >/dev/null && sha256sum "$JAR"
 
-# 🔑 The scorer's own converse check runs FIRST, exactly as drift-audit.py does in CI: "every phase
+# 🔑 The scorer's own converse check runs FIRST: "every phase
 # passed" and "the scorer cannot detect anything" render identically, so a green run means nothing
 # until the scorer has been shown to still fail on a known defect.
 echo "=== scorer self-test"
