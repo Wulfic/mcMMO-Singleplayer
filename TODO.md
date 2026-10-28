@@ -2366,6 +2366,216 @@ refusals), boot-check 20 → 24, gameplay-smoke 19 → 22, brew-smoke 27. **Real
 exit 0 (0 ERROR, 0 mixin failures); gate 6 exit 0, 36 passed, 0 ERROR lines (the first count from this
 harness that measures anything); gate 5 exit 0.
 
+### 85.G milestone 11 (the NeoForge plan) — rulings (session 37, 2026-10-28)
+
+**Rulings (owner, start of session 37), each asked with a recommendation:**
+
+1. **M10 (`64b3bc3c9`) ACCEPTED.** This session is **85.G NeoForge only**. 85.F Quilt is a later
+   milestone of its own: measured today, Quilt Loader's newest release is `0.30.1` and `0.31.0-beta.4`
+   is still beta, so 85.F first has to measure whether a release Quilt Loader loads 26.x at all.
+2. **NeoForge on 26.1 / 26.1.1: declare them, proven on betas.** Measured from
+   `maven.neoforged.net` metadata today: `26.1.0.*` has 33 builds and **0 releases** (newest
+   `26.1.0.19-beta`), and `26.1.1.*` has 14 builds and **0 releases** (newest `26.1.1.15-beta`).
+   Releases start at `26.1.2.124`, `26.2.0.93` and `26.3.0.99`. So the 26.1.x jar's NeoForge metadata
+   declares 26.1, 26.1.1 and 26.1.2, it compiles against the 26.1.2 release, and it is proven on each
+   beta. Each beta gets a dated comment and an open TODO row to move to a release if one ships (AGENTS.md
+   *Build matrix*).
+3. **NeoForge first, with no settings screen.** Behaviour parity: the YAML config works as on Fabric.
+   R-am.1 + R-am.2 come later as one milestone. Nothing ships before 85.J.
+4. **A world moved between loaders loses the two entity markers** (`bred_by`, `mob_origin`). Fabric
+   and NeoForge store attachments under different NBT keys. Accepted as a gap and documented in the
+   README and wiki at 85.M. No migration code.
+
+**Decided in the plan, open to objection at its review:** `common`'s suite stays on Fabric's test JVM
+only (closes M8's open item), NeoForge's "after block break" comes from a neoforge-branch mixin, and a
+mixin target that NeoForge's patches move gets a neoforge-only variant.
+
+**Milestones:** M11 = this plan, file by file, no code, then a pause. The plan proposes M12+.
+
+### 85.G — plan (session 37, milestone 11), written before any code
+
+Tier 2 (a new loader). Model: `../Commitment` `9872952` (its `neoforge/build.gradle`, `stonecutter.gradle`,
+`scripts/server-jars.sh`) and `../CTCL` (its `ClientSmoke` + `CtclNeoForgeClientSmoke`), read today, not recalled.
+
+#### What was measured (2026-10-28), and what it decides
+
+Sources: `maven.neoforged.net` `maven-metadata.xml`. The `-sources.jar` and `-universal.jar` of every build
+below are in the session scratchpad (`nf-dl/`). NeoForge's patched Minecraft sources for `26.3.0.95` were read
+from Commitment's `neoforge/versions/26.3/build/moddev/artifacts/`. Fabric API `0.161.0+26.3`'s own mixins were
+read with `javap -v` from the nested `fabric-events-interaction`, `fabric-entity-events` and
+`fabric-lifecycle-events` jars.
+
+| | `26.1` | `26.1.1` | `26.1.2` | `26.2` | `26.3` |
+|---|---|---|---|---|---|
+| NeoForge build proven (ruling 2) | `26.1.0.19-beta` | `26.1.1.15-beta` | `26.1.2.124` | `26.2.0.93` | `26.3.0.99` |
+| a release? | no, 0 of 33 | no, 0 of 14 | yes, newest | yes, newest | yes, newest |
+| MixinExtras bundled (`META-INF/jarjar/metadata.json`) | **0.5.3** | **0.5.3** | 0.5.5 | 0.5.5 | 0.5.5 |
+| `BlockEvent.BreakEvent` | yes | yes | **no** | no | no |
+| `level.block.BreakBlockEvent` | **no** | **no** | yes | yes | yes |
+| `PlayerInteractEvent.EntityInteractSpecific` | yes | yes | yes | **no** (merged into `EntityInteract(…, Vec3 location)`) | no |
+| `TagsUpdatedEvent` shape | old | old | old | old | **sealed, new** |
+
+The 26.1.2 node compiles against `26.1.2.124`, and its jar has to link on the two 26.1 betas as well. So:
+
+1. 🔴 **NeoForge's break event cannot be used.** `BreakBlockEvent` is absent on both betas and `BreakEvent` is
+   absent on the pin, so either choice is a `NoClassDefFoundError` on one side of the 26.1.x line. **Both break
+   hooks come from a neoforge-branch mixin** on `ServerPlayerGameMode.destroyBlock`, which names only Minecraft:
+   BEFORE at `INVOKE Block.playerWillDestroy` (Fabric API's exact target, and it survives NeoForge's patch), and
+   AFTER at the patched method's `removeBlock(…)` call when that returns true, before `playerDestroy`. That's
+   the point Fabric API reaches through `Block.destroy`, which NeoForge moved into its `removeBlock` helper.
+   ⚠️ Read on 26.3.0.95's patched source only. G.1 reads the patched `destroyBlock` of every pin, and G.2 boots
+   the betas.
+2. **`TagsUpdatedEvent` is not used.** The reload hook is `OnDatapackSyncEvent` with `getPlayer() == null`,
+   which fires once per successful `/reload`, the same as Fabric's `END_DATA_PACK_RELOAD`. Its code is identical
+   on every build.
+3. 🔴 **The betas' MixinExtras 0.5.3 is a real risk.** Commitment measured NeoForge builds with MixinExtras
+   0.5.4 dying at server start on an INVOKE `@Redirect` (its gotchas.md 2026-10-28, `ClassCastException` in
+   `FactoryRedirectWrapperMixinTransformer`). mcMMO has one, of the same shape, in `FishingWaitTimeMixin`.
+   Whether 0.5.3 has the bug is **not known, and it gets booted rather than guessed** (G.2). If it crashes, here
+   are the options for the owner, in the order I'd recommend them: (a) the NeoForge jar jar-in-jars MixinExtras
+   0.5.5, so FML's JarJar picks the highest version; (b) rewrite that one `@Redirect` as `@WrapOperation`, which
+   is common code and so changes Fabric too; (c) narrow NeoForge back to 26.1.2 and revisit ruling 2.
+4. Everything else the port compiles against is the same code on every build, from 26.1.0.19-beta to 26.3.0.99
+   (diffed with comments stripped): `PlayerInteractEvent` except the 26.2 merge, `PlayerEvent`'s login, logout
+   and respawn events, `LivingIncomingDamageEvent`, `LivingDeathEvent`, `ServerAboutToStart`/`Started`/`Stopping`,
+   `ServerTickEvent`, `RegisterCommandsEvent`, `AttachmentType`, `NeoForgeRegistries`. `DeferredRegister` only
+   loses deprecated overloads that mcMMO doesn't call.
+5. **No NeoForge build bundles snakeyaml**, so the NeoForge jar nests it through MDG's `jarJar`, as Fabric does
+   with `include`.
+
+**How each seam call maps (the timing is read from patched sources, never assumed):**
+
+| `LoaderEvents` | NeoForge (`NeoForge.EVENT_BUS`) | parity notes |
+|---|---|---|
+| `onUseBlock` | `PlayerInteractEvent.RightClickBlock` | both sides. Non-`PASS` → `setCanceled(true)` + `setCancellationResult(r)`. **Each forward returns at once if the event is already cancelled**, which keeps Fabric's "first non-PASS wins" |
+| `onUseItem` | `RightClickItem` | same |
+| `onAttackBlock` | `LeftClickBlock`, `Action.START` only | Fabric fires on the start of a break: at the head of `handleBlockBreakAction` on the server, and at `startDestroyBlock` on the client |
+| `onUseEntity` | 26.1.2 node: `EntityInteractSpecific` (hit) + `EntityInteract` (no hit); 26.2+: `EntityInteract` | a `//? if` in the neoforge branch. The hit is unused (`PetCombatModeListener`), so it is passed as `null` when the event has no hit |
+| `onBeforeBlockBreak` / `onAfterBlockBreak` | **mixin** `NeoForgeBlockBreakMixin` (point 1) | the cancel path copies Fabric API's: return `false` and resend the block to the client |
+| `onAllowDamage` | `LivingIncomingDamageEvent` | fires at the same line as Fabric's `ALLOW_DAMAGE`, just before `isSleeping()` in `hurtServer`. `false` → cancel |
+| `onAfterDeath` | `LivingDeathEvent`, `EventPriority.LOWEST`, skipped when cancelled or client-side | ⚠️ **timing differs**: it fires at the top of `die()`, before the loot drops, and Fabric fires after them at `broadcastEntityEvent`. The two handlers (Hunter counters, Archery arrow returns) don't read the loot. Stated, not hidden |
+| `onServerStarting` | 🔴 **`ServerAboutToStartEvent`**, not `ServerStartingEvent` | Fabric's fires before `initServer` and so before `loadLevel`. NeoForge's `ServerStartingEvent` fires **after** `loadLevel` (`DedicatedServer:286`, `IntegratedServer:112`), so the spawn chunks would load before mcMMO binds its session and placed-block store |
+| `onServerStarted` / `onServerStopping` | `ServerStartedEvent` / `ServerStoppingEvent` | |
+| `onEndServerTick` | `ServerTickEvent.Post` | |
+| `onEndDataPackReload` | `OnDatapackSyncEvent`, `getPlayer() == null` | `success` is always true: a failed reload doesn't sync. mcMMO ignores the flag |
+| `onPlayerJoin` / `onPlayerDisconnect` | `PlayerLoggedInEvent` / `PlayerLoggedOutEvent` | |
+| `onAfterRespawn` | `PlayerRespawnEvent`; `alive = isEndConquered()` | NeoForge has no old player there. The one caller ignores it, so **the seam narrows** to `(newPlayer, alive)`: a common + fabric edit, no behaviour change |
+| `onRegisterCommands` | `RegisterCommandsEvent` | |
+| `EntityData` | `AttachmentType` via `DeferredRegister` on `NeoForgeRegistries.ATTACHMENT_TYPES`, `serialize(codec.fieldOf("value"))`, no `copyOnDeath` | ids `mcmmo:bred_by` and `mcmmo:mob_origin` move to constants in common's `EntityData`, and both loaders read them. Reads check `hasData` first, so the default supplier never runs. Ruling 4: a world moved between loaders loses both markers |
+| `LoaderServices` | `name()` = `NeoForge`, `configDir()` = `FMLPaths.CONFIGDIR.get()` | |
+
+#### The plan, file by file
+
+```
+G.1 — the neoforge branch builds, boots its dev server and passes the smoke, on all three nodes   (M12)
+  + settings.gradle          branch('neoforge') { versions '26.1.2', '26.2', '26.3' }. MDG 2.0.148 resolves from the
+                             Plugin Portal (its POM: HTTP 200, 2026-10-28), so no new plugin repository.
+  ~ stonecutter.gradle       id 'net.neoforged.moddev' version "${moddev_version}" apply false (2.0.148, release).
+  ~ gradle.properties        moddev_version; neoforge_version.<node> = 26.1.2.124 / 26.2.0.93 / 26.3.0.99;
+                             neoforge_floor.<node> + neoforge_minecraft_range.<node> (below); neoforge_icon_key.<node>
+                             (logoFile on 26.1.2, iconFile on 26.2/26.3 - Commitment's reading of those jars, re-read
+                             here); each dated, with the beta row's comment (ruling 2).
+  + gradle/node-keys.gradle  EXTRACTED VERBATIM from node-shared.gradle: nodeProp, bandVersions + the release-only
+                             check, version, java level, compiler flags, the mixins_dropped processResources. The Loom
+                             and fabric-loader-junit test half stays in node-shared.gradle, which applies node-keys
+                             first. Fabric's built jar and suite must come out unchanged (checked, below).
+  + neoforge/build.gradle    MDG; common's sources + resources compiled in (commonJava/commonResources, as fabric);
+                             jarJar snakeyaml; runs server (run/neoforge/<node>/server, --nogui --port
+                             dev_server_port, standardInput = System.in - Commitment's fix, without it `stop` never
+                             arrives) and client (run/neoforge/<node>/client); eula/server.properties written only if
+                             absent (fabric's prepareDevServerRunDir); processResources expands neoforge.mods.toml.
+  + neoforge/src/main/resources/META-INF/neoforge.mods.toml
+                             mod mcmmo; [[mixins]] mcmmo.mixins.json + mcmmo.client.mixins.json +
+                             mcmmo.neoforge.mixins.json; dependencies: neoforge required, minecraft required.
+                             Ranges, exact releases only, as Maven unions (FML's parser):
+                               minecraft 26.1.2 node: [26.1],[26.1.1],[26.1.2]   26.2: [26.2]   26.3: [26.3]
+                               neoforge  26.1.2 node: [26.1.0.19-beta,26.1.1),[26.1.1.15-beta,26.1.2),[26.1.2.124,26.1.3)
+                                         26.2: [26.2.0.93,26.2.1)   26.3: [26.3.0.99,26.3.1)
+                             The floor is the build proven on each line, the same rule as fabricloader >= pin.
+  + neoforge/src/main/resources/mcmmo.neoforge.mixins.json   NeoForgeBlockBreakMixin (+ any variant G.1 finds).
+  + neoforge/src/main/java/com/gmail/nossr50/neoforge/
+      McMMONeoForge.java           @Mod("mcmmo"): attachments DeferredRegister on the mod bus FIRST, then
+                                   Loader.install, then McMMOMod.init(new NeoForgeLoaderEvents()).
+      NeoForgeLoaderEvents.java    the table above; one listener per call, in call order, NORMAL priority (LOWEST
+                                   for death), so registration order stays mcMMO's order.
+      NeoForgeLoaderServices.java  name + FMLPaths.CONFIGDIR.
+      McMMONeoForgeAttachments.java  EntityData on AttachmentType.
+      client/McMMONeoForgeClient.java  @Mod(value="mcmmo", dist=CLIENT), the scaffold log line Fabric's has.
+      mixin/NeoForgeBlockBreakMixin.java
+  ~ common loader/LoaderEvents.AfterRespawn  -> (ServerPlayer newPlayer, boolean alive). ~ PlayerSessionListener,
+                             ~ fabric FabricLoaderEvents (drops oldPlayer). No behaviour change.
+  ~ common loader/EntityData  + BRED_BY_ID / MOB_ORIGIN_ID path constants; ~ fabric McMMOAttachments reads them.
+  ~ mcmmo.mixins.json drops   if a common mixin cannot apply over NeoForge's patch: a neoforge-only variant in
+                             mcmmo.neoforge.mixins.json + `neoforge_mixins_dropped.<node>` (node-keys refuses an
+                             unknown name, as mixins_dropped does). Each one found is listed in the RESULT.
+  + neoforge/src/test/…/NeoForgeMetadataTest   reads the BUILT neoforge.mods.toml of its node: minecraft range ==
+                             supported_minecraft_versions exactly; FML's own VersionRange accepts each declared
+                             release and REJECTS the next snapshot, pre-release and rc ids (26.4-snapshot-1,
+                             26.3.1-pre-1, 26.3.1-rc-1, and 26.1.3 / 26.2.1 / 26.3.1); the neoforge floor is the pin
+                             on the pin's line. Seen red by planting a ~-range.
+  + neoforge/src/test/…/EntityDataIdsTest      both loaders' attachment ids are common's constants (reads the two
+                             sources), so the ids can't drift between loaders. Seen red by editing one id.
+  = common LoaderFreeTest    already refuses net.neoforged / net.minecraftforge in common's sources and build file
+                             (checked 2026-10-28); G.3's new clientSmoke source set joins its scanned roots.
+  ~ scripts/dev-server-smoke.sh  resolve_loader neoforge -> :neoforge:<node>:runServer | run/neoforge/<node>/server |
+                             "mcMMO \(NeoForge\) initializing"; --self-test gains the neoforge row.
+  Proof: :common / :fabric / :neoforge build on every node (--no-parallel); common + fabric suites per class EQUAL
+         to M10 (1985/1981/1981); fabric jar entries identical to M10 except none (node-keys is a pure extraction);
+         mixin-allow-audit --check; dev-server-smoke --loader neoforge boot.txt exit 0 on every node, 0 ERROR,
+         0 mixin failures; dev-server-smoke --loader fabric exit 0 on every node (the seam edit).
+
+G.2 — the BUILT jar on real NeoForge servers, all five versions, + the forward probe                 (M13)
+  ~ scripts/boot-check.sh    --loader neoforge --loader-version <build>: installs that build's server with its
+                             installer, SHA-1 checked (port Commitment's server-jars.sh loader_server into
+                             scripts/lib/), drops the built jar in mods/, boots, /mcstats, stop, the same log_errors
+                             verdict. --self-test gains the NeoForge argument rows.
+  + a server-side probe mod (neoforge/src/gametest, mod id mcmmo_gametest, never in the jar): with
+                             -Dmcmmo.forwardProbe=<file> it wraps NeoForgeLoaderEvents in a recorder, and at
+                             ServerStarted it drives each server-side forward through vanilla's own path with a
+                             FakePlayer (destroyBlock, useItemOn, useItem, hurtServer, die, /reload, command
+                             dispatch, tick) and writes PASS or FAIL: <forward>. It is the NeoForge stand-in for
+                             gate 6, which has no carpet here. NOT covered by it: join/disconnect/respawn (G.3's
+                             client covers join), client-side fires.
+  Proof: gate 3 --loader neoforge exit 0 on 26.1 (26.1.0.19-beta), 26.1.1 (26.1.1.15-beta), 26.1.2, 26.2, 26.3,
+         each with its line's jar; the probe PASS on the same five. 🔴 The MixinExtras 0.5.3 question (point 3)
+         is answered here, and if it crashes I stop and bring the options.
+
+G.3 — the real client, CTCL's ClientSmoke (R-ai)                                                     (M14)
+  + common/src/clientSmoke/java/…/ClientSmoke.java   loader-free, Minecraft only: create a NEW superflat world
+                             through createWorldOpenFlows, wait for the join, assert what gate 14 asserts
+                             (mcMMO's session server IS this world's server, the player has a profile), write
+                             PASS / FAIL: <reason>, quit. A timeout writes FAIL. LoaderFreeTest scans it.
+  + neoforge/src/gametest/…/McMMONeoForgeClientSmoke.java   @Mod(dist=CLIENT), active only with
+                             -Dmcmmo.clientSmoke=<file>; ScreenEvent.Init.Post / Closing + ClientTickEvent.Post.
+  ~ neoforge/build.gradle    a clientSmoke run (MDG client, gametest source set).
+  ~ scripts/client-world-check.sh   --loader neoforge: runs it, exit 0 only on a fresh PASS line (Gradle's exit
+                             code is not the verdict, as on Fabric); --self-test rows.
+  ⚠️ Open, decided with numbers in M14: how the client check reaches the two BETA versions, which MDG can only
+     run by compiling against them. Options: an MDG client of that build loading the built jar from mods/, or
+     CTCL's mclaunch.py. Recommendation then, not now.
+  Proof: client-world-check --loader neoforge PASS on every version; the Fabric gate 14 unchanged on 26.3.
+```
+
+**Proof scope (owner's lean ruling, M10):** each milestone runs build + suite + dev-server smoke on every node.
+G.2 and G.3 change how the mod boots on a loader, so gates 3 and 14 run there as well. There's no per-entry jar
+comparison, except G.1's Fabric jar, because G.1 claims the Fabric side doesn't change.
+
+**What I am NOT doing in 85.G:** no Quilt (85.F), no Forge (85.H), no settings screen and no R-am work (ruling
+3), no jar merge across loaders (85.I), no release, CI or push, no cross-loader world migration (ruling 4), no
+gameplay or behaviour change on Fabric, and no NeoForge-run unit tests of common (ruling: common's suite stays on
+Fabric's test JVM).
+
+**Blast radius + rollback:**
+- Every commit is local on `mc/26.x`, one per milestone at least, and each undoes with `git revert`. The new
+  branch is new directories plus four settings lines.
+- Run dirs are new paths under `run/neoforge/` and `run/real/neoforge/` (gitignored). Nothing in `run/fabric/` is
+  touched. The only deletes are copies of Commitment's guarded pattern: one named directory under a node's
+  `build/`, asserted inside it, and refused otherwise.
+- The server installer downloads go to `run/real/neoforge/<node>/<build>/` and are checked against the maven's
+  SHA-1 before they're used. A mismatch keeps nothing.
+- Other agents share this machine, so before any boot I check that the port (`dev_server_port` 25580) is free and
+  look at the `java` processes. I never kill one I didn't start.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
