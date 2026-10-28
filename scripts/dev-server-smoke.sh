@@ -53,27 +53,31 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # --- loader -> how to start its dev server --------------------------------------------------------
 # Prints "task|run dir|init-line regex" for the node in effect. Returns 2 for anything this branch
 # cannot start.
-# 🔴 FAIL CLOSED. Until 85.E splits the build, the root project IS the Fabric project. The moment a
-# loader subproject appears, this table is stale: answering with the old task would boot the wrong
-# project and grade it as the right one, so it refuses until someone teaches it the new layout.
+# The layout it knows (TODO.md 85.E): Stonecutter branches `common` (no runs) and `fabric`, so Fabric's
+# dev server is `:fabric:<node>:runServer` in run/fabric/<node>/server (fabric/build.gradle).
+# 🔴 FAIL CLOSED both ways. A tree without that pair (the old single project, or a half-made split) is
+# refused, and so is a NeoForge or Forge project this table has not been taught yet: answering with a
+# stale task would boot the wrong project and grade it as the right one.
 resolve_loader() {  # loader [repo]
-    local loader="$1" repo="${2:-$REPO}" sub node
-    for sub in fabric quilt neoforge forge common; do
-        if [[ -f "$repo/$sub/build.gradle" ]]; then
-            echo "this branch has a '$sub' subproject: resolve_loader still describes the single-project layout. Teach it the split (TODO.md 85.E) before trusting a run." >&2
-            return 2
-        fi
-    done
+    local loader="$1" repo="${2:-$REPO}" node
+    if [[ ! -f "$repo/common/build.gradle" || ! -f "$repo/fabric/build.gradle" ]]; then
+        echo "this tree is not the common + fabric split resolve_loader knows (no common/build.gradle or fabric/build.gradle under $repo). Teach it the layout (TODO.md 85.E) before trusting a run." >&2
+        return 2
+    fi
     case "$loader" in
         fabric)
             require_node || return 2
             node="$(mcmmo_node)"
-            echo ":${node}:runServer|run/${node}/server|mcMMO \\(Fabric\\) initializing" ;;
+            echo ":fabric:${node}:runServer|run/fabric/${node}/server|mcMMO \\(Fabric\\) initializing" ;;
         quilt)
             echo "no Quilt dev server: Quilt runs the Fabric jar (R-ag) and is proven with the built jar (TODO.md 85.F)." >&2
             return 2 ;;
         neoforge|forge)
-            echo "no $loader project on this branch yet (TODO.md 85.G / 85.H). Nothing to start." >&2
+            if [[ -f "$repo/$loader/build.gradle" ]]; then
+                echo "this branch has a '$loader' project, and resolve_loader has not been taught its dev server yet (TODO.md 85.G / 85.H). Teach it before trusting a run." >&2
+            else
+                echo "no $loader project on this branch yet (TODO.md 85.G / 85.H). Nothing to start." >&2
+            fi
             return 2 ;;
         *)
             echo "unknown loader '$loader' (known: fabric, quilt, neoforge, forge)" >&2
@@ -238,26 +242,52 @@ if [[ "${1:-}" == "--self-test" ]]; then
     lchk "neoforge with no project is refused" 2 neoforge
     lchk "forge with no project is refused" 2 forge
     lchk "an unknown loader is refused" 2 bukkit
-    mkdir -p "$tmp/split/fabric"; : > "$tmp/split/fabric/build.gradle"
-    lchk "fabric in a SPLIT tree is refused until taught (fail closed)" 2 fabric "$tmp/split"
+    mkdir -p "$tmp/single"; : > "$tmp/single/build.gradle"
+    lchk "fabric in the old SINGLE-project tree is refused (fail closed)" 2 fabric "$tmp/single"
+    mkdir -p "$tmp/half/fabric"; : > "$tmp/half/fabric/build.gradle"
+    lchk "fabric in a half-made split (no common/) is refused" 2 fabric "$tmp/half"
+    mkdir -p "$tmp/untaught/common" "$tmp/untaught/fabric" "$tmp/untaught/neoforge"
+    : > "$tmp/untaught/common/build.gradle"; : > "$tmp/untaught/fabric/build.gradle"
+    : > "$tmp/untaught/neoforge/build.gradle"
+    lchk "a neoforge project nobody taught this table is refused" 2 neoforge "$tmp/untaught"
     node="$(mcmmo_node)"
-    task="$(resolve_loader fabric 2>/dev/null | cut -d'|' -f1)"
-    if [[ "$task" == ":${node}:runServer" ]]; then echo "  PASS  fabric starts ONE node-qualified task (:${node}:runServer)"; pass=$((pass+1))
-    else echo "  FAIL  fabric resolved to task '$task', wanted :${node}:runServer"; fail=$((fail+1)); fi
+    resolved="$(resolve_loader fabric 2>/dev/null)"
+    task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"
+    if [[ "$task" == ":fabric:${node}:runServer" ]]; then echo "  PASS  fabric starts ONE branch- and node-qualified task (:fabric:${node}:runServer)"; pass=$((pass+1))
+    else echo "  FAIL  fabric resolved to task '$task', wanted :fabric:${node}:runServer"; fail=$((fail+1)); fi
+    if [[ "$rundir" == "run/fabric/${node}/server" ]]; then echo "  PASS  fabric's run dir is run/fabric/${node}/server"; pass=$((pass+1))
+    else echo "  FAIL  fabric's run dir is '$rundir', wanted run/fabric/${node}/server"; fail=$((fail+1)); fi
+    if grep -qF "rootProject.file(\"run/fabric/\${node}\")" "$REPO/fabric/build.gradle"; then echo "  PASS  fabric/build.gradle puts the runs under run/fabric/<node>/, as resolved"; pass=$((pass+1))
+    else echo "  FAIL  fabric/build.gradle no longer roots its runs at run/fabric/<node>/; the run dir above is stale"; fail=$((fail+1)); fi
     MCMMO_NODE=1.0.0-not-a-node lchk "a node settings.gradle does not declare is refused" 2 fabric
+
+    echo "dev-server-smoke self-test: the node lookup (scripts/lib/node-props.sh)"
+    nchk() {  # name expected-rc settings-text
+        mkdir -p "$tmp/nodes"; printf '%s\n' "$3" > "$tmp/nodes/settings.gradle"
+        ( REPO="$tmp/nodes"; declared_nodes >/dev/null 2>&1 )
+        local rc=$?
+        if [[ "$rc" == "$2" ]]; then echo "  PASS  $1 -> $rc"; pass=$((pass+1))
+        else echo "  FAIL  $1 -> $rc, wanted $2"; fail=$((fail+1)); fi
+    }
+    nchk "matching branches are declared" 0 "$(printf "branch('common') {\n versions '26.2', '26.3'\n}\nbranch('fabric') {\n versions '26.2', '26.3'\n}")"
+    nchk "branches declaring DIFFERENT nodes are refused" 2 "$(printf "branch('common') {\n versions '26.2', '26.3'\n}\nbranch('fabric') {\n versions '26.3'\n}")"
+    nchk "a settings.gradle with no branches is refused" 2 "versions '26.2', '26.3'"
+    n_real="$(declared_nodes | wc -l)"; n_uniq="$(declared_nodes | sort -u | wc -l)"
+    if (( n_real > 0 && n_real == n_uniq )); then echo "  PASS  this repo declares $n_real distinct nodes, each once"; pass=$((pass+1))
+    else echo "  FAIL  this repo's declared_nodes gave $n_real lines, $n_uniq distinct"; fail=$((fail+1)); fi
 
     echo "dev-server-smoke self-test: the port"
     port="$(prop dev_server_port)"
     if [[ "$port" =~ ^[0-9]+$ && "$port" != 25565 ]]; then echo "  PASS  dev_server_port is a number and is not 25565 ($port)"; pass=$((pass+1))
     else echo "  FAIL  dev_server_port is '$port'"; fail=$((fail+1)); fi
-    if grep -q "programArgs '--port', devServerPort" "$REPO/build.gradle"; then echo "  PASS  build.gradle passes the port to the server run"; pass=$((pass+1))
-    else echo "  FAIL  build.gradle no longer passes dev_server_port to the server run"; fail=$((fail+1)); fi
+    if grep -q "programArgs '--port', devServerPort" "$REPO/fabric/build.gradle"; then echo "  PASS  fabric/build.gradle passes the port to the server run"; pass=$((pass+1))
+    else echo "  FAIL  fabric/build.gradle no longer passes dev_server_port to the server run"; fail=$((fail+1)); fi
 
     # FLOOR on what RAN, not on what was declared: a case loop that skipped would otherwise read
     # as "0 failed" -- the vacuity this repo keeps catching (§75).
     total=$((pass+fail))
     echo "dev-server-smoke self-test: $pass passed, $fail failed ($total ran)"
-    if (( total < 28 )); then echo "  FAIL  only $total cases ran; expected at least 28"; exit 1; fi
+    if (( total < 36 )); then echo "  FAIL  only $total cases ran; expected at least 36"; exit 1; fi
     (( fail == 0 )) || exit 1
     exit 0
 fi

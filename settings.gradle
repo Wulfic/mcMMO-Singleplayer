@@ -17,14 +17,22 @@ plugins {
 rootProject.name = 'mcMMO'
 
 // One node per Minecraft line, named after the version it compiles against (TODO.md 85.D, R-af revised:
-// one jar per line). `versions/<node>/` is that node's Gradle project; the root build.gradle is applied to
-// each node as its build script, and stonecutter.gradle is the root project's.
+// one jar per line). Two branches (TODO.md 85.E, ../Commitment's layout): `common` holds everything that
+// doesn't touch a loader, and `fabric` compiles it into the jar that ships. `<branch>/versions/<node>/` is
+// that node's Gradle project, `<branch>/build.gradle` its build script, and stonecutter.gradle the root
+// project's. Both branches MUST declare the same nodes: fabric's node compiles common's node of the same
+// name (scripts/lib/node-props.sh refuses a mismatch).
 // The sources are checked in for vcsVersion; every other node's code sits in `//? if` blocks.
 stonecutter {
     kotlinController = false
     centralScript = 'build.gradle'
     create(rootProject) {
-        versions '26.1.2', '26.2', '26.3'
+        branch('common') {
+            versions '26.1.2', '26.2', '26.3'
+        }
+        branch('fabric') {
+            versions '26.1.2', '26.2', '26.3'
+        }
         vcsVersion = '26.3'
     }
 }

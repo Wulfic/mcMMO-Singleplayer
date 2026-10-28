@@ -106,8 +106,10 @@ verdict_line() {  # dry, any_mod_failure, any_env_failure
 
 # --- the mcMMO jar -------------------------------------------------------------------------------
 # Same rule brew-smoke.sh settled: refuse an ambiguous build/libs rather than taking the first hit.
+# The FABRIC node's build/libs (TODO.md 85.E): it holds the jar that ships. common's jar
+# (mcmmo-common-*.jar, also an `mcmmo-*.jar`) is in common/versions/ and ships nowhere.
 resolve_jar() {
-    local libs="$REPO/versions/$(mcmmo_node)/build/libs" hits n
+    local libs="$REPO/fabric/versions/$(mcmmo_node)/build/libs" hits n
     hits="$(find "$libs" -maxdepth 1 -name 'mcmmo-*.jar' ! -name '*-sources.jar' ! -name '*baseline*' 2>/dev/null)"
     n="$(printf '%s\n' "$hits" | grep -c .)"
     if [[ "$n" == "1" ]]; then printf '%s\n' "$hits"; return 0; fi

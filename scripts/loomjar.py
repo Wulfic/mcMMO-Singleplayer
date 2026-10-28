@@ -39,13 +39,38 @@ LOOM_MAVEN = (
 # --------------------------------------------------------------------------------------------
 # Locating the jar
 # --------------------------------------------------------------------------------------------
-def declared_nodes() -> list[str]:
-    """Every Stonecutter node settings.gradle declares (TODO.md 85.D)."""
-    text = (REPO / "settings.gradle").read_text(encoding="utf-8")
+def branch_nodes(text: str, branch: str) -> list[str]:
+    """The nodes settings.gradle's `branch('<branch>') { versions ... }` block declares (TODO.md 85.E)."""
     nodes: list[str] = []
-    for m in re.finditer(r"^\s*versions\s+(.*)$", text, re.M):
-        nodes += [v.strip(" '\"\t\r") for v in m.group(1).split(",") if v.strip(" '\"\t\r")]
+    inside = False
+    for line in text.splitlines():
+        m = re.search(r"branch\(['\"]([^'\"]+)['\"]\)", line)
+        if m:
+            inside = m.group(1) == branch
+            continue
+        if inside and re.match(r"\s*versions\s", line):
+            nodes += [v.strip(" '\"\t\r") for v in line.strip().split(None, 1)[1].split(",")
+                      if v.strip(" '\"\t\r")]
+        elif inside and re.match(r"\s*}", line):
+            inside = False
     return nodes
+
+
+def declared_nodes() -> list[str]:
+    """Every Stonecutter node settings.gradle declares, once each (TODO.md 85.D, 85.E).
+
+    REFUSES when the `common` and `fabric` branches declare different nodes: fabric's node compiles
+    common's node of the same name, so a node in one and not the other has no build.
+    """
+    text = (REPO / "settings.gradle").read_text(encoding="utf-8")
+    common, fabric = branch_nodes(text, "common"), branch_nodes(text, "fabric")
+    if not common or not fabric:
+        raise SystemExit("error: settings.gradle declares no nodes for branch('common') and "
+                         "branch('fabric') (TODO.md 85.E)")
+    if common != fabric:
+        raise SystemExit(f"error: settings.gradle's branches declare different nodes -- common: "
+                         f"{', '.join(common)}, fabric: {', '.join(fabric)}")
+    return common
 
 
 def mcmmo_node() -> str:
@@ -614,6 +639,46 @@ def selftest_lookup_selection() -> int:
     return 0
 
 
+def selftest_branch_nodes() -> int:
+    """Prove branch_nodes reads each branch's own block (TODO.md 85.E), and that this repo's agree."""
+    settings = """
+    stonecutter {
+        create(rootProject) {
+            branch('common') {
+                versions '26.1.2', '26.2', "26.3"
+            }
+            branch("fabric") {
+                versions '26.2', '26.3'
+            }
+            vcsVersion = '26.3'
+        }
+    }
+    """
+    failures: list[str] = []
+    for label, got, want in [
+        ("common's own block", branch_nodes(settings, "common"), ["26.1.2", "26.2", "26.3"]),
+        ("fabric's own block, never common's", branch_nodes(settings, "fabric"), ["26.2", "26.3"]),
+        ("an undeclared branch has no nodes", branch_nodes(settings, "neoforge"), []),
+        ("CRLF settings read the same",
+         branch_nodes(settings.replace("\n", "\r\n"), "common"), ["26.1.2", "26.2", "26.3"]),
+    ]:
+        if got != want:
+            failures.append(f"{label}: got {got!r}, wanted {want!r}")
+    try:
+        nodes = declared_nodes()
+        if len(nodes) != len(set(nodes)) or not nodes:
+            failures.append(f"this repo's declared_nodes is not one list of distinct nodes: {nodes!r}")
+    except SystemExit as e:
+        failures.append(f"this repo's settings.gradle was REFUSED: {e}")
+    print("=== SELF-TEST: Stonecutter branch nodes ===")
+    if failures:
+        for f in failures:
+            print(f"  FAIL -- {f}")
+        return 1
+    print("  PASS -- 5 cases: each branch reads its own block; this repo's branches agree.")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--self-test", action="store_true")
@@ -626,7 +691,8 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.self_test:
-        return selftest_jar_selection() or selftest_naming() or selftest_lookup_selection()
+        return (selftest_jar_selection() or selftest_naming() or selftest_lookup_selection()
+                or selftest_branch_nodes())
 
     if args.list_versions:
         vs = cached_versions()

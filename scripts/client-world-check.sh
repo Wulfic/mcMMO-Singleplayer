@@ -39,7 +39,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # mcmmo_node, require_node: the per-node lookup (MCMMO_NODE).
 # shellcheck source=lib/node-props.sh
 . "$REPO/scripts/lib/node-props.sh"
-GAMETEST_SRC="$REPO/src/gametest/java/com/gmail/nossr50/gametest/WorldLoadClientGameTest.java"
+GAMETEST_SRC="$REPO/fabric/src/gametest/java/com/gmail/nossr50/gametest/WorldLoadClientGameTest.java"
 
 # 🔑 Logged by WorldLoadClientGameTest ONLY after every check passed. Change both together.
 PASS_MARKER='mcMMO client world check: PASSED'
@@ -47,8 +47,11 @@ PASS_MARKER='mcMMO client world check: PASSED'
 # and "the game never ran" (2).
 LAUNCH_MARKER='Loading Minecraft '
 
-# The Gradle task for the node in effect. A function so --self-test asserts the qualification.
-client_task() { echo ":$(mcmmo_node):runClientGameTest"; }
+# The Gradle task for the node in effect, in the fabric branch (TODO.md 85.E). A function so --self-test
+# asserts the qualification.
+client_task() { echo ":fabric:$(mcmmo_node):runClientGameTest"; }
+# Where Loom runs that task: the fabric node's build dir, which holds the screenshot.
+client_run_dir() { echo "$REPO/fabric/versions/$(mcmmo_node)/build/run"; }
 
 # --- the verdict -----------------------------------------------------------------------------------
 # Echoes pass | fail | env. A function so --self-test drives the REAL logic with synthetic logs.
@@ -107,11 +110,17 @@ if [[ "${1:-}" == "--self-test" ]]; then
         echo "  FAIL  $GAMETEST_SRC does not declare the PASS marker \"$PASS_MARKER\""; fail=$((fail+1))
     fi
 
-    # 🔴 The task must be node-qualified: a bare runClientGameTest launches every node's client.
-    if [[ "$(client_task)" == ":$(mcmmo_node):runClientGameTest" && -n "$(mcmmo_node)" ]]; then
-        echo "  PASS  the task is node-qualified ($(client_task))"; pass=$((pass+1))
+    # 🔴 The task must be branch- and node-qualified: a bare runClientGameTest launches every node's
+    # client, and common has no client to launch.
+    if [[ "$(client_task)" == ":fabric:$(mcmmo_node):runClientGameTest" && -n "$(mcmmo_node)" ]]; then
+        echo "  PASS  the task is branch- and node-qualified ($(client_task))"; pass=$((pass+1))
     else
-        echo "  FAIL  the task is '$(client_task)', not node-qualified"; fail=$((fail+1))
+        echo "  FAIL  the task is '$(client_task)', not :fabric:<node>:runClientGameTest"; fail=$((fail+1))
+    fi
+    if [[ "$(client_run_dir)" == "$REPO/fabric/versions/$(mcmmo_node)/build/run" && -d "$REPO/fabric/versions" ]]; then
+        echo "  PASS  the screenshot is looked for under the fabric node's build dir"; pass=$((pass+1))
+    else
+        echo "  FAIL  the screenshot root '$(client_run_dir)' is not an existing fabric/versions/<node> build dir"; fail=$((fail+1))
     fi
     if ( MCMMO_NODE=1.0.0-not-a-node; require_node ) 2>/dev/null; then
         echo "  FAIL  an undeclared node was accepted"; fail=$((fail+1))
@@ -121,8 +130,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
     echo
     echo "  $pass passed, $fail failed"
-    # A self-test that ran nothing proves nothing: nine checks are declared above.
-    [[ "$fail" -eq 0 && "$pass" -eq 9 ]]; exit $?
+    # A self-test that ran nothing proves nothing: ten checks are declared above.
+    [[ "$fail" -eq 0 && "$pass" -eq 10 ]]; exit $?
 fi
 
 if [[ "${1:-}" == "--node" ]]; then export MCMMO_NODE="${2:-}"; shift 2; fi
@@ -151,7 +160,7 @@ grep -E "mcMMO client world check|Registry loading errors|Failed to load registr
 case "$verdict" in
     pass)
         echo "=== ✅ client-world-check PASSED for $MC: a new world was created and joined with mcMMO running"
-        shot="$(find "$REPO/versions/$MC/build/run" -name 'mcmmo-gate14-new-world*.png' 2>/dev/null | head -1)"
+        shot="$(find "$(client_run_dir)" -name 'mcmmo-gate14-new-world*.png' 2>/dev/null | head -1)"
         [[ -n "$shot" ]] && echo "=== screenshot: $shot"
         exit 0 ;;
     env)

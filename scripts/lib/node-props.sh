@@ -11,10 +11,35 @@
 # 🔴 Fail closed. A node settings.gradle does not declare is refused by require_node (exit 2 from the
 # caller), never looked up: an unknown node finds no `<name>.<node>` key, and a lookup that then fell
 # back to the unsuffixed key would quietly hand back another line's value.
+#
+# Branches (TODO.md 85.E): settings.gradle declares its nodes once per Stonecutter branch, in a
+# `branch('<name>') { versions ... }` block. fabric's node compiles common's node of the same name, so the
+# two MUST declare the same nodes, and declared_nodes refuses (prints nothing, returns 2) when they don't.
 
-declared_nodes() {  # every node settings.gradle declares, one per line
-    sed -nE "s/^[[:space:]]*versions[[:space:]]+(.*)$/\1/p" "$REPO/settings.gradle" \
-        | tr ',' '\n' | tr -d "'\" \t\r" | grep -v '^$'
+branch_nodes() {  # branch -> the nodes its branch('<branch>') block declares, one per line
+    awk -v want="$1" '
+        { sub(/\r$/, "") }
+        match($0, /branch\([\047"][^\047"]+[\047"]\)/) {
+            b = substr($0, RSTART + 8, RLENGTH - 10); cur = (b == want); next
+        }
+        cur && /^[[:space:]]*versions[[:space:]]/ { sub(/^[[:space:]]*versions[[:space:]]+/, ""); print }
+        cur && /^[[:space:]]*}/ { cur = 0 }
+    ' "$REPO/settings.gradle" | tr ',' '\n' | tr -d "'\" \t" | grep -v '^$'
+}
+
+declared_nodes() {  # every node settings.gradle declares, once each, one per line; 2 if branches disagree
+    local common fabric
+    common="$(branch_nodes common)"
+    fabric="$(branch_nodes fabric)"
+    if [[ -z "$common" || -z "$fabric" ]]; then
+        echo "error: settings.gradle declares no nodes for branch('common') and branch('fabric') (TODO.md 85.E)" >&2
+        return 2
+    fi
+    if [[ "$common" != "$fabric" ]]; then
+        echo "error: settings.gradle's branches declare different nodes -- common: $(paste -sd' ' <<< "$common"), fabric: $(paste -sd' ' <<< "$fabric"). fabric's node compiles common's node of the same name, so they must match." >&2
+        return 2
+    fi
+    printf '%s\n' "$common"
 }
 
 mcmmo_node() {  # the node in effect

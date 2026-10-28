@@ -2090,6 +2090,117 @@ interface-injected attachment calls outside `McMMOAttachments`.
 Gates 14 and 6 ran on 26.3 only, as the plan scoped them. Gate 3 is not part of E.1's proof; E.2 runs it
 on every node.
 
+### 85.E milestone 8 (E.2, the move) — rulings and plan amendments (session 34, 2026-10-27)
+
+**Rulings (owner, start of session 34):** M7 (`aea83f07d`) accepted. M8 = E.2 only, then pause. Local
+commits on `mc/26.x`, no push.
+
+1. **The script path pieces move from E.4 into E.2**, so that E.2 is proven by the real gates. Found
+   while reading for this milestone: `dev-server-smoke.sh` exits 2 by design once `common/` or `fabric/`
+   exists ("teach it the split first"), so E.2's proof could not run. E.2 now also covers:
+   `lib/node-props.sh` + `loomjar.py` `declared_nodes` (they read every `versions` line, and there will
+   be one per branch: read them per branch, and refuse if `common` and `fabric` differ),
+   `dev-server-smoke.sh` `resolve_loader` (`:fabric:<node>:runServer`, `run/fabric/<node>/server`),
+   `client-world-check.sh` (`:fabric:<node>:runClientGameTest`, the screenshot path), and the jar lookups
+   in `brew-smoke.sh:152` and `version-sweep.sh:110` (`fabric/versions/<node>/build/libs`). Each one gets
+   its `--self-test` run. **E.4 keeps** the gate 4/12 per-node manifests, the two carried 85.B defects,
+   the mixin-audit root, vacuity-census, gen-milestone-advancements and the AGENTS.md bullets.
+2. **common's test JVM loads mcMMO's mixins** through a test-only mod metadata,
+   `common/src/test/resources/fabric.mod.json` (id `mcmmo`, both mixin configs, **no entrypoints**, and
+   no `fabric-api` dependency, because common has none). Today ~every guard javadoc relies on
+   fabric-loader-junit applying `mcmmo.mixins.json`, so without this they would fail or pass while testing
+   nothing. `guards/MixinApplicationTest.theMixinsWereActuallyApplied` is the anti-vacuity check. It now
+   proves the test metadata works, so it **stays in common**. `fabric/MixinApplicationTest` stays with it,
+   in common, for the same reason.
+
+**Amendments that follow from those rulings and from measuring:**
+
+- **Placement rule, widened:** a test also goes to `fabric/src/test` if it reads a file that only the
+  fabric branch has. That adds `ModContactLinksTest`, which reads `fabric.mod.json`'s contact block. The
+  final fabric test set is `McMMOAttachmentsTest`, `BandVersionLabelTest`, `BandLoomRemapPostureTest` and
+  `ModContactLinksTest`. Both `MixinApplicationTest`s move out of the fabric list (ruling 2).
+- **`mixins_dropped` runs in both branches' `processResources`**, through one shared function. common's
+  test JVM loads `mcmmo.mixins.json` from common's processed resources, and on 26.3 an undropped
+  `HoeTillingActionsAccessor` names a class that is `//? if`-gated out of that node.
+- `NodePaths` gets no `fabricMainJava()`. No test that remains in common reads fabric's sources.
+- **fabric's tests use common's test helpers** (`NodePaths`, `McTestRegistries`). common hands its
+  compiled test **classes** to fabric's test classpath (`commonTestClasses`). It does not hand over its
+  test resources, because its test `fabric.mod.json` would be a second `mcmmo` there.
+
+**Ruling 3 (owner, mid-session 34): Fabric API on common's test RUNTIME only (`testRuntimeOnly`).**
+Measured first: without it, common's 26.3 suite had exactly 2 reds, `BlockUtilsTest`'s "tags are unbound"
+precondition and `SuperAbilityListenerTillingTest` at init (`Registry is already frozen`). Cause, read
+from bytecode: Fabric API's `registry-sync` `BootstrapMixin` replaces vanilla's
+`BuiltInRegistries.bootStrap()` call with `createContents()` alone. With Fabric API in the JVM the
+registries are therefore **not frozen and tags not bound** at bootstrap. Vanilla's `bootStrap()` freezes
+them and binds every tag to **empty** (`BuiltInRegistries.java:413`). Every test JVM until now had Fabric
+API, and those two harnesses depend on that. With `testRuntimeOnly`, common's tests run on the E.1 state,
+and main and test code still compile without Fabric API. `LoaderFreeTest` allows a loader API on
+`testRuntimeOnly` and forbids it on every other configuration, with a self-test for both sides.
+⬜ **Open for 85.G:** a NeoForge-shaped test JVM for common (NeoForge's bootstrap is not Fabric's), or
+NeoForge's own suite carries that proof. Decide there.
+
+### 85.E milestone 8 (E.2, the move) — RESULT (session 34, 2026-10-27)
+
+The Stonecutter branches `common` + `fabric` replace the one project. Nodes 26.1.2 / 26.2 / 26.3 are
+declared in both, `vcsVersion` 26.3. **No Java body changed.** The 842 moved files are 100% renames.
+Outside the build files, the only edited Java is: `NodePaths` (the path and its javadoc),
+`BandLoomRemapPostureTest` (reads `fabric/build.gradle`), `PlatformBoundaryGuardTest` (`strip` and
+`withoutImports` are now package-private, for `LoaderFreeTest`), and one comment in `McTestRegistries`.
+
+- **Build:** `build.gradle` was `git mv`'d to `fabric/build.gradle` and split.
+  `gradle/node-shared.gradle` holds what both branches need: node props, the band label and
+  release-only refusal, the Java level, the test deps, `mixins_dropped`, and the whole `Test` block.
+  `common/build.gradle` has no Fabric API on any compile configuration (ruling 3 puts it on
+  `testRuntimeOnly`), and it exports `commonJava` / `commonResources` / `commonTestClasses`.
+  `fabric/build.gradle` compiles common's sources and resources into the one shipped jar.
+  The dev server run dir is `run/fabric/<node>/server`. The old `run/<node>/` and root
+  `versions/<node>/` dirs were left, not deleted.
+- **Tests:** + `LoaderFreeTest` (common, 5). It forbids a loader import or a qualified reference in
+  `common/src/main/java`, and a loader API on any configuration of `common/build.gradle` except
+  `testRuntimeOnly`. A self-test checks both sides of each detector, and there is a floor on the files
+  scanned. fabric's tests: `McMMOAttachmentsTest`, `BandVersionLabelTest`,
+  `BandLoomRemapPostureTest`, `ModContactLinksTest`. Everything else is in common.
+- **Scripts (ruling 1):** `node-props.sh` and `loomjar.py` read each branch's nodes, and refuse when
+  `common` and `fabric` declare different ones (new self-test cases in both).
+  `dev-server-smoke.sh` targets `:fabric:<node>:runServer` and `run/fabric/<node>/server`. It refuses a
+  half-split tree and any loader it has not been taught (self-test 28 → 36).
+  `client-world-check.sh` targets `:fabric:<node>:runClientGameTest`, plus the screenshot path
+  (self-test 9 → 10). `brew-smoke.sh` and `version-sweep.sh` read jars from
+  `fabric/versions/<node>/build/libs`.
+- **Mutations.** Each was seen red, then reverted, and the file was confirmed sha256-identical:
+
+  | mutation | went red |
+  |---|---|
+  | delete common's test `fabric.mod.json` | both `MixinApplicationTest`s |
+  | plant a `net.fabricmc` import in `loader/Loader.java`, and `implementation` fabric-api in `common/build.gradle` | both `LoaderFreeTest` checks |
+  | `loomjar.branch_nodes` ignores the branch | 5 self-test cases |
+  | disable `node-props.sh`'s mismatch refusal | the dev-server-smoke case "branches declaring DIFFERENT nodes" |
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:common:<n>:build` + `:fabric:<n>:build`, `--no-parallel` | exit 0 | exit 0 | exit 0 |
+| suite, per class vs E.1 (0 fail / 0 skip) | **1985** = 1980 + LoaderFreeTest 5; no other class moved | **1981** = 1976 + 5; no other class moved | **1981** = 1976 + 5; no other class moved |
+| shipped jar vs E.1, sha256 per entry | 731 / 731 entries, 0 differ | 732 / 732, 0 differ | 732 / 732, 0 differ |
+| sources jar vs E.1, sha256 per entry | 657 / 657, 0 differ | 657 / 657, 0 differ | 657 / 657, 0 differ |
+| dev-server-smoke `boot.txt` (self-test 36/36 exit 0) | exit 0 | exit 0 | exit 0 |
+| gate 14 client-world-check (self-test 10/10 exit 0) | exit 0 | exit 0 | exit 0 |
+| gate 3 boot-check on the built jar, port 25581 (self-test 20/20 exit 0) | 26.3: exit 0 | 26.2: exit 0 | 26.1, 26.1.1, 26.1.2: exit 0 each |
+
+Every gate 3 run logged 0 ERROR / FATAL and 0 mixin failures; the harness's own superflat line is
+excluded, as before. The other checks ran before the commit: every rename in
+`git diff -M --cached --summary` is 100%, every blob is LF, and `git diff --cached --check` is clean.
+
+⚠️ **One environment failure, stated, not hidden.** The first final-tree run of 26.1.2 failed in both
+test JVMs with "insufficient memory": only 2 GB of commit charge was free while another session ran a
+Gradle build. No process was killed. Re-run with common and fabric as **separate** Gradle invocations
+once 8 GB was free: exit 0 and exact (row above).
+
+**Left for E.4, as scoped:** the AGENTS.md Stonecutter bullets (`:26.3:runServer` →
+`:fabric:26.3:runServer`, `<branch>/versions/<node>/build/`) and the test comments that still say
+"build.gradle". Not touched: `scripts/loomjar.py --help` crashes with an argparse traceback. This
+predates E.2; its `--self-test` and real runs work.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

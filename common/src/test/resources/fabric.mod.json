@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mcmmo",
+  "version": "0.0.0+common-test",
+  "name": "mcMMO (common's test JVM)",
+  "description": "TEST ONLY, never shipped (TODO.md 85.E milestone 8, ruling 2). Makes fabric-loader-junit apply mcMMO's mixins in common's suite, as the shipped fabric.mod.json does in the jar. No entrypoints: fabric-loader-junit runs none. No fabric-api dependency: common has none.",
+  "license": "GPL-3.0-only",
+  "environment": "*",
+  "mixins": [
+    "mcmmo.mixins.json",
+    {
+      "config": "mcmmo.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": "*"
+  }
+}

@@ -1,0 +1,445 @@
+// -----------------------------------------------------------------------------
+// Applied by EVERY Stonecutter node of BOTH branches (common/build.gradle, fabric/build.gradle), after
+// each applies Loom. One copy of what the two must agree on: the node's per-node keys, the band
+// version, the Java level, the compiler flags, the mixin drop list and every Test task's settings
+// (TODO.md 85.E step E.2). A node's project dir is <branch>/versions/<node>/, so anything at the repo
+// root is rootProject.file(...), never a bare relative path.
+//
+// The branch scripts read four values from here through `ext`: mcmmoNode, mcmmoNodeProp,
+// mcmmoLoaderVersion and mcmmoBandVersions. Each is resolved at configuration time.
+//
+// 🔴 REFUSES a missing per-node key. Falling back to another node's value, or to an unsuffixed key,
+// would compile one line against another line's Fabric API and still build green.
+// -----------------------------------------------------------------------------
+def node = stonecutter.current.version
+def nodeProp = { String name ->
+    def key = "${name}.${node}"
+    def value = project.findProperty(key)
+    if (value == null || value.toString().trim().isEmpty()) {
+        throw new GradleException("gradle.properties declares no ${key}. Every node needs its own "
+                + "${name}; it is per Minecraft line and must not be copied from another node.")
+    }
+    return value.toString().trim()
+}
+
+// -----------------------------------------------------------------------------
+// Band label: what Minecraft versions this jar RUNS ON, stamped into its name.
+//
+// WHY THIS EXISTS. The jar used to be `mcmmo-2.2.050-build.28.jar` — no Minecraft version anywhere
+// in the filename. The MC version lived only in the git tag and inside fabric.mod.json, so every
+// upload needed a hand-rename to say what it was for, and the branches' jars differed only by a
+// `build.<N>` that is GITHUB_RUN_NUMBER: repo-global rather than per-branch, so identical mod code got
+// a different number on every branch. Numbers that look comparable and are not.
+//
+// A band covers a RANGE of versions with ONE jar (ruling R-a), so the label is a range, not a point:
+//     1 version   -> +mc1.21.5
+//     N versions  -> +mc1.21.6-1.21.8      (endpoints, both written out in full)
+//
+// Ordering note: this is SemVer build metadata, so it sorts after any `-SNAPSHOT` pre-release tag —
+// `2.2.050-SNAPSHOT+mc1.21.6-1.21.8` is correct, not accidental. Every form the five bands can
+// produce was checked against fabric-loader 0.19.3's own parser before this landed, and
+// BandVersionLabelTest keeps checking it.
+//
+// Resolved HERE, at configuration time, and captured into a local. Reading `project` from inside a
+// task's execution-time closure is what the configuration cache rejects — see the same scar on
+// processResources below.
+//
+// nodeProp refuses a missing or empty key with the fix in its message.
+def bandVersions = nodeProp('supported_minecraft_versions').split(',')*.trim().findAll { it }
+if (bandVersions.isEmpty()) {
+    throw new GradleException(
+            "supported_minecraft_versions.${node} lists no version. It must list every Minecraft "
+                    + "version this node's jar runs on, ascending and comma-separated.")
+}
+// Full releases only (AGENTS.md, Build matrix). These are also fabric.mod.json's depends.minecraft, so
+// a snapshot, pre-release or release-candidate id here would be a loader-accepted claim nobody proved.
+def notReleases = bandVersions.findAll { !(it ==~ /\d+\.\d+(\.\d+)?/) }
+if (!notReleases.isEmpty()) {
+    throw new GradleException(
+            "supported_minecraft_versions.${node} lists ${notReleases}, which are not bare Minecraft "
+                    + "release versions (major.minor or major.minor.patch). Only full releases may be "
+                    + "declared: a snapshot, pre-release or release candidate is never supported.")
+}
+def bandLabel = bandVersions.size() == 1
+        ? "mc${bandVersions.first()}"
+        : "mc${bandVersions.first()}-${bandVersions.last()}"
+
+version = "${project.mod_version}+${bandLabel}"
+group = project.maven_group
+
+def loaderVersion = nodeProp('loader_version')
+
+ext.mcmmoNode = node
+ext.mcmmoNodeProp = nodeProp
+ext.mcmmoLoaderVersion = loaderVersion
+ext.mcmmoBandVersions = bandVersions
+
+repositories {
+    // Add repositories here as ported code needs them. Fabric/MC come from Loom.
+    mavenCentral() // JUnit (and future plain-Java test/util deps)
+}
+
+configurations {
+    // TODO.md 45.1. The mockito-core jar ON ITS OWN, so it can be named as a -javaagent on the test
+    // JVM's command line. `transitive = false` is what makes `singleFile` below unambiguous: with
+    // transitives this resolves byte-buddy and objenesis too, and picking one out of a multi-file
+    // set is the `find | head -1` shape brew-smoke.sh was already corrected for.
+    mockitoAgent {
+        transitive = false
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    // YAML config backend. mcMMO's configs are .yml (ported from Bukkit's YamlConfiguration);
+    // snakeyaml replaces that engine. `implementation` puts it on the compile/test classpath; the
+    // fabric branch also `include`s it, which nests it in the shipped jar (Fabric Jar-in-Jar).
+    implementation "org.yaml:snakeyaml:${project.snakeyaml_version}"
+
+    // Unit tests for MC-free code (the platform/ + event/ + skill-manager + config layers).
+    testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Fabric Loader JUnit: runs the test task under Knot's classloader so Minecraft's access
+    // wideners apply and SharedConstants.createGameVersion()/Bootstrap.initialize() can populate
+    // the vanilla registries in a @BeforeAll. This is what makes the MC-typed glue that extracts a
+    // registry-id path from an ItemStack/Block (ItemUtils/BlockUtils over MaterialMapStore) unit-
+    // testable without an in-game client — plain JUnit fails with an IllegalAccessError because it
+    // loads MC classes off the app classloader with the access wideners un-applied. Versioned to
+    // the loader. See CONVERSION_TODO.md Phase 12.
+    testImplementation "net.fabricmc:fabric-loader-junit:${loaderVersion}"
+
+    // Mockito for MC-free unit tests that need to stand in for the platform/ adapters (final
+    // wrappers over net.minecraft types like ServerPlayerEntity, which can't be built without a
+    // running server). Mockito 5's default inline mock maker mocks final classes directly.
+    testImplementation "org.mockito:mockito-core:${project.mockito_version}"
+
+    // TODO.md 45.1. The same coordinate again, resolved into the agent configuration above. Same
+    // version by construction -- an agent jar of a different version than the one on the test
+    // classpath installs a PremainAttach the classpath copy does not read.
+    mockitoAgent "org.mockito:mockito-core:${project.mockito_version}"
+}
+
+// Mixins this node cannot load (TODO.md 85.D): their class is `//? if`-gated out of the node, so their
+// mcmmo.mixins.json entry goes too, or Mixin fails at startup on a class that does not exist.
+// gradle.properties `mixins_dropped.<node>=<Name>[,<Name>...]`; absent drops nothing.
+// 🔴 REFUSES a name the manifest does not list: a stale drop would hide that the manifest moved on.
+// Both branches (TODO.md 85.E M8): fabric's copy ships in the jar, and common's is the one its test JVM
+// loads through common/src/test/resources/fabric.mod.json.
+processResources {
+    def droppedMixins = (project.findProperty("mixins_dropped.${node}") ?: '').toString()
+            .split(',')*.trim().findAll { it }
+    inputs.property 'droppedMixins', droppedMixins.join(',')
+    def processedMixins = new File(destinationDir, 'mcmmo.mixins.json')
+    doLast {
+        if (!droppedMixins.isEmpty()) {
+            def manifest = new groovy.json.JsonSlurper().parse(processedMixins)
+            droppedMixins.each { name ->
+                if (!manifest.mixins.remove(name)) {
+                    throw new GradleException("mixins_dropped names '${name}', which mcmmo.mixins.json does "
+                            + "not list. Remove it from gradle.properties, or restore the entry.")
+                }
+            }
+            processedMixins.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
+            logger.info("processResources: dropped ${droppedMixins} from ${processedMixins}")
+        }
+    }
+}
+
+// The JDK level for THIS BAND, read from gradle.properties (ruling R-aa). It used to be hardcoded
+// here four times over -- sourceCompatibility, targetCompatibility, the toolchain and
+// options.release -- plus a fifth copy in release.yml, which stayed pinned to '21' on every branch
+// including the one that needs 25. One declared value, every consumer reads it.
+//
+// ⚠️ REFUSES rather than defaulting. A default is worse than a crash here: compiling a band against
+// the wrong release produces a jar that builds clean, tests clean, and fails at the player's
+// launcher with UnsupportedClassVersionError. Nothing in this repo's gates would see it.
+if (!project.hasProperty('java_version')) {
+    throw new GradleException(
+            "gradle.properties declares no java_version. It is a PER-BAND fact (26.x needs 25, the " +
+            "1.21.x bands need 21) and both the build scripts and .github/workflows/release.yml read it " +
+            "from there -- see ruling R-aa. Add java_version=<n> rather than reinstating a literal.")
+}
+def declaredJavaVersion = project.java_version.toString().trim()
+if (!(declaredJavaVersion ==~ /\d+/)) {
+    throw new GradleException(
+            "gradle.properties has java_version='${declaredJavaVersion}', which is not a plain " +
+            "integer. Write the major version alone, e.g. java_version=21.")
+}
+def javaLevel = declaredJavaVersion as Integer
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(javaLevel)
+    targetCompatibility = JavaVersion.toVersion(javaLevel)
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(javaLevel)
+    }
+}
+
+// javac stops reporting after 100 errors, notes it in one line, and exits with the SAME code as a
+// run that reported everything. It does not fail -- it TRUNCATES, and the truncated number looks
+// exactly as authoritative as the true one. That has turned a sizing into a guess twice:
+//   * TODO.md 27  -- MC 26.2 read as a platform/-only break at the cap. Lifted: 2,639 errors across
+//                    96 files, and the extra 2,539 decided the shape of the whole port.
+//   * TODO.md 42  -- mc/26.1.2's test tree read 30 errors at the cap. Lifted: 61, across 8 files.
+// -Xmaxwarns is deliberately NOT lifted: its cap has never misled anything here, and with
+// -Xlint:deprecation below it would add thousands of lines to every band's build.
+def compilerErrorCap = 10000
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = javaLevel
+    it.options.compilerArgs << '-Xlint:deprecation'
+    it.options.compilerArgs << '-Xmaxerrs' << compilerErrorCap.toString()
+}
+
+// ⚠️ SHARED BY EVERY Test TASK, and that is the point -- see tagBoundTest in common/build.gradle.
+// This used to be a plain `test { ... }` block. It became `withType(Test).configureEach` when
+// SuperAbilityListenerTillingTest needed its own JVM: a second task configured by hand would be a
+// second copy of 185 lines of hard-won settings (the mods/ race fix, the Mockito agent, the
+// resolved-version system properties), kept in step by memory. One of those copies would rot, and
+// the one that rots is the one nobody reads. The same reasoning put it in this file, applied by both
+// branches, when the build split into common + fabric (TODO.md 85.E).
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+
+    // Hand BandVersionLabelTest the version this build ACTUALLY computed, so the guard cross-checks
+    // the build's label logic instead of reimplementing it — a reimplementation would keep passing
+    // if the real rule above broke. Captured into locals: reading `project` from a task's
+    // execution-time closure is what the configuration cache rejects.
+    // ⚠️ mod_version is handed over SEPARATELY from gradle.properties' text, because the release path
+    // overrides it: release.yml builds with -Pmod_version=<base minus -SNAPSHOT>. A guard that rebuilt
+    // the expected string from the FILE therefore compared 2.2.050-SNAPSHOT+mc<band> against the
+    // 2.2.050+mc<band> the build really produced, and failed on the release path ONLY — green on every
+    // developer machine, red on all four bands' Build step, which is how it shipped to five branches
+    // and blocked every release from 2026-08-13. Compare against what Gradle resolved; check the
+    // file-vs-resolved relationship separately, where the override is a legal outcome.
+    def resolvedVersion = project.version.toString()
+    def resolvedBandVersions = bandVersions.join(',')
+    def resolvedModVersion = project.mod_version.toString()
+    def resolvedJavaLevel = javaLevel.toString()
+    // TODO.md 44.2. Hands CompilerErrorCapTest the args compileJava ACTUALLY RESOLVED, realized here
+    // at configuration time. Deliberately NOT the text of this file and NOT a re-derivation of
+    // compilerErrorCap above: a guard that greps the build script for the string '-Xmaxerrs' passes
+    // while the flag sits in a withType block that never matches compileJava, or after a later
+    // `compilerArgs = [...]` assignment drops it. Both leave the string in the file. This reads the
+    // task.
+    def resolvedCompilerArgs = tasks.named('compileJava').get().options.compilerArgs.join(' ')
+    systemProperty 'mcmmo.build.version', resolvedVersion
+    systemProperty 'mcmmo.build.bandVersions', resolvedBandVersions
+    systemProperty 'mcmmo.build.modVersion', resolvedModVersion
+    // R-aa. Hands BandToolchainLevelTest the level THIS BUILD resolved, so the guard checks the
+    // wiring rather than re-reading gradle.properties and agreeing with itself.
+    systemProperty 'mcmmo.build.javaVersion', resolvedJavaLevel
+    systemProperty 'mcmmo.build.compilerArgs', resolvedCompilerArgs
+    // TODO.md 85.D. Which Stonecutter node this suite runs for, and where its files are. Tests run in
+    // <branch>/versions/<node>/, so a bare Path.of("README.md") finds nothing, and a non-active node's
+    // sources are Stonecutter's generated copy, not src/. NodePaths (src/test) reads these four. Each
+    // branch hands over its OWN source sets: common's suite reads common's, fabric's reads fabric's.
+    // Absolute paths are set in doFirst, like fabric.modsFolder below, to keep them out of the cache key.
+    systemProperty 'mcmmo.build.node', node
+    inputs.property 'mcmmo.build.node', node
+    def repoRoot = rootDir.absolutePath
+    def mainJavaDirs = sourceSets.main.java.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
+    def mainResourceDirs = sourceSets.main.resources.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
+    def processedResources = tasks.named('processResources', ProcessResources).get().destinationDir.absolutePath
+    doFirst {
+        systemProperty 'mcmmo.repoRoot', repoRoot
+        systemProperty 'mcmmo.mainJava', mainJavaDirs
+        systemProperty 'mcmmo.mainResources', mainResourceDirs
+        systemProperty 'mcmmo.processedResources', processedResources
+    }
+    inputs.property 'mcmmo.build.version', resolvedVersion
+    inputs.property 'mcmmo.build.javaVersion', resolvedJavaLevel
+    // Without this the guard is served a CACHED PASS after the args change -- the same defect
+    // measured on 2026-08-18, where three real workflow mutations all scored "not caught" because
+    // :test never re-ran.
+    inputs.property 'mcmmo.build.compilerArgs', resolvedCompilerArgs
+
+    // ⚠️⚠️ A FILE A GUARD TEST READS MUST BE DECLARED AS A TASK INPUT, or Gradle does not know the
+    // test depends on it — and with org.gradle.caching=true it serves a CACHED PASS after that file
+    // changes. BandVersionLabelTest asserts release.yml still refuses a stale mod_version; measured
+    // 2026-08-18, three mutations of that workflow (deleting the refusal step, moving it below the
+    // tag push, turning its exit 1 into exit 0) ALL scored "not caught" — not because the assertions
+    // were wrong, but because :test never re-ran. A guard that cannot re-run is decoration.
+    //
+    // gradle.properties needs no entry here: mcmmo.build.version above already changes with it.
+    // fabric.mod.json rides in on processResources' output, which is already a test input.
+    // TODO.md 67.1. WIDENED from release.yml alone to the whole directory:
+    // WorkflowYamlWellFormedTest reads EVERY workflow, because the defect it caught -- a key
+    // left behind with nothing under it, which GitHub refuses outright -- landed in
+    // drift-audit.yml, a file that was not an input to :test by any route. Declaring only the
+    // one workflow a guard happened to read first reproduces the same blind spot for every
+    // other file in the directory.
+    inputs.files(rootProject.fileTree('.github/workflows') { include '**/*.yml', '**/*.yaml' })
+            .withPropertyName('workflows')
+
+    // TODO.md 64.1. BandLoomRemapPostureTest reads fabric/build.gradle to check that its Loom plugin
+    // id matches what this branch's minecraft_version needs, and LoaderFreeTest reads
+    // common/build.gradle. Same rule as release.yml above: a file a guard reads is a file the guard
+    // must re-run for. Without these entries, editing the plugin id changes no declared input -- not
+    // mcmmo.build.version, not compilerArgs -- so :test is UP-TO-DATE and the one guard that
+    // inspects that line never executes. The edit it exists to catch is precisely an edit to these
+    // files, which makes the omission self-defeating rather than merely incomplete. This file is
+    // listed too, because both branches' builds are partly written here.
+    inputs.files(rootProject.file('common/build.gradle'), rootProject.file('fabric/build.gradle'),
+            rootProject.file('gradle/node-shared.gradle')).withPropertyName('buildScripts')
+
+    // TODO.md 66.2, WIDENED in 69 D.5 from '**/*.sh' to the whole directory. ShellCrStripHazardTest
+    // reads every scripts/**/*.sh to refuse a bare $'\r', which is silently discarded inside a
+    // command substitution -- but it is not the only guard reading this directory: ConfigIdCoverage
+    // reads scripts/mc-ids.txt, and the .sh-only filter left that one cached exactly as if the entry
+    // did not exist. Same widening, and the same reason, as the .github/workflows entry above:
+    // declaring only the files one guard happened to read first reproduces the blind spot for every
+    // other file in the directory.
+    // 🔴 __pycache__ MUST be excluded, and this is not tidiness. Python rewrites scripts/
+    // __pycache__/*.pyc on every run of every script in here, so including it makes :test
+    // depend on a file that changes whenever anyone runs a guard -- :test then NEVER reaches
+    // UP-TO-DATE again. That is not merely slow: it destroys the only instrument that can
+    // detect this whole class of bug. Proving a file is a declared input needs a two-step
+    // experiment -- untouched must be CACHED, edited must RE-RUN -- and a task that always
+    // re-runs makes step one impossible, so every future "is X an input?" question becomes
+    // unanswerable. Measured here: the first probe after adding this entry reported :test
+    // executing in BOTH steps, which looks like a pass and proves nothing.
+    inputs.files(rootProject.fileTree('scripts') {
+        exclude '**/__pycache__/**', '**/*.pyc'
+    }).withPropertyName('scripts')
+
+    // TODO.md 69 D.5. 🔴 THE DOC GUARDS, and the gap that made this section's own verification
+    // decoration. BandDocsMatchRealityTest reads README.md and wiki/Installation.md to prove this
+    // band's docs do not deny that this band exists (risk R9's recorded instance); ModContactLinks
+    // and the wiki-roster guards read six further wiki pages. NONE of those files was a declared
+    // input, so 69 D.5 -- which moves the support-floor sentence in exactly those two files -- would
+    // have changed no declared input, left :test UP-TO-DATE, and shipped a floor sentence that its
+    // own guard never read. Measured 2026-08-19 and recorded in gotchas.md: a docs-only edit gave
+    // "BUILD SUCCESSFUL, 1 executed, 2 from cache, 7 up-to-date" and the two guards that police
+    // these files are precisely the two a docs edit cannot wake up.
+    //
+    // 🔑 A green build is not evidence a docs change was gated. It is evidence Gradle believed
+    // nothing relevant changed -- and it was right, because nobody had told it otherwise.
+    inputs.file(rootProject.file('README.md')).withPropertyName('readme')
+    inputs.files(rootProject.fileTree('wiki') { include '**/*.md' })
+            .withPropertyName('wiki')
+
+    // Same rule, same directory of guards: five tests read gradle.properties directly, and
+    // BandDocsMatchRealityTest reads supported_minecraft_versions out of it to know what this band
+    // ships. 'mcmmo.build.version' above captures the VERSION value only, so editing the band range
+    // -- the exact edit a band cut makes -- changed no declared input at all.
+    inputs.file(rootProject.file('gradle.properties')).withPropertyName('gradleProperties')
+
+    // TODO.md 85.D milestone 5. ReleaseOnlyPinsTest reads the plugin pins in these two files; a plugin
+    // bumped to a beta would otherwise leave :test UP-TO-DATE.
+    inputs.file(rootProject.file('settings.gradle')).withPropertyName('settingsScript')
+    inputs.file(rootProject.file('stonecutter.gradle')).withPropertyName('stonecutterScript')
+
+    // TODO.md 45.1 (risk R14). Install Mockito's agent AT VM START instead of letting it self-attach.
+    //
+    // Mockito's inline mock maker needs an Instrumentation. PremainAttachAccess.getInstrumentation()
+    // -- read out of mockito-core-5.23.0.jar with javap, not recalled -- resolves it in this order:
+    //
+    //   1. org.mockito.internal.PremainAttach.getInstrumentation(), loaded FROM THE SYSTEM
+    //      CLASSLOADER. That is this -javaagent. Non-null, return.
+    //   2. net.bytebuddy.agent.Installer.getInstrumentation(), for a byte-buddy agent.
+    //   3. If the VM is >= Java 21 AND the input arguments do not contain the literal string
+    //      "-XX:+EnableDynamicAgentLoading", print the "Mockito is currently self-attaching" warning.
+    //   4. ByteBuddyAgent.install() -- UNCONDITIONALLY, whatever step 3 decided.
+    //
+    // Step 4 attaches through an EXTERNAL HELPER PROCESS on Windows, once per fork, and four forks
+    // race that spawn. Measured on mc/1.21.10 (2026-08-25): 449 of 1846 tests red with
+    // "Could not self-attach to current VM using external process", then 1846/0 on a clean re-run of
+    // the same commit. A red that size reads exactly like a real regression, and release.yml runs
+    // this suite on every push -- so the real failure mode is a genuine regression being re-run away
+    // as "probably the flake".
+    //
+    // ⚠️⚠️ -XX:+EnableDynamicAgentLoading IS NOT THE FIX and is deliberately absent. It is tested
+    // against a warning string at step 3 and never consulted at step 4: it silences the only visible
+    // tell and leaves the racing call exactly where it was. Satisfying step 1 is what removes it.
+    //
+    // Resolved HERE, at configuration time, for the same reason as processResources above: reading a
+    // Gradle script object from a task's execution-time closure is what the configuration cache
+    // rejects.
+    def mockitoAgentJar = configurations.mockitoAgent.singleFile
+    jvmArgs "-javaagent:${mockitoAgentJar.absolutePath}"
+    // So a changed agent jar re-runs the guard rather than serving a cached pass -- the 2026-08-18
+    // defect, where three real mutations all scored "not caught" because :test never re-ran.
+    inputs.file(mockitoAgentJar).withPropertyName('mockitoAgent')
+
+    // The fabric-loader-junit tests call McTestRegistries.bootstrap() -> Bootstrap.initialize(),
+    // which builds the whole vanilla registry set. Measured 2026-08-05: that @BeforeAll costs ~53s
+    // and is CPU-bound, not GC-bound (512m and 3g time identically), so it is a fixed per-JVM cost.
+    // The only way to beat it is to overlap it with real work in sibling JVMs.
+    //
+    // Forked PROCESSES, not JUnit in-JVM threads: mcMMO's main code is full of static singletons
+    // (RankUtils is a plain HashMap, the config/mcMMO.p statics likewise), so sharing one JVM
+    // across test threads would race. A process fork isolates them for free.
+    maxParallelForks = 4
+    maxHeapSize = '1g'
+
+    // TODO.md 57 (risk R15). Give the four forks above a mods directory that ALREADY EXISTS, so
+    // fabric-loader never takes its racing create path.
+    //
+    // fabric-loader 0.19.3, DirectoryModCandidateFinder.findCandidates() -- read out of the sources
+    // jar, not recalled:
+    //
+    //     if (!Files.exists(path)) {
+    //         try { Files.createDirectory(path); return; }          // SINGULAR
+    //         catch (IOException e) { throw new RuntimeException("Could not create directory " ...); }
+    //     }
+    //
+    // Files.createDirectory (singular) throws FileAlreadyExistsException when the path exists. On a
+    // FRESH CHECKOUT the directory does not exist, so all four workers evaluate !Files.exists as
+    // true, one wins the create and a loser's exception propagates out of the
+    // FabricLoaderLauncherSessionListener constructor as a ServiceConfigurationError -- killing the
+    // executor before a single test runs. Measured 2026-08-31 on mc/26.1.2's release run
+    // 33445589010: ":test FAILED / Could not start Gradle Test Executor 1", which held that band at
+    // v1.3.3 while the other eight published v1.3.4. loader_version is 0.19.3 on all nine branches,
+    // so this is a coin flip, not a band difference.
+    //
+    // ⚠️⚠️ IT CANNOT REPRODUCE LOCALLY. Any working copy that has ever run this suite already has
+    // an empty untracked mods/ at the repo root, so Files.exists is true and the window never opens.
+    // Green on every developer machine, red only on a fresh checkout -- the same geometry as the
+    // BandVersionLabelTest defect described above, which shipped to five branches.
+    //
+    // 🔑 mods is the ONLY directory at risk, measured rather than assumed: grep for createDirector
+    // over the loader sources returns six sites and this is the sole SINGULAR one. Every other
+    // (configDir, the .fabric cache dir, the deobf jar dir, ModCandidateImpl, BuiltinLogHandler)
+    // uses Files.createDirectories -- plural, which by javadoc contract does not throw when the
+    // directory already exists, because createAndCheckIsDirectory swallows FileAlreadyExistsException
+    // after an isDirectory recheck.
+    //
+    // Why fabric.modsFolder rather than mkdir'ing the repo root's mods/: it keeps an untracked
+    // directory out of the repo root, so .gitignore needs no edit -- and .gitignore is under ship
+    // gate 10's byte-identity guard, where any change is a nine-branch change.
+    //
+    // ⚠️ Deliberately NOT declared as outputs.dir. A declared output invites Gradle's stale-output
+    // cleanup to delete a directory a developer may have put jars in. mkdirs() only: this block
+    // creates and never removes. `gradle clean` dropping it is correct and this doFirst rebuilds it.
+    def testModsDir = layout.buildDirectory.dir('test-mods').get().asFile
+    doFirst {
+        testModsDir.mkdirs()
+        if (!testModsDir.isDirectory()) {
+            throw new GradleException("Could not create the test mods directory ${testModsDir}. "
+                    + "Without it fabric-loader races four forks on Files.createDirectory and the "
+                    + "suite dies before any test runs -- see TODO.md 57.")
+        }
+        // The marker is what stops TestModsDirectoryTest being vacuous. An assertion that the
+        // directory merely EXISTS passes with this whole block reverted, because the loader creates
+        // it itself before any test method runs. The loader never writes a marker, so reverting
+        // this block leaves a bare directory and turns that guard red on EVERY machine -- including
+        // one where the directory already existed, which is the escape a bare existence check
+        // leaves open.
+        // ⚠️ It cannot be mistaken for a mod: isValidFile requires endsWith(".jar").
+        new File(testModsDir, 'mcmmo-test-mods.txt').text =
+                'Created by gradle/node-shared.gradle so fabric-loader never races four forks on\n' +
+                'Files.createDirectory. Do not delete -- TestModsDirectoryTest reads it.\n' +
+                'See TODO.md 57.\n'
+        systemProperty 'fabric.modsFolder', testModsDir.absolutePath
+    }
+    // So a changed location re-runs the guard instead of serving a cached pass -- the 2026-08-18
+    // defect, where three real mutations all scored "not caught" because :test never re-ran.
+    // ⚠️ The RELATIVE location on purpose: this build runs with org.gradle.caching=true, and an
+    // absolute path in the cache key would miss the cache on every machine. It still changes
+    // whenever the wiring does, which is all the guard needs.
+    inputs.property 'mcmmo.build.testModsDir', 'build/test-mods'
+}

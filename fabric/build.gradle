@@ -1,0 +1,225 @@
+plugins {
+    // The version is in stonecutter.gradle, which loads Loom once for every node (TODO.md 85.D).
+    id 'net.fabricmc.fabric-loom'
+    id 'java'
+}
+
+// -----------------------------------------------------------------------------
+// The FABRIC branch: the build script of every `fabric` Stonecutter node (settings.gradle), one per
+// Minecraft line. It builds the jar that ships: common's sources and resources compiled together with
+// this branch's own (the Fabric entrypoints and the LoaderEvents / EntityData implementations, TODO.md
+// 85.E). What both branches share -- the per-node keys, the band version, the Java level, the compiler
+// flags, the mixin drop list and every Test task's settings -- is in gradle/node-shared.gradle.
+// -----------------------------------------------------------------------------
+apply from: rootProject.file('gradle/node-shared.gradle')
+
+def node = mcmmoNode
+def nodeProp = mcmmoNodeProp
+def loaderVersion = mcmmoLoaderVersion
+def bandVersions = mcmmoBandVersions
+// common's node for the same Minecraft line.
+def common = ":common:${stonecutter.current.project}"
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    // Optional client-integration mods (ModMenu, Cloth Config). Dev classpath only — see below.
+    maven {
+        name = 'Terraformers'
+        url = 'https://maven.terraformersmc.com/releases/'
+    }
+    maven {
+        name = 'shedaniel'
+        url = 'https://maven.shedaniel.me/'
+    }
+}
+
+// common's sources and resources are compiled into this jar (see common/build.gradle), so there is
+// one jar to ship (../Commitment's layout, the MultiLoader-Template pattern).
+configurations {
+    commonJava {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+    commonResources {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+def fabricApiVersion = nodeProp('fabric_version')
+def modmenuVersion = nodeProp('modmenu_version')
+def clothConfigVersion = nodeProp('cloth_config_version')
+
+dependencies {
+    minecraft "com.mojang:minecraft:${node}"
+    // NO `mappings` line. From 26.1 Minecraft ships unobfuscated, so Loom consumes it directly and
+    // there is no mappings artifact to name -- yarn does not publish for 26.x at all (meta returns
+    // []), and officialMojangMappings() is equally meaningless here. See TODO.md section 27.
+    // Nothing needs remapping either, so these are plain `implementation`, not `modImplementation`.
+    implementation "net.fabricmc:fabric-loader:${loaderVersion}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+
+    // common's node for the same line. Compiled classes for IDEs only: the build compiles its
+    // sources, below.
+    compileOnly project(common)
+    commonJava project(path: common, configuration: 'commonJava')
+    commonResources project(path: common, configuration: 'commonResources')
+    // The test helpers (NodePaths, McTestRegistries): common's compiled test classes, never its test
+    // resources (see common/build.gradle).
+    testImplementation project(path: common, configuration: 'commonTestClasses')
+
+    // `include` nests snakeyaml in the built jar (Fabric Jar-in-Jar) so the mod ships it at runtime;
+    // gradle/node-shared.gradle puts it on the compile/test classpath.
+    include "org.yaml:snakeyaml:${project.snakeyaml_version}"
+
+    // Optional client integrations: ModMenu (in-game config screen entry) + Cloth Config (the
+    // editable options UI). Compile-only so the mod builds against their APIs, plus localRuntime so
+    // `./gradlew runClient` loads them for in-game verification. NEVER bundled (no `include`): they
+    // are the player's own choice to install. The `modmenu` entrypoint class is lazily loaded only
+    // by ModMenu, and Cloth classes are referenced only behind a FabricLoader.isModLoaded("cloth-
+    // config") guard, so the mod runs cleanly when either/both are absent.
+    compileOnly "com.terraformersmc:modmenu:${modmenuVersion}"
+    localRuntime "com.terraformersmc:modmenu:${modmenuVersion}"
+    compileOnly "me.shedaniel.cloth:cloth-config-fabric:${clothConfigVersion}"
+    localRuntime("me.shedaniel.cloth:cloth-config-fabric:${clothConfigVersion}") {
+        // cloth-config-fabric declares ModMenu as an optional dep; avoid pulling a second copy.
+        exclude(group: 'net.fabricmc.fabric-api')
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn configurations.commonJava
+    source configurations.commonJava
+}
+
+// -----------------------------------------------------------------------------
+// Ship gate 14 (TODO.md 83): launch the REAL game client, create a NEW singleplayer world with mcMMO
+// loaded, and join it. `./gradlew :fabric:<node>:runClientGameTest`, driven by
+// scripts/client-world-check.sh.
+//
+// 🔴 WHY IT EXISTS. v1.5.1 reached every 26.3 player unable to create OR join a world (GitHub #20):
+// one advancement file failed 26.3's registry validation and the world load died with it. Every
+// test was green and the release was structurally verified. The only gates that launch anything
+// were not run -- and a dedicated server is a proxy for the game, not the game. This is the game.
+//
+// createSourceSet: the `gametest` source set (fabric/src/gametest/) is a separate mod,
+// `mcmmo-gametest`, that runs ONLY under this task. It is never on the main or test classpath and
+// never in the jar.
+// enableGameTests = false: server game tests are not used; the server half is ship gate 3.
+// eula = true accepts the Minecraft EULA for the throwaway run directory, as boot-check.sh does.
+// -----------------------------------------------------------------------------
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'mcmmo-gametest'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+        clearRunDirectory = true
+    }
+}
+
+// -----------------------------------------------------------------------------
+// The dev server (TODO.md 85.B): `./gradlew :fabric:<node>:runServer`, driven by
+// scripts/dev-server-smoke.sh.
+//
+// Its own PORT: the owner runs a real server on 25565 and other mod repos' dev servers sit on
+// 25566-25599, so the default port is how two harnesses meet. The number lives in gradle.properties.
+// Its own RUN DIRS: client saves and the server world used to share run/, where a newer Minecraft
+// upgrades the other's world. Gate 14's client game test runs in build/run/ and is not affected.
+// eula.txt and server.properties are written ONLY IF ABSENT -- an existing file is never overwritten.
+// An EMPTY server.properties, because on a fresh run dir vanilla logs `[main/ERROR] Failed to load
+// properties from file` before creating it (measured, 26.3, 2026-10-27), and the smoke's zero-ERROR
+// verdict must not fail every fresh checkout's first run. Vanilla fills in every default itself.
+// -----------------------------------------------------------------------------
+def devServerPort = project.findProperty('dev_server_port')
+if (!(devServerPort ==~ /\d+/)) {
+    throw new GradleException(
+            "gradle.properties: dev_server_port must be a port number, got '${devServerPort}'. "
+                    + 'It keeps the dev server off 25565 and off the other mod repos (TODO.md 85.B).')
+}
+// One run root PER LOADER AND NODE at the repo root (run/fabric/<node>/, TODO.md 85.E), so a newer
+// Minecraft never upgrades another node's world, and NeoForge's and Forge's runs (85.G/H) never share
+// Fabric's. runDir is relative to the node's project dir (fabric/versions/<node>/), hence relativePath.
+def nodeRunRoot = rootProject.file("run/fabric/${node}")
+def devServerRunDir = project.relativePath(new File(nodeRunRoot, 'server'))
+
+loom {
+    runs {
+        server {
+            runDir devServerRunDir
+            programArgs '--port', devServerPort
+        }
+        client {
+            runDir project.relativePath(new File(nodeRunRoot, 'client'))
+        }
+    }
+}
+
+def devServerEula = new File(nodeRunRoot, 'server/eula.txt')
+def devServerProperties = new File(nodeRunRoot, 'server/server.properties')
+tasks.register('prepareDevServerRunDir') {
+    description = "Writes ${devServerRunDir}/eula.txt and an empty server.properties, each only if absent."
+    doLast {
+        devServerEula.parentFile.mkdirs()
+        if (!devServerEula.exists()) {
+            devServerEula.text = 'eula=true\n'
+            logger.lifecycle("prepareDevServerRunDir: wrote ${devServerEula}")
+        }
+        if (!devServerProperties.exists()) {
+            devServerProperties.text = ''
+            logger.lifecycle("prepareDevServerRunDir: wrote an empty ${devServerProperties}")
+        }
+    }
+}
+// Loom registers its run tasks late, so match by name rather than tasks.named().
+tasks.matching { it.name == 'runServer' }.configureEach {
+    dependsOn 'prepareDevServerRunDir'
+}
+
+processResources {
+    // common's resources (every one except fabric.mod.json) ship in this jar.
+    from configurations.commonResources
+
+    // Captured at CONFIGURATION time. Dereferencing `project` inside the filesMatching closure
+    // reads a Gradle script object at EXECUTION time, which the configuration cache rejects.
+    def modVersion = project.version
+    inputs.property 'version', modVersion
+    // Per node (TODO.md 85.D): the loader floor and the Minecraft versions the loader enforces. The
+    // versions are supported_minecraft_versions itself, joined as the items of a JSON string array
+    // (fabric.mod.json wraps them in ["..."]): an array of bare versions is an OR of exact matches, so
+    // the loader accepts the declared releases and nothing else -- no snapshot, pre-release or
+    // untested hotfix (milestone 3). bandVersions holds only bare releases, checked in
+    // gradle/node-shared.gradle, so no item can carry a quote.
+    def nodeLoaderVersion = loaderVersion
+    def nodeMinecraftVersions = bandVersions.join('", "')
+    inputs.property 'loaderVersion', nodeLoaderVersion
+    inputs.property 'minecraftVersions', nodeMinecraftVersions
+    filesMatching('fabric.mod.json') {
+        expand version: modVersion, loaderVersion: nodeLoaderVersion, minecraftVersions: nodeMinecraftVersions
+    }
+    // The mixins this node drops are removed in gradle/node-shared.gradle.
+}
+
+java {
+    withSourcesJar()
+}
+
+tasks.named('sourcesJar', Jar) {
+    dependsOn configurations.commonJava, configurations.commonResources
+    from configurations.commonJava
+    from configurations.commonResources
+}
+
+jar {
+    // Same configuration-cache rule as processResources: resolve the name up front, not in the
+    // rename closure, which runs at execution time.
+    def archiveName = project.base.archivesName.get()
+    // rootProject: a bare 'LICENSE' resolves against fabric/versions/<node>/ and silently adds nothing.
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${archiveName}" }
+    }
+}

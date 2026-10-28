@@ -148,8 +148,10 @@ env_refusal() {  # rc_control, rc_treated
 #
 # Override with BREW_SMOKE_JAR=path (an env var, not a 4th positional, so the most important
 # argument is not buried behind two optional ones). BREW_SMOKE_LIBS exists for the self-test.
+# The FABRIC node's build/libs (TODO.md 85.E): it holds the jar that ships. common's jar
+# (mcmmo-common-*.jar, also an `mcmmo-*.jar`) is in common/versions/ and ships nowhere.
 resolve_mod_jar() {
-    local libs="${BREW_SMOKE_LIBS:-$REPO/versions/$(mcmmo_node)/build/libs}"
+    local libs="${BREW_SMOKE_LIBS:-$REPO/fabric/versions/$(mcmmo_node)/build/libs}"
     if [[ -n "${BREW_SMOKE_JAR:-}" ]]; then
         if [[ ! -f "$BREW_SMOKE_JAR" ]]; then
             echo "error: BREW_SMOKE_JAR=$BREW_SMOKE_JAR is not a file" >&2
