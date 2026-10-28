@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.McTestRegistries;
 import com.mojang.serialization.Codec;
 import java.util.List;

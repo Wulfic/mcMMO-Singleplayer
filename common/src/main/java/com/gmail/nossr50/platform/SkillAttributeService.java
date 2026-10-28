@@ -1,6 +1,6 @@
 package com.gmail.nossr50.platform;
 
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;

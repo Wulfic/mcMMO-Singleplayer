@@ -6,7 +6,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
 import com.gmail.nossr50.config.AdvancedConfig;
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.skills.hunter.HunterManager;
 import com.gmail.nossr50.util.McTestRegistries;
 import java.nio.file.Path;

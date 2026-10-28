@@ -1,7 +1,7 @@
 package com.gmail.nossr50.datatypes.experience;
 
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import java.util.concurrent.Delayed;
 import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.NotNull;

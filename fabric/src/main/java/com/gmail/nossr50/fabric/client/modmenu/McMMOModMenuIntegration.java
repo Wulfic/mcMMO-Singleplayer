@@ -1,6 +1,7 @@
 package com.gmail.nossr50.fabric.client.modmenu;
 
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.mc.client.settings.McMMOInfoScreen;
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import java.nio.file.Path;

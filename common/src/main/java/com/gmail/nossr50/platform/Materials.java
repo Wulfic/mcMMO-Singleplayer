@@ -1,6 +1,6 @@
 package com.gmail.nossr50.platform;
 
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;

@@ -2201,6 +2201,77 @@ once 8 GB was free: exit 0 and exact (row above).
 "build.gradle". Not touched: `scripts/loomjar.py --help` crashes with an argparse traceback. This
 predates E.2; its `--self-test` and real runs work.
 
+### 85.E milestone 9 (E.3, the rename) — rulings (session 35, 2026-10-28)
+
+**Rulings (owner, start of session 35):** M8 (`35dbc4673`) accepted. M9 = E.3 only, one local commit
+on `mc/26.x`, no push, then pause.
+
+1. **The four root files go to `com.gmail.nossr50.mc`** (`mc.McMMOMod`, `mc.ConfigBootstrap`,
+   `mc.CotwSummon`, `mc.PlayerSessionListener`): a pure prefix swap. The only non-prefix move is the
+   one already planned, the settings model `fabric.client.modmenu.*` → `mc.client.settings`.
+2. **Only code that compiles, plus strings read at run or test time.** Package and import lines,
+   the `fabric.mod.json`-adjacent mixin `package` strings, the `tagBoundTest` filter,
+   `MixinManifestDeclarationTest.DECLARED_PACKAGE`, `PlatformBoundaryGuardTest`'s segment and its
+   assertion messages. **Every comment and javadoc that names the old package is left as it is**,
+   `{@link com.gmail.nossr50.fabric…}` included. That is safe for the build because no task runs
+   javadoc (measured: no `javadoc` / `doclint` in any build file). They are listed for a later
+   comment pass, row below.
+
+Measured before the edit: no class name is persisted. Loggers use fixed strings (`"mcMMO"`,
+`"mcMMO/FoodListener"`, `"mcMMO/ConfigGui"`), attachment ids are `mcmmo:` ids, and `fabric.mod.json`
+names only fabric-branch classes, which stay put.
+
+- ⬜ **Comment pass (owner ruling 2, deferred):** Java comments naming `com.gmail.nossr50.fabric` /
+  `fabric/mixin` / `fabric/listeners` for classes that are now under `mc`; also
+  `wiki/Building-from-Source.md:34` (one wiki serves the frozen bands too, so it waits for 85.K).
+
+### 85.E milestone 9 (E.3, the rename) — RESULT (session 35, 2026-10-28)
+
+`common` has no `com.gmail.nossr50.fabric` package any more. The 107 files (76 main + 31 test) were moved
+with `git mv` to `com.gmail.nossr50.mc.*`: root (`McMMOMod`, `ConfigBootstrap`, `CotwSummon`,
+`PlayerSessionListener`), `mc.listeners`, `mc.commands`, `mc.mixin`, and the settings model
+→ `mc.client.settings`. `fabric` keeps `com.gmail.nossr50.fabric` (7 main + 1 test), so
+`fabric.mod.json` is unchanged.
+
+- **Edited:** 107 `package` lines and 228 `import` lines across 246 files, done by a script driven by
+  the old → new class map (it refused to run if any import was left pointing at the old package). Also
+  3 Stonecutter-**disabled** imports (`/*import …HoeTillingActionsAccessor;` in `SuperAbilityListener`,
+  `MixinApplicationTest` and `SuperAbilityListenerTillingTest`). They are code for 26.1.x / 26.2, so a
+  26.3 compile cannot see them. Plus 8 imports in 5 fabric-branch files that had used the moved classes
+  through the shared package. Strings: both mixin configs' `package`, the two `tagBoundTest` filter
+  lines, `MixinManifestDeclarationTest.DECLARED_PACKAGE`, and `PlatformBoundaryGuardTest`'s segment
+  `/fabric/` → `/mc/` with its three assertion messages.
+- **Not edited (ruling 2):** every comment and javadoc. `git grep com.gmail.nossr50.fabric` in
+  `common/` now hits only comments.
+- **Jar proof** (scratchpad `jarcmp.py`): for every class, `javap -c -p` of the E.2 class with the rename
+  applied must equal the E.3 class, and non-class entries must be byte-identical. The rename is applied
+  in all three spellings: slash, dot, and javac's `$SwitchMap$com$gmail$…` field (gotchas.md).
+  Converse: E.2's 26.2 jar against E.3's 26.3 jar reports 7 differences, exit 1.
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:common:<n>:build`, then `:fabric:<n>:build`, `--no-parallel` | exit 0 | exit 0 | exit 0 |
+| suite, per class vs E.2 (old names mapped) | **1985**, 183 classes, 0 differ | **1981**, 183, 0 differ | **1981**, 183, 0 differ |
+| shipped jar vs E.2: entries / classes (moved) | 731 / 375 (88): equivalent | 732 / 376 (89): equivalent | 732 / 376 (89): equivalent |
+| resources changed | the 2 mixin configs, `package` only | same; `mcmmo.mixins.json` also CRLF→LF | same as 26.2 |
+| `mixin-allow-audit --check` (self-test 34 checks exit 0) | exit 0, 60 OK + 1 SLICE | exit 0, 59 OK + 1 SLICE + 1 MISSING | same as 26.2 |
+| dev-server-smoke `boot.txt` (self-test 36/36) | exit 0 | exit 0 | exit 0 |
+| gate 14 client-world-check (self-test 10/10) | exit 0 | exit 0 | exit 0 |
+| gate 3 boot-check on the built jar, port 25581 (self-test 20/20) | 26.3: exit 0 | 26.2: exit 0 | 26.1, 26.1.1, 26.1.2: exit 0 each |
+
+Every gate 3 run: 0 ERROR / FATAL (the harness's own superflat line excluded, as before), 0 mixin failures.
+
+- **CRLF→LF, explained rather than waved through.** The repo blob is LF (`git ls-files --eol`: `i/lf`).
+  The E.2 jar carried CRLF because processResources copies the autocrlf working-copy file as it is, and
+  `sed -i` left that file LF. 26.3 is unaffected: `mixins_dropped` rewrites the file there.
+- **Pre-existing, not E.3's:** the 26.2 / 26.1.2 MISSING row is `LavaFluidStoneFormationMixin:39`
+  (`@Inject`, no `allow`, computed 8). `--check` passes MISSING by design. The audit's 26.2 / 26.1.2
+  input is the node's processed sources (`common/versions/<n>/build/generated/stonecutter/main/java`).
+  Converse: 26.2's jar against 26.3's unprocessed tree gives 2 ZERO, exit 1.
+- **Left for E.4, as scoped:** `extract-mc-surface.py`'s `MIXIN_DIR` (`…/fabric/mixin`) and its header
+  string. Gate 4 has been unrunnable since E.2 (its `SRC` is the empty root `src/main/java`), and E.4
+  rewrites it for per-node manifests anyway.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

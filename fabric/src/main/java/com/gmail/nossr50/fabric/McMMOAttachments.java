@@ -1,6 +1,7 @@
 package com.gmail.nossr50.fabric;
 
 import com.gmail.nossr50.loader.EntityData;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.mojang.serialization.Codec;
 import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;

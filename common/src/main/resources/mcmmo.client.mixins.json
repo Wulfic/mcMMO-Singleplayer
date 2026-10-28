@@ -1,7 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "com.gmail.nossr50.fabric.mixin.client",
+  "package": "com.gmail.nossr50.mc.mixin.client",
   "compatibilityLevel": "JAVA_21",
   "client": [],
   "injectors": {

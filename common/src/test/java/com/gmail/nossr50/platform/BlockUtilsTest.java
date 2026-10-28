@@ -10,7 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.gmail.nossr50.config.experience.ExperienceConfig;
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.BlockUtils.AgeableState;
 import com.gmail.nossr50.util.BlockRules;
 import com.gmail.nossr50.util.McTestRegistries;

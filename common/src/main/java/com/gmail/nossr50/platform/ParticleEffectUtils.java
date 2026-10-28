@@ -1,7 +1,7 @@
 package com.gmail.nossr50.platform;
 
 import com.gmail.nossr50.config.GeneralConfig;
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.platform.PlatformPlayer;

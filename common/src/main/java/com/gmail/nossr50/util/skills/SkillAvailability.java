@@ -1,7 +1,7 @@
 package com.gmail.nossr50.util.skills;
 
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.Materials;
 import com.gmail.nossr50.util.MaterialMapStore;
 import com.google.common.annotations.VisibleForTesting;

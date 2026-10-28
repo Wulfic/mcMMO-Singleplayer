@@ -98,7 +98,7 @@ class MixinManifestDeclarationTest {
 
     private static final Path MC_SURFACE = NodePaths.repo("scripts", "mc-surface.txt");
 
-    private static final String DECLARED_PACKAGE = "com.gmail.nossr50.fabric.mixin";
+    private static final String DECLARED_PACKAGE = "com.gmail.nossr50.mc.mixin";
 
     /** {@code @Mixin(...)} on a type, after comments and string literals are blanked. */
     private static final Pattern MIXIN_ANNOTATION = Pattern.compile("@Mixin\\s*\\(");

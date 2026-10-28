@@ -126,7 +126,7 @@ tasks.register('tagBoundTest', Test) {
         failOnNoMatchingTests = true
     }
     filter {
-        includeTestsMatching 'com.gmail.nossr50.fabric.listeners.SuperAbilityListenerTillingTest'
+        includeTestsMatching 'com.gmail.nossr50.mc.listeners.SuperAbilityListenerTillingTest'
     }
     // One fork: the whole reason this task exists is that the JVM is not shared.
     maxParallelForks = 1
@@ -136,7 +136,7 @@ tasks.named('test') {
     // The other half of the split. Without this the class runs in BOTH tasks, and the copy in `test`
     // is the one that binds tags into a shared fork -- reintroducing exactly the race above.
     filter {
-        excludeTestsMatching 'com.gmail.nossr50.fabric.listeners.SuperAbilityListenerTillingTest'
+        excludeTestsMatching 'com.gmail.nossr50.mc.listeners.SuperAbilityListenerTillingTest'
     }
 }
 

@@ -1,6 +1,6 @@
 package com.gmail.nossr50.fabric.client;
 
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import net.fabricmc.api.ClientModInitializer;
 
 /**

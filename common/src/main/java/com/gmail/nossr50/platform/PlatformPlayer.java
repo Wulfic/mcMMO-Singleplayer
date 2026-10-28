@@ -1,7 +1,7 @@
 package com.gmail.nossr50.platform;
 
 import com.gmail.nossr50.datatypes.skills.ToolType;
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.text.TextUtils;
 import com.gmail.nossr50.platform.ItemUtils;
 import java.util.UUID;

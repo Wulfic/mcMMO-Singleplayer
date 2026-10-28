@@ -1,7 +1,10 @@
 package com.gmail.nossr50.fabric.client.modmenu;
 
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
-import com.gmail.nossr50.fabric.McMMOMod;
+import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.mc.client.settings.ConfigSession;
+import com.gmail.nossr50.mc.client.settings.ConfigSetting;
+import com.gmail.nossr50.mc.client.settings.McMMOSettings;
 import com.gmail.nossr50.util.skills.SkillAvailability;
 import java.io.IOException;
 import java.nio.file.Path;

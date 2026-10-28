@@ -1,6 +1,7 @@
 package com.gmail.nossr50.fabric;
 
 import com.gmail.nossr50.loader.Loader;
+import com.gmail.nossr50.mc.McMMOMod;
 import net.fabricmc.api.ModInitializer;
 
 /** mcMMO's Fabric entrypoint: install the Fabric implementations of the loader seam, then start mcMMO. */

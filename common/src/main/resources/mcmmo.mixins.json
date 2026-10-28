@@ -1,7 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "com.gmail.nossr50.fabric.mixin",
+  "package": "com.gmail.nossr50.mc.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "AbstractFurnaceSmeltMixin",

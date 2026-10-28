@@ -62,7 +62,7 @@ class PlatformBoundaryGuardTest {
     private static final Path MAIN_SOURCES = NodePaths.mainJava();
 
     /** The packages allowed to name a Minecraft type. Matched on the path, not the package line. */
-    private static final List<String> BOUNDARY_SEGMENTS = List.of("/fabric/", "/platform/", "/loader/");
+    private static final List<String> BOUNDARY_SEGMENTS = List.of("/mc/", "/platform/", "/loader/");
 
     /** {@code import [static] net.minecraft…;} — the acceptance criterion's form. */
     private static final Pattern MC_IMPORT = Pattern.compile(
@@ -83,7 +83,7 @@ class PlatformBoundaryGuardTest {
             }
         }
         assertTrue(violations.isEmpty(),
-                () -> "These files import a Minecraft/Fabric type outside fabric/ + platform/ + loader/. Move "
+                () -> "These files import a Minecraft/Fabric type outside mc/ + platform/ + loader/. Move "
                         + "the Minecraft-typed part behind an adapter in platform/ — do not add an "
                         + "exemption here (ruling P2-c):\n  " + String.join("\n  ", violations));
     }
@@ -99,7 +99,7 @@ class PlatformBoundaryGuardTest {
         }
         assertTrue(violations.isEmpty(),
                 () -> "These files name a Minecraft/Fabric type by its fully-qualified name outside "
-                        + "fabric/ + platform/ + loader/, which skips the import the other check looks for:\n  "
+                        + "mc/ + platform/ + loader/, which skips the import the other check looks for:\n  "
                         + String.join("\n  ", violations));
     }
 
@@ -160,7 +160,7 @@ class PlatformBoundaryGuardTest {
 
         final long boundary = all.size() - nonBoundarySources().size();
         assertTrue(boundary > 50,
-                () -> "expected fabric/ + platform/ + loader/ to hold the Minecraft-typed code; found only "
+                () -> "expected mc/ + platform/ + loader/ to hold the Minecraft-typed code; found only "
                         + boundary + " files there");
         assertTrue(nonBoundarySources().size() > 100,
                 "expected a substantial Minecraft-free tree outside the boundary");

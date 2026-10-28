@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.config.GeneralConfig;
-import com.gmail.nossr50.fabric.McMMOMod;
-import com.gmail.nossr50.fabric.client.modmenu.ConfigSetting;
-import com.gmail.nossr50.fabric.client.modmenu.McMMOSettings;
+import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.mc.client.settings.ConfigSetting;
+import com.gmail.nossr50.mc.client.settings.McMMOSettings;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
