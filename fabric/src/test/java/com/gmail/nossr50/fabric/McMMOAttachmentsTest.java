@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
+import com.gmail.nossr50.loader.EntityData;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.McTestRegistries;
 import com.mojang.serialization.Codec;
@@ -80,6 +81,17 @@ class McMMOAttachmentsTest {
                             + "namespace is a collision waiting for the first mod that picks the same "
                             + "path, and the loser is overwritten with only a warning");
         }
+    }
+
+    @Test
+    void attachmentIdsAreTheShippedOnesAndComeFromCommon() {
+        // The literals are what every saved world holds: a renamed path drops every marker written
+        // under the old one, with only a warning. The constants are what NeoForge reads too (85.G),
+        // so this pins both the value and that Fabric builds its ids from the shared constants.
+        assertEquals("bred_by", EntityData.BRED_BY_ID, "the shipped bred-by id must never change");
+        assertEquals("mob_origin", EntityData.MOB_ORIGIN_ID, "the shipped mob-origin id must never change");
+        assertEquals(EntityData.BRED_BY_ID, McMMOAttachments.BRED_BY.identifier().getPath());
+        assertEquals(EntityData.MOB_ORIGIN_ID, McMMOAttachments.MOB_ORIGIN.identifier().getPath());
     }
 
     @Test

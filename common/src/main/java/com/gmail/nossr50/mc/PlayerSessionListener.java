@@ -36,7 +36,7 @@ public final class PlayerSessionListener {
      */
     public static void register(LoaderEvents events) {
         events.onPlayerJoin(PlayerSessionListener::onJoin);
-        events.onAfterRespawn((oldPlayer, newPlayer, alive) -> onRespawn(newPlayer));
+        events.onAfterRespawn((newPlayer, alive) -> onRespawn(newPlayer));
         events.onPlayerDisconnect(PlayerSessionListener::onQuit);
     }
 

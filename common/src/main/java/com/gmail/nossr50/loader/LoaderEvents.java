@@ -107,10 +107,13 @@ public interface LoaderEvents {
         void on(ServerPlayer player);
     }
 
-    /** A player respawned: {@code newPlayer} is the new entity, {@code alive} is false after a death. */
+    /**
+     * A player respawned: {@code newPlayer} is the new entity, {@code alive} is false after a death.
+     * There is no old player: NeoForge's respawn event does not carry one (TODO.md 85.G).
+     */
     @FunctionalInterface
     interface AfterRespawn {
-        void afterRespawn(ServerPlayer oldPlayer, ServerPlayer newPlayer, boolean alive);
+        void afterRespawn(ServerPlayer newPlayer, boolean alive);
     }
 
     /** The server's command tree is being built. */

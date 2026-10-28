@@ -99,7 +99,8 @@ final class FabricLoaderEvents implements LoaderEvents {
 
     @Override
     public void onAfterRespawn(AfterRespawn handler) {
-        ServerPlayerEvents.AFTER_RESPAWN.register(handler::afterRespawn);
+        ServerPlayerEvents.AFTER_RESPAWN.register(
+                (oldPlayer, newPlayer, alive) -> handler.afterRespawn(newPlayer, alive));
     }
 
     @Override
