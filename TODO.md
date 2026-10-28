@@ -2700,6 +2700,103 @@ resolves `--loader neoforge`. `node-props.sh` refuses a neoforge branch whose no
 - ⬜ **NEXT:** M13 = G.2 (the built jar on real NeoForge servers on all five versions, the MixinExtras 0.5.3
   question on the betas, and the forward probe).
 
+### 85.G milestone 13 (G.2) — rulings (session 40, 2026-10-28)
+
+1. **M12 (`833165757`) ACCEPTED** ("continue").
+2. **M13 = all of G.2, one milestone**, one pause at the end (gate 3 ×5 + the probe together).
+3. **MixinExtras, pre-approved fix (a):** if a beta server dies on MixinExtras 0.5.3, the NeoForge jar nests
+   MixinExtras 0.5.5 through `jarJar`, NeoForge jar only. If (a) does not fix it, stop and ask.
+4. **The probe covers the seam forwards AND the mixin copies:** bow release (+ the ArrowLoose cancel exit), entity
+   interact (+ the EntityInteract cancel exit), lava→stone, shearing a sheep (the `ShearsItem` replacement) and a
+   mooshroom, and the break mixin. Each asserts the common handler was reached.
+
+### 85.G milestone 13 (G.2) — the detail, written before any code
+
+```
++ scripts/lib/server-jars.sh   ported from ../Commitment d7581d7: fetch_checked (SHA-1 or nothing kept),
+                               loader_artifact / loader_args / loader_server, NEOFORGE ONLY (Forge adds its row in
+                               85.H; an untested row is dead code). Paths absolute from $REPO, not cwd-relative.
+~ scripts/boot-check.sh        --loader fabric|neoforge (default fabric: every existing call unchanged),
+                               --loader-version <build> (required for neoforge), --probe <jar> (neoforge only).
+                               NeoForge: install that build's server into run/real/neoforge/<mc>/<build>/server
+                               (cached by stamp), stage mcMMO (+ probe) in mods/, launch
+                               `java -Xmx2G [-Dmcmmo.forwardProbe=…] @user_jvm_args.txt @<args> nogui`, the same
+                               canary / mcmmo / mcstats / stop / log_errors verdict, init marker per loader. With
+                               --probe: wait for the probe's "all steps ran" line before `stop`, then the verdict
+                               file must be FRESH and read PASS. The work dir is asserted inside run/real/neoforge/
+                               or build/boot-check/ before any rm. --self-test: the argument refusals (exit 2),
+                               loader_artifact / loader_args, fetch_checked keeping nothing on a bad SHA-1 (stub
+                               curl), probe_verdict on synthetic files, the work-dir guard refusing a path outside.
++ neoforge gametest source set  (neoforge/src/gametest/, never in mcMMO's jar) -> its own jar
+                               mcmmo-neoforge-probe-<v>.jar, mod id mcmmo_gametest, requires mcmmo.
+    McMMOForwardProbe          @Mod; inactive (one log line) unless -Dmcmmo.forwardProbe=<file>. A tick-driven
+                               sequence from ServerStarted, FakePlayer in the overworld, a forceloaded site at y=100:
+                               destroyBlock / handleBlockBreakAction START / useItemOn / useItem / interactOn(pig) /
+                               interactOn(cancelled) / shears on a sheep and a mooshroom / bow release (+ cancelled)
+                               / hurtServer / kill / lava over water / `reload` / the command tree. Each step asserts
+                               its recorder counts ROSE during that step. Verdict written at ServerStopped (so
+                               serverStopping is in it): `PASS <n>` or `FAIL: <names>`.
+    RecordingLoaderEvents      LoaderEvents decorator: each handler records its forward's name, then delegates.
+    mixin/ (probe only)        @ModifyArg on McMMONeoForge's McMMOMod.init(...) call -> the decorator; HEAD
+                               recorders on Archery.begin/endBowShot, HusbandryListener.begin/endPlayerInteraction
+                               + onShearToolDamaged (by species), BlockUtils.markLavaFormed.
+  NOT covered, stated: playerJoin / playerDisconnect / afterRespawn (a FakePlayer never logs in; G.3's client
+  covers join), every client-side fire.
+Proof: boot-check --self-test; gate 3 --loader neoforge --probe exit 0 on 26.1 (26.1.0.19-beta), 26.1.1
+       (26.1.1.15-beta), 26.1.2 (26.1.2.124), 26.2 (26.2.0.93), 26.3 (26.3.0.99), each with its line's jar, probe PASS;
+       the probe seen FAIL with one forward unwired (mutation, restored sha-identical); Fabric gate 3 on 26.3 exit 0
+       (the script edit); neoforge build x3, fabric smoke 26.3 (nothing in common/fabric changes, so no suite re-run
+       unless one does).
+```
+
+### 85.G milestone 13 (G.2) — RESULT (session 40, 2026-10-28)
+
+Local commits, not pushed. ✅ **mcMMO's BUILT NeoForge jar boots a real NeoForge server on all five declared
+Minecraft versions, and the forward probe passes on every one.** Fabric is unchanged (no `common/` or `fabric/` edit).
+
+| gate 3 `--loader neoforge --probe`, BOOT_CHECK_PORT=25580 | NeoForge build | jar (node) | exit | ERROR | mixin fail | probe | MixinExtras loaded |
+|---|---|---|---|---|---|---|---|
+| 26.1   | `26.1.0.19-beta` | 26.1.2 `02373c24` | ✅ 0 | 0 | 0 | ✅ PASS 37 | 0.5.5 (nested) |
+| 26.1.1 | `26.1.1.15-beta` | 26.1.2 `02373c24` | ✅ 0 | 0 | 0 | ✅ PASS 37 | 0.5.5 (nested) |
+| 26.1.2 | `26.1.2.124`     | 26.1.2 `02373c24` | ✅ 0 | 0 | 0 | ✅ PASS 37 | 0.5.5 |
+| 26.2   | `26.2.0.93`      | 26.2 `05308067`   | ✅ 0 | 0 | 0 | ✅ PASS 37 | 0.5.5 |
+| 26.3   | `26.3.0.99`      | 26.3 `174b8b91`   | ✅ 0 | 0 | 0 | ✅ PASS 37 | 0.5.5 |
+
+(jar = SHA-1 prefix of the jar booted. ERROR = log_errors lines beyond the harness's own superflat line.)
+
+- 🔴 **Plan point 3 ANSWERED, MEASURED: MixinExtras 0.5.3 kills the server.** First run on both betas: exit 1,
+  `MixinTransformerError` at bootstrap, `ClassCastException: ArrayList cannot be cast to AnnotationNode` in 0.5.3's
+  `FactoryRedirectWrapperMixinTransformer`. The pins passed. **Fix (a), pre-approved (ruling 3):** the NeoForge jar
+  nests `mixinextras-neoforge` `[0.5.5,)` (`neoforge_mixinextras_version`, dated). The betas declare `[0.5.3,)`, so
+  JarJar takes ours: both logs read `MixinExtrasServiceImpl(version=0.5.5)`, and both pass. `NeoForgeJarJarTest`
+  (+2 tests) pins the nesting and that its range rejects 0.5.3. The fix changes every node's jar, so 26.2 and 26.3
+  were re-run on the new jars (the table). The 26.1.2 jar rebuilt with the test is byte-identical to the one proven.
+- **The probe (ruling 4), 37 checks:** 15 steps through vanilla's own paths with a FakePlayer: the break mixin
+  (BEFORE / AFTER + block gone), attackBlock, useBlock, useItem, useEntity + the interact copy's HEAD/RETURN, **the
+  EntityInteract cancel exit** (begin + end fire, mcMMO's forward does NOT), sheep via the `ShearsItem` replacement
+  (+ sheared), mooshroom via its copy, bow + **the ArrowLoose cancel exit**, allowDamage, afterDeath, lava→stone via
+  the Lava copy (+ stone present), `/reload`, the command tree, and 5 lifecycle forwards. Each step passes only on
+  counts that rose during it. **Not covered, stated:** join / disconnect / respawn (no login), client-side fires.
+- **Seen RED, each restored sha-identical:** M1 `onUseItem` unwired → probe `FAIL: useItem`, gate exit 1. M2
+  `NeoForgeShearsItemShearMixin` unregistered (built without tests, which also catch it) → `FAIL: shearSheep`, exit 1.
+  M3 the nested MixinExtras removed → NeoForgeJarJarTest 2 red. M4 its range widened to `[0.5.3,)` → 1 red.
+  boot-check: the work-dir roots without their trailing `/` → 2 red, **and the script deleted inside the sibling
+  dir**; the lone-flag check removed → 1 red.
+- **Other proof:** `:neoforge:<n>:build` ✅ ×3, 14/14 tests each; `boot-check.sh --self-test` ✅ 60/60 (36 new);
+  Fabric gate 3 on 26.3 through the edited script ✅ exit 0, 0 ERROR; `ReleaseOnlyPinsTest` ✅ 5/5 with the new pin.
+- **New:** `scripts/lib/server-jars.sh` (Commitment's installer half, NeoForge only); `boot-check.sh` `--loader`,
+  `--loader-version` (Minecraft derived from the build, a mismatch refused), `--probe`, a work-dir guard ahead of
+  every delete; `neoforge/src/gametest/` → `:neoforge:<n>:probeJar` (never in mcMMO's jar: 0 probe entries in it).
+- ⚠️ A self-test defect found and fixed on the way: the outside-dir case shared one directory across runs, so a
+  mutated run's leftover failed the next run. Each run gets its own dir now and removes both named files.
+
+**Open rows:**
+- [ ] **NeoForge betas (carried from M12, dated 2026-10-28):** the 26.1 / 26.1.1 floors are betas. Move each to a
+      release if one ships, and re-read its bundled MixinExtras when it does.
+- [ ] **Carried audit blind spot (M12):** `mixin-allow-audit.py` reads Lava's `//? if` `@At` as `MISSING` on non-active
+      Fabric nodes.
+- ⬜ **NEXT:** M14 = G.3 (the real client, CTCL's ClientSmoke), including how it reaches the two beta versions.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gmail.nossr50.neoforge.probe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ArcheryProbeMixin",
+    "BlockUtilsProbeMixin",
+    "HusbandryListenerProbeMixin",
+    "McMMONeoForgeProbeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

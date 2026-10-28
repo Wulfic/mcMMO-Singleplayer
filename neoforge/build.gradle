@@ -84,6 +84,16 @@ neoForge {
 }
 neoForge.addModdingDependenciesTo(sourceSets.test)
 
+// The forward probe (TODO.md 85.G M13): a separate mod, `mcmmo_gametest`, in its own jar (probeJar, below), that
+// scripts/boot-check.sh --probe drops beside mcMMO's BUILT jar on a real NeoForge server. It is gate 6's
+// stand-in here, which has no carpet. It compiles against mcMMO's main classes and is never in mcMMO's jar.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.gametest)
+
 // eula.txt and an EMPTY server.properties, each only if absent (fabric/build.gradle says why both).
 def devServerEula = new File(nodeRunRoot, 'server/eula.txt')
 def devServerProperties = new File(nodeRunRoot, 'server/server.properties')
@@ -119,6 +129,17 @@ dependencies {
         version {
             strictly "[${project.snakeyaml_version},)"
             prefer project.snakeyaml_version
+        }
+    }
+
+    // 🔴 MixinExtras, nested so a NeoForge build that bundles an older one gets ours (gradle.properties says why:
+    // the 26.1 betas' 0.5.3 crashes the server on mcMMO's @Redirect). JarJar picks the highest version inside every
+    // declared range, so on a build that already bundles 0.5.5 this changes nothing. NeoForge itself puts
+    // MixinExtras on the compile classpath, so this is jarJar only.
+    jarJar("io.github.llamalad7:mixinextras-neoforge") {
+        version {
+            strictly "[${project.neoforge_mixinextras_version},)"
+            prefer project.neoforge_mixinextras_version
         }
     }
 
@@ -181,9 +202,16 @@ tasks.withType(Test).configureEach {
     def builtMixins = new File(tasks.named('processResources', ProcessResources).get().destinationDir,
             'mcmmo.mixins.json').absolutePath
     systemProperty 'mcmmo.build.neoforgeMixinsDropped', nodeProp('neoforge_mixins_dropped')
+    // NeoForgeJarJarTest reads the metadata ModDevGradle's jarJar task writes for the jar (META-INF/jarjar/).
+    dependsOn 'jarJar'
+    def builtJarJarMetadata = layout.buildDirectory.file('generated/jarJar/META-INF/jarjar/metadata.json').get().asFile
+    inputs.file(builtJarJarMetadata).withPropertyName('builtJarJarMetadata')
+    systemProperty 'mcmmo.build.neoforgeMixinExtras', project.neoforge_mixinextras_version
+    inputs.property 'mcmmo.build.neoforgeMixinExtras', project.neoforge_mixinextras_version
     inputs.property 'mcmmo.build.node', node
     inputs.property 'mcmmo.build.neoforgeVersion', neoforgeVersion
     doFirst {
+        systemProperty 'mcmmo.builtJarJarMetadata', builtJarJarMetadata.absolutePath
         systemProperty 'mcmmo.builtModsToml', builtModsToml
         systemProperty 'mcmmo.builtMixins', builtMixins
         systemProperty 'mcmmo.repoRoot', repoRoot
@@ -206,6 +234,29 @@ tasks.named('sourcesJar', Jar) {
     dependsOn configurations.commonJava, configurations.commonResources
     from configurations.commonJava
     from configurations.commonResources
+}
+
+// The probe's metadata takes the same NeoForge and Minecraft ranges as mcMMO's, so it loads wherever mcMMO does.
+tasks.named('processGametestResources', ProcessResources) {
+    def properties = [
+            version       : project.version.toString(),
+            minecraftRange: minecraftRange,
+            neoforgeRange : neoforgeRange,
+    ]
+    inputs.properties properties
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand properties
+    }
+}
+
+// mcmmo-neoforge-probe-<version>+mc<band>.jar. Built with `assemble`, so `:neoforge:<node>:build` proves it compiles.
+def probeJar = tasks.register('probeJar', Jar) {
+    description = 'The forward probe mod (mcmmo_gametest), for scripts/boot-check.sh --probe. Never shipped.'
+    archiveBaseName = "${project.archives_base_name}-neoforge-probe"
+    from sourceSets.gametest.output
+}
+tasks.named('assemble') {
+    dependsOn probeJar
 }
 
 jar {
