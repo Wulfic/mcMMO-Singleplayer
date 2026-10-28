@@ -54,9 +54,10 @@ set -euo pipefail
 CR=$(printf '\r')
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ROOT="$REPO_ROOT/src/main/resources/data/mcmmo/advancement/milestone"
-LOCALE="$REPO_ROOT/src/main/resources/com/gmail/nossr50/locale/locale_en_US.properties"
-SUBSKILL_ENUM="$REPO_ROOT/src/main/java/com/gmail/nossr50/datatypes/skills/SubSkillType.java"
+# The Stonecutter branch `common` holds every loader-free source and resource (TODO.md 85.E).
+ROOT="$REPO_ROOT/common/src/main/resources/data/mcmmo/advancement/milestone"
+LOCALE="$REPO_ROOT/common/src/main/resources/com/gmail/nossr50/locale/locale_en_US.properties"
+SUBSKILL_ENUM="$REPO_ROOT/common/src/main/java/com/gmail/nossr50/datatypes/skills/SubSkillType.java"
 
 for required in "$LOCALE" "$SUBSKILL_ENUM"; do
     [[ -f "$required" ]] || { echo "error: missing required source file: $required" >&2; exit 1; }

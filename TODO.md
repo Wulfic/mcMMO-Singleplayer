@@ -2272,6 +2272,100 @@ Every gate 3 run: 0 ERROR / FATAL (the harness's own superflat line excluded, as
   string. Gate 4 has been unrunnable since E.2 (its `SRC` is the empty root `src/main/java`), and E.4
   rewrites it for per-node manifests anyway.
 
+### 85.E milestone 10 (E.4, the scripts, LEAN) — rulings and plan (session 36, 2026-10-28)
+
+**Rulings (owner, start of session 36):** M10 = all of E.4 in one milestone, then pause. Local commit on
+`mc/26.x`, no push. The owner asked whether to start a fresh test suite, because sessions were going into
+tests rather than loaders. Measured first: §85's 18 commits changed 17,081 test lines, and 15,234 of them
+are the two CRLF→LF commits (`1fc71f6d0`, `e0c5dffee`). Real test edits come to about 1,850 lines, and
+nearly all of them follow a main-code change. The suite passed E.1–E.3 with identical per-class results.
+**Ruling: keep the suite and cut the overhead instead:**
+
+1. **Lean E.4.** Fix the cheap script paths and the two carried 85.B defects. **Gates 4 + 12 are
+   SUSPENDED, not retired:** the code stays as it is, and it is re-plumbed for per-node manifests at
+   release prep (85.J), and only if it is still wanted then. Today gate 4 refuses ("no mixin files"),
+   so it fails closed.
+2. **Proof per milestone from now on:** build + full suite + dev-server smoke on every node. Gates 3
+   and 14 run **before any release push** (AGENTS.md, unchanged), and also in a milestone that changes
+   boot or loader code. No more per-entry jar comparison unless a milestone claims "no behaviour change".
+3. The test comments that say "build.gradle" go to the **Comment pass** row (M9 ruling 2). The
+   uncommitted `.gitignore` line `scratchpad/` is not this session's and stays unstaged.
+   `loomjar.py --help` gets fixed.
+4. Next milestone: **85.F/G NeoForge**.
+
+**Plan (each script: fix, then its `--self-test`, then a real run):**
+
+```
+~ mixin-allow-audit.py   --root default: the active node's common tree (common/src/main/java on
+                         vcsVersion, else common/versions/<n>/build/generated/stonecutter/main/java),
+                         refuse a root holding zero mixins. mixin_parse.py: same default.
+~ vacuity-census.py      --root default scans common/src/test AND fabric/src/test.
+~ gen-milestone-advancements.sh, config-id-audit.py   common/src/main/... paths.
+~ loomjar.py             --help crashed: cp1252 stdout cannot encode the docstring. Reconfigure
+                         stdout/stderr to UTF-8 (probe-bands' idiom).
+~ CARRIED 85.B (1)       boot-check.sh:461, brew-smoke.sh:524, gameplay-smoke.sh:542 stop waiting for
+                         `All dimensions are saved` (26.3 never logs it, so each waits 90 s). They wait
+                         for the process to exit, as dev-server-smoke does. Proof: 26.3 wall-clock,
+                         before and after.
+~ CARRIED 85.B (2)       gameplay-smoke.sh ERROR regex -> boot-check's anchored log_errors form; a
+                         self-test case with a `[Server thread/ERROR]` line must count 1.
+~ AGENTS.md              Stonecutter bullets (`:fabric:26.3:runServer`, `<branch>/versions/<node>/build/`);
+                         gates 4 + 12 marked SUSPENDED in the tooling table.
+~ TODO.md ship gate      a one-line SUSPENDED note on gates 4 and 12.
+Proof: every touched --self-test exit 0; build + suite + dev-server smoke on every node; gate 3 on
+26.3 for the shutdown-wait change (it touches boot-check itself) and gate 6 on 26.3 for gameplay-smoke.
+```
+
+**What I am NOT doing:** no gate 4/12 rewrite, no per-node manifests, no comment edits, no new loader,
+no push.
+
+### 85.E milestone 10 (E.4, lean) — RESULT (session 36, 2026-10-28)
+
+No Java changed. Scripts, AGENTS.md and TODO.md only.
+
+- **mixin-allow-audit.py:** the default root is the node's own tree: the checked-in `common/src/main/java`
+  for the active node, Stonecutter's processed copy for any other (`root_for`). A missing root or a
+  root with zero injectors is refused with exit 2. The old default `src/main/java` used to pass `--check`
+  with zero results. New self-test `audit root` (5 cases). `mixin_parse.py`: same default.
+- **vacuity-census.py:** scans `common/src/test` + `fabric/src/test` by default, and refuses a missing
+  root or one with zero tests **per root**, not only on the sum. 1945 methods = 1902 + 43, 19 candidates
+  (all in common).
+- **config-id-audit.py:** resources from `common/`, and the control is the node (`loomjar.mcmmo_node`).
+  The old `minecraft_version` key no longer exists, so `--check` had exited 1 with "no minecraft_version".
+- **gen-milestone-advancements.sh:** `common/` paths. Real run: it `rm -rf`s and regenerates its 336
+  files (backup taken first). `git diff` was 0 bytes, so the output is identical to HEAD.
+- **loomjar.py `--help`:** it crashed because cp1252 stdout cannot encode the docstring. stdout and stderr
+  are now reconfigured to UTF-8.
+- **Carried 85.B (1), the shutdown wait:** new `scripts/lib/server-log.sh` `await_server_stop`
+  (`Stopping server` seen, then the log quiet for 3 s), used by boot-check, brew-smoke and
+  gameplay-smoke. **A second defect was found:** a 26.2 log has `All dimensions are saved` 5 s *before*
+  `stop`, so the old wait could end on the wrong save. `log_errors` moved into the same lib, verbatim.
+  **Gate 3 on 26.3: 151 s → 51 s**, exit 0 both times.
+- **Carried 85.B (2):** gameplay-smoke counts with `log_errors`. Self-test 19 → 22, including a check
+  that its own verdict line uses `log_errors` and no bare `\[ERROR\]` grep remains.
+- **AGENTS.md:** the Stonecutter bullet now reads `:fabric:26.3:runServer`, `<branch>/versions/<node>/build/`.
+  The mixin-audit row says per node. The gate 4 and 12 rows are marked ⏸ SUSPENDED.
+
+**Mutations, each seen red, then reverted with the file sha256-identical:** wait for
+`All dimensions are saved` again → 3 boot-check self-test cases red. gameplay-smoke verdict back on the
+`\[ERROR\]` regex → its source check red.
+⚠️ **A mutation that stayed green, stated:** deleting the CR allowance in `await_server_stop` left
+the self-test green, because git-bash's grep strips CR before matching. The allowance is kept for other
+greps, and the case is labelled as unable to fail on Windows.
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:common:<n>:build`, then `:fabric:<n>:build`, `--no-parallel --no-build-cache`, cleanTest | exit 0 | exit 0 | exit 0 |
+| suite (test tasks executed, not cached), 0 fail / 0 skip | **1985** (= M9) | **1981** (= M9) | **1981** (= M9) |
+| `mixin-allow-audit --check`, default root | exit 0, 60 OK + 1 SLICE | exit 0, 59 OK + 1 SLICE + 1 MISSING | same as 26.2 |
+| `config-id-audit --check` (self-test exit 0) | exit 0 | exit 0 | exit 0 |
+| dev-server-smoke `boot.txt` (self-test 36/36) | exit 0 | exit 0 | exit 0 |
+
+Self-tests, exit 0: loomjar (all), mixin-allow-audit (+ audit root), vacuity-census (34 cases + 6
+refusals), boot-check 20 → 24, gameplay-smoke 19 → 22, brew-smoke 27. **Real runs on 26.3:** gate 3
+exit 0 (0 ERROR, 0 mixin failures); gate 6 exit 0, 36 passed, 0 ERROR lines (the first count from this
+harness that measures anything); gate 5 exit 0.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
@@ -2373,6 +2467,9 @@ every branch including `master`, so a push now *builds and runs the suite* again
 **1 only**, it runs **after** the push rather than before it, and a red run reports to a tab nobody
 watches (**R11**). Run the list first; the workflow is a backstop, never the check.
 
+⏸ **Gates 4 and 12 are SUSPENDED on `mc/26.x` (owner, session 36, 85.E M10):** their code still
+assumes one project and one `mc-surface.txt`. They are re-plumbed for per-node manifests at 85.J only if
+still wanted. Until then, a run of either one proves nothing.
 🪦 **Gates 7, 9, 10, 11 and 13 are RETIRED (R-al, §85.D.0)** along with the weekly `drift-audit.yml`: they kept several live branches in step, and there is now one development branch. **Gate 1 (per push, via `release.yml`) is the only unattended leg left.** The paragraph below is history.
 ⚠️ **Only gates 1, 7, 9, 10 and 11 have any unattended leg at all, and four of those are weekly.**
 Gate 1 fires per push via `release.yml`; gates **7**, **9**, **10** and **11** run from

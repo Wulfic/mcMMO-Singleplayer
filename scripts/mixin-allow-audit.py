@@ -51,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from loomjar import (  # noqa: E402
     find_jar,
     gradle_prop,
+    mcmmo_node,
     selftest_jar_selection,
     selftest_naming,
 )
@@ -610,10 +611,76 @@ def selftest_counting() -> int:
     return 0
 
 
+def root_for(node: str, active: str, repo: Path) -> Path:
+    """The mixin source tree that IS node `node`'s code (TODO.md 85.E M10).
+
+    The checked-in tree holds the active node's code; every other node's code exists only as
+    Stonecutter's processed copy under its own build dir, with its `//? if` blocks switched.
+    Auditing the checked-in tree against another node's jar audits the wrong code.
+    """
+    if node == active:
+        return repo / "common" / "src" / "main" / "java"
+    return repo / "common" / "versions" / node / "build" / "generated" / "stonecutter" / "main" / "java"
+
+
+def active_node(repo: Path) -> str:
+    m = re.search(r'^stonecutter\.active "([^"]+)"',
+                  (repo / "stonecutter.gradle").read_text(encoding="utf-8"), re.M)
+    if not m:
+        raise SystemExit("error: no `stonecutter.active` line in stonecutter.gradle")
+    return m.group(1)
+
+
+def refuse_mixinless(root: Path) -> str | None:
+    """Why `root` cannot be audited, or None. A root holding zero mixins passes --check vacuously
+    (zero results, so zero MISMATCH): the shape gate 4 was left in when E.2 emptied src/main/java."""
+    if not root.is_dir():
+        return f"{root} does not exist (build the node first: ./gradlew :common:<node>:classes)"
+    if not any(mf.injectors for mf in all_mixins(root)):
+        return f"{root} holds zero mixin injectors -- refusing a vacuous audit"
+    return None
+
+
+def selftest_root() -> int:
+    import tempfile
+
+    failures: list[str] = []
+    repo = Path("/r")
+    for label, got, want in [
+        ("the active node reads the checked-in tree",
+         root_for("26.3", "26.3", repo), repo / "common/src/main/java"),
+        ("another node reads its Stonecutter-processed tree, never the checked-in one",
+         root_for("26.2", "26.3", repo),
+         repo / "common/versions/26.2/build/generated/stonecutter/main/java"),
+    ]:
+        if got != want:
+            failures.append(f"{label}: got {got}, wanted {want}")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        if refuse_mixinless(t / "absent") is None:
+            failures.append("a missing root was NOT refused")
+        (t / "Plain.java").write_text("class Plain {}\n", encoding="utf-8")
+        if refuse_mixinless(t) is None:
+            failures.append("a root with zero mixins was NOT refused")
+    real = REPO / "common" / "src" / "main" / "java"
+    why = refuse_mixinless(real)
+    if why is not None:
+        failures.append(f"this repo's checked-in tree was refused: {why}")
+    print("=== SELF-TEST: audit root ===")
+    if failures:
+        for f in failures:
+            print(f"  FAIL -- {f}")
+        return 1
+    print("  PASS -- 5 cases: node -> tree; a missing and a mixin-less root are refused; this "
+          "repo's tree is accepted.")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--mc", default=None, help="Minecraft version (default: gradle.properties)")
-    ap.add_argument("--root", default="src/main/java")
+    ap.add_argument("--root", default=None,
+                    help="mixin source tree (default: the node's common tree, see root_for)")
     ap.add_argument("--json", default=None, help="write machine-readable results here")
     ap.add_argument(
         "--check",
@@ -633,13 +700,20 @@ def main() -> int:
         # Both, and the naming one is not optional here: this gate resolves a jar and then reads
         # per-name selectors out of it, so "which naming did I get" is the same question the
         # selection self-test asks, one step later.
-        return selftest_jar_selection() or selftest_naming() or selftest_counting()
+        return (selftest_jar_selection() or selftest_naming() or selftest_counting()
+                or selftest_root())
 
     mc = args.mc or gradle_prop("minecraft_version")
     jar = find_jar(mc)
     print(f"# mixin-allow-audit against Minecraft {mc}: {jar.name}\n", file=sys.stderr)
 
-    results = audit(jar, REPO / args.root)
+    root = REPO / args.root if args.root else root_for(mcmmo_node(), active_node(REPO), REPO)
+    why = refuse_mixinless(root)
+    if why:
+        print(f"error: {why}", file=sys.stderr)
+        return 2
+    print(f"# mixin sources: {root}\n", file=sys.stderr)
+    results = audit(jar, root)
 
     order = {"MISMATCH": 0, "ZERO": 1, "MANUAL": 2, "MISSING": 3, "SLICE": 4, "OK": 5}
     width = max(len(r.file.rsplit("/", 1)[-1]) for r in results)

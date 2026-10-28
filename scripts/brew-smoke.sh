@@ -53,6 +53,9 @@ BASE="${3:-minecraft:awkward}"
 # prop: the per-node gradle.properties lookup (MCMMO_NODE; unset = the active Stonecutter node).
 # shellcheck source=lib/node-props.sh
 . "$REPO/scripts/lib/node-props.sh"
+# await_server_stop, shared with boot-check.sh (TODO.md 85.E M10).
+# shellcheck source=lib/server-log.sh
+. "$REPO/scripts/lib/server-log.sh"
 
 # A band ships a RANGE and gradle.properties pins ONE version of it, so reading these three
 # straight off the file meant this gate could only ever test a band's PRIMARY. Its two siblings
@@ -521,8 +524,7 @@ run_one() {
     sleep 3
 
     send "stop"
-    for _ in $(seq 1 90); do grep -q 'All dimensions are saved' "$log" 2>/dev/null && break; sleep 1; done
-    sleep 2
+    await_server_stop "$log" 90 || echo "warn: no 'Stopping server' followed by a quiet log within 90 s" >&2
     reap "$work"
 
     # ⚠️ The ONLY line run_one may write to stdout: the caller captures it with $( ), so any progress

@@ -82,7 +82,7 @@ from collections import defaultdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-RESOURCES = REPO / "src" / "main" / "resources"
+RESOURCES = REPO / "common" / "src" / "main" / "resources"  # the configs live in `common` (TODO.md 85.E)
 
 # Mirrors platform/Materials.LEGACY_NAME_ALIASES. Kept in sync by ConfigItemIdResolutionTest,
 # which reads the real map -- this copy exists only so the script can run without a JVM.
@@ -595,10 +595,12 @@ def id_sets(version: str) -> dict[str, set[str]]:
 
 
 def pinned_version() -> str:
-    for line in (REPO / "gradle.properties").read_text(encoding="utf-8").splitlines():
-        if line.strip().startswith("minecraft_version"):
-            return line.split("=", 1)[1].strip()
-    raise SystemExit("no minecraft_version in gradle.properties")
+    """The Stonecutter node in effect (MCMMO_NODE, else stonecutter.active). There is no
+    minecraft_version key any more: a node's name IS its Minecraft version (TODO.md 85.D)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from loomjar import mcmmo_node
+
+    return mcmmo_node()
 
 
 # --------------------------------------------------------------------------- reporting

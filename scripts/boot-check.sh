@@ -54,30 +54,12 @@ boot_verdict() {  # log
     return 0
 }
 
-# --- count the log's ERROR/FATAL lines ------------------------------------------------------------
-# Prints the lines that count, one per line; the caller counts them. A function so --self-test drives
-# the REAL matcher with synthetic logs, as boot_verdict above.
-#
-# 🔴🔴 §83: THE OLD CHECK WAS VACUOUS FOR ITS WHOLE LIFE. It was `grep -cE "\[ERROR\]|\[FATAL\]"`,
-# and this log never writes a bare `[ERROR]` -- the level shares a bracket with the thread:
-#     [19:46:14] [Worker-Main-13/ERROR]: Registry loading errors:
-# So it printed `ERROR/FATAL lines: 0` over a log holding two, on every run on every version, and
-# every recorded "0 ERROR" from this gate measured nothing. It was found on GitHub #20, where 26.3
-# refused a mcMMO advancement and the server logged ERROR lines this check could not see (the run
-# still failed, only because the server never reached `Done (`).
-#
-# ⚠️ ONE line is excluded, by its EXACT text, and the exclusion is printed rather than silent:
-#     No key layers in MapLike[{}]
-# It is this harness's own doing -- server_props writes a superflat level-type with no
-# generator-settings -- and it is logged by vanilla with NO MOD INSTALLED (measured: the brew-smoke
-# vanilla control, 0 mcMMO lines, logs it too). All 16 declared versions log exactly that line and no
-# other ERROR on a clean boot. Do NOT widen this into a pattern: every other ERROR is a finding.
-KNOWN_HARNESS_ERROR='No key layers in MapLike[{}]'
-log_errors() {  # log
-    [[ -f "$1" ]] || return 0
-    grep -E '^\[[^]]*\] \[[^]]*/(ERROR|FATAL)\]' "$1" 2>/dev/null | grep -vF "$KNOWN_HARNESS_ERROR"
-    return 0
-}
+# --- count the log's ERROR/FATAL lines, and wait for the server to stop -----------------------------
+# log_errors prints the lines that count, one per line; the caller counts them. await_server_stop
+# returns once the server has stopped. Both live in the shared lib (TODO.md 85.E M10) and are
+# functions, so --self-test drives the REAL code with synthetic logs, as boot_verdict above.
+# shellcheck source=lib/server-log.sh
+. "$REPO/scripts/lib/server-log.sh"
 
 # --- clear the work directory, and PROVE it cleared ---------------------------------------------
 # ⚠️⚠️ AN UNCHECKED `rm -rf` HERE IS NOT A TIDINESS BUG -- IT IS A FALSE VERDICT ABOUT THE MOD.
@@ -226,6 +208,30 @@ STUB
         '[15:00:00] [Server thread/INFO]: a message that merely says [ERROR] in its text' 0
     errchk "errors: WARN is not ERROR -> 0" \
         '[15:00:00] [Server thread/WARN]: Can'"'"'t keep up!' 0
+
+    # --- 85.E M10: the shutdown wait, driven with synthetic logs (small timeouts) --------------
+    # The REAL await_server_stop. The first case is 26.3's actual tail: no `All dimensions are saved`.
+    stopchk() { # name, log-content, timeout, want-rc
+        local name="$1" want="$4" rc
+        printf '%s\n' "$2" > "$tmp/stop.log"
+        await_server_stop "$tmp/stop.log" "$3" 1; rc=$?
+        if [[ "$rc" == "$want" ]]; then
+            echo "  PASS  $name (rc $rc)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: rc $rc, want $want"; fail=$((fail+1))
+        fi
+    }
+    stopchk "stop: 26.3's tail (no 'All dimensions are saved') -> stopped" \
+        "$(printf '%s\n%s' '[02:07:33] [Server thread/INFO]: Stopping server' \
+            "[02:07:33] [Server thread/INFO]: Saving chunks for level 'ServerLevel[bootcheck]'/minecraft:the_nether")" 5 0
+    # git-bash's grep strips the CR itself, so this case cannot fail on Windows; it holds elsewhere.
+    stopchk "stop: a CRLF 'Stopping server' line -> stopped" \
+        "$(printf '[02:07:33] [Server thread/INFO]: Stopping server\r')" 5 0
+    # The old wait's second defect: a save logged BEFORE `stop` is not the shutdown.
+    stopchk "stop: 'All dimensions are saved' without 'Stopping server' -> NOT stopped" \
+        '[02:09:48] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved' 2 1
+    stopchk "stop: the words inside a chat line are not vanilla's -> NOT stopped" \
+        '[02:09:48] [Server thread/INFO]: <Tester> Stopping server soon' 2 1
 
     # The port must reach the FILE. Resolving it into a variable and never writing it is exactly
     # the bug that would leave every run on 25565 while the log claims otherwise.
@@ -457,11 +463,7 @@ for _ in $(seq 1 30); do grep -q '/mcstats \[' "$LOG" 2>/dev/null && break; slee
 sleep 2
 echo "stop" >> "$WORK/commands.txt"
 # Shutdown is confirmed from the log, not from process state -- see the note above.
-for _ in $(seq 1 90); do
-    grep -q 'All dimensions are saved' "$LOG" 2>/dev/null && break
-    sleep 1
-done
-sleep 2
+await_server_stop "$LOG" 90 || echo "warn: no 'Stopping server' followed by a quiet log within 90 s" >&2
 reap
 
 # --- verdict -----------------------------------------------------------------------------------

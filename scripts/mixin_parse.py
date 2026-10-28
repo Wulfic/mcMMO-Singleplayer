@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shared mixin-source parser.
 
-Extracts, for every mixin under src/main/java, the @Mixin target class and each injector
+Extracts, for every mixin under common/src/main/java, the @Mixin target class and each injector
 annotation with its arguments. Used by mixin-allow-audit.py.
 
 Two traps this must handle, both live in this codebase and both previously shipped as bugs
@@ -418,7 +418,7 @@ def all_mixins(root: Path) -> list[MixinFile]:
 if __name__ == "__main__":
     import sys
 
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else "src/main/java")
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else "common/src/main/java")
     files = all_mixins(root)
     total = sum(len(f.injectors) for f in files)
     missing = sum(1 for f in files for i in f.injectors if i.allow is None)

@@ -608,7 +608,9 @@ def main(argv=None) -> int:
         action="store_true",
         help="feed the self-test broken shape sets and assert it refuses",
     )
-    ap.add_argument("--root", default="src/test", help="test tree to scan")
+    ap.add_argument("--root", action="append", default=None,
+                    help="test tree to scan; repeatable (default: common/src/test and "
+                         "fabric/src/test, each Stonecutter branch's tests -- TODO.md 85.E M10)")
     ap.add_argument("--shape", choices=[s.key for s in SHAPES], help="report one shape only")
     ap.add_argument("--fail-on-candidates", action="store_true", help="exit 1 if any found")
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -628,17 +630,22 @@ def main(argv=None) -> int:
         print("REFUSED: not reporting a census from unvalidated detectors.", file=sys.stderr)
         return 2
 
-    root = pathlib.Path(args.root)
-    if not root.is_dir():
-        print(f"REFUSED: {root} is not a directory.", file=sys.stderr)
-        return 2
+    roots = [pathlib.Path(r) for r in (args.root or ["common/src/test", "fabric/src/test"])]
+    result = {"total": 0, "found": {shape.key: [] for shape in SHAPES}}
+    for root in roots:
+        if not root.is_dir():
+            print(f"REFUSED: {root} is not a directory.", file=sys.stderr)
+            return 2
+        # Per root, not on the sum: a tree that scans zero would hide behind the other tree's total.
+        one = census(root, args.shape, args.verbose)
+        if one["total"] == 0:
+            print(f"REFUSED: found no test methods under {root}.", file=sys.stderr)
+            return 2
+        result["total"] += one["total"]
+        for key, hits in one["found"].items():
+            result["found"].setdefault(key, []).extend(hits)
 
-    result = census(root, args.shape, args.verbose)
-    if result["total"] == 0:
-        print(f"REFUSED: found no test methods under {root}.", file=sys.stderr)
-        return 2
-
-    print(f"\nScanned {result['total']} test methods under {root}.\n")
+    print(f"\nScanned {result['total']} test methods under {', '.join(map(str, roots))}.\n")
     grand = 0
     for shape in SHAPES:
         if args.shape and shape.key != args.shape:
@@ -647,7 +654,7 @@ def main(argv=None) -> int:
         grand += len(hits)
         print(f"{shape.key}  {len(hits):4d}  {shape.why}")
         for t in hits:
-            rel = pathlib.Path(t.path).relative_to(root)
+            rel = pathlib.Path(t.path)
             print(f"          {rel}::{t.name}")
         print()
 

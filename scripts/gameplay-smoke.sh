@@ -111,6 +111,10 @@ stage_fapi() {
 }
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# log_errors + await_server_stop, shared with boot-check.sh (TODO.md 85.E M10). Sourced before
+# --self-test so the self-test drives the real ones.
+# shellcheck source=lib/server-log.sh
+. "$REPO/scripts/lib/server-log.sh"
 
 # --- server.properties, with the port ------------------------------------------------------------
 # A function rather than an inline printf so --self-test can assert the port actually REACHES the
@@ -345,6 +349,31 @@ STUB
     fi
 
     echo
+    echo "gameplay-smoke self-test: the ERROR count (85.B carried defect 2)"
+    # This harness counted `\[ERROR\]|\[FATAL\]`, the regex §83 proved can never match this log, so its
+    # "ERROR/FATAL lines: 0" measured nothing. It now counts with boot-check's log_errors.
+    errchk() { # name, log-content, want-count
+        local got
+        printf '%s\n' "$2" > "$tmp/errors.log"
+        got="$(log_errors "$tmp/errors.log" | grep -c .)"
+        if [[ "$got" == "$3" ]]; then
+            echo "  PASS  $1 (counted $got)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $1: counted $got, want $3"; fail=$((fail+1))
+        fi
+    }
+    errchk "a [Server thread/ERROR] line counts 1 (the old regex saw 0)" \
+        '[15:00:00] [Server thread/ERROR]: Exception ticking world' 1
+    errchk "the word in an INFO message is not a level -> 0" \
+        '[15:00:00] [Server thread/INFO]: a message that merely says [ERROR] in its text' 0
+    # The verdict must USE it: count the call sites in this script's own source, as clear_work above.
+    if grep -qE '^err_lines="\$\(log_errors "\$LOG"\)"' "$0" && ! grep -qE '^[^#]*grep[^#]*\\\[ERROR\\\]' "$0"; then
+        echo "  PASS  the verdict counts with log_errors, and no bare [ERROR] grep is left"; pass=$((pass+1))
+    else
+        echo "  FAIL  the verdict does not count with log_errors, or a bare [ERROR] grep remains"; fail=$((fail+1))
+    fi
+
+    echo
     echo "  $pass passed, $fail failed"
     [[ "$fail" -eq 0 ]]; exit $?
 fi
@@ -538,11 +567,7 @@ done < <(python "$(to_native "$SCENARIO")" --commands)
 # the ordinary quit path rather than relying on the shutdown hook.
 echo "player Tester kill" >> "$WORK/commands.txt"; sleep 3
 echo "stop" >> "$WORK/commands.txt"
-for _ in $(seq 1 90); do
-    grep -q 'All dimensions are saved' "$LOG" 2>/dev/null && break
-    sleep 1
-done
-sleep 3
+await_server_stop "$LOG" 90 || echo "warn: no 'Stopping server' followed by a quiet log within 90 s" >&2
 reap
 
 # --- verdict -----------------------------------------------------------------------------------
@@ -550,7 +575,8 @@ PROFILE="$(find "$WORK/$LEVEL/mcmmo/players" -name '*.yml' 2>/dev/null | head -1
 echo "=== profile: ${PROFILE:-<none written>}"
 
 fail=0
-errs=$(grep -cE "\[ERROR\]|\[FATAL\]" "$LOG" 2>/dev/null); errs=${errs:-0}
+err_lines="$(log_errors "$LOG")"
+errs=0; [[ -n "$err_lines" ]] && errs=$(printf '%s\n' "$err_lines" | wc -l | tr -d ' ')
 mixf=$(grep -icE "mixin apply failed|InvalidInjectionException|Critical injection failure" "$LOG" 2>/dev/null); mixf=${mixf:-0}
 
 echo "=== results ($MC) ==="
@@ -568,7 +594,7 @@ echo "  mixin failures:    $mixf"
 # zero-ERROR gate, on a mod list of mcMMO + fabric-api only -- that is the right place for it.
 if [[ "$errs" -ne 0 ]]; then
     echo "  ⚠️ review the ERROR lines above — this harness does not fail on them (Carpet is loaded)"
-    grep -E "\[ERROR\]|\[FATAL\]" "$LOG" | head -10
+    printf '%s\n' "$err_lines" | head -10
 fi
 
 if [[ "${GAMEPLAY_SMOKE_CONTROL:-0}" == "1" ]]; then

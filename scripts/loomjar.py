@@ -680,6 +680,13 @@ def selftest_branch_nodes() -> int:
 
 
 def main() -> int:
+    # A piped Windows stdout is cp1252, which cannot encode this docstring's glyphs: `--help` died
+    # with UnicodeEncodeError (TODO.md 85.E M10). Same idiom as probe-bands.py.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass  # already-wrapped or non-reconfigurable stream; ASCII output still works
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--mc", default="", help="version to resolve (default: gradle.properties)")
