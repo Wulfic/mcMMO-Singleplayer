@@ -2576,6 +2576,16 @@ Fabric's test JVM).
 - Other agents share this machine, so before any boot I check that the port (`dev_server_port` 25580) is free and
   look at the `java` processes. I never kill one I didn't start.
 
+### 85.G milestone 12 (G.1) — rulings (session 38, 2026-10-28)
+
+1. **M11 (`3b5d4e101`) ACCEPTED as written**, with its three "decided in the plan" items included.
+2. **G.1 lands as three staged local commits:** (a) the `gradle/node-keys.gradle` extraction, with Fabric's
+   jar and suite proven unchanged; (b) the narrowed `AfterRespawn` seam and the `EntityData` id constants, no
+   behaviour change; (c) the `neoforge` branch and the smoke script's row. No push.
+3. **Mixin gaps:** a neoforge-only variant is allowed for **at most two** common mixins, each one listed in the
+   RESULT. A third means the plan's assumption is wrong, so I stop and report.
+4. M12 = G.1 only. I pause after it.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

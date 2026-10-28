@@ -1,78 +1,17 @@
 // -----------------------------------------------------------------------------
-// Applied by EVERY Stonecutter node of BOTH branches (common/build.gradle, fabric/build.gradle), after
-// each applies Loom. One copy of what the two must agree on: the node's per-node keys, the band
-// version, the Java level, the compiler flags, the mixin drop list and every Test task's settings
-// (TODO.md 85.E step E.2). A node's project dir is <branch>/versions/<node>/, so anything at the repo
-// root is rootProject.file(...), never a bare relative path.
-//
-// The branch scripts read four values from here through `ext`: mcmmoNode, mcmmoNodeProp,
-// mcmmoLoaderVersion and mcmmoBandVersions. Each is resolved at configuration time.
-//
-// 🔴 REFUSES a missing per-node key. Falling back to another node's value, or to an unsuffixed key,
-// would compile one line against another line's Fabric API and still build green.
+// Applied by the Stonecutter nodes of the two Loom branches (common/build.gradle, fabric/build.gradle),
+// after each applies Loom (TODO.md 85.E step E.2). It applies gradle/node-keys.gradle first, the half
+// every branch shares (per-node keys, band version, Java level, compiler flags, mixin drop list), and
+// adds what is Fabric's: snakeyaml on the classpath, fabric-loader-junit, the Mockito agent and every
+// Test task's settings. A node's project dir is <branch>/versions/<node>/, so anything at the repo root
+// is rootProject.file(...), never a bare relative path.
 // -----------------------------------------------------------------------------
-def node = stonecutter.current.version
-def nodeProp = { String name ->
-    def key = "${name}.${node}"
-    def value = project.findProperty(key)
-    if (value == null || value.toString().trim().isEmpty()) {
-        throw new GradleException("gradle.properties declares no ${key}. Every node needs its own "
-                + "${name}; it is per Minecraft line and must not be copied from another node.")
-    }
-    return value.toString().trim()
-}
+apply from: rootProject.file('gradle/node-keys.gradle')
 
-// -----------------------------------------------------------------------------
-// Band label: what Minecraft versions this jar RUNS ON, stamped into its name.
-//
-// WHY THIS EXISTS. The jar used to be `mcmmo-2.2.050-build.28.jar` — no Minecraft version anywhere
-// in the filename. The MC version lived only in the git tag and inside fabric.mod.json, so every
-// upload needed a hand-rename to say what it was for, and the branches' jars differed only by a
-// `build.<N>` that is GITHUB_RUN_NUMBER: repo-global rather than per-branch, so identical mod code got
-// a different number on every branch. Numbers that look comparable and are not.
-//
-// A band covers a RANGE of versions with ONE jar (ruling R-a), so the label is a range, not a point:
-//     1 version   -> +mc1.21.5
-//     N versions  -> +mc1.21.6-1.21.8      (endpoints, both written out in full)
-//
-// Ordering note: this is SemVer build metadata, so it sorts after any `-SNAPSHOT` pre-release tag —
-// `2.2.050-SNAPSHOT+mc1.21.6-1.21.8` is correct, not accidental. Every form the five bands can
-// produce was checked against fabric-loader 0.19.3's own parser before this landed, and
-// BandVersionLabelTest keeps checking it.
-//
-// Resolved HERE, at configuration time, and captured into a local. Reading `project` from inside a
-// task's execution-time closure is what the configuration cache rejects — see the same scar on
-// processResources below.
-//
-// nodeProp refuses a missing or empty key with the fix in its message.
-def bandVersions = nodeProp('supported_minecraft_versions').split(',')*.trim().findAll { it }
-if (bandVersions.isEmpty()) {
-    throw new GradleException(
-            "supported_minecraft_versions.${node} lists no version. It must list every Minecraft "
-                    + "version this node's jar runs on, ascending and comma-separated.")
-}
-// Full releases only (AGENTS.md, Build matrix). These are also fabric.mod.json's depends.minecraft, so
-// a snapshot, pre-release or release-candidate id here would be a loader-accepted claim nobody proved.
-def notReleases = bandVersions.findAll { !(it ==~ /\d+\.\d+(\.\d+)?/) }
-if (!notReleases.isEmpty()) {
-    throw new GradleException(
-            "supported_minecraft_versions.${node} lists ${notReleases}, which are not bare Minecraft "
-                    + "release versions (major.minor or major.minor.patch). Only full releases may be "
-                    + "declared: a snapshot, pre-release or release candidate is never supported.")
-}
-def bandLabel = bandVersions.size() == 1
-        ? "mc${bandVersions.first()}"
-        : "mc${bandVersions.first()}-${bandVersions.last()}"
-
-version = "${project.mod_version}+${bandLabel}"
-group = project.maven_group
-
-def loaderVersion = nodeProp('loader_version')
-
-ext.mcmmoNode = node
-ext.mcmmoNodeProp = nodeProp
-ext.mcmmoLoaderVersion = loaderVersion
-ext.mcmmoBandVersions = bandVersions
+def node = mcmmoNode
+def bandVersions = mcmmoBandVersions
+def loaderVersion = mcmmoLoaderVersion
+def javaLevel = mcmmoJavaLevel
 
 repositories {
     // Add repositories here as ported code needs them. Fabric/MC come from Loom.
@@ -119,79 +58,6 @@ dependencies {
     // version by construction -- an agent jar of a different version than the one on the test
     // classpath installs a PremainAttach the classpath copy does not read.
     mockitoAgent "org.mockito:mockito-core:${project.mockito_version}"
-}
-
-// Mixins this node cannot load (TODO.md 85.D): their class is `//? if`-gated out of the node, so their
-// mcmmo.mixins.json entry goes too, or Mixin fails at startup on a class that does not exist.
-// gradle.properties `mixins_dropped.<node>=<Name>[,<Name>...]`; absent drops nothing.
-// 🔴 REFUSES a name the manifest does not list: a stale drop would hide that the manifest moved on.
-// Both branches (TODO.md 85.E M8): fabric's copy ships in the jar, and common's is the one its test JVM
-// loads through common/src/test/resources/fabric.mod.json.
-processResources {
-    def droppedMixins = (project.findProperty("mixins_dropped.${node}") ?: '').toString()
-            .split(',')*.trim().findAll { it }
-    inputs.property 'droppedMixins', droppedMixins.join(',')
-    def processedMixins = new File(destinationDir, 'mcmmo.mixins.json')
-    doLast {
-        if (!droppedMixins.isEmpty()) {
-            def manifest = new groovy.json.JsonSlurper().parse(processedMixins)
-            droppedMixins.each { name ->
-                if (!manifest.mixins.remove(name)) {
-                    throw new GradleException("mixins_dropped names '${name}', which mcmmo.mixins.json does "
-                            + "not list. Remove it from gradle.properties, or restore the entry.")
-                }
-            }
-            processedMixins.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
-            logger.info("processResources: dropped ${droppedMixins} from ${processedMixins}")
-        }
-    }
-}
-
-// The JDK level for THIS BAND, read from gradle.properties (ruling R-aa). It used to be hardcoded
-// here four times over -- sourceCompatibility, targetCompatibility, the toolchain and
-// options.release -- plus a fifth copy in release.yml, which stayed pinned to '21' on every branch
-// including the one that needs 25. One declared value, every consumer reads it.
-//
-// ⚠️ REFUSES rather than defaulting. A default is worse than a crash here: compiling a band against
-// the wrong release produces a jar that builds clean, tests clean, and fails at the player's
-// launcher with UnsupportedClassVersionError. Nothing in this repo's gates would see it.
-if (!project.hasProperty('java_version')) {
-    throw new GradleException(
-            "gradle.properties declares no java_version. It is a PER-BAND fact (26.x needs 25, the " +
-            "1.21.x bands need 21) and both the build scripts and .github/workflows/release.yml read it " +
-            "from there -- see ruling R-aa. Add java_version=<n> rather than reinstating a literal.")
-}
-def declaredJavaVersion = project.java_version.toString().trim()
-if (!(declaredJavaVersion ==~ /\d+/)) {
-    throw new GradleException(
-            "gradle.properties has java_version='${declaredJavaVersion}', which is not a plain " +
-            "integer. Write the major version alone, e.g. java_version=21.")
-}
-def javaLevel = declaredJavaVersion as Integer
-
-java {
-    sourceCompatibility = JavaVersion.toVersion(javaLevel)
-    targetCompatibility = JavaVersion.toVersion(javaLevel)
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(javaLevel)
-    }
-}
-
-// javac stops reporting after 100 errors, notes it in one line, and exits with the SAME code as a
-// run that reported everything. It does not fail -- it TRUNCATES, and the truncated number looks
-// exactly as authoritative as the true one. That has turned a sizing into a guess twice:
-//   * TODO.md 27  -- MC 26.2 read as a platform/-only break at the cap. Lifted: 2,639 errors across
-//                    96 files, and the extra 2,539 decided the shape of the whole port.
-//   * TODO.md 42  -- mc/26.1.2's test tree read 30 errors at the cap. Lifted: 61, across 8 files.
-// -Xmaxwarns is deliberately NOT lifted: its cap has never misled anything here, and with
-// -Xlint:deprecation below it would add thousands of lines to every band's build.
-def compilerErrorCap = 10000
-
-tasks.withType(JavaCompile).configureEach {
-    it.options.encoding = 'UTF-8'
-    it.options.release = javaLevel
-    it.options.compilerArgs << '-Xlint:deprecation'
-    it.options.compilerArgs << '-Xmaxerrs' << compilerErrorCap.toString()
 }
 
 // ⚠️ SHARED BY EVERY Test TASK, and that is the point -- see tagBoundTest in common/build.gradle.
@@ -281,10 +147,11 @@ tasks.withType(Test).configureEach {
     // must re-run for. Without these entries, editing the plugin id changes no declared input -- not
     // mcmmo.build.version, not compilerArgs -- so :test is UP-TO-DATE and the one guard that
     // inspects that line never executes. The edit it exists to catch is precisely an edit to these
-    // files, which makes the omission self-defeating rather than merely incomplete. This file is
-    // listed too, because both branches' builds are partly written here.
+    // files, which makes the omission self-defeating rather than merely incomplete. This file and
+    // node-keys.gradle are listed too, because both branches' builds are partly written there.
     inputs.files(rootProject.file('common/build.gradle'), rootProject.file('fabric/build.gradle'),
-            rootProject.file('gradle/node-shared.gradle')).withPropertyName('buildScripts')
+            rootProject.file('gradle/node-shared.gradle'), rootProject.file('gradle/node-keys.gradle'))
+            .withPropertyName('buildScripts')
 
     // TODO.md 66.2, WIDENED in 69 D.5 from '**/*.sh' to the whole directory. ShellCrStripHazardTest
     // reads every scripts/**/*.sh to refuse a bare $'\r', which is silently discarded inside a
