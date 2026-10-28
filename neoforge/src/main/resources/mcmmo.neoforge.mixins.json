@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gmail.nossr50.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "NeoForgeBlockBreakMixin",
+    "NeoForgeBowShootMixin",
+    "NeoForgeLavaFluidStoneFormationMixin",
+    "NeoForgeMushroomCowShearMixin",
+    "NeoForgePlayerEntityInteractMixin",
+    "NeoForgeShearsItemShearMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

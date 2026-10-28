@@ -1,0 +1,217 @@
+plugins {
+    // The version is in stonecutter.gradle, which loads ModDevGradle once for every node (TODO.md 85.G).
+    id 'net.neoforged.moddev'
+}
+
+// -----------------------------------------------------------------------------
+// The NEOFORGE branch: the build script of every `neoforge` Stonecutter node (settings.gradle), one per
+// Minecraft line (TODO.md 85.G, ../Commitment's layout). It builds the NeoForge jar: common's sources and
+// resources compiled together with this branch's own (the @Mod entrypoints, the LoaderEvents / EntityData
+// implementations and the block-break mixin).
+//
+// The per-node keys, band version, Java level, compiler flags and mixin drop list come from
+// gradle/node-keys.gradle, as for fabric. gradle/node-shared.gradle is NOT applied: its test half is
+// Fabric's (fabric-loader-junit, Knot). common's suite runs on Fabric's test JVM only (TODO.md 85.G, M11).
+// -----------------------------------------------------------------------------
+apply from: rootProject.file('gradle/node-keys.gradle')
+
+def node = mcmmoNode
+def nodeProp = mcmmoNodeProp
+def bandVersions = mcmmoBandVersions
+// common's node for the same Minecraft line.
+def common = ":common:${stonecutter.current.project}"
+
+// Keeps `:neoforge:26.3` a different module from `:common:26.3` (see common/build.gradle).
+group = "${project.maven_group}.neoforge"
+
+// mcmmo-neoforge-<version>+mc<band>.jar, beside fabric's mcmmo-<version>+mc<band>.jar.
+base {
+    archivesName = "${project.archives_base_name}-neoforge"
+}
+
+repositories {
+    // snakeyaml and JUnit. ModDevGradle adds NeoForge's and Mojang's repositories itself.
+    mavenCentral()
+}
+
+// common's sources and resources are compiled into this jar (see common/build.gradle), as for fabric.
+configurations {
+    commonJava {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+    commonResources {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+def neoforgeVersion = nodeProp('neoforge_version')
+def neoforgeRange = nodeProp('neoforge_range')
+def iconKey = nodeProp('neoforge_icon_key')
+// Exact releases, as Maven range unions (FML's parser): `[26.1],[26.1.1],[26.1.2]`. bandVersions holds only bare
+// releases (gradle/node-keys.gradle refuses anything else), so no item can carry a bracket or a comma.
+def minecraftRange = bandVersions.collect { "[${it}]" }.join(',')
+
+// One run root PER LOADER AND NODE at the repo root (fabric/build.gradle), so NeoForge's worlds never share
+// Fabric's and a newer Minecraft never upgrades another node's.
+def devServerPort = project.findProperty('dev_server_port')
+if (!(devServerPort ==~ /\d+/)) {
+    throw new GradleException(
+            "gradle.properties: dev_server_port must be a port number, got '${devServerPort}'. "
+                    + 'It keeps the dev server off 25565 and off the other mod repos (TODO.md 85.B).')
+}
+def nodeRunRoot = rootProject.file("run/neoforge/${node}")
+
+neoForge {
+    version = neoforgeVersion
+    mods {
+        "mcmmo" {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        server {
+            server()
+            gameDirectory = new File(nodeRunRoot, 'server')
+            programArguments.addAll '--nogui', '--port', devServerPort
+        }
+        client {
+            client()
+            gameDirectory = new File(nodeRunRoot, 'client')
+        }
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.test)
+
+// eula.txt and an EMPTY server.properties, each only if absent (fabric/build.gradle says why both).
+def devServerEula = new File(nodeRunRoot, 'server/eula.txt')
+def devServerProperties = new File(nodeRunRoot, 'server/server.properties')
+tasks.register('prepareDevServerRunDir') {
+    description = "Writes ${devServerEula.parent}/eula.txt and an empty server.properties, each only if absent."
+    doLast {
+        devServerEula.parentFile.mkdirs()
+        if (!devServerEula.exists()) {
+            devServerEula.text = 'eula=true\n'
+            logger.lifecycle("prepareDevServerRunDir: wrote ${devServerEula}")
+        }
+        if (!devServerProperties.exists()) {
+            devServerProperties.text = ''
+            logger.lifecycle("prepareDevServerRunDir: wrote an empty ${devServerProperties}")
+        }
+    }
+}
+tasks.named('runServer', JavaExec) {
+    dependsOn 'prepareDevServerRunDir'
+    // ModDevGradle doesn't hand the console to the server (../Commitment measured it): without this,
+    // scripts/dev-server-smoke.sh types its commands and `stop` into nothing and waits out its timeout.
+    standardInput = System.in
+}
+
+dependencies {
+    commonJava project(path: common, configuration: 'commonJava')
+    commonResources project(path: common, configuration: 'commonResources')
+
+    // YAML config backend, nested in the jar (NeoForge's Jar-in-Jar), as fabric `include`s it. No NeoForge
+    // build bundles snakeyaml (TODO.md 85.G point 5). The range lets JarJar pick one copy if another mod
+    // nests a newer one.
+    jarJar(implementation("org.yaml:snakeyaml")) {
+        version {
+            strictly "[${project.snakeyaml_version},)"
+            prefer project.snakeyaml_version
+        }
+    }
+
+    // NeoForge's and Minecraft's classes are on the test classpath (addModdingDependenciesTo, above), because
+    // NeoForgeMetadataTest parses the built ranges with FML's own parser. No game is booted.
+    testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn configurations.commonJava
+    source configurations.commonJava
+}
+
+processResources {
+    // common's resources (every one except fabric.mod.json, which common does not have) ship in this jar.
+    from configurations.commonResources
+
+    // Captured at configuration time (the configuration cache rejects `project` at execution time).
+    def properties = [
+            version       : project.version.toString(),
+            minecraftRange: minecraftRange,
+            neoforgeRange : neoforgeRange,
+            iconKey       : iconKey,
+    ]
+    inputs.properties properties
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand properties
+    }
+    // mixins_dropped is removed in gradle/node-keys.gradle, whose doLast runs before this one. These are the
+    // common mixins NeoForge's patches break, each replaced by a copy in mcmmo.neoforge.mixins.json (TODO.md
+    // 85.G ruling 7). 🔴 Refuses a name the manifest does not list, as node-keys does.
+    def neoforgeDropped = nodeProp('neoforge_mixins_dropped').split(',')*.trim().findAll { it }
+    inputs.property 'neoforgeDroppedMixins', neoforgeDropped.join(',')
+    def processedMixins = new File(destinationDir, 'mcmmo.mixins.json')
+    doLast {
+        def manifest = new groovy.json.JsonSlurper().parse(processedMixins)
+        neoforgeDropped.each { name ->
+            if (!manifest.mixins.remove(name)) {
+                throw new GradleException("neoforge_mixins_dropped names '${name}', which mcmmo.mixins.json does "
+                        + "not list. Remove it from gradle.properties, or restore the entry.")
+            }
+        }
+        processedMixins.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
+        logger.info("processResources: dropped ${neoforgeDropped} from ${processedMixins} for NeoForge")
+    }
+}
+
+// The guards read the BUILT metadata and two source files (NeoForgeMetadataTest, EntityDataIdsTest). Each is a
+// declared input, or an edit to one is served a cached pass (gradle/node-shared.gradle's 2026-08-18 note).
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    def builtModsToml = new File(tasks.named('processResources', ProcessResources).get().destinationDir,
+            'META-INF/neoforge.mods.toml').absolutePath
+    def repoRoot = rootDir.absolutePath
+    systemProperty 'mcmmo.build.node', node
+    systemProperty 'mcmmo.build.bandVersions', bandVersions.join(',')
+    systemProperty 'mcmmo.build.neoforgeVersion', neoforgeVersion
+    def builtMixins = new File(tasks.named('processResources', ProcessResources).get().destinationDir,
+            'mcmmo.mixins.json').absolutePath
+    systemProperty 'mcmmo.build.neoforgeMixinsDropped', nodeProp('neoforge_mixins_dropped')
+    inputs.property 'mcmmo.build.node', node
+    inputs.property 'mcmmo.build.neoforgeVersion', neoforgeVersion
+    doFirst {
+        systemProperty 'mcmmo.builtModsToml', builtModsToml
+        systemProperty 'mcmmo.builtMixins', builtMixins
+        systemProperty 'mcmmo.repoRoot', repoRoot
+    }
+    inputs.file(rootProject.file('gradle.properties')).withPropertyName('gradleProperties')
+    inputs.files(rootProject.file('neoforge/src/main/java/com/gmail/nossr50/neoforge/McMMONeoForgeAttachments.java'),
+            rootProject.file('fabric/src/main/java/com/gmail/nossr50/fabric/McMMOAttachments.java'))
+            .withPropertyName('entityDataSources')
+    // NeoForgeMixinVariantsTest compares each variant with the common mixin it replaces, in this node's code.
+    inputs.dir(rootProject.file('common/src/main/java/com/gmail/nossr50/mc/mixin')).withPropertyName('commonMixins')
+    inputs.dir(rootProject.file('neoforge/src/main/java/com/gmail/nossr50/neoforge/mixin'))
+            .withPropertyName('neoforgeMixins')
+}
+
+java {
+    withSourcesJar()
+}
+
+tasks.named('sourcesJar', Jar) {
+    dependsOn configurations.commonJava, configurations.commonResources
+    from configurations.commonJava
+    from configurations.commonResources
+}
+
+jar {
+    def archiveName = project.base.archivesName.get()
+    // rootProject: a bare 'LICENSE' resolves against neoforge/versions/<node>/ and silently adds nothing.
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${archiveName}" }
+    }
+}

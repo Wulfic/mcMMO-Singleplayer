@@ -53,11 +53,11 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # --- loader -> how to start its dev server --------------------------------------------------------
 # Prints "task|run dir|init-line regex" for the node in effect. Returns 2 for anything this branch
 # cannot start.
-# The layout it knows (TODO.md 85.E): Stonecutter branches `common` (no runs) and `fabric`, so Fabric's
-# dev server is `:fabric:<node>:runServer` in run/fabric/<node>/server (fabric/build.gradle).
-# 🔴 FAIL CLOSED both ways. A tree without that pair (the old single project, or a half-made split) is
-# refused, and so is a NeoForge or Forge project this table has not been taught yet: answering with a
-# stale task would boot the wrong project and grade it as the right one.
+# The layout it knows (TODO.md 85.E, 85.G): Stonecutter branches `common` (no runs), `fabric` and `neoforge`,
+# so a loader's dev server is `:<loader>:<node>:runServer` in run/<loader>/<node>/server (<loader>/build.gradle).
+# 🔴 FAIL CLOSED both ways. A tree without the common + fabric pair (the old single project, or a half-made
+# split) is refused, so is a neoforge tree with no neoforge project, and so is a Forge project this table has
+# not been taught yet: answering with a stale task would boot the wrong project and grade it as the right one.
 resolve_loader() {  # loader [repo]
     local loader="$1" repo="${2:-$REPO}" node
     if [[ ! -f "$repo/common/build.gradle" || ! -f "$repo/fabric/build.gradle" ]]; then
@@ -72,11 +72,19 @@ resolve_loader() {  # loader [repo]
         quilt)
             echo "no Quilt dev server: Quilt runs the Fabric jar (R-ag) and is proven with the built jar (TODO.md 85.F)." >&2
             return 2 ;;
-        neoforge|forge)
-            if [[ -f "$repo/$loader/build.gradle" ]]; then
-                echo "this branch has a '$loader' project, and resolve_loader has not been taught its dev server yet (TODO.md 85.G / 85.H). Teach it before trusting a run." >&2
+        neoforge)
+            if [[ ! -f "$repo/neoforge/build.gradle" ]]; then
+                echo "no neoforge project on this branch (TODO.md 85.G). Nothing to start." >&2
+                return 2
+            fi
+            require_node || return 2
+            node="$(mcmmo_node)"
+            echo ":neoforge:${node}:runServer|run/neoforge/${node}/server|mcMMO \\(NeoForge\\) initializing" ;;
+        forge)
+            if [[ -f "$repo/forge/build.gradle" ]]; then
+                echo "this branch has a 'forge' project, and resolve_loader has not been taught its dev server yet (TODO.md 85.H). Teach it before trusting a run." >&2
             else
-                echo "no $loader project on this branch yet (TODO.md 85.G / 85.H). Nothing to start." >&2
+                echo "no forge project on this branch yet (TODO.md 85.H). Nothing to start." >&2
             fi
             return 2 ;;
         *)
@@ -239,18 +247,27 @@ if [[ "${1:-}" == "--self-test" ]]; then
     }
     lchk "fabric resolves on this branch" 0 fabric
     lchk "quilt is refused (it runs the Fabric jar)" 2 quilt
-    lchk "neoforge with no project is refused" 2 neoforge
+    lchk "neoforge resolves on this branch" 0 neoforge
     lchk "forge with no project is refused" 2 forge
     lchk "an unknown loader is refused" 2 bukkit
     mkdir -p "$tmp/single"; : > "$tmp/single/build.gradle"
     lchk "fabric in the old SINGLE-project tree is refused (fail closed)" 2 fabric "$tmp/single"
     mkdir -p "$tmp/half/fabric"; : > "$tmp/half/fabric/build.gradle"
     lchk "fabric in a half-made split (no common/) is refused" 2 fabric "$tmp/half"
-    mkdir -p "$tmp/untaught/common" "$tmp/untaught/fabric" "$tmp/untaught/neoforge"
+    mkdir -p "$tmp/nonf/common" "$tmp/nonf/fabric"
+    : > "$tmp/nonf/common/build.gradle"; : > "$tmp/nonf/fabric/build.gradle"
+    lchk "neoforge in a tree with no neoforge project is refused" 2 neoforge "$tmp/nonf"
+    mkdir -p "$tmp/untaught/common" "$tmp/untaught/fabric" "$tmp/untaught/forge"
     : > "$tmp/untaught/common/build.gradle"; : > "$tmp/untaught/fabric/build.gradle"
-    : > "$tmp/untaught/neoforge/build.gradle"
-    lchk "a neoforge project nobody taught this table is refused" 2 neoforge "$tmp/untaught"
+    : > "$tmp/untaught/forge/build.gradle"
+    lchk "a forge project nobody taught this table is refused" 2 forge "$tmp/untaught"
     node="$(mcmmo_node)"
+    resolved="$(resolve_loader neoforge 2>/dev/null)"
+    task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"
+    if [[ "$task" == ":neoforge:${node}:runServer" && "$rundir" == "run/neoforge/${node}/server" ]]; then echo "  PASS  neoforge starts :neoforge:${node}:runServer in run/neoforge/${node}/server"; pass=$((pass+1))
+    else echo "  FAIL  neoforge resolved to task '$task' in '$rundir'"; fail=$((fail+1)); fi
+    if grep -qF "rootProject.file(\"run/neoforge/\${node}\")" "$REPO/neoforge/build.gradle"; then echo "  PASS  neoforge/build.gradle puts the runs under run/neoforge/<node>/, as resolved"; pass=$((pass+1))
+    else echo "  FAIL  neoforge/build.gradle no longer roots its runs at run/neoforge/<node>/; the run dir above is stale"; fail=$((fail+1)); fi
     resolved="$(resolve_loader fabric 2>/dev/null)"
     task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"
     if [[ "$task" == ":fabric:${node}:runServer" ]]; then echo "  PASS  fabric starts ONE branch- and node-qualified task (:fabric:${node}:runServer)"; pass=$((pass+1))
@@ -272,6 +289,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
     nchk "matching branches are declared" 0 "$(printf "branch('common') {\n versions '26.2', '26.3'\n}\nbranch('fabric') {\n versions '26.2', '26.3'\n}")"
     nchk "branches declaring DIFFERENT nodes are refused" 2 "$(printf "branch('common') {\n versions '26.2', '26.3'\n}\nbranch('fabric') {\n versions '26.3'\n}")"
     nchk "a settings.gradle with no branches is refused" 2 "versions '26.2', '26.3'"
+    nchk "a matching neoforge branch is declared" 0 "$(printf "branch('common') {\n versions '26.2', '26.3'\n}\nbranch('fabric') {\n versions '26.2', '26.3'\n}\nbranch('neoforge') {\n versions '26.2', '26.3'\n}")"
+    nchk "a neoforge branch declaring DIFFERENT nodes is refused" 2 "$(printf "branch('common') {\n versions '26.2', '26.3'\n}\nbranch('fabric') {\n versions '26.2', '26.3'\n}\nbranch('neoforge') {\n versions '26.3'\n}")"
     n_real="$(declared_nodes | wc -l)"; n_uniq="$(declared_nodes | sort -u | wc -l)"
     if (( n_real > 0 && n_real == n_uniq )); then echo "  PASS  this repo declares $n_real distinct nodes, each once"; pass=$((pass+1))
     else echo "  FAIL  this repo's declared_nodes gave $n_real lines, $n_uniq distinct"; fail=$((fail+1)); fi
@@ -287,7 +306,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     # as "0 failed" -- the vacuity this repo keeps catching (§75).
     total=$((pass+fail))
     echo "dev-server-smoke self-test: $pass passed, $fail failed ($total ran)"
-    if (( total < 36 )); then echo "  FAIL  only $total cases ran; expected at least 36"; exit 1; fi
+    if (( total < 41 )); then echo "  FAIL  only $total cases ran; expected at least 41"; exit 1; fi
     (( fail == 0 )) || exit 1
     exit 0
 fi

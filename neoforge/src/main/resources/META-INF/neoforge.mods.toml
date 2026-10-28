@@ -1,0 +1,42 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "GPL-3.0-only"
+issueTrackerURL = "https://github.com/Wulfic/mcMMO-Singleplayer/issues"
+
+[[mods]]
+modId = "mcmmo"
+version = "${version}"
+displayName = "mcMMO"
+authors = "nossr50, mcMMO contributors"
+displayURL = "https://github.com/Wulfic/mcMMO-Singleplayer"
+${iconKey} = "assets/mcmmo/icon.png"
+description = '''
+mcMMO reborn as a singleplayer mod: RPG skills, leveling, and active abilities for vanilla Minecraft.
+'''
+
+# NeoForge reads mixin configs from here. The client config lists its mixins under "client", so Mixin applies
+# them on the client only.
+[[mixins]]
+config = "mcmmo.mixins.json"
+
+[[mixins]]
+config = "mcmmo.client.mixins.json"
+
+[[mixins]]
+config = "mcmmo.neoforge.mixins.json"
+
+# Both ranges are unions of exact releases (neoforge/build.gradle writes them, NeoForgeMetadataTest checks them
+# with FML's own parser): no snapshot, pre-release, release candidate or untested hotfix gets in.
+[[dependencies.mcmmo]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neoforgeRange}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mcmmo]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraftRange}"
+ordering = "NONE"
+side = "BOTH"

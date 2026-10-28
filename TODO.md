@@ -2586,6 +2586,120 @@ Fabric's test JVM).
    RESULT. A third means the plan's assumption is wrong, so I stop and report.
 4. M12 = G.1 only. I pause after it.
 
+**Rulings (owner, start of session 39, 2026-10-28)**, for the rest of G.1(c):
+
+5. **NeoForge's Minecraft range is DERIVED** from `supported_minecraft_versions.<node>` (as a Maven union
+   of exact releases), and there is no `neoforge_minecraft_range.<node>` key. This deviates from the plan
+   above, and it's accepted: Fabric's and NeoForge's metadata now read one key, so the two can't declare
+   different Minecraft sets.
+6. **G.1 proves the mixins statically:** `scripts/mixin-allow-audit.py` gains `--jar <path>`, and `--check`
+   runs common's mixins and neoforge's mixin against each node's NeoForge-patched Minecraft jar. The console
+   smoke can't prove this because it never loads `ServerPlayerGameMode`.
+
+**🔴 Finding (session 39, 2026-10-28): ruling 3's cap is exceeded, so I stopped and asked.** Measured with
+`mixin-allow-audit.py --check --jar <node>/build/moddev/artifacts/minecraft-patched-<build>.jar` (common's tree
+regenerated first), then read in each pin's patched sources. Fabric's own baseline on 26.3 is clean
+(`SLICE=1 OK=60`). NeoForge's patches hit **four** common mixins:
+
+| common mixin | measured, NeoForge | NeoForge's patch | at runtime |
+|---|---|---|---|
+| `BowShootMixin` RETURN, allow=4 | 5 sites, all 3 nodes | `if (timeHeld < 0) return false;` (ArrowLooseEvent) | 🔴 hard failure: Mixin's `InjectionInfo` throws *"Critical injection failure: … %d succeeded of %d allowed"*. The extra site would clear correctly |
+| `PlayerEntityInteractMixin` RETURN, allow=4 | 5 sites, all 3 nodes | `if (cancelResult != null) return cancelResult;` (EntityInteract) | 🔴 same |
+| `LavaFluidStoneFormationMixin` INVOKE | 0 sites on 26.3 only | NeoForge kept `setBlock(pos, fireFluidPlaceBlockEvent(…), 3)` where vanilla 26.3 moved to `setBlockAndUpdate` | 🔴 `defaultRequire` failure on 26.3. 26.2 and 26.1.2 use `setBlock` on both loaders, so common's target binds |
+| `EntityTypeSpawnOriginMixin` RETURN, allow=2 | 1 site, all 3 nodes | `create` is one ternary return | ✅ fine at runtime (allow is a maximum), both paths still stamped. Only the audit's exact equality flags it |
+
+- NeoForge runs the same `net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7` as Fabric (its runtime classpath).
+- `NeoForgeBlockBreakMixin`'s targets were read on every pin: one `playerWillDestroy` call in `destroyBlock`, and
+  one `Block.destroy` call in the private `removeBlock`, whose only two callers are in `destroyBlock` after
+  BEFORE. 26.2 is byte-identical to 26.3; 26.1.2 differs only in shape (an `else` chain).
+- ⚠️ **A pre-existing audit blind spot, Fabric included:** on a non-active node, the parser can't read the
+  `//? if` form of Lava's `@At` in Stonecutter's processed copy, so it reports `MISSING` (no allow, no target
+  filter), and `--check` still passes. It's carried, not fixed in G.1.
+
+**Rulings on the finding (owner, session 39):**
+
+7. **Ruling 3's cap rises to THREE**, and these are the three: neoforge-only copies of `BowShootMixin` and
+   `PlayerEntityInteractMixin` (allow=5) and `LavaFluidStoneFormationMixin` (target `setBlock(BlockPos,
+   BlockState,int)`, NeoForge's call on all three nodes). Common's three are dropped on every neoforge node by
+   `neoforge_mixins_dropped.<node>`. Each variant calls the same common handler, and a test pins that. Fabric's
+   jar doesn't change. A fourth still means stop.
+8. **`--check` against a `--jar` enforces Mixin's real contract**, `1 <= computed <= allow`, and prints each count
+   below its allow as `UNDER` (it passes and is listed). A run with no `--jar` (Fabric's) stays exact.
+   `EntityTypeSpawnOriginMixin` is the one `UNDER` row today.
+
+**🔴 Second finding (session 39): a FOURTH common mixin, so I stopped and asked again.** The first NeoForge boot
+(26.3) died in `Blocks.<clinit>`: *"ShearableInteractMixin … (0/1) succeeded. Scanned 0 target(s)"*. The audit had
+called it OK. 🔑 **That's an audit defect older than NeoForge:** `computed` was the max over target classes, so
+`Sheep:0 MushroomCow:1 SnowGolem:0 Bogged:0` read OK, while Mixin checks `require` in each target class. Fixed: any
+target at 0 is `ZERO` (self-test F15 + Q22, 40 checks). Fabric stays clean on all three nodes, so nothing was
+hiding there. Re-audited, NeoForge has exactly this one more, on all three nodes.
+- What NeoForge did: `Sheep`, `SnowGolem` and `Bogged` `mobInteract` read `if (false && itemStack.is(SHEARS))`
+  (javac drops the branch), and their shearing moved to `ShearsItem.interactLivingEntity` → `IShearable`, which
+  calls `stack.hurtAndBreak(1, player, slot)`. `MushroomCow` keeps vanilla's path.
+- Experiment, reverted sha-identical: with `ShearableInteractMixin` also dropped, the NeoForge 26.3 dev-server
+  smoke is **PROVEN** (exit 0, 0 ERROR). So it's the only remaining blocker on a console boot.
+
+9. **(owner, session 39) The cap rises to FOUR.** NeoForge drops `ShearableInteractMixin` and ships two parts in its
+   place: a `MushroomCow`-only copy, and a mixin on `ShearsItem.interactLivingEntity`'s `hurtAndBreak` call that
+   captures the sheared entity. Both call the same `HusbandryListener.onShearToolDamaged`. The variants test
+   learns that one original can map to two copies. A fifth still means stop.
+
+### 85.G milestone 12 (G.1) — RESULT (sessions 38 + 39, 2026-10-28)
+
+Three local commits, not pushed: (a) `ddc1746fe`, (b) `22efc50f1`, (c) this one. ✅ **The `neoforge` branch builds,
+boots its dev server and passes the smoke on all three nodes.** Fabric is unchanged: (c) touches no `common/` or
+`fabric/` source.
+
+**(c), what landed:** `settings.gradle` `branch('neoforge')`; ModDevGradle 2.0.148 in `stonecutter.gradle`; per-node
+`neoforge_version` (26.1.2.124 / 26.2.0.93 / 26.3.0.99), `neoforge_range`, `neoforge_icon_key` and
+`neoforge_mixins_dropped` in `gradle.properties`; `neoforge/` (entrypoints, `NeoForgeLoaderEvents`, attachments,
+the block-break mixin, four copies and one replacement of common mixins, three test classes). The smoke script
+resolves `--loader neoforge`. `node-props.sh` refuses a neoforge branch whose nodes differ from common's.
+`mixin-allow-audit.py` gained `--jar`, a repeatable `--root`, `--drop`, `UNDER`, and the per-target `ZERO` fix.
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:neoforge:<n>:build` (tests) | ✅ 12/12 | ✅ 12/12 | ✅ 12/12 |
+| audit `--check --jar` NeoForge (common + neoforge, 4 dropped) | ✅ exit 0, `SLICE=1 UNDER=1 OK=62` | ✅ same | ✅ same |
+| `dev-server-smoke --loader neoforge boot.txt` | ✅ exit 0, 0 ERROR | ✅ exit 0, 0 ERROR | ✅ exit 0, 0 ERROR |
+| common + fabric suites, one node per invocation, Gradle exit 0 | ✅ 1942 + 44 = **1986** | ✅ 1938 + 44 = **1982** | ✅ **1982** |
+| audit `--check` Fabric (exact) | ✅ exit 0 | ✅ exit 0 | ✅ exit 0 |
+| `dev-server-smoke --loader fabric boot.txt` | ✅ exit 0, 0 ERROR | ✅ exit 0, 0 ERROR | ✅ exit 0, 0 ERROR |
+| `dev-server-smoke.sh --self-test` / `mixin-allow-audit.py --self-test` | ✅ 41/41 / ✅ 40 checks + 8 root cases | | |
+
+- **Every new guard seen RED, then restored sha-identical:** an open-ended neoforge range, a floor below the pin, a
+  half-open Minecraft range, a literal attachment id, a copy's handler drifting, an original not dropped, a copy not
+  registered, an unknown drop name (refused at `processResources`), a replacement no longer calling the common
+  handler, a copy reaching a class its original never targeted. That's 10 mutations, each red in the intended test.
+- **Measured, not assumed:** the icon key per build (26.2/26.3 read `iconFile` and warn on `logoFile`; the 26.1.x
+  builds have no `iconFile` reader), and `ServerPlayerGameMode.destroyBlock`/`removeBlock` on each pin. Shearing XP
+  on NeoForge still reaches common's `dropFromShearingLootTable` hook (`IShearable.onSheared` → `shear`), read
+  statically. G.2's probe exercises it live.
+- **Deviations from the plan, each ruled:** the derived Minecraft range (5); the attachment-id test reads SOURCES,
+  because NeoForge's holders need a bootstrapped game (*"Not bootstrapped (called from registry
+  minecraft:game_event)"*), which is the plan's original wording; four replaced common mixins (rulings 7 + 9),
+  not "at most two".
+- The 5 `[deprecation]` warnings in NeoForge's compile are NeoForge's own patches deprecating vanilla methods
+  (`getItemEnchantmentLevel`, `getEnchantments`, `finalizeSpawn`, `canEnchant`) in favour of its extensions. Not
+  touched: common compiles for both loaders.
+- ⚠️ **No handler of a copy or the replacement has RUN yet.** A mixin applies when its target class loads, and a
+  console boot loads only what bootstrap touches (the Shearable crash fired inside `Blocks.<clinit>`). Classes
+  like `ServerPlayerGameMode` and `Player` aren't guaranteed to load without a player. So these are proven
+  **statically** (audit + variants test), plus "applied without error" for whatever the boot did load. G.2's
+  FakePlayer probe is their first live run.
+- ⚠️ Running all six suites in one Gradle invocation exhausted Windows commit memory (DOS 1455, gotchas.md
+  2026-10-27) even with `--no-parallel`. One node per invocation is the rule, now confirmed twice.
+
+**Open rows:**
+- [ ] **NeoForge betas (dated 2026-10-28, ruling 2):** the 26.1.2 node declares `26.1.0.19-beta` and `26.1.1.15-beta`
+      as floors for 26.1 and 26.1.1, because NeoForge has no release build on those lines. Move each to a release
+      if one ships (re-check `maven.neoforged.net` metadata at every band change).
+- [ ] **Carried audit blind spot:** on a non-active node, `mixin-allow-audit.py` can't parse the `//? if` form of
+      `LavaFluidStoneFormationMixin`'s `@At` in Stonecutter's processed tree, so it reads `MISSING` (and passes) on
+      **Fabric** 26.2 / 26.1.2. On NeoForge that mixin is dropped. Fix it in the audit's parser, own milestone.
+- ⬜ **NEXT:** M13 = G.2 (the built jar on real NeoForge servers on all five versions, the MixinExtras 0.5.3
+  question on the betas, and the forward probe).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

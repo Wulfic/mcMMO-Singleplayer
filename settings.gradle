@@ -17,11 +17,11 @@ plugins {
 rootProject.name = 'mcMMO'
 
 // One node per Minecraft line, named after the version it compiles against (TODO.md 85.D, R-af revised:
-// one jar per line). Two branches (TODO.md 85.E, ../Commitment's layout): `common` holds everything that
-// doesn't touch a loader, and `fabric` compiles it into the jar that ships. `<branch>/versions/<node>/` is
-// that node's Gradle project, `<branch>/build.gradle` its build script, and stonecutter.gradle the root
-// project's. Both branches MUST declare the same nodes: fabric's node compiles common's node of the same
-// name (scripts/lib/node-props.sh refuses a mismatch).
+// one jar per line). Branches (TODO.md 85.E + 85.G, ../Commitment's layout): `common` holds everything that
+// doesn't touch a loader, and `fabric` and `neoforge` each compile it into their loader's jar.
+// `<branch>/versions/<node>/` is that node's Gradle project, `<branch>/build.gradle` its build script, and
+// stonecutter.gradle the root project's. Every branch MUST declare the same nodes: a loader's node compiles
+// common's node of the same name (scripts/lib/node-props.sh refuses a mismatch).
 // The sources are checked in for vcsVersion; every other node's code sits in `//? if` blocks.
 stonecutter {
     kotlinController = false
@@ -31,6 +31,10 @@ stonecutter {
             versions '26.1.2', '26.2', '26.3'
         }
         branch('fabric') {
+            versions '26.1.2', '26.2', '26.3'
+        }
+        // TODO.md 85.G. Compiles common's node of the same name into the NeoForge jar, as fabric does.
+        branch('neoforge') {
             versions '26.1.2', '26.2', '26.3'
         }
         vcsVersion = '26.3'

@@ -15,6 +15,8 @@
 # Branches (TODO.md 85.E): settings.gradle declares its nodes once per Stonecutter branch, in a
 # `branch('<name>') { versions ... }` block. fabric's node compiles common's node of the same name, so the
 # two MUST declare the same nodes, and declared_nodes refuses (prints nothing, returns 2) when they don't.
+# A neoforge branch (TODO.md 85.G) compiles common's node the same way: it is optional, and when settings.gradle
+# declares it, it must declare the same nodes too.
 
 branch_nodes() {  # branch -> the nodes its branch('<branch>') block declares, one per line
     awk -v want="$1" '
@@ -28,7 +30,7 @@ branch_nodes() {  # branch -> the nodes its branch('<branch>') block declares, o
 }
 
 declared_nodes() {  # every node settings.gradle declares, once each, one per line; 2 if branches disagree
-    local common fabric
+    local common fabric neoforge
     common="$(branch_nodes common)"
     fabric="$(branch_nodes fabric)"
     if [[ -z "$common" || -z "$fabric" ]]; then
@@ -38,6 +40,13 @@ declared_nodes() {  # every node settings.gradle declares, once each, one per li
     if [[ "$common" != "$fabric" ]]; then
         echo "error: settings.gradle's branches declare different nodes -- common: $(paste -sd' ' <<< "$common"), fabric: $(paste -sd' ' <<< "$fabric"). fabric's node compiles common's node of the same name, so they must match." >&2
         return 2
+    fi
+    if grep -qE "branch\([\"']neoforge[\"']\)" "$REPO/settings.gradle"; then
+        neoforge="$(branch_nodes neoforge)"
+        if [[ "$common" != "$neoforge" ]]; then
+            echo "error: settings.gradle's branches declare different nodes -- common: $(paste -sd' ' <<< "$common"), neoforge: $(paste -sd' ' <<< "$neoforge"). neoforge's node compiles common's node of the same name, so they must match." >&2
+            return 2
+        fi
     fi
     printf '%s\n' "$common"
 }

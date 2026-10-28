@@ -273,21 +273,33 @@ class Result:
     per_target: dict[str, int]
     notes: list[str]
     sliced: bool
+    # False against a --jar (TODO.md 85.G ruling 8): Mixin's own contract, 1 <= computed <= allow, instead of
+    # the exact count. `allow` is a MAXIMUM, so a loader's patched jar may bind fewer sites than the declared,
+    # boot-proven count. That's UNDER, and it passes but is listed. More sites than allow is still MISMATCH,
+    # because Mixin refuses the class at load ("Critical injection failure").
+    exact: bool = True
 
     @property
     def status(self) -> str:
         if self.computed < 0:
             return "MANUAL"
-        if self.computed == 0:
+        # 🔴 ANY target class at 0, not just the max. Mixin applies a multi-target mixin once per target
+        # class and checks `require` in each, so one class with no site fails at load ("Scanned 0 target(s)")
+        # however many sites its siblings have. `computed` is the max, so it hid exactly that: NeoForge 26.3,
+        # ShearableInteractMixin, Sheep:0 MushroomCow:1 SnowGolem:0 Bogged:0 read OK and crashed the boot
+        # (TODO.md 85.G, 2026-10-28).
+        if self.computed == 0 or 0 in self.per_target.values():
             return "ZERO"
         if self.sliced:
             return "SLICE"
         if self.declared is None:
             return "MISSING"
+        if not self.exact and self.computed < self.declared:
+            return "UNDER"
         return "OK" if self.declared == self.computed else "MISMATCH"
 
 
-def audit(jar: Path, root: Path) -> list[Result]:
+def audit(jar: Path, root: Path, exact: bool = True) -> list[Result]:
     results: list[Result] = []
     for mf in all_mixins(root):
         for inj in mf.injectors:
@@ -333,6 +345,7 @@ def audit(jar: Path, root: Path) -> list[Result]:
                     per_target=per_target,
                     notes=notes,
                     sliced=bool(inj.slice_raw),
+                    exact=exact,
                 )
             )
     return results
@@ -540,7 +553,8 @@ def selftest_counting() -> int:
     )
 
     # -- Result.status: the ladder --check actually reads ------------------------------------------
-    def _r(computed: int, declared: int | None, sliced: bool = False) -> str:
+    def _r(computed: int, declared: int | None, sliced: bool = False, exact: bool = True,
+           per_target: dict[str, int] | None = None) -> str:
         return Result(
             file="f",
             line=1,
@@ -548,9 +562,10 @@ def selftest_counting() -> int:
             handler="h",
             declared=declared,
             computed=computed,
-            per_target={},
+            per_target=per_target or {},
             notes=[],
             sliced=sliced,
+            exact=exact,
         ).status
 
     check(_r(2, 2) == "OK", "Q21 a declared allow matching the computed count is OK")
@@ -559,6 +574,13 @@ def selftest_counting() -> int:
     check(_r(-1, 1) == "MANUAL", "F8 MANUAL outranks every other verdict")
     check(_r(2, None) == "MISSING", "F9 an injector with no declared allow is MISSING")
     check(_r(2, 2, sliced=True) == "SLICE", "F10 a sliced injector is SLICE, never a silent OK")
+    check(_r(1, 2, exact=False) == "UNDER", "F11 against a --jar, fewer sites than allow is UNDER")
+    check(_r(3, 2, exact=False) == "MISMATCH", "F12 against a --jar, MORE sites than allow is still MISMATCH")
+    check(_r(1, 2) == "MISMATCH", "F13 with no --jar, fewer sites than allow stays MISMATCH (exact)")
+    check(_r(0, 2, exact=False) == "ZERO", "F14 against a --jar, zero sites is ZERO, never UNDER")
+    check(_r(1, 1, per_target={"A": 1, "B": 0}) == "ZERO",
+          "F15 one target class at 0 is ZERO, though the max over targets matches allow")
+    check(_r(1, 1, per_target={"A": 1, "B": 1}) == "OK", "Q22 every target class at its allow is OK")
 
     # -- DETECTOR MUTATIONS: prove the cases above are bound to the real tables ---------------------
     # 🔴 MUTATE AT THE SCOPE THE PRODUCTION CODE READS. `count_points` resolves RETURN_OPS as a
@@ -584,7 +606,7 @@ def selftest_counting() -> int:
     # 🔴 An EXACT count of checks that EXECUTED, not `len(cases)` and not `>=`. A floor written over
     # a declared list still reads its full length when the loop body runs zero times; this one moves
     # the moment a check is deleted or an exception unwinds past one.
-    expected = 34
+    expected = 40
     if _CHECKS != expected:
         print(
             "SELF-TEST BROKEN: " + str(_CHECKS) + " checks executed, expected exactly "
@@ -641,8 +663,28 @@ def refuse_mixinless(root: Path) -> str | None:
     return None
 
 
+def explicit_jar(path: Path) -> tuple[Path | None, str | None]:
+    """`--jar`: a Minecraft jar named on the command line, such as a node's NeoForge-patched one
+    (neoforge/versions/<node>/build/moddev/artifacts/minecraft-patched-<build>.jar, TODO.md 85.G).
+    Returns (jar, None), or (None, why) when it does not exist or holds no Minecraft class: every
+    mixin would then read CLASS ABSENT, which is a broken run, not a finding."""
+    import zipfile
+
+    if not path.is_file():
+        return None, f"{path} does not exist (build the node first: ./gradlew :neoforge:<node>:compileJava)"
+    try:
+        with zipfile.ZipFile(path) as zf:
+            has_mc = any(n.startswith("net/minecraft/") and n.endswith(".class") for n in zf.namelist())
+    except zipfile.BadZipFile as e:
+        return None, f"{path} is not a jar: {e}"
+    if not has_mc:
+        return None, f"{path} holds no net/minecraft class -- refusing to audit against it"
+    return path, None
+
+
 def selftest_root() -> int:
     import tempfile
+    import zipfile
 
     failures: list[str] = []
     repo = Path("/r")
@@ -662,6 +704,16 @@ def selftest_root() -> int:
         (t / "Plain.java").write_text("class Plain {}\n", encoding="utf-8")
         if refuse_mixinless(t) is None:
             failures.append("a root with zero mixins was NOT refused")
+        if explicit_jar(t / "absent.jar")[0] is not None:
+            failures.append("a --jar that does not exist was NOT refused")
+        with zipfile.ZipFile(t / "nomc.jar", "w") as zf:
+            zf.writestr("com/example/Other.class", b"")
+        if explicit_jar(t / "nomc.jar")[0] is not None:
+            failures.append("a --jar holding no Minecraft class was NOT refused")
+        with zipfile.ZipFile(t / "mc.jar", "w") as zf:
+            zf.writestr("net/minecraft/server/level/ServerPlayerGameMode.class", b"")
+        if explicit_jar(t / "mc.jar")[0] is None:
+            failures.append("a --jar holding a Minecraft class was refused")
     real = REPO / "common" / "src" / "main" / "java"
     why = refuse_mixinless(real)
     if why is not None:
@@ -671,17 +723,24 @@ def selftest_root() -> int:
         for f in failures:
             print(f"  FAIL -- {f}")
         return 1
-    print("  PASS -- 5 cases: node -> tree; a missing and a mixin-less root are refused; this "
-          "repo's tree is accepted.")
+    print("  PASS -- 8 cases: node -> tree; a missing and a mixin-less root are refused; this "
+          "repo's tree is accepted; a missing and a Minecraft-less --jar are refused, a real one is not.")
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--mc", default=None, help="Minecraft version (default: gradle.properties)")
-    ap.add_argument("--root", default=None,
-                    help="mixin source tree (default: the node's common tree, see root_for)")
+    ap.add_argument("--root", action="append", default=None,
+                    help="mixin source tree, repeatable (default: the node's common tree, see root_for)")
+    ap.add_argument("--drop", default="",
+                    help="comma-separated mixin classes the loader drops, skipped and listed, e.g. "
+                    "gradle.properties' neoforge_mixins_dropped.<node> (TODO.md 85.G). A name no root holds "
+                    "is refused")
     ap.add_argument("--json", default=None, help="write machine-readable results here")
+    ap.add_argument("--jar", default=None,
+                    help="audit against this Minecraft jar instead of Loom's cached one, e.g. a node's "
+                    "NeoForge-patched jar (TODO.md 85.G)")
     ap.add_argument(
         "--check",
         action="store_true",
@@ -704,18 +763,46 @@ def main() -> int:
                 or selftest_root())
 
     mc = args.mc or gradle_prop("minecraft_version")
-    jar = find_jar(mc)
+    if args.jar:
+        jar, why = explicit_jar(Path(args.jar))
+        if jar is None:
+            print(f"error: {why}", file=sys.stderr)
+            return 2
+    else:
+        jar = find_jar(mc)
     print(f"# mixin-allow-audit against Minecraft {mc}: {jar.name}\n", file=sys.stderr)
 
-    root = REPO / args.root if args.root else root_for(mcmmo_node(), active_node(REPO), REPO)
-    why = refuse_mixinless(root)
-    if why:
-        print(f"error: {why}", file=sys.stderr)
-        return 2
-    print(f"# mixin sources: {root}\n", file=sys.stderr)
-    results = audit(jar, root)
+    roots = ([REPO / r for r in args.root] if args.root
+             else [root_for(mcmmo_node(), active_node(REPO), REPO)])
+    results = []
+    for root in roots:
+        why = refuse_mixinless(root)
+        if why:
+            print(f"error: {why}", file=sys.stderr)
+            return 2
+        print(f"# mixin sources: {root}", file=sys.stderr)
+        results += audit(jar, root, exact=args.jar is None)
+    if not args.jar:
+        print("# exact: every count must equal its declared allow", file=sys.stderr)
+    else:
+        print("# --jar: Mixin's contract, 1 <= computed <= allow; a count below allow is UNDER and passes",
+              file=sys.stderr)
 
-    order = {"MISMATCH": 0, "ZERO": 1, "MANUAL": 2, "MISSING": 3, "SLICE": 4, "OK": 5}
+    dropped = [d.strip() for d in args.drop.split(",") if d.strip()]
+    def mixin_of(r: Result) -> str:
+        return r.file.rsplit("/", 1)[-1].removesuffix(".java")
+    unknown = [d for d in dropped if not any(mixin_of(r) == d for r in results)]
+    if unknown:
+        print(f"error: --drop names {unknown}, which no audited root holds an injector for", file=sys.stderr)
+        return 2
+    if dropped:
+        skipped = [r for r in results if mixin_of(r) in dropped]
+        results = [r for r in results if mixin_of(r) not in dropped]
+        print(f"# dropped by the loader, not audited: {', '.join(dropped)} ({len(skipped)} injectors)",
+              file=sys.stderr)
+    print("", file=sys.stderr)
+
+    order = {"MISMATCH": 0, "ZERO": 1, "MANUAL": 2, "MISSING": 3, "SLICE": 4, "UNDER": 5, "OK": 6}
     width = max(len(r.file.rsplit("/", 1)[-1]) for r in results)
     for r in sorted(results, key=lambda r: (order[r.status], r.file, r.line)):
         decl = "-" if r.declared is None else str(r.declared)
