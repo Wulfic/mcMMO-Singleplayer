@@ -9,7 +9,13 @@
 #   scripts/boot-check.sh build/libs/mcmmo-2.2.050-SNAPSHOT.jar             # version from gradle.properties
 #   scripts/boot-check.sh path/to/mcmmo.jar 1.21.8                          # explicit MC version
 #   scripts/boot-check.sh path/to/mcmmo.jar 1.21.8 0.19.3 0.130.0+1.21.8    # explicit loader / fabric-api
+#   scripts/boot-check.sh --loader neoforge --loader-version 26.1.0.19-beta \
+#       --probe <mcmmo-neoforge-probe.jar> <mcmmo-neoforge.jar>              # NeoForge; Minecraft from the build
 #   scripts/boot-check.sh --self-test                                       # prove the staging refusal
+#
+# NeoForge (TODO.md 85.G M13): the build's server is installed into run/real/neoforge/<mc>/<build>/server with
+# its own installer, SHA-1 checked (lib/server-jars.sh). --probe adds the forward probe mod
+# (neoforge/src/gametest, `:neoforge:<node>:probeJar`), and its verdict file must read PASS.
 #
 # ENV:
 #   BOOT_CHECK_PORT=<n>   bind this port instead of 25565. A busy 25565 used to spend 420s and
@@ -87,6 +93,50 @@ clear_work() {  # paths...
         echo "   Fix: wait for it to exit, or kill it, then re-run."
     } >&2
     return 2
+}
+
+# --- NeoForge (TODO.md 85.G M13) -----------------------------------------------------------------
+# loader_server / loader_args / fetch_checked: install a real NeoForge server, SHA-1 checked.
+# shellcheck source=lib/server-jars.sh
+. "$REPO/scripts/lib/server-jars.sh"
+
+# The work directory is where this script deletes (mods/*.jar, logs/, the world), so it must sit inside a
+# root made for that: a real server's install, this script's own build dir, or a temp dir (the self-test).
+# 🔑 Each root ends in `/`: a bare prefix would let `build/boot-check-other/` pass as `build/boot-check`.
+# Refuses (returns 2) on an empty, relative or `..`-bearing path, so nothing is resolved behind its back.
+work_dir_ok() {  # dir
+    local d="$1" root
+    if [[ -z "$d" || "$d" != /* || "$d" == *"/.."* ]]; then
+        echo "❌ ENVIRONMENT: refusing work directory '$d': not an absolute path free of '..'." >&2
+        return 2
+    fi
+    for root in "$REPO/run/real/" "$REPO/build/boot-check/" "/tmp/" "${TMPDIR:+${TMPDIR%/}/}"; do
+        [[ -n "$root" && "$d/" == "$root"?* ]] && return 0
+    done
+    {
+        echo "❌ ENVIRONMENT: refusing work directory '$d': this script deletes inside it, and it is not under"
+        echo "   $REPO/run/real/, $REPO/build/boot-check/ or a temp dir."
+    } >&2
+    return 2
+}
+
+# The Minecraft version a NeoForge build is for: 26.1.0.19-beta -> 26.1, 26.1.2.124 -> 26.1.2. NeoForge's
+# version IS <minor>.<patch-of-minecraft>.<build>, so a `.0` patch is the bare release. Empty on anything else.
+neoforge_minecraft() {  # build
+    [[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.[0-9]+(-beta)?$ ]] || return 0
+    if [[ "${BASH_REMATCH[3]}" == 0 ]]; then
+        echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+    else
+        echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+    fi
+}
+
+# The forward probe's verdict file (neoforge/src/gametest, McMMOForwardProbe): 0 only if its FIRST line is
+# `PASS <n>`. The probe writes it at ServerStopped, and the caller cleared it before the run, so a file
+# here is this run's.
+probe_verdict() {  # file
+    [[ -f "$1" ]] || return 1
+    head -1 "$1" | tr -d '\r' | grep -qE '^PASS [0-9]+$'
 }
 
 # --- self-test ---------------------------------------------------------------------------------
@@ -291,26 +341,223 @@ STUB
     fi
 
     echo
+    echo "boot-check self-test: NeoForge (TODO.md 85.G M13)"
+    : > "$tmp/fake-probe.jar"
+    # name, want-rc, args... -- the script under BOOT_CHECK_STAGE_ONLY, in a fresh temp work dir. `timeout`
+    # because the one defect this guards (`shift 2` on a lone flag) is an infinite loop, not an exit code.
+    argchk() {
+        local name="$1" want="$2" rc work="$tmp/a$RANDOM"; shift 2
+        BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$work" timeout 30 bash "${BASH_SOURCE[0]}" "$@" >"$tmp/out.txt" 2>&1
+        rc=$?
+        if [[ "$rc" == "$want" && ! -f "$work/server-console.out" ]]; then
+            echo "  PASS  $name (exit $rc)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: exit=$rc (want $want)"; sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+        fi
+    }
+    argchk "an unknown loader -> exit 2"                    2 --loader quilt "$tmp/fake-mcmmo.jar"
+    argchk "neoforge with no --loader-version -> exit 2"    2 --loader neoforge "$tmp/fake-mcmmo.jar"
+    argchk "a garbage NeoForge build -> exit 2"             2 --loader neoforge --loader-version 26.3 "$tmp/fake-mcmmo.jar"
+    argchk "a Minecraft that is not the build's -> exit 2"  2 --loader neoforge --loader-version 26.3.0.99 "$tmp/fake-mcmmo.jar" 26.2
+    argchk "--probe on fabric -> exit 2"                    2 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
+    argchk "a missing probe jar -> exit 2"                  2 --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar"
+    argchk "a flag with no value -> exit 2, no hang"        2 "$tmp/fake-mcmmo.jar" --loader
+    argchk "an unknown option -> exit 2"                    2 --loadr neoforge "$tmp/fake-mcmmo.jar"
+
+    # The converse: valid NeoForge arguments stage mcMMO AND the probe, and a stale jar from an earlier run goes.
+    nfwork="$tmp/nf$RANDOM"; mkdir -p "$nfwork/mods"; : > "$nfwork/mods/stale-other-mod.jar"
+    BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$nfwork" bash "${BASH_SOURCE[0]}" --loader neoforge \
+        --loader-version 26.1.0.19-beta --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" >"$tmp/out.txt" 2>&1
+    rc=$?
+    if [[ "$rc" == 0 && -f "$nfwork/mods/fake-mcmmo.jar" && -f "$nfwork/mods/fake-probe.jar" \
+            && ! -e "$nfwork/mods/stale-other-mod.jar" && -z "$(find "$nfwork/mods" -name 'fabric-api-*')" ]]; then
+        echo "  PASS  valid NeoForge arguments stage mcMMO + the probe only (exit 0)"; pass=$((pass+1))
+    else
+        echo "  FAIL  valid NeoForge arguments: exit=$rc, mods/ = $(ls "$nfwork/mods" | paste -sd' ')"
+        sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
+    mcchk() {  # build, want
+        local got; got="$(neoforge_minecraft "$1")"
+        if [[ "$got" == "$2" ]]; then
+            echo "  PASS  neoforge_minecraft $1 -> '${got}'"; pass=$((pass+1))
+        else
+            echo "  FAIL  neoforge_minecraft $1: got '$got', want '$2'"; fail=$((fail+1))
+        fi
+    }
+    mcchk 26.1.0.19-beta 26.1
+    mcchk 26.1.1.15-beta 26.1.1
+    mcchk 26.1.2.124     26.1.2
+    mcchk 26.3.0.99      26.3
+    mcchk 26.3           ""
+    mcchk 26.3.0.99-rc1  ""
+
+    want_args="libraries/net/neoforged/neoforge/26.3.0.99/unix_args.txt"
+    case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) want_args="libraries/net/neoforged/neoforge/26.3.0.99/win_args.txt" ;; esac
+    got_args="$(loader_args neoforge 26.3.0.99)"
+    got_art="$(loader_artifact neoforge 26.3.0.99)"
+    if [[ "$got_args" == "$want_args" \
+            && "$got_art" == "26.3.0.99 https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.99/neoforge-26.3.0.99" ]]; then
+        echo "  PASS  loader_args / loader_artifact name the exact file and coordinate"; pass=$((pass+1))
+    else
+        echo "  FAIL  loader_args='$got_args' (want $want_args), loader_artifact='$got_art'"; fail=$((fail+1))
+    fi
+    if ! loader_artifact forge 26.3 >/dev/null 2>&1; then
+        echo "  PASS  loader_artifact refuses a loader it has no row for"; pass=$((pass+1))
+    else
+        echo "  FAIL  loader_artifact accepted 'forge', which has no tested row"; fail=$((fail+1))
+    fi
+
+    # fetch_checked against the stub curl, which writes an EMPTY file (SHA-1 da39a3ee...). The REAL function.
+    empty_sha=da39a3ee5e6b4b0d3255bfef95601890afd80709
+    fcchk() {  # name, sha, want-rc, want-kept(0/1)
+        local name="$1" rc dest="$tmp/fc$RANDOM/x.jar" has=0
+        : > "$tmp/curl.log"
+        ( export PATH="$tmp/bin:$PATH" STUB_CURL_RC=0 STUB_CURL_LOG="$tmp/curl.log"; fetch_checked "https://example.invalid/x.jar" "$2" "$dest" ) 2>/dev/null
+        rc=$?
+        [[ -f "$dest" ]] && has=1
+        if [[ "$rc" == "$3" && "$has" == "$4" && ! -e "$dest.tmp" ]]; then
+            echo "  PASS  $name (rc $rc, kept=$has)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: rc $rc (want $3), kept=$has (want $4), tmp left=$([[ -e "$dest.tmp" ]] && echo yes || echo no)"; fail=$((fail+1))
+        fi
+    }
+    fcchk "fetch_checked: the SHA-1 matches -> kept"           "$empty_sha" 0 1
+    fcchk "fetch_checked: the SHA-1 differs -> NOTHING kept"   "0000000000000000000000000000000000000000" 1 0
+    fcchk "fetch_checked: no SHA-1 at all -> refused"          "" 1 0
+    if [[ ! -s "$tmp/curl.log" ]]; then
+        echo "  PASS  fetch_checked with no SHA-1 never downloads"; pass=$((pass+1))
+    else
+        echo "  FAIL  fetch_checked with no SHA-1 still called curl"; fail=$((fail+1))
+    fi
+
+    pvchk() {  # name, content ("" = no file), want-rc
+        local name="$1" rc f="$tmp/pv$RANDOM.txt"
+        [[ -n "$2" ]] && printf '%s\n' "$2" > "$f"
+        probe_verdict "$f"; rc=$?
+        if [[ "$rc" == "$3" ]]; then
+            echo "  PASS  $name (rc $rc)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: rc $rc, want $3"; fail=$((fail+1))
+        fi
+    }
+    pvchk "probe_verdict: 'PASS 31' -> 0"                     "PASS 31" 0
+    pvchk "probe_verdict: a CRLF 'PASS 31' -> 0"              "$(printf 'PASS 31\r')" 0
+    pvchk "probe_verdict: 'FAIL: useBlock' -> 1"              "FAIL: useBlock" 1
+    pvchk "probe_verdict: PASS on a later line only -> 1"     "$(printf 'FAIL: x\nPASS 3')" 1
+    pvchk "probe_verdict: a bare 'PASS' (no count) -> 1"      "PASS" 1
+    pvchk "probe_verdict: no file -> 1"                       "" 1
+
+    # The work-dir guard, on the REAL function and through the script. 🔑 `build/boot-check-guardtest` shares
+    # the string prefix `build/boot-check`; a guard without the trailing `/` passes it and deletes inside it.
+    wdchk() {  # name, dir, want-rc
+        local name="$1" rc; work_dir_ok "$2" 2>/dev/null; rc=$?
+        if [[ "$rc" == "$3" ]]; then
+            echo "  PASS  $name (rc $rc)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: rc $rc, want $3"; fail=$((fail+1))
+        fi
+    }
+    wdchk "work dir: empty -> refused"                    ""                                   2
+    wdchk "work dir: relative -> refused"                 "run/real/x"                         2
+    wdchk "work dir: '..' -> refused"                     "$REPO/run/real/../../x"             2
+    wdchk "work dir: the repo itself -> refused"          "$REPO"                              2
+    wdchk "work dir: the root of run/real -> refused"     "$REPO/run/real"                     2
+    wdchk "work dir: a prefix sibling -> refused"         "$REPO/build/boot-check-guardtest/x" 2
+    wdchk "work dir: a real server's install -> ok"       "$REPO/run/real/neoforge/26.3/26.3.0.99/server" 0
+    wdchk "work dir: this script's build dir -> ok"       "$REPO/build/boot-check/26.3"        0
+    # Its own dir per run (a broken guard stages into it, and the next run must not grade that), and NeoForge
+    # arguments, so a broken guard stages one empty jar there rather than a copy of fabric-api.
+    outside="$REPO/build/boot-check-guardtest-$$"
+    mkdir -p "$outside/mods"; : > "$outside/mods/must-survive.jar"
+    BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$outside" bash "${BASH_SOURCE[0]}" --loader neoforge         --loader-version 26.3.0.99 "$tmp/fake-mcmmo.jar" >"$tmp/out.txt" 2>&1
+    rc=$?
+    if [[ "$rc" == 2 && -f "$outside/mods/must-survive.jar" && ! -e "$outside/mods/fake-mcmmo.jar" ]]; then
+        echo "  PASS  the script refuses a work dir outside its roots, and deletes nothing there (exit 2)"; pass=$((pass+1))
+    else
+        echo "  FAIL  outside work dir: exit=$rc, survived=$([[ -f "$outside/mods/must-survive.jar" ]] && echo yes || echo NO)"
+        sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+    rm -f "$outside/mods/must-survive.jar" "$outside/mods/fake-mcmmo.jar"; rmdir "$outside/mods" "$outside"
+
+    echo
     echo "  $pass passed, $fail failed"
     [[ "$fail" -eq 0 ]]; exit $?
 fi
 
+# --- arguments ---------------------------------------------------------------------------------
+# --loader neoforge (TODO.md 85.G M13) takes its build as --loader-version, and the Minecraft version is
+# DERIVED from it. Fabric keeps its positionals, so every existing call means what it meant.
+LOADER_KIND=fabric
+LOADER_BUILD=""
+PROBE_JAR=""
+positional=()
+while (( $# > 0 )); do
+    case "$1" in
+        --loader | --loader-version | --probe)
+            # `shift 2` with one argument left shifts NOTHING, and this loop would never end.
+            (( $# >= 2 )) || { echo "error: $1 needs a value" >&2; exit 2; }
+            case "$1" in
+                --loader) LOADER_KIND="$2" ;;
+                --loader-version) LOADER_BUILD="$2" ;;
+                --probe) PROBE_JAR="$2" ;;
+            esac
+            shift 2 ;;
+        --*) echo "error: unknown option $1" >&2; exit 2 ;;
+        *) positional+=("$1"); shift ;;
+    esac
+done
+set -- "${positional[@]}"
+
 JAR="${1:-}"
-[[ -n "$JAR" && -f "$JAR" ]] || { echo "usage: scripts/boot-check.sh <mcmmo.jar> [mcversion] [loader] [fabricapi]" >&2; exit 2; }
+[[ -n "$JAR" && -f "$JAR" ]] || {
+    echo "usage: scripts/boot-check.sh <mcmmo.jar> [mcversion] [loader] [fabricapi]" >&2
+    echo "       scripts/boot-check.sh --loader neoforge --loader-version <build> [--probe <probe.jar>] <mcmmo-neoforge.jar> [mcversion]" >&2
+    exit 2
+}
 JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
 
-MC="${2:-$(prop minecraft_version)}"
-LOADER="${3:-$(prop loader_version)}"
-FAPI="${4:-$(prop fabric_version)}"
-INSTALLER="1.1.2"
+case "$LOADER_KIND" in
+    fabric)
+        if [[ -n "$LOADER_BUILD" || -n "$PROBE_JAR" ]]; then
+            echo "error: --loader-version and --probe are NeoForge's. Fabric takes [mcversion] [loader] [fabricapi], and its forwards are gate 6's." >&2
+            exit 2
+        fi
+        MC="${2:-$(prop minecraft_version)}"
+        LOADER="${3:-$(prop loader_version)}"
+        FAPI="${4:-$(prop fabric_version)}"
+        INSTALLER="1.1.2"
+        INIT_NAME=Fabric
+        WORK="${BOOT_CHECK_DIR:-$REPO/build/boot-check/$MC}"
+        ;;
+    neoforge)
+        nf_mc="$(neoforge_minecraft "$LOADER_BUILD")"
+        [[ -n "$nf_mc" ]] || { echo "error: --loader neoforge needs --loader-version <build> (e.g. 26.3.0.99), got '$LOADER_BUILD'" >&2; exit 2; }
+        (( $# <= 2 )) || { echo "error: --loader neoforge takes <jar> [mcversion]; the loader is --loader-version" >&2; exit 2; }
+        MC="${2:-$nf_mc}"
+        [[ "$MC" == "$nf_mc" ]] || { echo "error: NeoForge $LOADER_BUILD is for Minecraft $nf_mc, not $MC" >&2; exit 2; }
+        if [[ -n "$PROBE_JAR" ]]; then
+            [[ -f "$PROBE_JAR" ]] || { echo "error: no probe jar at $PROBE_JAR" >&2; exit 2; }
+            PROBE_JAR="$(cd "$(dirname "$PROBE_JAR")" && pwd)/$(basename "$PROBE_JAR")"
+        fi
+        INIT_NAME=NeoForge
+        WORK="${BOOT_CHECK_DIR:-$REPO/run/real/neoforge/$MC/$LOADER_BUILD/server}"
+        ;;
+    *) echo "error: --loader is fabric or neoforge, got '$LOADER_KIND'" >&2; exit 2 ;;
+esac
 # An env var, not a 5th positional -- the same call the fabric-api coordinate already made.
 PORT="${BOOT_CHECK_PORT:-25565}"
 
-WORK="${BOOT_CHECK_DIR:-$REPO/build/boot-check/$MC}"
+# Before the first mkdir or rm in it.
+work_dir_ok "$WORK" || exit 2
 LOG="$WORK/logs/latest.log"
 mkdir -p "$WORK/mods"
 
-echo "=== boot-check: MC $MC / loader $LOADER / fabric-api $FAPI"
+if [[ "$LOADER_KIND" == fabric ]]; then
+    echo "=== boot-check: MC $MC / loader $LOADER / fabric-api $FAPI"
+else
+    echo "=== boot-check: MC $MC / NeoForge $LOADER_BUILD${PROBE_JAR:+ / probe $PROBE_JAR}"
+fi
 echo "=== jar: $JAR"
 command -v sha256sum >/dev/null && sha256sum "$JAR"
 
@@ -332,32 +579,39 @@ command -v sha256sum >/dev/null && sha256sum "$JAR"
 rm -f "$WORK"/mods/*.jar
 cp "$JAR" "$WORK/mods/" || { echo "error: could not stage $JAR into $WORK/mods" >&2; exit 2; }
 
-FAPI_CACHE_ROOT="${BOOT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}"
-FAPI_CACHE_DIR="$FAPI_CACHE_ROOT/$FAPI"
-FAPI_URL="https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${FAPI}/fabric-api-${FAPI}.jar"
-FAPI_JAR="$(find "$FAPI_CACHE_DIR" -name "fabric-api-${FAPI}.jar" 2>/dev/null | head -1)"
+# fabric-api is Fabric's; NeoForge needs nothing beside mcMMO (and, with --probe, the probe).
+if [[ "$LOADER_KIND" == fabric ]]; then
+    FAPI_CACHE_ROOT="${BOOT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}"
+    FAPI_CACHE_DIR="$FAPI_CACHE_ROOT/$FAPI"
+    FAPI_URL="https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${FAPI}/fabric-api-${FAPI}.jar"
+    FAPI_JAR="$(find "$FAPI_CACHE_DIR" -name "fabric-api-${FAPI}.jar" 2>/dev/null | head -1)"
 
-if [[ -n "$FAPI_JAR" ]]; then
-    cp "$FAPI_JAR" "$WORK/mods/" || { echo "error: could not copy $FAPI_JAR" >&2; exit 2; }
-    echo "=== fabric-api $FAPI staged from the Gradle cache"
-else
-    # The `+` in the coordinate is literal in a Maven path and needs no escaping (verified
-    # 2026-08-17: 0.106.1+1.21.2 and 0.114.1+1.21.3 both return 200).
-    echo "=== fabric-api $FAPI is not in the Gradle cache; fetching $FAPI_URL"
-    if curl -fsS --max-time 300 -o "$WORK/mods/fabric-api-${FAPI}.jar" "$FAPI_URL"; then
-        echo "=== fabric-api $FAPI staged from maven.fabricmc.net"
+    if [[ -n "$FAPI_JAR" ]]; then
+        cp "$FAPI_JAR" "$WORK/mods/" || { echo "error: could not copy $FAPI_JAR" >&2; exit 2; }
+        echo "=== fabric-api $FAPI staged from the Gradle cache"
     else
-        rm -f "$WORK/mods/fabric-api-${FAPI}.jar"
-        {
-            echo "❌ ENVIRONMENT: could not stage fabric-api ${FAPI} for MC ${MC}."
-            echo "   cache: $FAPI_CACHE_DIR"
-            echo "   url  : $FAPI_URL"
-            echo "   Refusing to boot without it. A missing dependency and a broken mod BOTH print"
-            echo "   \"never reached 'Done ('\", and telling those apart is this script's whole job."
-            echo "   Fix: pass the right coordinate as \$4, or build once against this MC version."
-        } >&2
-        exit 2
+        # The `+` in the coordinate is literal in a Maven path and needs no escaping (verified
+        # 2026-08-17: 0.106.1+1.21.2 and 0.114.1+1.21.3 both return 200).
+        echo "=== fabric-api $FAPI is not in the Gradle cache; fetching $FAPI_URL"
+        if curl -fsS --max-time 300 -o "$WORK/mods/fabric-api-${FAPI}.jar" "$FAPI_URL"; then
+            echo "=== fabric-api $FAPI staged from maven.fabricmc.net"
+        else
+            rm -f "$WORK/mods/fabric-api-${FAPI}.jar"
+            {
+                echo "❌ ENVIRONMENT: could not stage fabric-api ${FAPI} for MC ${MC}."
+                echo "   cache: $FAPI_CACHE_DIR"
+                echo "   url  : $FAPI_URL"
+                echo "   Refusing to boot without it. A missing dependency and a broken mod BOTH print"
+                echo "   \"never reached 'Done ('\", and telling those apart is this script's whole job."
+                echo "   Fix: pass the right coordinate as \$4, or build once against this MC version."
+            } >&2
+            exit 2
+        fi
     fi
+fi
+if [[ -n "$PROBE_JAR" ]]; then
+    cp "$PROBE_JAR" "$WORK/mods/" || { echo "error: could not stage $PROBE_JAR into $WORK/mods" >&2; exit 2; }
+    echo "=== probe staged: $(basename "$PROBE_JAR")"
 fi
 
 # The self-test asserts staging and nothing else, so it stops here -- before any download or JVM.
@@ -367,18 +621,30 @@ if [[ -n "${BOOT_CHECK_STAGE_ONLY:-}" ]]; then
 fi
 
 # --- server launcher -------------------------------------------------------------------------
-LAUNCH="$WORK/fabric-server-launch.jar"
-if [[ ! -f "$LAUNCH" ]]; then
-    URL="https://meta.fabricmc.net/v2/versions/loader/${MC}/${LOADER}/${INSTALLER}/server/jar"
-    echo "=== downloading $URL"
-    # exit 2, not 1: a launcher that could not be fetched says nothing about the mod either.
-    curl -fsS --max-time 300 -o "$LAUNCH" "$URL" || { echo "❌ ENVIRONMENT: could not fetch the server launcher for $MC / $LOADER" >&2; exit 2; }
+# exit 2, not 1, on either loader: a server that could not be fetched or installed says nothing about the mod.
+PROBE_FILE="$WORK/forward-probe.txt"
+if [[ "$LOADER_KIND" == fabric ]]; then
+    LAUNCH="$WORK/fabric-server-launch.jar"
+    if [[ ! -f "$LAUNCH" ]]; then
+        URL="https://meta.fabricmc.net/v2/versions/loader/${MC}/${LOADER}/${INSTALLER}/server/jar"
+        echo "=== downloading $URL"
+        curl -fsS --max-time 300 -o "$LAUNCH" "$URL" || { echo "❌ ENVIRONMENT: could not fetch the server launcher for $MC / $LOADER" >&2; exit 2; }
+    fi
+    LAUNCH_CMD=(java -Xmx2G -jar "$LAUNCH" nogui)
+else
+    # The installer's own launch line (its run.bat), as ../Commitment's smokes run it. 3G as there.
+    loader_server neoforge "$LOADER_BUILD" "$WORK" || { echo "❌ ENVIRONMENT: could not install a NeoForge $LOADER_BUILD server into $WORK" >&2; exit 2; }
+    NF_ARGS="$(loader_args neoforge "$LOADER_BUILD")" || exit 2
+    # Relative, so the Windows JVM reads it against its cwd ($WORK) and MSYS never rewrites a path in it.
+    PROBE_PROP=()
+    [[ -n "$PROBE_JAR" ]] && PROBE_PROP=(-Dmcmmo.forwardProbe=forward-probe.txt)
+    LAUNCH_CMD=(java -Xmx3G ${PROBE_PROP[@]+"${PROBE_PROP[@]}"} @user_jvm_args.txt "@$NF_ARGS" nogui)
 fi
 
 echo "eula=true" > "$WORK/eula.txt"
 server_props bootcheck "$PORT" > "$WORK/server.properties"
 
-clear_work "$WORK/logs" "$WORK/bootcheck" "$WORK/commands.txt" || exit 2
+clear_work "$WORK/logs" "$WORK/bootcheck" "$WORK/commands.txt" "$PROBE_FILE" || exit 2
 : > "$WORK/commands.txt"
 
 # ⚠️⚠️ NEVER drive the JVM from a mkfifo. Under git-bash on Windows, MSYS emulates the FIFO and a
@@ -402,7 +668,7 @@ cd "$WORK" || exit 2
 # The subshell records its own PID and then `exec`s tail, so tail INHERITS that exact PID and
 # reap() can target it precisely instead of pattern-matching every tail on the machine.
 ( echo $BASHPID > tail.pid; exec tail -f -n +1 commands.txt ) \
-    | java -Xmx2G -jar "$LAUNCH" nogui > server-console.out 2>&1 &
+    | "${LAUNCH_CMD[@]}" > server-console.out 2>&1 &
 
 # Kill ONLY the tail this script started, identified by the PID it recorded for itself.
 #
@@ -461,9 +727,18 @@ for _ in $(seq 1 30); do grep -q "$CANARY" "$LOG" 2>/dev/null && break; sleep 1;
 { echo "mcmmo"; echo "mcstats"; echo "help mcstats"; } >> "$WORK/commands.txt"
 for _ in $(seq 1 30); do grep -q '/mcstats \[' "$LOG" 2>/dev/null && break; sleep 1; done
 sleep 2
+# The probe drives its sequence over server ticks from ServerStarted. `stop` before it finishes would grade a
+# half-run sequence, so wait for its own end line (it logs ABORTED on a step that threw).
+if [[ -n "$PROBE_JAR" ]]; then
+    for _ in $(seq 1 240); do grep -qE 'mcMMO forward probe: (all steps ran|ABORTED)' "$LOG" 2>/dev/null && break; sleep 1; done
+fi
 echo "stop" >> "$WORK/commands.txt"
 # Shutdown is confirmed from the log, not from process state -- see the note above.
 await_server_stop "$LOG" 90 || echo "warn: no 'Stopping server' followed by a quiet log within 90 s" >&2
+# The probe writes its verdict at ServerStopped, the last thing before the JVM exits.
+if [[ -n "$PROBE_JAR" ]]; then
+    for _ in $(seq 1 30); do [[ -s "$PROBE_FILE" ]] && break; sleep 1; done
+fi
 reap
 
 # --- verdict -----------------------------------------------------------------------------------
@@ -471,7 +746,7 @@ fail=0
 chk() { if grep -q "$2" "$LOG" 2>/dev/null; then echo "  ✅ $1"; else echo "  ❌ $1"; fail=1; fi; }
 echo "=== results ($MC) ==="
 chk "console live (canary rejected)"  "$CANARY"
-chk "mcMMO initialised"               "mcMMO (Fabric) initializing"
+chk "mcMMO initialised"               "mcMMO ($INIT_NAME) initializing"
 chk "configs loaded"                  "mcMMO configs loaded"
 chk "/mcmmo renders"                  "Use /mcstats to view your skills"
 chk "/mcstats dispatches"             "A player is required to run this command here"
@@ -488,6 +763,16 @@ echo "  ERROR/FATAL lines: $errs   (+$known excluded: the harness's own superfla
 echo "  mixin failures:    $mixf"
 [[ "$errs" -eq 0 ]] || fail=1
 [[ "$mixf" -eq 0 ]] || fail=1
+
+if [[ -n "$PROBE_JAR" ]]; then
+    if probe_verdict "$PROBE_FILE"; then
+        echo "  ✅ forward probe: $(head -1 "$PROBE_FILE" | tr -d '')"
+    else
+        echo "  ❌ forward probe (verdict file: $PROBE_FILE)"
+        if [[ -f "$PROBE_FILE" ]]; then sed 's/^/      | /' "$PROBE_FILE" | head -40; else echo "      | (never written)"; fi
+        fail=1
+    fi
+fi
 
 if [[ "$fail" -eq 0 ]]; then echo "=== ✅ boot-check PASSED for $MC"; else echo "=== ❌ boot-check FAILED for $MC (log: $LOG)"; fi
 exit $fail
