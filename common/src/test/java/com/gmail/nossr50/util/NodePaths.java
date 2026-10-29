@@ -49,6 +49,11 @@ public final class NodePaths {
         return single("mcmmo.mainJava");
     }
 
+    /** This node's client smoke sources (common only): {@code src/clientSmoke/java}, or Stonecutter's copy. */
+    public static Path clientSmokeJava() {
+        return single("mcmmo.clientSmokeJava");
+    }
+
     /** This node's main resources, unprocessed: {@code ${...}} placeholders are still in them. */
     public static Path mainResources() {
         return single("mcmmo.mainResources");

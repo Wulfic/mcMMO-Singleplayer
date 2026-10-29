@@ -87,10 +87,22 @@ neoForge.addModdingDependenciesTo(sourceSets.test)
 // The forward probe (TODO.md 85.G M13): a separate mod, `mcmmo_gametest`, in its own jar (probeJar, below), that
 // scripts/boot-check.sh --probe drops beside mcMMO's BUILT jar on a real NeoForge server. It is gate 6's
 // stand-in here, which has no carpet. It compiles against mcMMO's main classes and is never in mcMMO's jar.
+// It also carries gate 14's client smoke (TODO.md 85.G M14): common's loader-free driver, compiled from common's
+// source here, and this branch's adapter. scripts/client-world-check.sh --loader neoforge runs it in a real client.
 sourceSets {
     gametest {
         compileClasspath += sourceSets.main.output
     }
+}
+configurations {
+    commonClientSmokeJava {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+tasks.named('compileGametestJava', JavaCompile) {
+    dependsOn configurations.commonClientSmokeJava
+    source configurations.commonClientSmokeJava
 }
 neoForge.addModdingDependenciesTo(sourceSets.gametest)
 
@@ -121,6 +133,7 @@ tasks.named('runServer', JavaExec) {
 dependencies {
     commonJava project(path: common, configuration: 'commonJava')
     commonResources project(path: common, configuration: 'commonResources')
+    commonClientSmokeJava project(path: common, configuration: 'commonClientSmokeJava')
 
     // YAML config backend, nested in the jar (NeoForge's Jar-in-Jar), as fabric `include`s it. No NeoForge
     // build bundles snakeyaml (TODO.md 85.G point 5). The range lets JarJar pick one copy if another mod

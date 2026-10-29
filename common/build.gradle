@@ -62,6 +62,29 @@ sourceSets.test.output.classesDirs.each { dir ->
     artifacts.add('commonTestClasses', dir) { builtBy tasks.named('compileTestJava') }
 }
 
+// The client smoke (TODO.md 85.G M14): gate 14's driver for a loader with no client game-test API. It is
+// compiled HERE, against common's classes and Minecraft only, so every node proves it builds loader-free
+// (LoaderFreeTest scans it too), and handed out as source to the loader's test mod (neoforge's probe jar).
+// It ships in no mod jar.
+sourceSets {
+    clientSmoke {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+configurations {
+    commonClientSmokeJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+sourceSets.clientSmoke.java.srcDirs.each { dir ->
+    // Stonecutter generates per source set: this one's task is stonecutterGenerateClientSmoke, not main's.
+    artifacts.add('commonClientSmokeJava', dir) { builtBy tasks.named('stonecutterGenerateClientSmoke') }
+}
+tasks.named('assemble') {
+    dependsOn 'clientSmokeClasses'
+}
+
 loom {
     // No entrypoint to run: the loader branches own the run configs. A bare `runServer` would
     // otherwise start a server with no mcMMO in it.
@@ -86,11 +109,20 @@ dependencies {
     testRuntimeOnly "net.fabricmc.fabric-api:fabric-api:${mcmmoNodeProp('fabric_version')}"
 }
 
-// LoaderFreeTest scans this node's main sources and this file. Both are inputs, or a planted import
-// (which changes no class file) is served a cached pass.
+// LoaderFreeTest scans this node's main and clientSmoke sources and this file. All are inputs, or a
+// planted import (which changes no class file) is served a cached pass.
 tasks.withType(Test).configureEach {
     inputs.files(sourceSets.main.java.srcDirs).withPropertyName('commonMainSources')
             .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(sourceSets.clientSmoke.java.srcDirs).withPropertyName('commonClientSmokeSources')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    // On a non-active node that dir is Stonecutter's generated copy, and nothing else on the test's path makes it.
+    dependsOn 'stonecutterGenerateClientSmoke'
+    def clientSmokeJavaDirs = sourceSets.clientSmoke.java.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
+    // Absolute, so set in doFirst like mcmmo.mainJava (gradle/node-shared.gradle) to keep it out of the cache key.
+    doFirst {
+        systemProperty 'mcmmo.clientSmokeJava', clientSmokeJavaDirs
+    }
 }
 
 // ⚠️⚠️ ONE TEST CLASS, ONE JVM, ON PURPOSE -- do not fold this back into `test`.

@@ -27,7 +27,7 @@ import com.gmail.nossr50.util.NodePaths;
  *
  * <p><b>Two places are policed</b>, because the source is only the obvious one:
  * <ol>
- *   <li>{@code common}'s main sources: an import from any loader's API, or a fully-qualified reference
+ *   <li>{@code common}'s main sources, and its client smoke (TODO.md 85.G M14): an import from any loader's API, or a fully-qualified reference
  *       written inline, which needs no import. Comments, javadoc and strings are blanked first by
  *       {@link PlatformBoundaryGuardTest#strip}, so prose that names a Fabric event is not a violation;</li>
  *   <li>{@code common/build.gradle}: a dependency on a loader's API, on any configuration but
@@ -53,6 +53,8 @@ import com.gmail.nossr50.util.NodePaths;
 class LoaderFreeTest {
 
     private static final Path MAIN_SOURCES = NodePaths.mainJava();
+    /** Gate 14's driver for loaders with no client game-test API (TODO.md 85.G M14), compiled into their test mod. */
+    private static final Path CLIENT_SMOKE_SOURCES = NodePaths.clientSmokeJava();
     private static final Path COMMON_BUILD = NodePaths.repo("common", "build.gradle");
     private static final Path FABRIC_BUILD = NodePaths.repo("fabric", "build.gradle");
 
@@ -84,18 +86,39 @@ class LoaderFreeTest {
 
     @Test
     void commonsMainSourcesNameNoLoader() {
-        final List<String> violations = new ArrayList<>();
-        for (Path file : sources()) {
-            final String code = PlatformBoundaryGuardTest.strip(read(file));
-            if (LOADER_IMPORT.matcher(code).find()
-                    || LOADER_QUALIFIED.matcher(PlatformBoundaryGuardTest.withoutImports(code)).find()) {
-                violations.add(MAIN_SOURCES.relativize(file).toString());
-            }
-        }
-        assertEquals(List.of(), violations,
+        assertEquals(List.of(), violations(MAIN_SOURCES),
                 "These common sources name a mod loader's API. common is compiled into every loader's "
                         + "jar: put the loader-specific part behind com.gmail.nossr50.loader, and its "
                         + "implementation in the loader's branch (TODO.md 85.E).");
+    }
+
+    @Test
+    void theClientSmokeNamesNoLoader() {
+        assertEquals(List.of(), violations(CLIENT_SMOKE_SOURCES),
+                "The client smoke names a mod loader's API. It is compiled into every loader's test mod: each "
+                        + "loader feeds it ticks, screens and forward counts from its own adapter (TODO.md 85.G M14).");
+    }
+
+    @Test
+    void theClientSmokeScanReadsItsTree() {
+        final List<Path> all = sources(CLIENT_SMOKE_SOURCES);
+        assertTrue(all.stream().anyMatch(p -> p.endsWith(Path.of("clientsmoke", "ClientSmoke.java"))),
+                () -> "the client smoke scan did not walk ClientSmoke.java; it walked " + all + " in "
+                        + CLIENT_SMOKE_SOURCES);
+        assertTrue(CLIENT_SMOKE_SOURCES.toString().replace('\\', '/').contains("/common/"),
+                () -> "the client smoke scan root is not common's: " + CLIENT_SMOKE_SOURCES);
+    }
+
+    private static List<String> violations(Path root) {
+        final List<String> violations = new ArrayList<>();
+        for (Path file : sources(root)) {
+            final String code = PlatformBoundaryGuardTest.strip(read(file));
+            if (LOADER_IMPORT.matcher(code).find()
+                    || LOADER_QUALIFIED.matcher(PlatformBoundaryGuardTest.withoutImports(code)).find()) {
+                violations.add(root.relativize(file).toString());
+            }
+        }
+        return violations;
     }
 
     @Test
@@ -176,7 +199,7 @@ class LoaderFreeTest {
 
     @Test
     void theScanReadsCommonsWholeMainTree() {
-        final List<Path> all = sources();
+        final List<Path> all = sources(MAIN_SOURCES);
         assertTrue(all.size() > 250,
                 () -> "expected common's whole main source tree; walked only " + all.size() + " files in "
                         + MAIN_SOURCES);
@@ -193,13 +216,13 @@ class LoaderFreeTest {
 
     // --- Plumbing ---------------------------------------------------------------------------------
 
-    private static List<Path> sources() {
-        try (Stream<Path> walk = Files.walk(MAIN_SOURCES)) {
+    private static List<Path> sources(Path root) {
+        try (Stream<Path> walk = Files.walk(root)) {
             return walk.filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().endsWith(".java"))
                     .toList();
         } catch (IOException e) {
-            throw new UncheckedIOException("could not walk " + MAIN_SOURCES.toAbsolutePath(), e);
+            throw new UncheckedIOException("could not walk " + root.toAbsolutePath(), e);
         }
     }
 
