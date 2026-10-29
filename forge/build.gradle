@@ -1,0 +1,286 @@
+plugins {
+    // ForgeGradle doesn't apply `java` itself (../Commitment, ../CTCL); node-keys.gradle needs it.
+    id 'java'
+    // The versions are in stonecutter.gradle, which loads both once for every node (TODO.md 85.H).
+    id 'net.minecraftforge.gradle'
+    // ForgeGradle 7 has no jar-in-jar. Forge's own plugin nests snakeyaml and MixinExtras (TODO.md 85.H point 4).
+    id 'net.minecraftforge.jarjar'
+}
+
+// -----------------------------------------------------------------------------
+// The FORGE branch: the build script of every `forge` Stonecutter node (settings.gradle), one per Minecraft
+// line (TODO.md 85.H, ../Commitment's layout). It builds the Forge jar: common's sources and resources
+// compiled together with this branch's own (the @Mod entrypoint, the LoaderEvents / EntityData
+// implementations and the forge-only mixins).
+//
+// The per-node keys, band version, Java level, compiler flags and mixin drop list come from
+// gradle/node-keys.gradle, as for neoforge. common's suite runs on Fabric's test JVM only (TODO.md 85.G, M11).
+// -----------------------------------------------------------------------------
+
+// Forge loads a dev mod as a Java module, which needs its classes and resources in ONE directory, as Forge's MDK sets
+// up. Split, the resources dir holds mods.toml with no classes: "constructed 0 mods", and the run crashes (../Commitment).
+// 🔴 Before node-keys.gradle: its mixins_dropped step reads processResources' output dir when it is applied.
+sourceSets.each {
+    def dir = layout.buildDirectory.dir("sourcesSets/${it.name}")
+    it.output.resourcesDir = dir
+    it.java.destinationDirectory = dir
+}
+
+apply from: rootProject.file('gradle/node-keys.gradle')
+
+def node = mcmmoNode
+def nodeProp = mcmmoNodeProp
+def bandVersions = mcmmoBandVersions
+// common's node for the same Minecraft line.
+def common = ":common:${stonecutter.current.project}"
+
+// Keeps `:forge:26.3` a different module from `:common:26.3` (see common/build.gradle).
+group = "${project.maven_group}.forge"
+
+// mcmmo-forge-<version>+mc<band>.jar, beside neoforge's mcmmo-neoforge-<version>+mc<band>.jar.
+base {
+    archivesName = "${project.archives_base_name}-forge"
+}
+
+repositories {
+    // Minecraft, Forge and their libraries (ForgeGradle 7's own repositories), then snakeyaml, MixinExtras and JUnit.
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+// common's sources and resources are compiled into this jar (see common/build.gradle), as for neoforge.
+configurations {
+    commonJava {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+    commonResources {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+def forgeVersion = nodeProp('forge_version')
+def forgeRange = nodeProp('forge_range')
+def packFormat = nodeProp('forge_pack_format')
+// Exact releases, as Maven range unions: `[26.1],[26.1.1],[26.1.2]`. bandVersions holds only bare releases
+// (gradle/node-keys.gradle refuses anything else), so no item can carry a bracket or a comma.
+def minecraftRange = bandVersions.collect { "[${it}]" }.join(',')
+// javafml's version is Forge's major. The lowest major the node accepts, from the first interval of forge_range.
+def forgeRangeFloor = (forgeRange =~ /^\[(\d+)\./)
+if (!forgeRangeFloor.find()) {
+    throw new GradleException("forge_range.${node} must open with '[<major>.', got '${forgeRange}'")
+}
+def loaderMajor = forgeRangeFloor.group(1)
+
+// One run root PER LOADER AND NODE at the repo root (fabric/build.gradle), so Forge's worlds never share
+// another loader's and a newer Minecraft never upgrades another node's.
+def devServerPort = project.findProperty('dev_server_port')
+if (!(devServerPort ==~ /\d+/)) {
+    throw new GradleException(
+            "gradle.properties: dev_server_port must be a port number, got '${devServerPort}'. "
+                    + 'It keeps the dev server off 25565 and off the other mod repos (TODO.md 85.B).')
+}
+def nodeRunRoot = rootProject.file("run/forge/${node}")
+
+// 🔴 Forge reads a jar's mixin configs from its manifest (the jar task, below) and a dev run's from --mixin.config.
+// mods.toml has no mixins list on Forge (../enchanting-2 gotchas, "Forge's Mixin 0.8.7").
+def mixinConfigs = ['mcmmo.mixins.json', 'mcmmo.client.mixins.json', 'mcmmo.forge.mixins.json']
+
+minecraft {
+    runs {
+        register('server') {
+            workingDir = new File(nodeRunRoot, 'server')
+            args '--nogui', '--port', devServerPort
+        }
+        register('client') {
+            workingDir = new File(nodeRunRoot, 'client')
+        }
+        configureEach {
+            mixinConfigs.each { args "--mixin.config=${it}" }
+        }
+    }
+}
+
+// eula.txt and an EMPTY server.properties, each only if absent (fabric/build.gradle says why both).
+def devServerEula = new File(nodeRunRoot, 'server/eula.txt')
+def devServerProperties = new File(nodeRunRoot, 'server/server.properties')
+tasks.register('prepareDevServerRunDir') {
+    description = "Writes ${devServerEula.parent}/eula.txt and an empty server.properties, each only if absent."
+    doLast {
+        devServerEula.parentFile.mkdirs()
+        if (!devServerEula.exists()) {
+            devServerEula.text = 'eula=true\n'
+            logger.lifecycle("prepareDevServerRunDir: wrote ${devServerEula}")
+        }
+        if (!devServerProperties.exists()) {
+            devServerProperties.text = ''
+            logger.lifecycle("prepareDevServerRunDir: wrote an empty ${devServerProperties}")
+        }
+    }
+}
+// ForgeGradle registers its run tasks late, so this matches by name rather than tasks.named.
+tasks.matching { it.name == 'runServer' }.configureEach {
+    dependsOn 'prepareDevServerRunDir'
+    // The console has to reach the server, or scripts/dev-server-smoke.sh types its commands and `stop` into nothing
+    // and waits out its timeout (neoforge/build.gradle).
+    if (it instanceof JavaExec) {
+        standardInput = System.in
+    }
+}
+
+// The jar nests its libraries (Forge's JarJar): the jarJar task's jar is the one shipped, the plain jar is `-slim`.
+jarJar.register()
+tasks.named('jar', Jar) {
+    archiveClassifier = 'slim'
+}
+tasks.named('jarJar') {
+    archiveClassifier = null
+}
+tasks.named('assemble') {
+    dependsOn 'jarJar'
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${node}-${forgeVersion}")
+
+    commonJava project(path: common, configuration: 'commonJava')
+    commonResources project(path: common, configuration: 'commonResources')
+
+    // YAML config backend, nested in the jar, as fabric `include`s it and neoforge jarJars it. No Forge build bundles
+    // snakeyaml (TODO.md 85.H). The range lets JarJar pick one copy if another mod nests a newer one.
+    implementation "org.yaml:snakeyaml:${project.snakeyaml_version}"
+    jarJar("org.yaml:snakeyaml:${project.snakeyaml_version}") { dep ->
+        jarJar.configure(dep) { range = "[${project.snakeyaml_version},)" }
+    }
+
+    // 🔴 MixinExtras, nested so a Forge build that bundles an older one gets ours (TODO.md 85.H point 2, ruling 7):
+    // every Forge build bundles 0.5.3 or 0.5.4, the versions that crashed NeoForge's 26.1 betas and Fabric 0.19.3 on
+    // mcMMO's @Redirect. On Forge it's a BOOT-layer library, so whether this copy is the one that loads is measured, not
+    // assumed (H.2). Forge itself puts MixinExtras on the compile classpath, so this is jarJar only.
+    jarJar("io.github.llamalad7:mixinextras-forge:${project.mixinextras_version}") { dep ->
+        jarJar.configure(dep) { range = "[${project.mixinextras_version},)" }
+    }
+
+    testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn configurations.commonJava
+    source configurations.commonJava
+}
+
+processResources {
+    // common's resources (every one except fabric.mod.json, which common does not have) ship in this jar.
+    from configurations.commonResources
+
+    // Captured at configuration time (the configuration cache rejects `project` at execution time).
+    def properties = [
+            version       : project.version.toString(),
+            minecraftRange: minecraftRange,
+            forgeRange    : forgeRange,
+            loaderMajor   : loaderMajor,
+            packFormat    : packFormat,
+    ]
+    inputs.properties properties
+    // Without pack.mcmeta Forge skips the mod's data and resources (../Commitment, ../the-continent).
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand properties
+    }
+    // mixins_dropped is removed in gradle/node-keys.gradle, whose doLast runs before this one. Then the common mixins
+    // Forge's patches break, each replaced by a copy in mcmmo.forge.mixins.json, and the forge-only mixins this node's
+    // Forge doesn't need (TODO.md 85.H). 🔴 Each refuses a name its manifest does not list, as node-keys does.
+    def forgeDropped = nodeProp('forge_mixins_dropped').split(',')*.trim().findAll { it }
+    def variantsDropped = (project.findProperty("forge_variants_dropped.${node}") ?: '').toString()
+            .split(',')*.trim().findAll { it }
+    inputs.property 'forgeDroppedMixins', forgeDropped.join(',')
+    inputs.property 'forgeDroppedVariants', variantsDropped.join(',')
+    def processedMixins = new File(destinationDir, 'mcmmo.mixins.json')
+    def processedForgeMixins = new File(destinationDir, 'mcmmo.forge.mixins.json')
+    doLast {
+        [[processedMixins, forgeDropped, 'forge_mixins_dropped'],
+         [processedForgeMixins, variantsDropped, 'forge_variants_dropped']].each { file, names, key ->
+            def manifest = new groovy.json.JsonSlurper().parse(file)
+            names.each { name ->
+                if (!manifest.mixins.remove(name)) {
+                    throw new GradleException("${key} names '${name}', which ${file.name} does not list. "
+                            + 'Remove it from gradle.properties, or restore the entry.')
+                }
+            }
+            file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
+            logger.info("processResources: dropped ${names} from ${file} for Forge")
+        }
+    }
+}
+
+// The guards read the BUILT metadata, the built jar's nested-jar list and source files. Each is a declared input, or
+// an edit to one is served a cached pass (gradle/node-shared.gradle's 2026-08-18 note).
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    def resourcesOut = tasks.named('processResources', ProcessResources).get().destinationDir
+    def builtModsToml = new File(resourcesOut, 'META-INF/mods.toml').absolutePath
+    def builtPackMcmeta = new File(resourcesOut, 'pack.mcmeta').absolutePath
+    def builtMixins = new File(resourcesOut, 'mcmmo.mixins.json').absolutePath
+    def repoRoot = rootDir.absolutePath
+    systemProperty 'mcmmo.build.node', node
+    systemProperty 'mcmmo.build.bandVersions', bandVersions.join(',')
+    systemProperty 'mcmmo.build.forgeVersion', forgeVersion
+    systemProperty 'mcmmo.build.forgeRange', forgeRange
+    systemProperty 'mcmmo.build.forgePackFormat', packFormat
+    systemProperty 'mcmmo.build.forgeMixinsDropped', nodeProp('forge_mixins_dropped')
+    systemProperty 'mcmmo.build.forgeVariantsDropped', (project.findProperty("forge_variants_dropped.${node}") ?: '').toString()
+    systemProperty 'mcmmo.build.forgeMixinExtras', project.mixinextras_version
+    systemProperty 'mcmmo.build.snakeyaml', project.snakeyaml_version
+    inputs.property 'mcmmo.build.node', node
+    inputs.property 'mcmmo.build.forgeVersion', forgeVersion
+    inputs.property 'mcmmo.build.forgeMixinExtras', project.mixinextras_version
+    // ForgeJarJarTest reads the SHIPPED jar (the jarJar task's), where the nested jars and their metadata are.
+    dependsOn 'jarJar'
+    def shippedJar = tasks.named('jarJar', Jar).flatMap { it.archiveFile }
+    inputs.file(shippedJar).withPropertyName('shippedJar')
+    def shippedJarPath = shippedJar.map { it.asFile.absolutePath }
+    doFirst {
+        systemProperty 'mcmmo.builtModsToml', builtModsToml
+        systemProperty 'mcmmo.builtPackMcmeta', builtPackMcmeta
+        systemProperty 'mcmmo.builtMixins', builtMixins
+        systemProperty 'mcmmo.shippedJar', shippedJarPath.get()
+        systemProperty 'mcmmo.repoRoot', repoRoot
+    }
+    inputs.file(rootProject.file('gradle.properties')).withPropertyName('gradleProperties')
+    inputs.files(rootProject.file('forge/src/main/java/com/gmail/nossr50/forge/ForgeEntityData.java'),
+            rootProject.file('neoforge/src/main/java/com/gmail/nossr50/neoforge/McMMONeoForgeAttachments.java'),
+            rootProject.file('fabric/src/main/java/com/gmail/nossr50/fabric/McMMOAttachments.java'))
+            .withPropertyName('entityDataSources')
+    // ForgeMixinVariantsTest compares each variant with the common mixin it replaces, in this node's code.
+    inputs.dir(rootProject.file('common/src/main/java/com/gmail/nossr50/mc/mixin')).withPropertyName('commonMixins')
+    inputs.dir(rootProject.file('forge/src/main/java/com/gmail/nossr50/forge/mixin')).withPropertyName('forgeMixins')
+}
+
+java {
+    withSourcesJar()
+}
+
+tasks.named('sourcesJar', Jar) {
+    dependsOn configurations.commonJava, configurations.commonResources
+    from configurations.commonJava
+    from configurations.commonResources
+}
+
+tasks.withType(Jar).matching { it.name in ['jar', 'jarJar'] }.configureEach {
+    // Forge reads a jar's mixin configs from its manifest only.
+    manifest {
+        attributes('MixinConfigs': mixinConfigs.join(','))
+    }
+}
+
+tasks.named('jar', Jar) {
+    def archiveName = project.base.archivesName.get()
+    // rootProject: a bare 'LICENSE' resolves against forge/versions/<node>/ and silently adds nothing.
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${archiveName}" }
+    }
+}

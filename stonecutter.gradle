@@ -6,6 +6,10 @@ plugins {
     // ModDevGradle, loaded once here for every neoforge node as Loom is above (TODO.md 85.G). Its version is in
     // gradle.properties.
     id 'net.neoforged.moddev' version "${moddev_version}" apply false
+    // ForgeGradle and Forge's JarJar plugin, loaded once here for every forge node (TODO.md 85.H). ForgeGradle 7 has no
+    // jar-in-jar of its own. Versions in gradle.properties.
+    id 'net.minecraftforge.gradle' version "${forgegradle_version}" apply false
+    id 'net.minecraftforge.jarjar' version "${forge_jarjar_version}" apply false
 }
 
 // The node the sources are checked in for. Switching it rewrites the `//? if` blocks in src/, and

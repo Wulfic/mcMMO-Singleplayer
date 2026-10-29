@@ -54,11 +54,11 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # --- loader -> how to start its dev server --------------------------------------------------------
 # Prints "task|run dir|init-line regex|loader-line regex" for the node in effect; the loader-line regex is empty
 # where the task cannot start any other loader. Returns 2 for anything this branch cannot start.
-# The layout it knows (TODO.md 85.E, 85.G): Stonecutter branches `common` (no runs), `fabric` and `neoforge`,
-# so a loader's dev server is `:<loader>:<node>:runServer` in run/<loader>/<node>/server (<loader>/build.gradle).
+# The layout it knows (TODO.md 85.E, 85.G, 85.H): Stonecutter branches `common` (no runs), `fabric`, `neoforge` and
+# `forge`, so a loader's dev server is `:<loader>:<node>:runServer` in run/<loader>/<node>/server (<loader>/build.gradle).
 # 🔴 FAIL CLOSED both ways. A tree without the common + fabric pair (the old single project, or a half-made
-# split) is refused, so is a neoforge tree with no neoforge project, and so is a Forge project this table has
-# not been taught yet: answering with a stale task would boot the wrong project and grade it as the right one.
+# split) is refused, and so is a neoforge or forge tree with no project of that loader: answering with a stale
+# task would boot the wrong project and grade it as the right one.
 # Quilt (TODO.md 85.F F.2) runs the Fabric project's runQuiltServer: Loom's dev classpath with Quilt Loader swapped in.
 # 🔴 Its run must log "Loading Minecraft <node> with Quilt Loader <quilt_dev_loader_version>", or it is red: a run that
 # silently fell back to Fabric Loader proves nothing about Quilt, and the mod list proves nothing at all (gotchas.md).
@@ -91,12 +91,13 @@ resolve_loader() {  # loader [repo]
             node="$(mcmmo_node)"
             echo ":neoforge:${node}:runServer|run/neoforge/${node}/server|mcMMO \\(NeoForge\\) initializing|" ;;
         forge)
-            if [[ -f "$repo/forge/build.gradle" ]]; then
-                echo "this branch has a 'forge' project, and resolve_loader has not been taught its dev server yet (TODO.md 85.H). Teach it before trusting a run." >&2
-            else
-                echo "no forge project on this branch yet (TODO.md 85.H). Nothing to start." >&2
+            if [[ ! -f "$repo/forge/build.gradle" ]]; then
+                echo "no forge project on this branch (TODO.md 85.H). Nothing to start." >&2
+                return 2
             fi
-            return 2 ;;
+            require_node || return 2
+            node="$(mcmmo_node)"
+            echo ":forge:${node}:runServer|run/forge/${node}/server|mcMMO \(Forge\) initializing|" ;;
         *)
             echo "unknown loader '$loader' (known: fabric, quilt, neoforge, forge)" >&2
             return 2 ;;
@@ -293,7 +294,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     grep -v '^quilt_dev_loader_version=' "$REPO/gradle.properties" > "$tmp/noqv/gradle.properties"
     lchk "quilt with no quilt_dev_loader_version is refused" 2 quilt "$tmp/noqv"
     lchk "neoforge resolves on this branch" 0 neoforge
-    lchk "forge with no project is refused" 2 forge
+    lchk "forge resolves on this branch" 0 forge
     lchk "an unknown loader is refused" 2 bukkit
     mkdir -p "$tmp/single"; : > "$tmp/single/build.gradle"
     lchk "fabric in the old SINGLE-project tree is refused (fail closed)" 2 fabric "$tmp/single"
@@ -302,10 +303,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     mkdir -p "$tmp/nonf/common" "$tmp/nonf/fabric"
     : > "$tmp/nonf/common/build.gradle"; : > "$tmp/nonf/fabric/build.gradle"
     lchk "neoforge in a tree with no neoforge project is refused" 2 neoforge "$tmp/nonf"
-    mkdir -p "$tmp/untaught/common" "$tmp/untaught/fabric" "$tmp/untaught/forge"
-    : > "$tmp/untaught/common/build.gradle"; : > "$tmp/untaught/fabric/build.gradle"
-    : > "$tmp/untaught/forge/build.gradle"
-    lchk "a forge project nobody taught this table is refused" 2 forge "$tmp/untaught"
+    lchk "forge in a tree with no forge project is refused" 2 forge "$tmp/nonf"
     node="$(mcmmo_node)"
     resolved="$(resolve_loader neoforge 2>/dev/null)"
     task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"
@@ -313,6 +311,14 @@ if [[ "${1:-}" == "--self-test" ]]; then
     else echo "  FAIL  neoforge resolved to task '$task' in '$rundir'"; fail=$((fail+1)); fi
     if grep -qF "rootProject.file(\"run/neoforge/\${node}\")" "$REPO/neoforge/build.gradle"; then echo "  PASS  neoforge/build.gradle puts the runs under run/neoforge/<node>/, as resolved"; pass=$((pass+1))
     else echo "  FAIL  neoforge/build.gradle no longer roots its runs at run/neoforge/<node>/; the run dir above is stale"; fail=$((fail+1)); fi
+    resolved="$(resolve_loader forge 2>/dev/null)"
+    task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"; rest="${rest#*|}"; finit="${rest%%|*}"
+    if [[ "$task" == ":forge:${node}:runServer" && "$rundir" == "run/forge/${node}/server" ]]; then echo "  PASS  forge starts :forge:${node}:runServer in run/forge/${node}/server"; pass=$((pass+1))
+    else echo "  FAIL  forge resolved to task '$task' in '$rundir'"; fail=$((fail+1)); fi
+    if [[ "$finit" == 'mcMMO \(Forge\) initializing' ]]; then echo "  PASS  forge is graded on the Forge jar's own init line"; pass=$((pass+1))
+    else echo "  FAIL  forge's init regex is '$finit'"; fail=$((fail+1)); fi
+    if grep -qF "rootProject.file(\"run/forge/\${node}\")" "$REPO/forge/build.gradle"; then echo "  PASS  forge/build.gradle puts the runs under run/forge/<node>/, as resolved"; pass=$((pass+1))
+    else echo "  FAIL  forge/build.gradle no longer roots its runs at run/forge/<node>/; the run dir above is stale"; fail=$((fail+1)); fi
     resolved="$(resolve_loader fabric 2>/dev/null)"
     task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"
     if [[ "$task" == ":fabric:${node}:runServer" ]]; then echo "  PASS  fabric starts ONE branch- and node-qualified task (:fabric:${node}:runServer)"; pass=$((pass+1))

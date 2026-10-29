@@ -231,7 +231,8 @@ tasks.withType(Test).configureEach {
     }
     inputs.file(rootProject.file('gradle.properties')).withPropertyName('gradleProperties')
     inputs.files(rootProject.file('neoforge/src/main/java/com/gmail/nossr50/neoforge/McMMONeoForgeAttachments.java'),
-            rootProject.file('fabric/src/main/java/com/gmail/nossr50/fabric/McMMOAttachments.java'))
+            rootProject.file('fabric/src/main/java/com/gmail/nossr50/fabric/McMMOAttachments.java'),
+            rootProject.file('forge/src/main/java/com/gmail/nossr50/forge/ForgeEntityData.java'))
             .withPropertyName('entityDataSources')
     // NeoForgeMixinVariantsTest compares each variant with the common mixin it replaces, in this node's code.
     inputs.dir(rootProject.file('common/src/main/java/com/gmail/nossr50/mc/mixin')).withPropertyName('commonMixins')

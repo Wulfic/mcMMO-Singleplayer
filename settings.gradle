@@ -37,6 +37,10 @@ stonecutter {
         branch('neoforge') {
             versions '26.1.2', '26.2', '26.3'
         }
+        // TODO.md 85.H. Compiles common's node of the same name into the Forge jar, as neoforge does.
+        branch('forge') {
+            versions '26.1.2', '26.2', '26.3'
+        }
         vcsVersion = '26.3'
     }
 }

@@ -14,12 +14,13 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Both loaders register their attachments under common's ids, so a world's markers mean the same on either
- * build. Fabric's {@code McMMOAttachmentsTest} pins the literals common ships (TODO.md 85.G).
+ * Every loader stores its markers under common's ids, so a world's markers mean the same on every build: Fabric's and
+ * NeoForge's attachments, and Forge's {@code getPersistentData()} keys (TODO.md 85.H). Fabric's
+ * {@code McMMOAttachmentsTest} pins the literals common ships (TODO.md 85.G).
  *
- * <p>It reads the two SOURCES. Loading NeoForge's holders needs a bootstrapped game: {@code DeferredRegister}
+ * <p>It reads the three SOURCES. Loading NeoForge's holders needs a bootstrapped game: {@code DeferredRegister}
  * touches the vanilla registries ({@code Not bootstrapped (called from registry minecraft:game_event)}, measured
- * 2026-10-28). So the check is on the source text: each registration names common's constant, and neither file
+ * 2026-10-28). So the check is on the source text: each registration names common's constant, and no file
  * spells an id of its own.
  */
 class EntityDataIdsTest {
@@ -27,12 +28,16 @@ class EntityDataIdsTest {
     private static final String NEOFORGE =
             "neoforge/src/main/java/com/gmail/nossr50/neoforge/McMMONeoForgeAttachments.java";
     private static final String FABRIC = "fabric/src/main/java/com/gmail/nossr50/fabric/McMMOAttachments.java";
+    private static final String FORGE = "forge/src/main/java/com/gmail/nossr50/forge/ForgeEntityData.java";
 
     /** NeoForge: {@code ATTACHMENT_TYPES.register(<id>, ...)}. */
     private static final Pattern NEOFORGE_REGISTER = Pattern.compile("ATTACHMENT_TYPES\\.register\\(\\s*([^,\\s]+)\\s*,");
     /** Fabric: {@code Identifier.fromNamespaceAndPath(McMMOMod.MOD_ID, <id>)}. */
     private static final Pattern FABRIC_REGISTER =
             Pattern.compile("Identifier\\.fromNamespaceAndPath\\(\\s*McMMOMod\\.MOD_ID\\s*,\\s*([^)\\s]+)\\s*\\)");
+    /** Forge: {@code McMMOMod.MOD_ID + ":" + <id>;}, a getPersistentData() key. */
+    private static final Pattern FORGE_KEY =
+            Pattern.compile("McMMOMod\\.MOD_ID\\s*\\+\\s*\":\"\\s*\\+\\s*([^;\\s]+)\\s*;");
 
     @Test
     void neoForgeRegistersCommonsConstantsAndNoLiteral() throws IOException {
@@ -44,6 +49,11 @@ class EntityDataIdsTest {
         assertRegisters(FABRIC, FABRIC_REGISTER);
     }
 
+    @Test
+    void forgeKeysOnCommonsConstantsAndNoLiteral() throws IOException {
+        assertRegisters(FORGE, FORGE_KEY);
+    }
+
     /** The detector itself: a planted literal id is read as the id it names, so the assertion above can fail. */
     @Test
     void theScanReadsALiteralIdAsALiteral() {
@@ -53,6 +63,9 @@ class EntityDataIdsTest {
         final Matcher f = FABRIC_REGISTER.matcher("Identifier.fromNamespaceAndPath(McMMOMod.MOD_ID, \"mob_origin\")");
         assertEquals(true, f.find(), "the Fabric pattern no longer matches a registration");
         assertEquals("\"mob_origin\"", f.group(1));
+        final Matcher g = FORGE_KEY.matcher("String BRED_BY = McMMOMod.MOD_ID + \":\" + \"bred_by\";");
+        assertEquals(true, g.find(), "the Forge pattern no longer matches a key");
+        assertEquals("\"bred_by\"", g.group(1));
     }
 
     private static void assertRegisters(String relative, Pattern registration) throws IOException {

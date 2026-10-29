@@ -1,0 +1,34 @@
+modLoader = "javafml"
+# javafml's version is Forge's major: the lowest one the node's forge range accepts (forge/build.gradle).
+loaderVersion = "[${loaderMajor},)"
+license = "GPL-3.0-only"
+issueTrackerURL = "https://github.com/Wulfic/mcMMO-Singleplayer/issues"
+
+[[mods]]
+modId = "mcmmo"
+version = "${version}"
+displayName = "mcMMO"
+authors = "nossr50, mcMMO contributors"
+displayURL = "https://github.com/Wulfic/mcMMO-Singleplayer"
+logoFile = "assets/mcmmo/icon.png"
+description = '''
+mcMMO reborn as a singleplayer mod: RPG skills, leveling, and active abilities for vanilla Minecraft.
+'''
+
+# No [[mixins]] here: Forge reads mixin configs from the jar manifest's MixinConfigs (forge/build.gradle).
+
+# Both ranges are unions (forge/build.gradle writes them, ForgeMetadataTest checks them with Forge's own parser): no
+# snapshot, pre-release, release candidate, untested hotfix or unproven Forge build gets in.
+[[dependencies.mcmmo]]
+modId = "forge"
+mandatory = true
+versionRange = "${forgeRange}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mcmmo]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraftRange}"
+ordering = "NONE"
+side = "BOTH"

@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "mcMMO",
+    "min_format": ${packFormat},
+    "max_format": ${packFormat}
+  }
+}

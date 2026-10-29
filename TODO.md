@@ -3630,6 +3630,76 @@ cross-loader world migration, no carpet / gate 6 on Forge (the probe stands in, 
 - Other agents share this machine: before any boot, check that the port (25580) is free and look at the `java`
   processes. Never kill one I didn't start.
 
+### 85.H milestone 21 (H.1) — rulings (session 48, 2026-10-29)
+
+1. **M20 accepted** ("continue with the project"). M21 = H.1 as planned; pause after it.
+2. **Forge's tool damage before the removal: measure, then state it.** H.1 reads the order per pin from bytecode
+   (`removeBlock` vs the tool's `mineBlock`). If confirmed, it is a stated Forge-only gap: on the swing that BREAKS the
+   tool, `onBlockBroken` sees an empty main hand, so Tree Feller (`isAxe`) and the Giga Drill bonus do not fire on that
+   last block. A test pins the order. Forge's own behaviour is not changed. Rejected: a pre-damage snapshot through the
+   seam (changes every loader), a mixin reordering Forge's damage (changes every mod in a pack).
+3. **The UNDER spawn-origin row:** find the lost path; a forge-only re-targeted variant **if a survival player can
+   reach it**, otherwise a stated gap in TODO.md, no variant.
+4. **Variant cap:** every variant the M20 plan names (block break, allow damage, Bow, PlayerEntityInteract, the shear
+   set on the 26.1.2 node, Lava, spawn origin) goes in without a re-ask. **One outside that list = stop and ask.**
+
+### 85.H milestone 21 (H.1) — RESULT (session 48, 2026-10-29)
+
+The `forge` branch builds, tests and boots its dev server on all three nodes. Nothing pushed.
+
+**Measured on the way, and what it decided** (javap of each pin's patched jar + the userdev patches, 2026-10-29):
+- **Ruling 2's gap is real on every pin** (62, 63 by patch hash, 64, 65, 66): `destroyBlock` calls `ItemStack.mineBlock`
+  before Forge's private `removeBlock(BlockPos, boolean)`, which calls `Block.destroy`. Stated in `ForgeBlockBreakMixin`'s
+  javadoc; `ForgeBreakOrderTest` reads the patched class with `java.lang.classfile` and fails if Forge ever reorders.
+- **Ruling 3: no spawn path is lost, so no variant.** Forge patches `EntityType` but not `create()`; ForgeGradle
+  recompiles the class and javac folds `create()`'s two returns into ONE `areturn` (all five pins). The UNDER 1/2 row
+  is that artifact. A RETURN injector still sees both paths.
+- **Lava: no variant.** `spreadTo`'s target appears once on every pin (`setBlock` on 62-65, `setBlockAndUpdate` on 66),
+  so common's `allow = 1` binds. The audit's MISSING row is a parser defect, open row below.
+- **Shearing:** 62/63/64 turn off all four species' `mobInteract` shearing and shear in
+  `ShearsItem.interactLivingEntity` (one `hurtAndBreak`); 65/66 shear in `mobInteract` again. So
+  `ForgeShearsItemShearMixin` (all four species, MushroomCow included, unlike NeoForge's) is on the 26.1.2 node only,
+  by a new `forge_variants_dropped.<node>` key (decisions.md).
+- **Variants, all inside ruling 4's list:** `ForgeBlockBreakMixin` (BEFORE at `preventsBlockDrops`, AFTER at
+  `Block.destroy` in `removeBlock`), `ForgeAllowDamageMixin` (at `isSleeping` in `hurtServer`), `ForgeBowShootMixin` and
+  `ForgePlayerEntityInteractMixin` (allow 5: Forge's ArrowLoose and EntityInteractSpecific cancel exits),
+  `ForgeShearsItemShearMixin`. Five; nothing outside the list.
+- 🔑 **MixinExtras (ruling 7), first answer:** in the dev run Forge's own MixinExtras is a JarJar CANDIDATE
+  (`JarJar Candidated for io.github.llamalad7:mixinextras-forge`), not a fixed boot library, so the nested 0.5.5 can
+  compete in production. And Forge 66 dev on its bundled 0.5.4 applies mcMMO's `@Redirect` to `FishingHook` cleanly:
+  measured with `-Dmixin.debug.export=true`, the exported `FishingHook.class` holds
+  `redirect$…$mcmmo$masterAnglerWaitCountdown`. The Fabric 0.19.3 crash class does not occur here. Still open for H.2:
+  production, and 62/63's 0.5.3.
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:forge:<n>:build` (one invocation each) | ✅ | ✅ | ✅ |
+| forge suite (Metadata 6, JarJar 3, MixinVariants 7, BreakOrder 3) | ✅ 19/19 | ✅ 19/19 | ✅ 19/19 |
+| built `mods.toml` forge / minecraft range | `[66.1.0,67)` / `[26.3]` | `[65.1.5,66)` / `[26.2]` | `[62.0.9,63),[63.0.2,64),[64.1.5,65)` / `[26.1],[26.1.1],[26.1.2]`, loaderVersion `[62,)` |
+| `mixin-allow-audit.py --jar <pin's recompiled.jar> --check` (common + forge roots, forge drops) | ✅ exit 0 (66.1.0) | ✅ exit 0 (65.1.5) | ✅ exit 0 on 62.0.9, 63.0.2, 64.1.5 |
+| `dev-server-smoke --loader forge boot.txt` | ✅ exit 0 | ✅ exit 0 | ✅ exit 0 |
+| dev log: ERROR lines / mixin failures / MixinExtras / Forge | 0 / 0 / 0.5.4 / 66.1.0 | 0 / 0 / 0.5.4 / 65.1.5 | 0 / 0 / 0.5.4 / 64.1.5 |
+| common `test` + `tagBoundTest`, `--rerun`, one task per invocation | ✅ 1931 + 13 = **1944** | ✅ 1932 + 8 = **1940** | ✅ **1940** |
+| fabric `test` / neoforge `test` (`--rerun`) | ✅ 51 / 15 | ✅ 51 / 15 | ✅ 51 / 15 |
+| `dev-server-smoke --loader fabric` (shared files changed) | ✅ exit 0 | — | — |
+| `dev-server-smoke --self-test` | ✅ 58/0 (55 + 3 forge rows) | | |
+
+Suites equal M19 everywhere. neoforge 14 → 15 is `EntityDataIdsTest.forgeKeysOnCommonsConstantsAndNoLiteral` (the Forge
+keys are common's constants). Mutations, through `-P` overrides on `:forge:26.3:test` (no file touched), each red on the
+right test: `forge_range.26.3=[66.1.0,)` → `forgeIsOneMajorPerMinecraftReleaseFlooredAtTheProvenBuild`;
+`mixinextras_version=0.5.4` → `theNestedRangeRejectsEveryVersionForgeBundles`; `forge_variants_dropped.26.3=` (empty) →
+`theDropListIsExactlyTheKeptVariantsOriginals` + `theBuiltManifestsLoadEachBehaviourExactlyOnce`. Clean rerun 19/19.
+
+**Not proven by H.1, stated:** a console boot never loads `ServerPlayerGameMode` (no player), so the break hooks are
+proven by the audit counts only until H.2's probe drives a fake player. Gates 3 and 14 on Forge are H.2 / H.3.
+
+**Open rows out of H.1:**
+- [ ] `mixin-allow-audit.py` reads `LavaFluidStoneFormationMixin` as MISSING (`allow=-`) on the 26.2 and 26.1.2 nodes,
+      ACTIVE or not, on vanilla too: an annotation whose `target` sits in a `//? if` / `/* … */` switch loses its
+      `allow = 1`. `--check` passes (MISSING doesn't fail), so the row is blind there. Measured by javap instead (1 site).
+- [ ] The F.3b row (`brew-smoke.sh` / `gameplay-smoke.sh` hard-code Fabric installer `1.1.2`) is H.2's script pass, per
+      ruling 4 of M20.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
