@@ -3411,6 +3411,225 @@ check, so no caveat to expire.
 
 ⬜ **NEXT:** owner review of M19. 85.F (Quilt) is then done except the dated beta row; the owner picks 85.H Forge or R-am.
 
+### 85.H milestone 20 (the Forge plan) — rulings (session 47, 2026-10-29)
+
+Measured first (2026-10-29, `promotions_slim.json` + `maven.minecraftforge.net`): `-recommended` 26.1.2 `64.1.5`,
+26.2 `65.1.5`, 26.3 `66.1.0` (`66.1.2` is `-latest` only); 26.1 `62.0.9` and 26.1.1 `63.0.2` are `-latest` only, each a
+different Forge major. ForgeGradle newest `7.0.40` (`../CTCL` pins the same).
+
+1. **M19 accepted.** **85.F is done** except the dated Quilt dev beta row (`quilt_dev_loader_version`).
+2. **Next section: 85.H Forge**, before R-am. R-am then lands once across all four loaders.
+3. **The Forge 26.1.2-node jar declares 26.1 – 26.1.2**: compiled against `64.1.5`, floors `62.0.9` / `63.0.2` pinned
+   from `-latest` with a dated row (the shape of NeoForge's beta ruling), and each one proven by gate 3 + a real client.
+   If an older major can't load the jar: narrow the range and ask.
+4. **The F.3b open row** (`brew-smoke.sh` / `gameplay-smoke.sh` hard-code Fabric installer `1.1.2`) **folds into 85.H's
+   script pass.**
+5. **M20 = the 85.H plan, measured, file by file, no code.** Pause for review after it.
+6. **(asked mid-plan, after measuring) Hooks fire at Fabric API's exact point.** Where a Forge event fires somewhere
+   other than Fabric API's target, a forge-branch mixin fires the seam there instead: the damage veto (before
+   `isSleeping()` in `LivingEntity.hurtServer`), and both block-break hooks. Rejected: `LivingAttackEvent` +
+   `BreakEvent` with the differences written down.
+7. **(asked mid-plan) MixinExtras:** first nest `0.5.5` via JarJar and measure whether Forge picks it. If it doesn't, a
+   forge-only `FishingWaitTimeMixin` copy without `@Redirect` goes on `forge_mixins_dropped.<node>`, with no re-ask.
+   Fabric, Quilt and NeoForge stay untouched. Rejected: a rewrite in common.
+8. **(asked mid-plan) Entity markers on Forge: `Entity.getPersistentData()`**, keys `mcmmo:bred_by` / `mcmmo:mob_origin`.
+   Rejected: capabilities.
+9. **(asked mid-plan) The server forward probe is SHARED:** `ProbeRun`'s loader-free body moves to common behind a small
+   adapter, the way F.3b moved `ProbeRecorder`. NeoForge's probe re-runs to prove no change. Rejected: a Forge copy.
+
+### 85.H — plan (session 47, milestone 20), written before any code
+
+Tier 2 (a new loader). Models: `../Commitment` `50c840a` (`forge/build.gradle`, its Forge `mods.toml` + `pack.mcmeta`,
+`gradle.properties` forge keys) and `../CTCL` `10765e8` (`CtclForge`, `CtclForgeClientSmoke`, `pins.gradle`'s one-jar
+Forge range across 62 / 63 / 64). Read today, not recalled.
+
+#### What was measured (2026-10-29), and what it decides
+
+Sources: `maven.minecraftforge.net`: the `-sources`, `-universal` and `-userdev` jar of each build below, every one
+SHA-1 checked against the maven's `.sha1` (session-47 scratchpad `forge-dl/`). Patched + recompiled Minecraft for every
+pin was already in ForgeGradle's mavenizer cache (`~/.gradle/caches/minecraftforge/forgegradle/mavenizer/caches/forge/
+net/minecraftforge/forge/<mc>-<build>/official/<mc>/recompiled.jar`, from ../Commitment's runs). The mixin audit ran
+against those jars.
+
+| | `26.1` | `26.1.1` | `26.1.2` | `26.2` | `26.3` |
+|---|---|---|---|---|---|
+| Forge pin (ruling 3) | `62.0.9` (`-latest`) | `63.0.2` (`-latest`) | `64.1.5` (rec.) | `65.1.5` (rec.) | `66.1.0` (rec.; `66.1.2` is `-latest`) |
+| EventBus | 7.0.1 | 7.0.1 | 7.0.5 | 7.0.5 | 7.0.6 |
+| **MixinExtras bundled (boot library)** | **0.5.3** | **0.5.3** | **0.5.4** | **0.5.4** | **0.5.4** |
+| Mixin | 0.8.7 (SpongePowered) on all five | | | | |
+| snakeyaml | none on any | | | | |
+| data pack format | 101 | 101 | 101 | 107 | 121 |
+
+1. **One 26.1.x jar is viable (ruling 3).** Comment-stripped hashes of every Forge class the port names
+   (`PlayerInteractEvent`, `BlockEvent`, `LivingAttackEvent`, `LivingDeathEvent`, `ServerAboutToStart`/`Started`/
+   `StoppingEvent`, `TickEvent`, `OnDatapackSyncEvent`, `PlayerEvent`, `RegisterCommandsEvent`, `IForgeEntity`) are
+   **identical on 62.0.9, 63.0.2 and 64.1.5**, and so is every mixin-audit row below. The 26.1.2 node compiles against
+   `64.1.5`. 65 and 66 change only things mcMMO doesn't call (`TickEvent` accessors, `PlayerEvent.BreakSpeed`'s
+   position, `BlockEvent`'s tool-action imports), and each of those nodes compiles against its own pin anyway.
+2. 🔴 **Every Forge build bundles an older MixinExtras**, which is the class of crash F.1 and G.2 hit on
+   `FishingWaitTimeMixin`'s `@Redirect`: 0.5.3 killed NeoForge's 26.1 betas, and 0.5.4 killed 26.3 under Fabric
+   0.19.3 (gotchas.md 2026-10-28 and 2026-10-29). On Forge it is a **boot-layer library** (`libraries` in the userdev
+   config), not a JarJar entry, so nesting 0.5.5 may not replace it. Ruling 7 sets the order of fixes. The dev run on
+   26.3 (H.1) is the first place it can show.
+3. **Forge 26.x has no data attachments and no FakePlayer.** Entity markers use `getPersistentData()` (ruling 8),
+   saved under `ForgeData` on all five builds. The probe brings its own fake player (ruling 9).
+4. **ForgeGradle 7.0.40 has no jar-in-jar.** Forge's own `net.minecraftforge.jarjar` Gradle plugin `0.2.3` (no
+   suffix, on the Plugin Portal: POM HTTP 200) nests snakeyaml and MixinExtras. If it can't run beside FG7 on Gradle 9,
+   the fallback is a hand-built `META-INF/jarjar/metadata.json` + `META-INF/jars/`, pinned by `ForgeJarJarTest`.
+5. **Forge reads mixin configs only from the jar manifest** (`MixinConfigs`) **and `--mixin.config` in dev**. A dev mod
+   needs classes + resources in one directory, the run tasks register late (`tasks.matching`), ForgeGradle doesn't
+   apply `java`, and Forge loads a mod's data only with a `pack.mcmeta` (all read from Commitment + CTCL).
+6. **Mixin audit against each pin's patched jar** (`mixin-allow-audit.py --jar`), compared with vanilla:
+
+| mixin | 26.1 / 26.1.1 / 26.1.2 (62 / 63 / 64) | 26.2 (65) | 26.3 (66) | vanilla |
+|---|---|---|---|---|
+| `BowShootMixin` (`clearBowForce`) | MISMATCH allow 4, computed 5 | same | same | OK |
+| `PlayerEntityInteractMixin` (`endInteraction`) | MISMATCH 4 / 5 | same | same | OK |
+| `ShearableInteractMixin` | **ZERO** (all four targets) | OK | OK | OK |
+| `LavaFluidStoneFormationMixin` | MISSING, the known non-active-node blind spot (computed 9; vanilla 8) | same | OK | OK |
+| `EntityTypeSpawnOriginMixin` | UNDER 1 of 2 | same | same | OK |
+| `FishingWaitTimeMixin` | SLICE (baseline, as vanilla) | same | same | SLICE |
+
+   NeoForge's four copies, audited on Forge's jars: Bow, PlayerEntityInteract and the Sheep / SnowGolem / Bogged shear
+   copies bind; `NeoForgeMushroomCowShearMixin` is ZERO on 62 / 63 / 64; `NeoForgeLavaFluidStoneFormationMixin` is
+   ZERO on 66; `NeoForgeBlockBreakMixin` is ZERO everywhere. So **Forge gets its own variant set**, taken from
+   NeoForge's where it binds and re-targeted where it doesn't. 🔴 The UNDER row passes Mixin's contract but means one
+   of two spawn paths lost its origin stamp on Forge. H.1 finds which path and either adds a variant or states it.
+   The Lava count gets read with the 26.2 and 26.1.2 nodes made active (Stonecutter), as G.1 did.
+
+**How each seam call maps** (Forge 26.x is EventBus 7: `<Event>.BUS.addListener`, a `Predicate` listener returns
+`true` to cancel, and a cancelled event stops later listeners, which keeps Fabric's "first non-PASS wins"):
+
+| `LoaderEvents` | Forge | parity notes |
+|---|---|---|
+| `onUseBlock` | `PlayerInteractEvent.RightClickBlock` | non-`PASS` → `setCancellationResult(r)`, return `true` |
+| `onUseItem` | `RightClickItem` | same |
+| `onAttackBlock` | `LeftClickBlock`, `Action.START` only | cancel path resends the block + block entity, as on NeoForge |
+| `onUseEntity` | `EntityInteractSpecific`, fired in `Player.interactOn` with the local hit on **all five builds** | world hit = local + entity position, as NeoForge's. One forward, no `//? if` |
+| `onBeforeBlockBreak` / `onAfterBlockBreak` | **mixin** `ForgeBlockBreakMixin` (ruling 6) | Forge moves `playerWillDestroy` into `onDestroyedByPlayer` and the removal into a private `removeBlock(pos, canHarvest)`. BEFORE: after `blockActionRestricted`, before anything is changed. AFTER: at `Block.destroy` in that helper (both the creative and the normal path call it). ⚠️ Forge damages the tool **before** the removal; Fabric does it after. Read per pin from bytecode in H.1, and stated |
+| `onAllowDamage` | **mixin** `ForgeAllowDamageMixin` (ruling 6) | Fabric API's target: before `isSleeping()` in `LivingEntity.hurtServer`, so after Forge's own `LivingAttackEvent` at the head. `Player.hurtServer` reaches it through `super` |
+| `onAfterDeath` | `LivingDeathEvent`, lowest priority, a monitor that skips a cancelled one | ⚠️ fires at the top of `die()`, before the loot, the same difference NeoForge has. Neither handler reads the loot |
+| `onServerStarting` | `ServerAboutToStartEvent` | fires before `loadLevel` on both `DedicatedServer` and `IntegratedServer` (read from the patches) |
+| `onServerStarted` / `onServerStopping` | `ServerStartedEvent` / `ServerStoppingEvent` | |
+| `onEndServerTick` | `TickEvent.ServerTickEvent.Post` | |
+| `onEndDataPackReload` | `OnDatapackSyncEvent`, `getPlayer() == null` | as NeoForge |
+| `onPlayerJoin` / `onPlayerDisconnect` / `onAfterRespawn` | `PlayerEvent.PlayerLoggedIn` / `LoggedOut` / `PlayerRespawnEvent` (`isEndConquered`) | records on EventBus 7 |
+| `onRegisterCommands` | `RegisterCommandsEvent` | |
+| `EntityData` | `getPersistentData()`, keys `mcmmo:` + common's `BRED_BY_ID` / `MOB_ORIGIN_ID` (ruling 8) | UUID through `UUIDUtil`'s codec, origin as a string. A world moved between loaders still loses both markers (85.G ruling 4) |
+| `LoaderServices` | `name()` = `Forge`, `configDir()` = `FMLPaths.CONFIGDIR.get()` | |
+
+#### The plan, file by file
+
+```
+H.1 — the forge branch builds, boots its dev server and passes the smoke, on all three nodes          (M21)
+  ~ settings.gradle          branch('forge') { versions '26.1.2', '26.2', '26.3' }.
+  ~ stonecutter.gradle       id 'net.minecraftforge.gradle' version "${forgegradle_version}" apply false (7.0.40, Plugin
+                             Portal, POM 200), + id 'net.minecraftforge.jarjar' version "${forge_jarjar_version}" (0.2.3).
+  ~ gradle.properties        forgegradle_version, forge_jarjar_version; forge_version.<node> = 64.1.5 / 65.1.5 / 66.1.0;
+                             forge_range.<node> (a Maven union, one interval per Minecraft line, floor = the build proven):
+                               26.1.2 node: [62.0.9,63),[63.0.2,64),[64.1.5,65)   26.2: [65.1.5,66)   26.3: [66.1.0,67)
+                             forge_pack_format.<node> = 101 / 107 / 121; forge_mixins_dropped.<node> (from H.1's audit).
+                             Each dated; the 62.0.9 / 63.0.2 row says they are -latest only (ruling 3).
+  + forge/build.gradle       ForgeGradle; `java` applied explicitly; common's sources + resources compiled in
+                             (commonJava / commonResources, as neoforge); one output dir per source set; jarJar
+                             snakeyaml (+ MixinExtras, ruling 7); jar manifest MixinConfigs = mcmmo.mixins.json,
+                             mcmmo.client.mixins.json, mcmmo.forge.mixins.json; runs server (run/forge/<node>/server,
+                             --nogui --port dev_server_port, standardInput = System.in, --mixin.config each) and client;
+                             prepareDevServerRunDir (eula + empty server.properties, only if absent); processResources
+                             expands mods.toml + pack.mcmeta and applies forge_mixins_dropped (refuses an unknown name).
+  + forge/src/main/resources/META-INF/mods.toml   javafml, loaderVersion "[<lowest major>,)"; mod mcmmo; forge required
+                             (forge_range); minecraft required, exact releases as a Maven union ([26.1],[26.1.1],[26.1.2]
+                             / [26.2] / [26.3]); logoFile.
+  + forge/src/main/resources/pack.mcmeta          min_format = max_format = forge_pack_format.<node>.
+  + forge/src/main/resources/mcmmo.forge.mixins.json
+  + forge/src/main/java/com/gmail/nossr50/forge/
+      McMMOForge.java            @Mod("mcmmo"): Loader.install, then McMMOMod.init(new ForgeLoaderEvents()); the client
+                                 class only behind FMLEnvironment.dist == CLIENT (Forge's @Mod has no dist).
+      ForgeLoaderEvents.java     the table above.
+      ForgeLoaderServices.java   name + FMLPaths.CONFIGDIR.
+      ForgeEntityData.java       EntityData on getPersistentData().
+      ForgeBlockBreaks.java      holds the two break handlers (NeoForgeBlockBreaks' shape).
+      client/McMMOForgeClient.java  the scaffold log line Fabric's and NeoForge's have.
+      mixin/ForgeBlockBreakMixin, ForgeAllowDamageMixin, + the variants H.1's audit requires (expected: Bow,
+                                 PlayerEntityInteract, the shear set on the 26.1.2 node, possibly Lava and EntityType
+                                 spawn origin). Each one a forge-only copy, as NeoForge's.
+  + forge/src/test/…/ForgeMetadataTest      reads the BUILT mods.toml + pack.mcmeta of its node: minecraft range ==
+                             supported_minecraft_versions exactly; Forge's maven-artifact VersionRange accepts each
+                             declared release and REJECTS 26.4-snapshot-1 / 26.3.1-pre-1 / 26.3.1-rc-1 / 26.3.1 (per
+                             node); forge floor == pin on the pin's line, and the 62.0.9 / 63.0.2 floors on the 26.1.2
+                             node; loaderVersion accepts each declared build's major; pack format == the node's. Seen red
+                             by planting a ~-range.
+  + forge/src/test/…/ForgeMixinVariantsTest  every forge_mixins_dropped name has a forge copy and vice versa (the shape
+                             of NeoForgeMixinVariantsTest).
+  + forge/src/test/…/ForgeJarJarTest         the built jar nests snakeyaml (and MixinExtras if ruling 7's first step
+                             holds) with metadata Forge's JarJar reads. Seen red by dropping one.
+  ~ neoforge/src/test/…/EntityDataIdsTest    gains the forge source, so the three loaders' ids are common's constants.
+  = common LoaderFreeTest    already refuses net.minecraftforge in common (re-checked in H.1).
+  ~ scripts/dev-server-smoke.sh  resolve_loader forge -> :forge:<node>:runServer | run/forge/<node>/server |
+                             "mcMMO \(Forge\) initializing"; the "not taught yet" refusal goes; --self-test gains the row.
+  ~ scripts/mixin-allow-audit.py  nothing new expected (--jar / --root / --drop already exist); --check on the Forge jar.
+  Proof: :common / :fabric / :neoforge / :forge build on every node (--no-parallel, one task per invocation); suites
+         common + fabric + neoforge per class EQUAL to M19 (1944 / 1940 / 1940, 51 ×3, 14 ×3) + forge's new tests;
+         mixin-allow-audit --check against each pin's patched jar with forge_mixins_dropped (5 jars, 3 nodes made
+         active); dev-server-smoke --loader forge boot.txt exit 0 on every node, 0 ERROR, 0 mixin failures, and the
+         MixinExtras version Forge actually loaded, read from the log; dev-server-smoke --loader fabric on 26.3 (shared
+         files unchanged).
+
+H.2 — the BUILT jar on real Forge servers, all five versions, + the shared forward probe              (M22)
+  ~ scripts/lib/server-jars.sh   forge row: the build's installer from maven.minecraftforge.net, SHA-1 checked,
+                             --installServer into run/real/forge/<mc>/<build>/server, launched by its args file.
+  ~ scripts/boot-check.sh    --loader forge --loader-version <build> [--probe <jar>]: stage, boot, /mcstats, stop, the
+                             same log_errors verdict, Forge's own loader line required (the 85.F lesson); self-test rows.
+  ~ common/src/clientSmoke (or a new common probe set)  ProbeRun's loader-free body, behind a ProbeLoader adapter (fake
+                             player, the few loader events it fires). neoforge/src/gametest shrinks to the adapter.
+  + forge/src/gametest       mod mcmmo_gametest (never in mcMMO's jar): McMMOForgeForwardProbe, a minimal probe-only fake
+                             ServerPlayer (with a connection that drops packets), the recorder mixin; probeJar task.
+                             A second phase checks ruling 8: stamp both markers, save, restart the same world, read them.
+  ~ scripts/brew-smoke.sh, scripts/gameplay-smoke.sh   read fabric_installer_version instead of "1.1.2" (ruling 4).
+  Proof: gate 3 --loader forge exit 0 + probe PASS on 26.1 (62.0.9), 26.1.1 (63.0.2), 26.1.2, 26.2, 26.3, each with its
+         line's jar; the persistence phase PASS; NeoForge gate 3 + probe on 26.3 (the move) exit 0 / PASS 37; boot-check
+         self-test, brew-smoke + gameplay-smoke self-tests. 🔴 Ruling 7's MixinExtras question is answered here on
+         62 / 63 / 66 at the latest.
+
+H.3 — the real Forge client, all five versions                                                      (M23)
+  + forge/src/gametest/…/McMMOForgeClientSmoke  common's ClientSmoke on ScreenEvent.Init.Post / Closing +
+                             TickEvent.ClientTickEvent.Post (CTCL's shape), active only with -Dmcmmo.clientSmoke.
+  ~ scripts/lib/server-jars.sh   forge client row: installer --installClient into a launcher dir; mclaunch.py launches it.
+  ~ scripts/client-world-check.sh  --loader forge --loader-version <v> --probe <jar> <jar> <mc>: the installed-client route
+                             NeoForge, Quilt and Fabric already share; exit 0 only on a fresh PASS; self-test rows.
+  Proof: client-world-check --loader forge exit 0 on all five versions, with Forge's loader line, 0 mixin failures, and
+         mcMMO's lang keys resolved in the client log (the mod pack carries the DATA format; resource format is
+         84 / 88 / 97, so a skipped assets pack would show here); NeoForge real client on 26.3 (shared driver).
+```
+
+**Proof scope (M10's lean ruling):** build + suite + dev-server smoke on every node at each milestone; gates 3 and 14
+where a milestone changes how the jar boots. No per-entry jar comparison: no Fabric or NeoForge source changes in H.1.
+
+**What I am NOT doing in 85.H:** no R-am / settings screen (ruling 2: after 85.H), no jar merge across loaders (85.I), no
+release, CI or push, no Forge `-latest` pin where a `-recommended` exists, no change to Fabric, Quilt or NeoForge
+behaviour (the H.2 probe move is a pure move, proven by NeoForge's probe), no rewrite of any common mixin (ruling 7), no
+cross-loader world migration, no carpet / gate 6 on Forge (the probe stands in, as on NeoForge).
+
+**Risks:**
+- 🔴 MixinExtras (point 2). Ruling 7 decides the fix; the dev run on 26.3 shows it first.
+- 🔴 `net.minecraftforge.jarjar` 0.2.3 is a year old and may not apply beside FG7 on Gradle 9. Fallback in point 4.
+- ⚠️ The UNDER row: a spawn path whose origin stamp is lost on Forge, unless H.1 finds a variant.
+- ⚠️ Forge's mod pack declares the data format only; whether Forge loads the assets half on a different resource
+  format is checked in H.3, not assumed.
+- ⚠️ 62.0.9 / 63.0.2 are `-latest`, not `-recommended`: ruling 3 accepts them, each dated, with a row to move them if
+  Forge ever promotes a build.
+
+**Blast radius + rollback:**
+- Every commit is local on `mc/26.x`, one per milestone at least, and each undoes with `git revert`. The new branch is
+  new directories plus settings / stonecutter / gradle.properties lines.
+- Run dirs are new paths under `run/forge/` and `run/real/forge/` (gitignored). Nothing under `run/fabric/`,
+  `run/neoforge/` or `run/real/{fabric,quilt,neoforge}/` is touched. The only deletes are copies of the guarded patterns
+  already in the repo: one named directory, asserted inside its root, refused otherwise.
+- Installers go to `run/real/forge/<mc>/<build>/` and are checked against the maven's SHA-1 before use. A mismatch keeps
+  nothing.
+- Other agents share this machine: before any boot, check that the port (25580) is free and look at the `java`
+  processes. Never kill one I didn't start.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
