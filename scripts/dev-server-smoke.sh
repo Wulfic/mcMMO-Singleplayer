@@ -6,6 +6,7 @@
 #   scripts/dev-server-smoke.sh                                   # boot + canary + stop
 #   scripts/dev-server-smoke.sh scripts/checks/boot.txt           # ... plus a commands file
 #   scripts/dev-server-smoke.sh --loader fabric scripts/checks/boot.txt
+#   scripts/dev-server-smoke.sh --loader quilt scripts/checks/boot.txt    # the Fabric jar's source on Quilt Loader
 #   scripts/dev-server-smoke.sh --node 26.2 scripts/checks/boot.txt   # one Stonecutter node
 #   scripts/dev-server-smoke.sh --self-test                       # the verdict, synthetic logs
 #
@@ -51,13 +52,16 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 . "$REPO/scripts/lib/node-props.sh"
 
 # --- loader -> how to start its dev server --------------------------------------------------------
-# Prints "task|run dir|init-line regex" for the node in effect. Returns 2 for anything this branch
-# cannot start.
+# Prints "task|run dir|init-line regex|loader-line regex" for the node in effect; the loader-line regex is empty
+# where the task cannot start any other loader. Returns 2 for anything this branch cannot start.
 # The layout it knows (TODO.md 85.E, 85.G): Stonecutter branches `common` (no runs), `fabric` and `neoforge`,
 # so a loader's dev server is `:<loader>:<node>:runServer` in run/<loader>/<node>/server (<loader>/build.gradle).
 # 🔴 FAIL CLOSED both ways. A tree without the common + fabric pair (the old single project, or a half-made
 # split) is refused, so is a neoforge tree with no neoforge project, and so is a Forge project this table has
 # not been taught yet: answering with a stale task would boot the wrong project and grade it as the right one.
+# Quilt (TODO.md 85.F F.2) runs the Fabric project's runQuiltServer: Loom's dev classpath with Quilt Loader swapped in.
+# 🔴 Its run must log "Loading Minecraft <node> with Quilt Loader <quilt_dev_loader_version>", or it is red: a run that
+# silently fell back to Fabric Loader proves nothing about Quilt, and the mod list proves nothing at all (gotchas.md).
 resolve_loader() {  # loader [repo]
     local loader="$1" repo="${2:-$REPO}" node
     if [[ ! -f "$repo/common/build.gradle" || ! -f "$repo/fabric/build.gradle" ]]; then
@@ -68,10 +72,16 @@ resolve_loader() {  # loader [repo]
         fabric)
             require_node || return 2
             node="$(mcmmo_node)"
-            echo ":fabric:${node}:runServer|run/fabric/${node}/server|mcMMO \\(Fabric\\) initializing" ;;
+            echo ":fabric:${node}:runServer|run/fabric/${node}/server|mcMMO \\(Fabric\\) initializing|" ;;
         quilt)
-            echo "no Quilt dev server: Quilt runs the Fabric jar (R-ag) and is proven with the built jar (TODO.md 85.F)." >&2
-            return 2 ;;
+            require_node || return 2
+            node="$(mcmmo_node)"
+            qv="$(REPO="$repo" prop quilt_dev_loader_version)"
+            if [[ ! "$qv" =~ ^[0-9A-Za-z.+-]+$ ]]; then
+                echo "gradle.properties has no usable quilt_dev_loader_version ('$qv') under $repo (TODO.md 85.F F.2)." >&2
+                return 2
+            fi
+            echo ":fabric:${node}:runQuiltServer|run/quilt/${node}/server|mcMMO \\(Fabric\\) initializing|Loading Minecraft ${node//./\\.} with Quilt Loader ${qv//./\\.}\$" ;;
         neoforge)
             if [[ ! -f "$repo/neoforge/build.gradle" ]]; then
                 echo "no neoforge project on this branch (TODO.md 85.G). Nothing to start." >&2
@@ -79,7 +89,7 @@ resolve_loader() {  # loader [repo]
             fi
             require_node || return 2
             node="$(mcmmo_node)"
-            echo ":neoforge:${node}:runServer|run/neoforge/${node}/server|mcMMO \\(NeoForge\\) initializing" ;;
+            echo ":neoforge:${node}:runServer|run/neoforge/${node}/server|mcMMO \\(NeoForge\\) initializing|" ;;
         forge)
             if [[ -f "$repo/forge/build.gradle" ]]; then
                 echo "this branch has a 'forge' project, and resolve_loader has not been taught its dev server yet (TODO.md 85.H). Teach it before trusting a run." >&2
@@ -123,8 +133,8 @@ log_errors() {  # log cmdfile -> the ERROR/FATAL lines that count, one per line
 # --- the verdict ----------------------------------------------------------------------------------
 # A function so --self-test drives the REAL logic with synthetic logs: a test that re-implemented
 # this would be testing a copy. Prints one line per finding; returns 0 / 1 / 2 as documented above.
-smoke_verdict() {  # log marker gradle-out canary cmdfile init-regex
-    local log="$1" marker="$2" out="$3" canary="$4" cmds="$5" init_re="$6" fail=0 errs re
+smoke_verdict() {  # log marker gradle-out canary cmdfile init-regex [loader-line-regex]
+    local log="$1" marker="$2" out="$3" canary="$4" cmds="$5" init_re="$6" loader_re="${7:-}" fail=0 errs re
     # A log older than the marker is the PREVIOUS run's. Grading it would report a server that never
     # started as booted -- the exact defect clear_work() exists for in boot-check.sh.
     if [[ ! -f "$log" || ! "$log" -nt "$marker" ]]; then
@@ -137,6 +147,9 @@ smoke_verdict() {  # log marker gradle-out canary cmdfile init-regex
     fi
     grep -q 'Done (' "$log" || { echo "FAIL: the server never reached 'Done ('"; fail=1; }
     grep -qE -- "$init_re" "$log" || { echo "FAIL: mcMMO's init line is missing ($init_re)"; fail=1; }
+    if [[ -n "$loader_re" ]] && ! grep -qE -- "$loader_re" "$log"; then
+        echo "FAIL: the loader that ran is not the one asked for: no log line matches '$loader_re'"; fail=1
+    fi
     # Until the console provably reaches the server, every command and @expect below proves nothing:
     # a dead console looks exactly like a run where nothing went wrong.
     grep -qF -- "$canary" "$log" || { echo "FAIL: console dead -- the canary '$canary' never reached the server"; fail=1; }
@@ -225,6 +238,33 @@ if [[ "${1:-}" == "--self-test" ]]; then
         '[10:00:00] [main/INFO] (mcmmo) mcMMO (Fabric) initializing' \
         '[10:00:05] [Server thread/WARN] (Minecraft) **** FAILED TO BIND TO PORT!'
 
+    # The loader line (TODO.md 85.F F.2): a Quilt run must say Quilt ran, the version asked for, on this node.
+    qline='[10:00:00] [main/INFO] (Quilt Loader/GameProvider) Loading Minecraft 26.3 with Quilt Loader 0.31.0-beta.4'
+    qre='Loading Minecraft 26\.3 with Quilt Loader 0\.31\.0-beta\.4$'
+    lcase() {  # name expected-rc log-lines...
+        local name="$1" want="$2" got rc
+        shift 2
+        printf '%s\n' "$@" > "$tmp/log"
+        got="$(smoke_verdict "$tmp/log" "$tmp/marker" "$tmp/out.ok" "$canary" "$tmp/cmds" "$init" "$qre")"
+        rc=$?
+        if [[ "$rc" == "$want" ]]; then
+            echo "  PASS  $name -> $rc"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name -> $rc, wanted $want"; printf '%s\n' "$got" | sed 's/^/        /'; fail=$((fail+1))
+        fi
+    }
+    lcase "a Quilt run that says Quilt ran is PROVEN" 0 "$qline" "${good[@]}"
+    lcase "a Quilt run with NO loader line FAILS" 1 "${good[@]}"
+    lcase "a run that fell back to FABRIC Loader FAILS" 1 \
+        '[10:00:00] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.19.5' "${good[@]}"
+    lcase "another Quilt version FAILS (the pin asked for did not run)" 1 \
+        '[10:00:00] [main/INFO] (Quilt Loader/GameProvider) Loading Minecraft 26.3 with Quilt Loader 0.30.1' "${good[@]}"
+    lcase "a later beta whose version merely STARTS with the pin FAILS" 1 "${qline}0" "${good[@]}"
+    lcase "another node's Minecraft FAILS" 1 \
+        '[10:00:00] [main/INFO] (Quilt Loader/GameProvider) Loading Minecraft 26.2 with Quilt Loader 0.31.0-beta.4' "${good[@]}"
+    lcase "the loader line does not excuse a missing init line (the silent non-run)" 1 \
+        "$qline" "${good[1]}" "${good[2]}" "${good[3]}" "${good[4]}"
+
     # A STALE log: every line of a perfect run, but older than this run's marker. Must be 2, never 0.
     printf '%s\n' "${good[@]}" > "$tmp/log"
     touch -d '1999-01-01 00:00:00' "$tmp/log"
@@ -246,7 +286,12 @@ if [[ "${1:-}" == "--self-test" ]]; then
         else echo "  FAIL  $1 -> $rc, wanted $2"; fail=$((fail+1)); fi
     }
     lchk "fabric resolves on this branch" 0 fabric
-    lchk "quilt is refused (it runs the Fabric jar)" 2 quilt
+    lchk "quilt resolves on this branch (the Fabric project's runQuiltServer)" 0 quilt
+    mkdir -p "$tmp/noqv/common" "$tmp/noqv/fabric"
+    : > "$tmp/noqv/common/build.gradle"; : > "$tmp/noqv/fabric/build.gradle"
+    cp "$REPO/settings.gradle" "$tmp/noqv/settings.gradle"
+    grep -v '^quilt_dev_loader_version=' "$REPO/gradle.properties" > "$tmp/noqv/gradle.properties"
+    lchk "quilt with no quilt_dev_loader_version is refused" 2 quilt "$tmp/noqv"
     lchk "neoforge resolves on this branch" 0 neoforge
     lchk "forge with no project is refused" 2 forge
     lchk "an unknown loader is refused" 2 bukkit
@@ -277,6 +322,22 @@ if [[ "${1:-}" == "--self-test" ]]; then
     if grep -qF "rootProject.file(\"run/fabric/\${node}\")" "$REPO/fabric/build.gradle"; then echo "  PASS  fabric/build.gradle puts the runs under run/fabric/<node>/, as resolved"; pass=$((pass+1))
     else echo "  FAIL  fabric/build.gradle no longer roots its runs at run/fabric/<node>/; the run dir above is stale"; fail=$((fail+1)); fi
     MCMMO_NODE=1.0.0-not-a-node lchk "a node settings.gradle does not declare is refused" 2 fabric
+    MCMMO_NODE=1.0.0-not-a-node lchk "quilt on a node settings.gradle does not declare is refused" 2 quilt
+    resolved="$(resolve_loader quilt 2>/dev/null)"
+    task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"; rest="${rest#*|}"; qinit="${rest%%|*}"; qloader="${rest#*|}"
+    if [[ "$task" == ":fabric:${node}:runQuiltServer" && "$rundir" == "run/quilt/${node}/server" ]]; then echo "  PASS  quilt starts :fabric:${node}:runQuiltServer in run/quilt/${node}/server"; pass=$((pass+1))
+    else echo "  FAIL  quilt resolved to task '$task' in '$rundir'"; fail=$((fail+1)); fi
+    if [[ "$qinit" == 'mcMMO \(Fabric\) initializing' ]]; then echo "  PASS  quilt is graded on the Fabric jar's init line"; pass=$((pass+1))
+    else echo "  FAIL  quilt's init regex is '$qinit'"; fail=$((fail+1)); fi
+    qv="$(prop quilt_dev_loader_version)"
+    if [[ -n "$qv" ]] && grep -qE -- "$qloader" <<< "[main/INFO] (Quilt Loader/GameProvider) Loading Minecraft ${node} with Quilt Loader ${qv}" \
+        && ! grep -qE -- "$qloader" <<< "[main/INFO] (FabricLoader/GameProvider) Loading Minecraft ${node} with Fabric Loader ${qv}"; then
+        echo "  PASS  quilt requires 'Loading Minecraft ${node} with Quilt Loader ${qv}' (quilt_dev_loader_version), and a Fabric line misses it"; pass=$((pass+1))
+    else echo "  FAIL  quilt's loader regex '$qloader' does not hold the node and quilt_dev_loader_version '$qv'"; fail=$((fail+1)); fi
+    if grep -qF "rootProject.file(\"run/quilt/\${node}\")" "$REPO/fabric/build.gradle" && grep -qF "tasks.register('runQuiltServer'" "$REPO/fabric/build.gradle"; then echo "  PASS  fabric/build.gradle registers runQuiltServer and roots it at run/quilt/<node>/, as resolved"; pass=$((pass+1))
+    else echo "  FAIL  fabric/build.gradle no longer registers runQuiltServer under run/quilt/<node>/; the quilt row above is stale"; fail=$((fail+1)); fi
+    if grep -qF "args '--port', devServerPort" "$REPO/fabric/build.gradle"; then echo "  PASS  fabric/build.gradle passes the port to runQuiltServer"; pass=$((pass+1))
+    else echo "  FAIL  fabric/build.gradle no longer passes dev_server_port to runQuiltServer"; fail=$((fail+1)); fi
 
     echo "dev-server-smoke self-test: the node lookup (scripts/lib/node-props.sh)"
     nchk() {  # name expected-rc settings-text
@@ -306,7 +367,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     # as "0 failed" -- the vacuity this repo keeps catching (§75).
     total=$((pass+fail))
     echo "dev-server-smoke self-test: $pass passed, $fail failed ($total ran)"
-    if (( total < 41 )); then echo "  FAIL  only $total cases ran; expected at least 41"; exit 1; fi
+    if (( total < 55 )); then echo "  FAIL  only $total cases ran; expected at least 55"; exit 1; fi
     (( fail == 0 )) || exit 1
     exit 0
 fi
@@ -325,7 +386,8 @@ done
 
 if ! resolved="$(resolve_loader "$LOADER")"; then exit 2; fi
 TASK="${resolved%%|*}"; rest="${resolved#*|}"
-RUN_DIR="${rest%%|*}"; INIT_RE="${rest#*|}"
+RUN_DIR="${rest%%|*}"; rest="${rest#*|}"
+INIT_RE="${rest%%|*}"; LOADER_RE="${rest#*|}"
 
 PORT="$(prop dev_server_port)"
 if [[ ! "$PORT" =~ ^[0-9]+$ ]]; then
@@ -415,7 +477,7 @@ fi
 reap
 
 echo "=== dev-server-smoke verdict ($LOADER, $TASK)"
-smoke_verdict "$LOG" "$MARKER" "$OUT" "$CANARY" "$COMMANDS_FILE" "$INIT_RE"
+smoke_verdict "$LOG" "$MARKER" "$OUT" "$CANARY" "$COMMANDS_FILE" "$INIT_RE" "$LOADER_RE"
 rc=$?
 if (( rc == 2 )) && ! fresh_log; then
     echo "--- tail of $OUT:"; tail -25 "$OUT"

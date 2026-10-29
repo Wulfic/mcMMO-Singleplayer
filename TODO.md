@@ -3181,6 +3181,55 @@ verdict requires the server's own `Loading Minecraft <mc> with Fabric Loader <v>
       Move it to a Quilt Loader release newer than `0.30.1` when one ships, then drop its `ReleaseOnlyPinsTest.ALLOWED`
       entry.
 
+### 85.F milestone 17 (F.2) — rulings (session 44, 2026-10-29)
+
+Measured first (2026-10-29): each Quilt Loader's launcher metadata (`quilt-loader-<v>.json`, Quilt maven) has TWO
+library groups, `common` (sponge-mixin, ASM ×5, quilt-json5, quilt-config) and **`development`**
+(`mixinextras-fabric`: **`0.5.4`** on `0.30.1`, **`0.5.5`** on `0.31.0-beta.4`). In production the loader jar nests
+that MixinExtras itself (`META-INF/jars/mixinextras-fabric-0.5.4.jar` in `0.30.1`). The F.2 plan, ../CTCL, and session
+42's spike all used `common` only, so **ruling 7's "0.30.1 dev never runs mcMMO" was measured without MixinExtras on
+the classpath.**
+
+1. **M16 accepted** ("continue"). **M17 = F.2 only**, then pause for review.
+2. **runQuiltServer's classpath includes the `development` group**, plus `mixinextras-fabric:<mixinextras_version>`,
+   resolved by Gradle to ONE MixinExtras, the newest (production's "newest nested copy wins"). Fails closed if more
+   than one MixinExtras jar is left.
+3. **Re-measure `0.30.1` dev with that classpath first**, on 26.2 and 26.3. If mcMMO initializes on both, the dev run
+   uses the release `quilt_loader_version` and `quilt_dev_loader_version` + its `ReleaseOnlyPinsTest` allowance are
+   removed (no beta anywhere). If it is still a silent non-run, `0.31.0-beta.4` stays (ruling 7) and the finding is
+   recorded.
+
+### 85.F milestone 17 (F.2) — RESULT (session 44, 2026-10-29)
+
+**Ruling 3's outcome: `0.30.1` dev is STILL a silent non-run, with MixinExtras on the classpath.** Through the real
+`runQuiltServer` on 26.2 (`ORG_GRADLE_PROJECT_quilt_dev_loader_version=0.30.1`): `Loading Minecraft 26.2 with Quilt
+Loader 0.30.1`, MixinExtras **0.5.5** initialized, mcMMO in the mod list, server Done, 0 ERROR, and no `mcMMO (Fabric)
+initializing`, no `config/mcmmo`. The missing library was not the cause. The outcome was decided on 26.2 alone, so 26.3
+was not re-measured on 0.30.1. **`0.31.0-beta.4` stays** as the dev pin; its open row above stands.
+
+**What landed:** `:fabric:<node>:runQuiltServer` (JavaExec, group `mcmmo`, `fabric/build.gradle`): Loom's `runServer`
+classpath minus Fabric Loader, ASM ×5, sponge-mixin, mixinextras-fabric, dev-launch-injector (refused unless exactly those
+9 came out, no Fabric Loader is left, one quilt-loader and one MixinExtras went in), plus Quilt Loader's `common` +
+`development` libraries and mcMMO's `mixinextras_version`, newest kept (ruling 2). Classpath in an argfile;
+`loader.development`, `loader.classPathGroups` = main classes + resources, `loader.defaultMixinRemapType=static`, Loom's
+log4j config (`loom.log4jConfigs`); port `dev_server_port`; run dir `run/quilt/<node>/server`, eula + empty
+server.properties written only if absent (the Fabric prep task, now shared). `dev-server-smoke.sh --loader quilt` resolves
+to it and also requires `Loading Minecraft <node> with Quilt Loader <quilt_dev_loader_version>$` (a 4th resolver field,
+empty for fabric/neoforge).
+
+| proof | result |
+|---|---|
+| `dev-server-smoke --loader quilt scripts/checks/boot.txt`, final code | **26.3 / 26.2 / 26.1.2 exit 0**, each logs `Loading Minecraft <node> with Quilt Loader 0.31.0-beta.4` + `mcMMO (Fabric) initializing`, every `@expect`, 0 ERROR |
+| `dev-server-smoke --loader fabric` 26.3 (the shared prep task) | exit 0 |
+| `dev-server-smoke --self-test` | **55 / 0** (was 41; floor 55): 7 loader-line verdict cases, quilt resolution, no-pin and undeclared-node refusals |
+| `:fabric:<n>:build` ×3 (`--no-parallel`) | exit 0; fabric tests 51 ×3, UP-TO-DATE (no test input changed) |
+| `ReleaseOnlyPinsTest` (`:common:26.3:test`, gradle.properties comment changed) | 5 / 0, ran fresh |
+| seen RED | `quilt_dev_loader_version=0.30.1` → exit 1 on the missing init line (the silent non-run) · verdict's loader-line check disabled → self-test 50 / 5, exactly the five loader-line cases · `dev-launch-injector` dropped from the swap regex → `runQuiltServer` refuses ("Expected to swap out …"), smoke exit 2; restored sha-identical |
+
+**Not covered, stated:** the dev run is Quilt on Loom's classpath, not a Quilt install; the built jar on real Quilt is
+F.3. No common or neoforge file changed, so their suites were not re-run.
+⬜ **NEXT:** owner review of M17 → M18 = F.3 (gate 3 + the real client on Quilt, and the open Fabric `0.19.3` client row).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

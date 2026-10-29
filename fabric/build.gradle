@@ -214,25 +214,121 @@ loom {
     }
 }
 
-def devServerEula = new File(nodeRunRoot, 'server/eula.txt')
-def devServerProperties = new File(nodeRunRoot, 'server/server.properties')
-tasks.register('prepareDevServerRunDir') {
-    description = "Writes ${devServerRunDir}/eula.txt and an empty server.properties, each only if absent."
-    doLast {
-        devServerEula.parentFile.mkdirs()
-        if (!devServerEula.exists()) {
-            devServerEula.text = 'eula=true\n'
-            logger.lifecycle("prepareDevServerRunDir: wrote ${devServerEula}")
-        }
-        if (!devServerProperties.exists()) {
-            devServerProperties.text = ''
-            logger.lifecycle("prepareDevServerRunDir: wrote an empty ${devServerProperties}")
+def registerRunDirPrep = { String taskName, File serverDir ->
+    def eula = new File(serverDir, 'eula.txt')
+    def properties = new File(serverDir, 'server.properties')
+    tasks.register(taskName) {
+        description = "Writes ${project.relativePath(serverDir)}/eula.txt and an empty server.properties, each only if absent."
+        doLast {
+            serverDir.mkdirs()
+            if (!eula.exists()) {
+                eula.text = 'eula=true\n'
+                logger.lifecycle("${taskName}: wrote ${eula}")
+            }
+            if (!properties.exists()) {
+                properties.text = ''
+                logger.lifecycle("${taskName}: wrote an empty ${properties}")
+            }
         }
     }
 }
+registerRunDirPrep('prepareDevServerRunDir', new File(nodeRunRoot, 'server'))
 // Loom registers its run tasks late, so match by name rather than tasks.named().
 tasks.matching { it.name == 'runServer' }.configureEach {
     dependsOn 'prepareDevServerRunDir'
+}
+
+// -----------------------------------------------------------------------------
+// The QUILT dev server (TODO.md 85.F F.2): `./gradlew :fabric:<node>:runQuiltServer`, driven by
+// `scripts/dev-server-smoke.sh --loader quilt`. Quilt runs the Fabric jar (R-ag), so this is Loom's runServer with the
+// loader swapped: the same classpath minus Fabric Loader, its 7 libraries and dev-launch-injector, plus Quilt Loader
+// and the libraries its launcher metadata (quilt-loader-<v>.json) lists. Loom 1.17 has no Quilt support, and Quilt
+// Loader reads none of Loom's fabric.* launch properties, only its own loader.* ones.
+// The `development` group is MixinExtras, which the loader jar nests in production (85.F M17 ruling 2). mcMMO's own
+// pin joins it and Gradle keeps the newest, production's "newest nested copy wins".
+// 🔴 Graded on mcMMO's init line AND Quilt's own "Loading Minecraft <mc> with Quilt Loader <v>" line, never on the mod
+// list: a Quilt dev run can list mcMMO, apply its mixins and never run it (gotchas.md 2026-10-29).
+// Its own run dir, run/quilt/<node>/server, so a Quilt run never shares Fabric's world or config.
+// -----------------------------------------------------------------------------
+def quiltDevLoaderVersion = project.quilt_dev_loader_version.toString()
+def quiltRunRoot = rootProject.file("run/quilt/${node}")
+def quiltServerDir = new File(quiltRunRoot, 'server')
+registerRunDirPrep('prepareQuiltDevServerRunDir', quiltServerDir)
+
+// Fabric Loader's own set on Loom's classpath (fabric-installer.json), and Loom's launcher.
+def fabricLoaderJars = ~/^(fabric-loader|asm|asm-analysis|asm-commons|asm-tree|asm-util|sponge-mixin|mixinextras-fabric|dev-launch-injector)-\d.*\.jar$/
+def quiltLibraries = files({
+    def json = configurations.detachedConfiguration(
+            dependencies.create("org.quiltmc:quilt-loader:${quiltDevLoaderVersion}@json")).singleFile
+    def meta = new groovy.json.JsonSlurper().parse(json)
+    def groups = ['common', 'development']
+    groups.each { group ->
+        if (!(meta.libraries[group] instanceof List)) {
+            throw new GradleException("${json.name} has no '${group}' library list; the Quilt dev classpath can't be built")
+        }
+    }
+    def libraries = groups.collectMany { meta.libraries[it] }.collect { dependencies.create(it.name) }
+    configurations.detachedConfiguration(
+            dependencies.create("org.quiltmc:quilt-loader:${quiltDevLoaderVersion}"),
+            dependencies.create("io.github.llamalad7:mixinextras-fabric:${project.mixinextras_version}"),
+            *libraries)
+            .tap { transitive = false }
+            .files
+})
+def loomServerClasspath = files({ tasks.getByName('runServer').classpath.files })
+def mainOutput = files(sourceSets.main.output.classesDirs, sourceSets.main.output.resourcesDir)
+def log4jConfigs = loom.log4jConfigs
+def quiltArgFile = layout.buildDirectory.file('quilt-dev/runQuiltServer.args')
+
+tasks.register('runQuiltServer', JavaExec) {
+    group = 'mcmmo'
+    description = "Starts the dev server on Quilt Loader ${quiltDevLoaderVersion} from the source tree (TODO.md 85.F F.2)."
+    dependsOn 'classes', 'prepareQuiltDevServerRunDir'
+    mainClass = 'org.quiltmc.loader.impl.launch.knot.KnotServer'
+    workingDir = quiltServerDir
+    standardInput = System.in
+    args '--port', devServerPort, 'nogui'
+    jvmArgs '-Dfile.encoding=UTF-8', '-Dloader.development=true', '-Dloader.defaultMixinRemapType=static',
+            '-Dlog4j2.formatMsgNoLookups=true', '--sun-misc-unsafe-memory-access=allow',
+            '--enable-native-access=ALL-UNNAMED'
+    def kept = loomServerClasspath.filter { !(it.name ==~ fabricLoaderJars) }
+    def quiltClasspath = files(kept, quiltLibraries)
+    inputs.files(quiltClasspath).withPropertyName('quiltClasspath')
+    // Absolute paths, so they go in at execution time, after doFirst has written the argfile.
+    jvmArgumentProviders.add({
+        ["-Dloader.classPathGroups=${mainOutput.files*.absolutePath.join(File.pathSeparator)}".toString(),
+         "-Dlog4j.configurationFile=${log4jConfigs.files*.absolutePath.join(',')}".toString(),
+         "@${quiltArgFile.get().asFile.absolutePath}".toString()]
+    } as CommandLineArgumentProvider)
+    doFirst {
+        // FAILS CLOSED: exactly Fabric Loader's set came out, no Fabric Loader is left, and one MixinExtras went in.
+        def removed = loomServerClasspath.files*.name.findAll { it ==~ fabricLoaderJars }.sort()
+        if (removed.size() != 9 || removed.count { it.startsWith('fabric-loader-') } != 1
+                || removed.count { it.startsWith('dev-launch-injector-') } != 1) {
+            throw new GradleException("Expected to swap out Fabric Loader, its 7 libraries and dev-launch-injector, removed ${removed}")
+        }
+        def names = quiltClasspath.files*.name
+        def leftover = names.findAll { it.startsWith('fabric-loader') || it.startsWith('dev-launch-injector') }
+        if (leftover) {
+            throw new GradleException("Fabric Loader is still on the Quilt classpath: ${leftover}")
+        }
+        if (names.count { it ==~ /^quilt-loader-\d.*\.jar$/ } != 1) {
+            throw new GradleException("Expected one quilt-loader jar on the Quilt classpath, found ${names.findAll { it.startsWith('quilt-loader') }}")
+        }
+        // One MixinExtras: Gradle resolved Quilt's and mcMMO's to the newest, never below mcMMO's pin.
+        def mixinExtras = names.findAll { it.startsWith('mixinextras-fabric-') }
+        if (mixinExtras.size() != 1) {
+            throw new GradleException("Expected one mixinextras-fabric jar on the Quilt classpath, found ${mixinExtras}")
+        }
+        // The classpath goes in an argfile: on Windows it overflows the 32K command line (WinError 206), which is why
+        // Loom's own runServer uses one. Java's argfile syntax: one quoted token, backslashes doubled.
+        def argFile = quiltArgFile.get().asFile
+        argFile.parentFile.mkdirs()
+        def classpathText = quiltClasspath.files*.absolutePath.join(File.pathSeparator).replace('\\', '\\\\')
+        argFile.setText("-cp\n\"${classpathText}\"\n", 'UTF-8')
+        logger.lifecycle("runQuiltServer: Quilt Loader ${quiltDevLoaderVersion}, ${quiltClasspath.files.size()} classpath entries " +
+                "(removed ${removed.size()} Fabric Loader entries), run dir ${quiltServerDir}")
+    }
 }
 
 processResources {
