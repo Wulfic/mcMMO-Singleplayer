@@ -2947,6 +2947,173 @@ script ✅ exit 0.
 - ⬜ **NEXT:** 85.G is done (G.1 – G.3) once M14 is accepted. Then the owner picks: 85.F Quilt, 85.H Forge, or
   R-am (the settings screens).
 
+### 85.F milestone 15 (the Quilt plan) — rulings (session 42, 2026-10-29)
+
+Measured first (2026-10-29): `meta.quiltmc.org/v3/versions/loader` lists `0.31.0-beta.4` as newest, and the last
+**full release** is `0.30.1`; no full release since. Forge's `promotions_slim.json` has `-recommended` for 26.1.2 /
+26.2 / 26.3 only (26.1 `62.0.9` and 26.1.1 `63.0.2` are `-latest` only), noted here for 85.H.
+
+1. **M14 accepted** ("continue"). **85.G is done.** **Next section: 85.F Quilt.**
+2. **Quilt Loader pin: measure `0.30.1` first** on each of the five versions. Only where it can't load 26.x, pin
+   `0.31.0-beta.4` with a dated comment and an open row here (AGENTS.md *Build matrix*).
+3. **A Quilt dev run is added** (a `runServer` with Quilt Loader in place of Fabric Loader, no mod code), so
+   `dev-server-smoke.sh --loader quilt` runs as AGENTS.md requires. Its refusal today ("proven with the built jar")
+   goes.
+4. **Client check: a real install + a probe**, the shape of 85.G ruling 1. Quilt's installer installs a real client
+   per version, `mclaunch.py` launches it, and the BUILT Fabric jar + Fabric API + a small Fabric probe mod run
+   common's `ClientSmoke`.
+5. **M15 = the 85.F plan, measured, file by file, no code.** Pause for review after it.
+6. **(asked mid-plan, after measuring) 26.3's `fabricloader` floor drops to `0.19.3`**, so Quilt's release `0.30.1`
+   runs on all five versions and no beta ships. ../CTCL's rule: the floor sits at or below what every pinned Quilt
+   provides, and a guard holds it there. Fabric Loader `0.19.3` on 26.3 becomes a declared claim, so gate 3 boots the
+   26.3 jar on a real Fabric `0.19.3` server. The Fabric dev pin stays `0.19.5`. Rejected: Quilt beta on 26.3 only.
+7. **(asked mid-plan) The Quilt DEV run uses `0.31.0-beta.4`**, dated, because `0.30.1`'s dev mode never runs mcMMO's
+   entrypoint (measured below). The production proofs (gate 3, the client) stay on the release `0.30.1`. Rejected:
+   dropping the dev run, which reverses ruling 3.
+
+### 85.F — plan (session 42, milestone 15), written before any code
+
+**Measured (2026-10-29, never recalled; tools and logs in the session-42 scratchpad):**
+
+- **Quilt Loader provides an older `fabricloader`**, read from each jar's `quilt.mod.json` `provides`: `0.30.1` →
+  `0.19.3`, `0.31.0-beta.4` → `0.19.5`. mcMMO's `fabric.mod.json` declares `fabricloader >= <the node's Fabric pin>`.
+- **The built jars on a REAL Quilt server** (Quilt installer `0.15.1`, SHA-1 checked; `install server <mc> <loader>
+  --download-server`; mods = the node's jar + the node's Fabric API):
+
+| MC | Quilt Loader | mcMMO jar | result |
+|---|---|---|---|
+| 26.1   | `0.30.1` | 26.1.2 node | ✅ Done, `mcMMO (Fabric) initializing`, clean stop, 0 ERROR |
+| 26.1.1 | `0.30.1` | 26.1.2 node | ✅ same |
+| 26.1.2 | `0.30.1` | 26.1.2 node | ✅ same |
+| 26.2   | `0.30.1` | 26.2 node   | ✅ same |
+| 26.3   | `0.30.1` | 26.3 node   | ❌ refused at load: *"mcMMO requires version [0.19.5, ∞) of fabricloader … 0.19.3 provided by Quilt Loader"* → ruling 6 |
+| 26.3   | `0.31.0-beta.4` | 26.3 node | ✅ Done, 0 ERROR |
+
+  Fabric API's own floors are lower: `0.161.0+26.3` needs `fabricloader >= 0.19.3`, `0.158.0+26.2` and
+  `0.155.2+26.1.2` need `>= 0.18.4`. So after ruling 6 nothing on the server side asks for more than `0.30.1` gives.
+- **A Quilt dev run is possible without Quilt's Loom.** Loom 1.17.13 has no Quilt support (it reads only
+  `fabric-installer.json`; Quilt Loader ships `quilt_installer.json`), and Quilt Loader reads none of Loom's
+  `fabric.*` launch properties: it has `loader.development`, `loader.classPathGroups`,
+  `loader.defaultMixinRemapType`. A hand launch of Loom's `runServer` classpath, with Fabric Loader's 8 jars and
+  dev-launch-injector swapped for Quilt Loader + its declared libraries, `loader.*` properties and
+  `org.quiltmc.loader.impl.launch.knot.KnotServer`:
+
+| node | Quilt Loader (dev) | result |
+|---|---|---|
+| 26.3 | `0.31.0-beta.4` | ✅ mcMMO loaded from `build/classes` + `build/resources`, initialized, configs written, Done, 0 ERROR, 0 mixin failures |
+| 26.2 | `0.31.0-beta.4` | ✅ same |
+| 26.2 | `0.30.1` | 🔴 **SILENT NON-RUN**: mcMMO is in the mod list and its mixins apply, its `main` entrypoint is registered, and it never runs. No init line, no `config/mcmmo`, 0 ERROR, the server reaches Done. Repeated with a clean library set: same → ruling 7 |
+
+  🔑 So **"mcMMO is in the mod list" proves nothing.** The Quilt smoke grades on mcMMO's own init and session lines,
+  and on a `Loading Minecraft <mc> with Quilt Loader <v>` line, so a run that silently fell back to Fabric Loader
+  is red too.
+  ⚠️ The classpath must go in a java **argfile**. On Windows the 26.2 command line overflowed the 32K limit
+  (`WinError 206`), as Loom's own `runServer` avoids with `@argFiles/runServer`.
+- **A real Quilt client installs and prepares with the ported `mclaunch.py` unchanged**: `install client 26.2 0.30.1
+  --no-profile` writes `versions/quilt-loader-0.30.1-26.2/` (`inheritsFrom 26.2`, main `KnotClient`); mclaunch read
+  it, readied 97 libraries + the shared asset store, and wrote the command. Nothing was launched.
+  ⚠️ Under the scratchpad it failed on Windows `MAX_PATH` (a netty library path is ~270 characters). Under
+  `run/real/quilt/...` it works. The harness stays under `run/real/`.
+- **What the client probe can reuse:** NeoForge's `RecordingLoaderEvents` and `ProbeRecorder` import nothing but
+  `com.gmail.nossr50.loader.LoaderEvents`. `ClientSmoke` needs three hooks: screen opened, screen closed, end of
+  client tick. Fabric API has all three (`ScreenEvents.AFTER_INIT`, `ScreenEvents.remove(screen)`,
+  `ClientTickEvents.END_CLIENT_TICK`).
+- **Precedent:** ../CTCL `10765e8` pins Quilt `0.30.1` on all five versions with a `checkQuiltFloor` task, and runs its
+  Quilt client through Loom's production task with the loader jars swapped. That reaches only the project's own
+  Minecraft version, which is why ruling 4 takes the real-install route instead.
+
+**Design, file by file.** Three slices, each a milestone with a pause: **F.1** the floor + pins, **F.2** the dev run,
+**F.3** gate 3 + the client on Quilt.
+
+```
+F.1  the floor and the pins (M16)
+~ gradle.properties   quilt_loader_version=0.30.1 (production: gate 3 + the client, all five versions; a dated
+                      comment with the table above); quilt_dev_loader_version=0.31.0-beta.4 (DEV RUN ONLY, dated, with
+                      ruling 7's reason + an open row here); quilt_installer_version=0.15.1. New per-node
+                      loader_floor.<node> = 0.19.3 on all three nodes: the floor fabric.mod.json declares, separate from
+                      loader_version (the dev/compile pin, unchanged: 0.19.5 on 26.3).
+~ gradle/node-keys.gradle   reads loader_floor like every node key (missing = refused, never a fallback to the pin).
+~ fabric/build.gradle + fabric.mod.json   "fabricloader": ">=${loaderFloor}". The org.quiltmc maven, exclusiveContent
+                      (group org.quiltmc only), and a `quiltLoaderJar` detached configuration for the guard below.
++ fabric/src/test/.../guards/QuiltFloorTest.java   fails when: a node's floor is above its loader_version; the floor is
+                      above the fabricloader that quilt_loader_version PROVIDES (read from that jar's quilt.mod.json,
+                      the jar handed in as a DECLARED test input, never an undeclared file, see gotchas "cached pass");
+                      the built fabric.mod.json does not say ">=<floor>". Its pure check is also fed bad input in both
+                      polarities (floor above pin, floor above Quilt's, equal = passes).
+~ ReleaseOnlyPinsTest  quilt_loader_version and quilt_installer_version join the release-only keys;
+                      quilt_dev_loader_version is the one allowed beta, by name, with the dated reason it checks for.
+Proof: :fabric:<n>:build x3 (--no-parallel); fabric test x3; common test x3 (one task per invocation; only if a common
+       file changed); QuiltFloorTest seen RED with loader_floor.26.3 put back to 0.19.5 and RED with a pin below the
+       floor, each restored sha-identical. The 26.3 jar's fabric.mod.json reads ">=0.19.3". Gate 3 (Fabric) on 26.3
+       with Fabric Loader 0.19.3 (`boot-check.sh <26.3 jar> 26.3 0.19.3`, ruling 6) AND with 0.19.5, exit 0.
+       Fabric gate 14 on 26.3 exit 0 (the jar's metadata changed).
+
+F.2  the Quilt dev run (M17)
+~ fabric/build.gradle   `runQuiltServer` (JavaExec, group 'mcmmo'), built from Loom's runServer: the same classpath
+                      minus EXACTLY Fabric Loader's 8 jars (fabric-loader, asm x5, sponge-mixin, mixinextras-fabric)
+                      and dev-launch-injector, plus org.quiltmc:quilt-loader:<quilt_dev_loader_version> and the server +
+                      common libraries its quilt-loader-<v>.json lists (CTCL's quiltLibraries). FAILS CLOSED unless
+                      exactly those 9 were removed and no fabric-loader jar is left. The classpath goes in an argfile
+                      it writes. -Dloader.development=true, -Dloader.classPathGroups=<main classes>;<main resources>,
+                      -Dloader.defaultMixinRemapType=static, Loom's log4j config; main KnotServer; args --port
+                      <dev_server_port> nogui; stdin wired as runServer's is. Run dir run/quilt/<node>/server, its
+                      eula/server.properties written only if absent (prepareDevServerRunDir's rule, shared).
+~ scripts/dev-server-smoke.sh   resolve_loader quilt -> `:fabric:<node>:runQuiltServer|run/quilt/<node>/server|
+                      mcMMO \(Fabric\) initializing`, AND a required `Loading Minecraft <node> with Quilt Loader <dev
+                      pin>` line, so a run that fell back to Fabric is red. --self-test: the quilt row flips from "refused"
+                      to resolved, plus a case where the Quilt line is missing -> 1.
+Proof: dev-server-smoke --loader quilt scripts/checks/boot.txt exit 0 on each node (26.1.2, 26.2, 26.3); its
+       --self-test; --loader fabric unchanged, exit 0 on 26.3. Seen RED: quilt_dev_loader_version set to 0.30.1 (the
+       silent non-run above) -> exit 1 on the missing init line; the Quilt line check fed a Fabric log -> 1.
+
+F.3  gate 3 and the real client on Quilt (M18)
++ fabric/src/probe/   a new source set, NOT gametest (gate 14's dev run stays untouched), compiled against main's output
+                      + common's clientSmoke dir (as neoforge's gametest does). Mod id `mcmmo_probe`, client only:
+                        McMMOFabricClientSmoke (ClientModInitializer): ClientSmoke.fromSystemProperty(ProbeRecorder::count)
+                          fed by ScreenEvents.AFTER_INIT / ScreenEvents.remove / ClientTickEvents.END_CLIENT_TICK.
+                        McMMOFabricProbeMixin: @ModifyArg(allow = 1) on McMMOFabric.onInitialize's McMMOMod.init call
+                          -> new RecordingLoaderEvents(events), the NeoForge probe's own seam.
+                      fabric.mod.json with the same minecraft list and fabricloader floor as mcMMO's. probeJar ->
+                      mcmmo-fabric-probe-<version>+mc<band>.jar, built by `assemble`, never shipped.
+~ RecordingLoaderEvents + ProbeRecorder MOVE from neoforge/src/gametest to common/src/clientSmoke (package
+                      com.gmail.nossr50.clientsmoke.probe), so both probes share one recorder. NeoForge's probe mixins
+                      change imports only. LoaderFreeTest already scans that tree.
+~ scripts/lib/server-jars.sh   loader_artifact / loader_server / loader_client learn `quilt`: the installer
+                      org.quiltmc:quilt-installer:<quilt_installer_version> (SHA-1 checked), `install server <mc> <v>
+                      --download-server` and `install client <mc> <v> --no-profile` (launcher_profiles.json written if
+                      absent), client version id quilt-loader-<v>-<mc>, stamped like NeoForge's.
+~ scripts/boot-check.sh   --loader quilt --loader-version <v> <jar> <mc> [fabricapi]: MC is REQUIRED (a Quilt version
+                      doesn't imply one); fabric-api by Fabric's rule (cache, download, refuse). Work dir
+                      run/real/quilt/<mc>/<v>/server, asserted inside run/real/quilt/ before any delete. Verdict as
+                      Fabric's plus the Quilt loader line. --probe is refused for quilt (the probe is client-only).
+~ scripts/client-world-check.sh   --loader quilt --loader-version <v> --probe <fabric probe jar> <jar> <mc>: the
+                      NeoForge route (install, mods/ = exactly mcMMO + fabric-api + probe, stale result removed,
+                      mclaunch, PID-owned launch, 15 min cap), exit 2 without the Quilt loader line in the console.
+Proof: :fabric:<n>:build x3 incl. probeJar; :neoforge:<n>:build x3 (the move); common suite per node if LoaderFreeTest
+       or a common file changed; boot-check + client-world-check --self-test. Then, on Quilt 0.30.1:
+       boot-check --loader quilt exit 0 AND client-world-check --loader quilt exit 0 on 26.1, 26.1.1, 26.1.2 (26.1.2
+       jar), 26.2, 26.3, each with its line's jar. NeoForge after the move: client-world-check --loader neoforge +
+       boot-check --loader neoforge --probe on 26.3, exit 0. Fabric gate 14 on 26.3 exit 0.
+       Seen RED, restored sha-identical: the probe's ModifyArg removed -> client FAIL at PROFILE (joins 0); the 26.3
+       floor back at 0.19.5 -> Quilt gate 3 exit 1 (the refusal measured above).
+```
+
+**Blast radius + rollback:** local commits on `mc/26.x`, one per slice, each undone with `git revert`. The only
+outward change is the 26.3 jar's declared `fabricloader` floor (`>=0.19.5` → `>=0.19.3`), and F.1 proves it on a
+real Fabric `0.19.3` server before it is committed. New gitignored dirs under `run/quilt/` and `run/real/quilt/`.
+The only deletes are the stale result file and our own staged jars in our own `mods/` dirs, behind the work-dir guard.
+A game window opens five times in F.3. Before each launch I look at the running `java` processes and never kill one I
+didn't start.
+
+**What I am NOT doing in 85.F:**
+- No Quilt-specific jar, no QSL, no Quilted Fabric API (R-ag). Quilt runs the Fabric jar with Fabric API.
+- No server forward probe on Quilt. The server-side forwards are Fabric's code on the same Fabric API, and gate 6
+  (carpet) stays Fabric only. Stated in the RESULT as a gap.
+- No Fabric real-client check across all five versions, though the F.3 probe makes it cheap (Fabric gate 14 still
+  covers each node's own version). Offered as a follow-up, not done.
+- No release, no push, no jar-name change (85.I names the jars).
+- No change to the Fabric dev/compile pin (`loader_version`).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
