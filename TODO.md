@@ -3114,6 +3114,73 @@ didn't start.
 - No release, no push, no jar-name change (85.I names the jars).
 - No change to the Fabric dev/compile pin (`loader_version`).
 
+### 85.F milestone 16 (F.1) — rulings (session 43, 2026-10-29)
+
+1. **M15 accepted** ("continue"). **M16 = F.1 only** (the floor, the pins, `QuiltFloorTest`), then pause for review.
+2. **The client half of 26.3's `fabricloader >= 0.19.3` claim is proven in F.3.** F.1 proves the server (gate 3 on a
+   real Fabric `0.19.3` server). F.3 adds one run: `client-world-check` on a **real Fabric `0.19.3` client**, 26.3,
+   built jar, with the F.3 probe. Until then the gap is an open row below. Nothing ships before F.3 (no push, no
+   release). Rejected: server proof alone; keeping the 0.19.5 floor (a Quilt beta would ship).
+
+- [ ] **Open (F.1 → F.3):** 26.3 jar on a real Fabric Loader `0.19.3` CLIENT, not yet proven (ruling 2 above).
+**🔴 Measured mid-M16 (2026-10-29): ruling 6's premise is FALSE for 26.3.** F.1's first cut, before ruling 3:
+`loader_floor.<node>`, the Quilt pins, `QuiltFloorTest` (5 tests; mutations M1 / M2′ / M2″ / M3 each red for the right
+reason, restored sha-identical), `ReleaseOnlyPinsTest` entry. Builds: fabric ×3, neoforge ×3 exit 0. Suites: common
+1944/1940/1940 (`test` + `tagBoundTest`), fabric 49 ×3, neoforge 14 ×3. Then gate 3:
+
+| run | loader that RAN (server's own line) | result |
+|---|---|---|
+| 26.3 jar, asked for Fabric `0.19.3` (old boot-check) | **`0.19.5`** | exit 0, a LIE: stale cached launcher |
+| 26.3 jar, Fabric `0.19.3` (fixed boot-check) | `0.19.3` | 🔴 exit 1: `ClassCastException` in MixinExtras **0.5.4** `FactoryRedirectWrapperMixinTransformer`, transforming `FishingHook` |
+| 26.3 jar, Fabric `0.19.5` (fixed boot-check) | `0.19.5` | ✅ exit 0, 0 ERROR, 0 mixin failures |
+| 26.2 / 26.1.2 / 26.1 / 26.1.1 jars, Fabric `0.19.3` (2026-10-28 runs) | `0.19.3` | ✅ (their pin; the crash needs 26.3's code) |
+
+Fabric Loader `0.19.3` and Quilt `0.30.1` both bundle MixinExtras `0.5.4` (the NeoForge betas' crash was `0.5.3`;
+`0.5.5` is clean). So the 26.3 jar cannot run on either, and `>=0.19.3` on 26.3 would be a false claim. Owner, asked at once:
+
+3. **Nest MixinExtras `0.5.5` in the Fabric jar** (`include`), the 85.G fix (a) shape. Floor `0.19.3` and release
+   Quilt `0.30.1` stay. **Measured before anything is committed:** gate 3 on a real Fabric `0.19.3` AND a real Quilt
+   `0.30.1` server, 26.3. If it doesn't hold, stop and ask again. Rejected: floor `0.19.5` + Quilt beta on 26.3;
+   rewriting the mixin.
+4. **The gate 3 fix is its own commit**, ahead of F.1.
+
+### 85.F milestone 16 (F.1) — RESULT (session 43, 2026-10-29)
+
+**What landed:** `loader_floor.<node>=0.19.3` (all three nodes) separate from the dev pin `loader_version`;
+`quilt_loader_version=0.30.1`, `quilt_dev_loader_version=0.31.0-beta.4` (dated, allowed by name), `quilt_installer_version=0.15.1`;
+**MixinExtras `0.5.5` in the Fabric jar** (`implementation` + `include`, `depends.mixinextras >=0.5.5`), one shared
+`mixinextras_version` key (NeoForge's `neoforge_mixinextras_version` renamed into it). Guards: `QuiltFloorTest` (5),
+`FabricNestedMixinExtrasTest` (2, reads the BUILT jar), `ReleaseOnlyPinsTest` (Quilt keys).
+
+| proof | result |
+|---|---|
+| `:fabric:<n>:build` ×3, `:neoforge:<n>:build` ×3 | exit 0 |
+| suites | common `test`+`tagBoundTest` **1944 / 1940 / 1940**, fabric **51** ×3, neoforge **14** ×3; 0 failed |
+| mutations, each restored sha-identical | M1 26.3 floor → 0.19.5: `theFloorIsAtOrBelowBothLoaders` red · M2′ / M2″ each branch of the check disabled: planted test red · M3 fabric.mod.json literal `>=0.19.5`: `theBuiltFabricModJsonDeclaresTheFloor` red · M5 `include` removed: `theBuiltJarNestsThePinnedMixinExtras` red · M6 depends `>=0.5.4`: `theDeclaredDependencyRejects…` red. (M2 pin 0.19.2 < floor was red from the LOADER refusing the suite, not the guard: recorded, not counted.) |
+| gate 3 Fabric, built jars, loader read from the SERVER's line | **0.19.3**: 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3 exit 0; **0.19.5**: 26.3 exit 0; 0 ERROR, 0 mixin failures each |
+| Quilt `0.30.1`, real server (installer 0.15.1, SHA-1 checked), 26.3 | control (no nesting): exit 1, the 0.5.4 crash · nested: exit 0, "Loading Minecraft 26.3 with Quilt Loader 0.30.1", MixinExtras 0.5.5 from `<mods>\mcmmo…jar`, 0 ERROR (measurement harness, not a gate: F.3 adds `--loader quilt`) |
+| gate 3 NeoForge 26.3 + probe | exit 0, PASS 37 |
+| dev-server-smoke `--loader fabric` 26.3 / 26.2 / 26.1.2 | exit 0 ×3 |
+| gate 14 Fabric 26.3 (real client, new world) | self-test 35/0; exit 0 |
+| boot-check `--self-test` | 69/0 |
+
+**Docs:** README / wiki Home / wiki Installation already said "Fabric Loader ≥ 0.19.3" for every band. That was FALSE
+for 26.3 until now, and is true now. No doc change.
+**Not covered, stated:** a real Fabric `0.19.3` CLIENT on 26.3 (open row, F.3); Quilt on 26.1.x / 26.2 with the
+nested jar (session 42 measured them without nesting; F.3's gate 3 re-proves all five); `brew-smoke.sh` /
+`gameplay-smoke.sh` launch whatever launcher boot-check LAST staged for that MC (pre-existing, not fixed).
+⬜ **NEXT:** owner review of M16 → M17 = F.2 (the Quilt dev run).
+
+**Gate 3 defect found and fixed (`23504845f`, `scripts/boot-check.sh`, ruling 4):** the Fabric work dir is keyed by Minecraft only
+and the launcher was reused whatever loader was asked for, so every explicit-loader Fabric gate 3 ran the FIRST cached
+loader. Now: a stamp (`fabric-server-launch.for`) forces a re-fetch for another loader (temp file + move), and the
+verdict requires the server's own `Loading Minecraft <mc> with Fabric Loader <v>` line, else exit 2. Self-test 69/0
+(+9). Seen working live: a lying stamp → exit 2 naming the loader that ran.
+
+- [ ] **Beta pin (dated 2026-10-29):** `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt dev run only (85.F ruling 7).
+      Move it to a Quilt Loader release newer than `0.30.1` when one ships, then drop its `ReleaseOnlyPinsTest.ALLOWED`
+      entry.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

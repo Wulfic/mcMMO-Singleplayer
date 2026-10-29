@@ -16,6 +16,7 @@ apply from: rootProject.file('gradle/node-shared.gradle')
 def node = mcmmoNode
 def nodeProp = mcmmoNodeProp
 def loaderVersion = mcmmoLoaderVersion
+def loaderFloor = mcmmoLoaderFloor
 def bandVersions = mcmmoBandVersions
 // common's node for the same Minecraft line.
 def common = ":common:${stonecutter.current.project}"
@@ -34,6 +35,19 @@ repositories {
         name = 'shedaniel'
         url = 'https://maven.shedaniel.me/'
     }
+    // Quilt Loader (TODO.md 85.F), for QuiltFloorTest only. exclusiveContent: nothing else resolves from here,
+    // and org.quiltmc resolves from nowhere else.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Quilt'
+                url = 'https://maven.quiltmc.org/repository/release/'
+            }
+        }
+        filter {
+            includeGroup 'org.quiltmc'
+        }
+    }
 }
 
 // common's sources and resources are compiled into this jar (see common/build.gradle), so there is
@@ -46,6 +60,12 @@ configurations {
     commonResources {
         canBeResolved = true
         canBeConsumed = false
+    }
+    // The Quilt Loader jar alone, handed to QuiltFloorTest (below). Never on any classpath.
+    quiltLoaderJar {
+        canBeResolved = true
+        canBeConsumed = false
+        transitive = false
     }
 }
 
@@ -74,6 +94,13 @@ dependencies {
     // `include` nests snakeyaml in the built jar (Fabric Jar-in-Jar) so the mod ships it at runtime;
     // gradle/node-shared.gradle puts it on the compile/test classpath.
     include "org.yaml:snakeyaml:${project.snakeyaml_version}"
+    // 🔴 MixinExtras, nested so a loader that bundles an older one gets ours (TODO.md 85.F M16 ruling 3,
+    // gradle.properties says why). Fabric and Quilt load the newest nested copy; fabric.mod.json's depends
+    // makes an older winner a load-time refusal instead of a crash inside a mixin transformer.
+    // implementation too (MixinExtras' documented setup): the dev run and the test JVM have no Jar-in-Jar, so without
+    // it they resolve the loader's own copy (0.5.4 under Fabric Loader 0.19.3), which that depends refuses.
+    implementation "io.github.llamalad7:mixinextras-fabric:${project.mixinextras_version}"
+    include "io.github.llamalad7:mixinextras-fabric:${project.mixinextras_version}"
 
     // Optional client integrations: ModMenu (in-game config screen entry) + Cloth Config (the
     // editable options UI). Compile-only so the mod builds against their APIs, plus localRuntime so
@@ -87,6 +114,34 @@ dependencies {
     localRuntime("me.shedaniel.cloth:cloth-config-fabric:${clothConfigVersion}") {
         // cloth-config-fabric declares ModMenu as an optional dep; avoid pulling a second copy.
         exclude(group: 'net.fabricmc.fabric-api')
+    }
+
+    quiltLoaderJar "org.quiltmc:quilt-loader:${project.quilt_loader_version}"
+}
+
+// QuiltFloorTest (TODO.md 85.F): the floor and pin THIS BUILD resolved, and the pinned Quilt Loader jar, whose
+// quilt.mod.json says which fabricloader it provides. The jar is a DECLARED input: a file a guard reads without
+// declaring it gets a cached pass after it changes (node-shared.gradle). Resolved at configuration time, like the
+// Mockito agent there; the absolute path goes in doFirst so the cache key stays machine-independent.
+tasks.named('test', Test) {
+    def quiltJar = configurations.quiltLoaderJar.singleFile
+    def resolvedLoaderVersion = loaderVersion
+    def resolvedLoaderFloor = loaderFloor
+    inputs.file(quiltJar).withPropertyName('quiltLoaderJar')
+    inputs.property 'mcmmo.build.loaderVersion', resolvedLoaderVersion
+    inputs.property 'mcmmo.build.loaderFloor', resolvedLoaderFloor
+    systemProperty 'mcmmo.build.loaderVersion', resolvedLoaderVersion
+    systemProperty 'mcmmo.build.loaderFloor', resolvedLoaderFloor
+    // FabricNestedMixinExtrasTest reads the BUILT jar: Loom writes the nested jars only there.
+    def builtJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def pinnedMixinExtras = project.mixinextras_version.toString()
+    dependsOn 'jar'
+    inputs.file(builtJar).withPropertyName('builtJar')
+    inputs.property 'mcmmo.build.mixinExtras', pinnedMixinExtras
+    systemProperty 'mcmmo.build.mixinExtras', pinnedMixinExtras
+    doFirst {
+        systemProperty 'mcmmo.quiltLoaderJar', quiltJar.absolutePath
+        systemProperty 'mcmmo.builtJar', builtJar.get().asFile.absolutePath
     }
 }
 
@@ -194,12 +249,16 @@ processResources {
     // the loader accepts the declared releases and nothing else -- no snapshot, pre-release or
     // untested hotfix (milestone 3). bandVersions holds only bare releases, checked in
     // gradle/node-shared.gradle, so no item can carry a quote.
-    def nodeLoaderVersion = loaderVersion
+    // The floor is loader_floor, not the pin (TODO.md 85.F): Quilt provides an older fabricloader.
+    def nodeLoaderFloor = loaderFloor
     def nodeMinecraftVersions = bandVersions.join('", "')
-    inputs.property 'loaderVersion', nodeLoaderVersion
+    def mixinExtrasVersion = project.mixinextras_version.toString()
+    inputs.property 'loaderFloor', nodeLoaderFloor
     inputs.property 'minecraftVersions', nodeMinecraftVersions
+    inputs.property 'mixinExtrasVersion', mixinExtrasVersion
     filesMatching('fabric.mod.json') {
-        expand version: modVersion, loaderVersion: nodeLoaderVersion, minecraftVersions: nodeMinecraftVersions
+        expand version: modVersion, loaderFloor: nodeLoaderFloor, minecraftVersions: nodeMinecraftVersions,
+                mixinExtrasVersion: mixinExtrasVersion
     }
     // The mixins this node drops are removed in gradle/node-shared.gradle.
 }

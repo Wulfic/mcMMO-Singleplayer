@@ -35,7 +35,8 @@
     }
   ],
   "depends": {
-    "fabricloader": ">=${loaderVersion}",
+    "fabricloader": ">=${loaderFloor}",
+    "mixinextras": ">=${mixinExtrasVersion}",
     "minecraft": ["${minecraftVersions}"],
     "java": ">=25",
     "fabric-api": "*"

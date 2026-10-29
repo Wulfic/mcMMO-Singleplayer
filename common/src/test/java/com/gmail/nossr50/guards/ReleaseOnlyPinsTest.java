@@ -38,11 +38,11 @@ import com.gmail.nossr50.util.NodePaths;
  */
 class ReleaseOnlyPinsTest {
 
-    /**
-     * {@code <file>:<key>} to the dated reason it may be a pre-release. Empty: every pin has a release.
-     * 85.F adds Quilt Loader here ({@code 0.31.0-beta.4}, no release exists).
-     */
-    private static final Map<String, String> ALLOWED = Map.of();
+    /** {@code <file>:<key>} to the dated reason it may be a pre-release. */
+    private static final Map<String, String> ALLOWED = Map.of(
+            "gradle.properties:quilt_dev_loader_version", "2026-10-29, TODO.md 85.F ruling 7: the Quilt DEV run "
+                    + "only. Release 0.30.1's development mode never runs mcMMO's entrypoint; no newer release "
+                    + "exists. Production proofs use quilt_loader_version, a release.");
 
     /** Not dependencies: this mod's own version, and the JDK level. */
     private static final Set<String> NOT_PINS = Set.of("mod_version", "java_version");
@@ -109,7 +109,8 @@ class ReleaseOnlyPinsTest {
         }
         final Set<String> keys = pins.stream().map(Pin::key).collect(Collectors.toSet());
         for (String key : List.of(NodePaths.nodeKey("loader_version"), NodePaths.nodeKey("fabric_version"),
-                NodePaths.nodeKey("modmenu_version"), "dev.kikugie.stonecutter")) {
+                NodePaths.nodeKey("modmenu_version"), "dev.kikugie.stonecutter", "quilt_loader_version",
+                "quilt_dev_loader_version", "quilt_installer_version")) {
             assertTrue(keys.contains(key), () -> "the scan did not find " + key + "; it found " + keys);
         }
         assertFalse(keys.contains("mod_version"), "mod_version is this mod's own version, not a pin");

@@ -151,8 +151,8 @@ dependencies {
     // MixinExtras on the compile classpath, so this is jarJar only.
     jarJar("io.github.llamalad7:mixinextras-neoforge") {
         version {
-            strictly "[${project.neoforge_mixinextras_version},)"
-            prefer project.neoforge_mixinextras_version
+            strictly "[${project.mixinextras_version},)"
+            prefer project.mixinextras_version
         }
     }
 
@@ -219,8 +219,8 @@ tasks.withType(Test).configureEach {
     dependsOn 'jarJar'
     def builtJarJarMetadata = layout.buildDirectory.file('generated/jarJar/META-INF/jarjar/metadata.json').get().asFile
     inputs.file(builtJarJarMetadata).withPropertyName('builtJarJarMetadata')
-    systemProperty 'mcmmo.build.neoforgeMixinExtras', project.neoforge_mixinextras_version
-    inputs.property 'mcmmo.build.neoforgeMixinExtras', project.neoforge_mixinextras_version
+    systemProperty 'mcmmo.build.neoforgeMixinExtras', project.mixinextras_version
+    inputs.property 'mcmmo.build.neoforgeMixinExtras', project.mixinextras_version
     inputs.property 'mcmmo.build.node', node
     inputs.property 'mcmmo.build.neoforgeVersion', neoforgeVersion
     doFirst {

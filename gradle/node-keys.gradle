@@ -6,8 +6,9 @@
 // stays in node-shared.gradle. A node's project dir is <branch>/versions/<node>/, so anything at the repo
 // root is rootProject.file(...), never a bare relative path.
 //
-// The branch scripts read five values from here through `ext`: mcmmoNode, mcmmoNodeProp,
-// mcmmoLoaderVersion, mcmmoBandVersions and mcmmoJavaLevel. Each is resolved at configuration time.
+// The branch scripts read six values from here through `ext`: mcmmoNode, mcmmoNodeProp,
+// mcmmoLoaderVersion, mcmmoLoaderFloor, mcmmoBandVersions and mcmmoJavaLevel. Each is resolved at
+// configuration time.
 //
 // 🔴 REFUSES a missing per-node key. Falling back to another node's value, or to an unsuffixed key,
 // would compile one line against another line's Fabric API and still build green.
@@ -69,10 +70,14 @@ version = "${project.mod_version}+${bandLabel}"
 group = project.maven_group
 
 def loaderVersion = nodeProp('loader_version')
+// The fabricloader floor fabric.mod.json declares (TODO.md 85.F): at or below loader_version, and at or below what
+// Quilt Loader provides. Its own key, never derived from the pin; QuiltFloorTest checks both bounds.
+def loaderFloor = nodeProp('loader_floor')
 
 ext.mcmmoNode = node
 ext.mcmmoNodeProp = nodeProp
 ext.mcmmoLoaderVersion = loaderVersion
+ext.mcmmoLoaderFloor = loaderFloor
 ext.mcmmoBandVersions = bandVersions
 
 // Mixins this node cannot load (TODO.md 85.D): their class is `//? if`-gated out of the node, so their
