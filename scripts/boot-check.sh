@@ -97,6 +97,7 @@ clear_work() {  # paths...
 
 # --- NeoForge (TODO.md 85.G M13) -----------------------------------------------------------------
 # loader_server / loader_args / fetch_checked: install a real NeoForge server, SHA-1 checked.
+# neoforge_minecraft: the Minecraft version a NeoForge build is for.
 # shellcheck source=lib/server-jars.sh
 . "$REPO/scripts/lib/server-jars.sh"
 
@@ -118,17 +119,6 @@ work_dir_ok() {  # dir
         echo "   $REPO/run/real/, $REPO/build/boot-check/ or a temp dir."
     } >&2
     return 2
-}
-
-# The Minecraft version a NeoForge build is for: 26.1.0.19-beta -> 26.1, 26.1.2.124 -> 26.1.2. NeoForge's
-# version IS <minor>.<patch-of-minecraft>.<build>, so a `.0` patch is the bare release. Empty on anything else.
-neoforge_minecraft() {  # build
-    [[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.[0-9]+(-beta)?$ ]] || return 0
-    if [[ "${BASH_REMATCH[3]}" == 0 ]]; then
-        echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
-    else
-        echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
-    fi
 }
 
 # The forward probe's verdict file (neoforge/src/gametest, McMMOForwardProbe): 0 only if its FIRST line is

@@ -2797,6 +2797,156 @@ Minecraft versions, and the forward probe passes on every one.** Fabric is uncha
       Fabric nodes.
 - ⬜ **NEXT:** M14 = G.3 (the real client, CTCL's ClientSmoke), including how it reaches the two beta versions.
 
+### 85.G milestone 14 (G.3) — rulings (session 41, 2026-10-29)
+
+Measured first (the plan left this open "to be decided with numbers"): `../CTCL` ran exactly this route on this machine
+on 2026-10-01: NeoForge's own installer (`--install-client`) put a real client in a launcher dir, `tools/mclaunch.py`
+did the launcher's part, and its client smoke passed on all five versions, **including `26.1.0.19-beta` and
+`26.1.1.15-beta`**, about 30–40 s per client. Install sizes: 115 MB of libraries per 26.1.x install, 134 MB per
+26.2/26.3. The asset store is about 490 MB, content-addressed, downloaded once.
+
+1. **M13 accepted** ("continue"). **Client route: a REAL install on all five versions.** NeoForge's installer installs
+   the client for each build, `mclaunch.py` (ported with its tests) prepares it, and the **built** jar goes in
+   `mods/`. One path for betas and releases, and it proves the shipped jar. The plan's MDG dev `clientSmoke` run is
+   dropped.
+2. **Assertions: gate 14 + disconnect.** Everything Fabric's gate 14 asserts (a new world created and joined, mcMMO's
+   session server IS that world's server, a profile store is bound, the player has a profile), plus: after leaving
+   the world through the pause menu's own path, the disconnect forward ran, the player is no longer tracked, and a
+   level added in the world is on disk. This covers part of G.2's stated join/disconnect gap.
+3. **M14 = all of G.3, one milestone**, one pause at the end. Local commits, no push.
+4. **(asked mid-work, after a measured failure) The disconnect check is an exact biconditional.** The first 5-version
+   run failed once on `26.1.1.15-beta`: "the disconnect forward never reached mcMMO". The jar that passed on 26.1 failed
+   there; 8 re-runs on both betas then passed. Cause, read in the patched sources: on a singleplayer quit the client
+   closes its end and halts the server at the same moment. `PlayerList.removeAll()` → `disconnect()` →
+   `executeBlocking(connection::handleDisconnection)`, and `handleDisconnection` does nothing while the channel is
+   still open. So **vanilla itself skips the logout** about 1 run in 13 (measured), and mcMMO's server-stop save
+   keeps the data (that run's log: "Saving mmoPlayers... (1)"). Ruling: the smoke keeps the `ServerPlayer` and after
+   the quit reads `hasDisconnected()`, which is set by the line right before `PlayerList.remove` fires the logout
+   event. If vanilla logged out, mcMMO's forward MUST have fired; if not, the run passes on the profile on disk and
+   the PASS line says the forward is unproven on that run. Rejected: dropping the forward check (nothing proves it),
+   and strict (a gate red for a vanilla race, which trains people to re-run reds).
+
+### 85.G milestone 14 (G.3) — the detail, written before any code
+
+```
++ common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/ClientSmoke.java
+                     A source set of common: compiled there against common's main classes + Minecraft (so each node
+                     proves it builds loader-free) and exported as `commonClientSmokeJava`, the Stonecutter-processed
+                     srcDirs, the same way as commonJava. Never in any shipped jar. Modelled on ../CTCL 10765e8
+                     ClientSmoke (tick-driven; screens come from the loader's events, because the screen field moved
+                     after 26.1.2). Active only with -Dmcmmo.clientSmoke=<result file>. Steps, 180 s each, a timeout
+                     is FAIL:
+                       MENU     the first screen after load -> createFreshLevel(new name, creative, superflat preset
+                                from the registry)
+                       WORLD    level + player + singleplayer server, no screen -> on the server thread: McMMOMod.
+                                getServer() == that server, getProfileStore() != null (kept for later)
+                       PROFILE  UserManager tracks the player (600 ticks, as Fabric's gate 14); the join forward's
+                                count rose; then addLevels(MINING, 7) and the expected level is kept
+                       LEAVE    minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE): PauseScreen's own
+                                "Save and Quit" call (read in the patched sources of 26.1.2 and 26.3; the signature is
+                                identical on all three nodes by javap)
+                       TITLE    getSingleplayerServer() == null -> the disconnect forward's count rose, UserManager no
+                                longer tracks the player, store.loadProfile(uuid) reads the expected Mining level
+                     Writes `PASS: <what>` or `FAIL: <step>: <why>`, then quits. Forward counts come in as a
+                     ToIntFunction<String> from the loader's adapter, so common names no recorder.
+                     ⚠️ Stated: the on-disk level proves the data survived leaving the world, by either save path
+                     (quit or server stop). The disconnect FORWARD is proven by its count, not by the file.
+~ common/build.gradle      the clientSmoke source set + its export.
+~ LoaderFreeTest           also scans the clientSmoke tree (floored on files walked, as the main tree).
++ neoforge/src/gametest/.../McMMONeoForgeClientSmoke.java   @Mod(value = "mcmmo_gametest", dist = CLIENT): with
+                     -Dmcmmo.clientSmoke, feeds ScreenEvent.Init.Post / Closing and ClientTickEvent.Post to the smoke,
+                     and ProbeRecorder::count as the forward counts (the probe mixin already wraps every forward).
+~ neoforge/build.gradle    the gametest source set also compiles common's clientSmoke dir. The probe jar carries both.
++ scripts/mclaunch.py, scripts/test_mclaunch.py   ported from ../CTCL 10765e8 tools/ (LAUNCHER_NAME mcmmo-mclaunch).
+                     Writes the java command as JSON and starts nothing.
+~ scripts/lib/server-jars.sh   loader_client neoforge <build> <dir>: launcher_profiles.json written if absent, then the
+                     installer's --install-client, stamped like loader_server; version id neoforge-<build>.
+~ scripts/client-world-check.sh   --loader neoforge --loader-version <build> --probe <probe jar> <mcmmo jar>. The
+                     default stays fabric, and every existing call is unchanged. NeoForge: Minecraft derived from the
+                     build (boot-check's rule), install into run/real/neoforge/<mc>/<build>/client, game dir
+                     .../client/game with mods/ holding exactly those two jars, the stale result removed, mclaunch
+                     (assets in ~/.gradle/caches/mcmmo-mclaunch/assets, MCLAUNCH_ASSETS overrides), java launched
+                     from bash with its PID recorded, waited on for at most 15 min; on timeout ONLY that PID is killed.
+                     Verdict: 2 = never launched (install or mclaunch failed, or no FML line in the console);
+                     0 = a fresh result whose first line starts `PASS` AND the client exited 0; else 1.
+                     The work dir is asserted inside run/real/neoforge/ before any delete. --self-test gains the
+                     argument refusals, the NeoForge verdict rows, and runs test_mclaunch.
+Proof: :common / :fabric / :neoforge build on every node (--no-parallel); common's suite per node, one node per
+       invocation (LoaderFreeTest changed); neoforge tests x3; client-world-check --self-test; client-world-check
+       --loader neoforge exit 0 on 26.1 (26.1.0.19-beta), 26.1.1 (26.1.1.15-beta), 26.1.2 (26.1.2.124), 26.2
+       (26.2.0.93), 26.3 (26.3.0.99), each with its line's jars; Fabric gate 14 on 26.3 exit 0 (the script edit).
+       Seen RED, each restored sha-identical: the NeoForge disconnect forward unwired -> FAIL at TITLE; the join forward
+       unwired -> FAIL at PROFILE; LoaderFreeTest with a NeoForge import planted in ClientSmoke.
+```
+
+**Blast radius + rollback:** local commits on `mc/26.x`, each undone with `git revert`. New gitignored dirs under
+`run/real/neoforge/<mc>/<build>/client`; a new ~490 MB asset cache under `~/.gradle/caches/mcmmo-mclaunch/`
+(content-addressed, safe to delete, re-downloads). The only deletes: the stale result file and our own staged jars
+in our own `mods/` dir, behind the work-dir guard. A game window opens five times; nothing should click it. Before
+each launch I look at the running `java` processes and never kill one I didn't start.
+
+**What I am NOT doing in M14:** no MDG dev client run (ruling 1), no vanilla-guest check, no respawn coverage, no
+Forge or Quilt row, no settings screen, no push.
+
+### 85.G milestone 14 (G.3) — RESULT (session 41, 2026-10-29)
+
+Local commits, not pushed. ✅ **A real NeoForge client, installed by each build's own installer, creates and joins a
+new world with mcMMO's BUILT jar, mcMMO runs in it, and leaving it saves the player, on all five declared Minecraft
+versions, betas included.** No main code changed: the three mcMMO jars are byte-identical to M13's.
+
+| `client-world-check.sh --loader neoforge` (final smoke, 2026-10-29) | NeoForge build | mcMMO jar | exit | mcMMO ERROR | mixin fail | vanilla logged out → forward |
+|---|---|---|---|---|---|---|
+| 26.1   | `26.1.0.19-beta` | 26.1.2 `02373c24` | ✅ 0 | 0 | 0 | yes → ✅ fired |
+| 26.1.1 | `26.1.1.15-beta` | 26.1.2 `02373c24` | ✅ 0 | 0 | 0 | yes → ✅ fired |
+| 26.1.2 | `26.1.2.124`     | 26.1.2 `02373c24` | ✅ 0 | 0 | 0 | yes → ✅ fired |
+| 26.2   | `26.2.0.93`      | 26.2 `05308067`   | ✅ 0 | 0 | 0 | yes → ✅ fired |
+| 26.3   | `26.3.0.99`      | 26.3 `174b8b91`   | ✅ 0 | 0 | 0 | yes → ✅ fired |
+
+(ERROR: every console has 3–4 `/ERROR]` lines, all the offline account's: user properties, the profile key pair
+(401), Realms. None is mcMMO's. MixinExtras 0.5.5 is the one loaded on all five, the betas through M13's nesting.)
+Each run's smoke: the new world, mcMMO's session = its server, a profile store, a profile, the join forward,
+`addLevels(MINING, 7)`, the pause menu's quit, the disconnect forward (ruling 4), untracked, Mining 7 read from disk.
+
+- 🔴 **Ruling 4's finding, measured:** the first pass failed once on `26.1.1.15-beta` ("the disconnect forward never
+  reached mcMMO"); 8 repeat runs on both betas passed. Vanilla skips the logout on a singleplayer quit when the client's
+  channel close loses the race with `halt` (1 run in 13 here). The check is now the biconditional on
+  `hasDisconnected()`. gotchas.md has it.
+- **Seen RED, each restored sha-identical** (`NeoForgeLoaderEvents.java` `f579f0a4`, `ClientSmoke.java` `e6126e22`): M1 the
+  NeoForge disconnect forward unwired → exit 1, `FAIL: TITLE: vanilla logged the player out, but the disconnect forward
+  never reached mcMMO (playerDisconnect 0 -> 0)`. M2 the join forward unwired → exit 1, `FAIL: PROFILE: timed out after
+  600 ticks (..., joins 0)`. M3 a NeoForge import planted in ClientSmoke → `LoaderFreeTest.theClientSmokeNamesNoLoader`
+  red. The 26.3 jar rebuilt after M1/M2 is `174b8b91` again.
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| common `test` + `tagBoundTest`, ONE task per invocation | ✅ 1931 + 13 = **1944** | ✅ 1932 + 8 = **1940** | ✅ **1940** |
+| fabric `test` | ✅ 44 | ✅ 44 | ✅ 44 |
+| `:neoforge:<n>:build` (tests, probe jar) | ✅ 14/14 | ✅ 14/14 | ✅ 14/14 |
+
+(= M12's 1942 / 1938 / 1938 + LoaderFreeTest's 2 new tests. 0 failures, 0 skipped, every task exit 0.)
+`client-world-check.sh --self-test` ✅ 35/35 (25 new, `test_mclaunch.py` 21 tests among them); `boot-check.sh
+--self-test` ✅ 60/60 (`neoforge_minecraft` moved to `lib/server-jars.sh`); Fabric gate 14 on 26.3 through the edited
+script ✅ exit 0.
+
+- **New:** `common/src/clientSmoke` (`ClientSmoke`, loader-free, compiled in common on every node, exported as
+  `commonClientSmokeJava`); `McMMONeoForgeClientSmoke` in the probe jar; `scripts/mclaunch.py` + `test_mclaunch.py`
+  (../CTCL 10765e8); `loader_client` / `loader_client_version` in `lib/server-jars.sh`; `client-world-check.sh
+  --loader neoforge --loader-version <build> --probe <jar> <jar>`. The asset store is `~/.gradle/caches/mcmmo-mclaunch`.
+- ⚠️ **Fixed on the way:** the export's `builtBy` named `stonecutterGenerate`, which only works on the ACTIVE node (a
+  non-active node's clientSmoke dir comes from `stonecutterGenerateClientSmoke`), and common's test tasks read that dir
+  without depending on it. Both found by building the non-active nodes. gotchas.md.
+- ⚠️ **Environment, not a verdict:** running common and fabric `test` in ONE invocation died with DOS error 1455 again
+  (the paging file), so every suite above ran one task per invocation.
+
+**Open rows:**
+- [ ] **NeoForge betas (carried, dated 2026-10-28):** move the 26.1 / 26.1.1 floors to releases if they ship.
+- [ ] **Carried audit blind spot (M12):** `mixin-allow-audit.py` reads Lava's `//? if` `@At` as `MISSING` on non-active
+      Fabric nodes.
+- [ ] **Not covered, stated:** respawn on NeoForge (no gate drives a death); the disconnect forward on a run where
+      vanilla skips the logout (the biconditional says so in that run's PASS line).
+- ⬜ **NEXT:** 85.G is done (G.1 – G.3) once M14 is accepted. Then the owner picks: 85.F Quilt, 85.H Forge, or
+  R-am (the settings screens).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

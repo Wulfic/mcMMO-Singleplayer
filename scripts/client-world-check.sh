@@ -18,13 +18,23 @@
 #   scripts/client-world-check.sh               # the ACTIVE Stonecutter node, from the source tree
 #   scripts/client-world-check.sh --node 26.2   # one named node (TODO.md 85.D)
 #   scripts/client-world-check.sh --self-test   # prove the verdict logic, both polarities; launches nothing
+#   scripts/client-world-check.sh --loader neoforge --loader-version 26.1.0.19-beta \
+#       --probe <mcmmo-neoforge-probe.jar> <mcmmo-neoforge.jar>      # NeoForge (TODO.md 85.G M14), the BUILT jar
 #
 # A game window OPENS. That is the point, not a side effect: this is the game, launched.
 #
-# ⚠️ SCOPE, stated rather than hidden: it runs the node's own Minecraft only (the version the node is
-# named after), from the source tree (`:<node>:runClientGameTest`), not the built jar and not every
+# ⚠️ SCOPE, stated rather than hidden: on Fabric it runs the node's own Minecraft only (the version the
+# node is named after), from the source tree (`:<node>:runClientGameTest`), not the built jar and not every
 # version in the node's `supported_minecraft_versions`. Gate 3 on the built jar covers the range.
 # 🔴 The task is always node-QUALIFIED: a bare `runClientGameTest` launches EVERY node's client.
+#
+# NeoForge has no client game-test API, so `--loader neoforge` runs a REAL install instead (owner ruling,
+# TODO.md 85.G M14): that build's own installer puts a client in run/real/neoforge/<mc>/<build>/client
+# (lib/server-jars.sh, SHA-1 checked), scripts/mclaunch.py does the launcher's part, and the BUILT mcMMO jar
+# plus the probe jar (`:neoforge:<node>:probeJar`, which carries common's ClientSmoke) go in mods/. Any NeoForge
+# build installs this way, so it reaches the two 26.1 betas as it reaches the releases. Minecraft is derived
+# from the build. Beyond Fabric's assertions the smoke leaves the world through the pause menu's own call and
+# checks the disconnect forward ran and the profile reached the disk.
 #
 # EXIT CODES -- the same contract as boot-check.sh; 1 and 2 are not interchangeable:
 #   0  the client created and joined a new world, mcMMO's session was that world's server, the
@@ -52,6 +62,132 @@ LAUNCH_MARKER='Loading Minecraft '
 client_task() { echo ":fabric:$(mcmmo_node):runClientGameTest"; }
 # Where Loom runs that task: the fabric node's build dir, which holds the screenshot.
 client_run_dir() { echo "$REPO/fabric/versions/$(mcmmo_node)/build/run"; }
+
+# --- NeoForge (TODO.md 85.G M14) ------------------------------------------------------------------
+# loader_client / loader_client_version / neoforge_minecraft: install a real NeoForge client, SHA-1 checked.
+INSTALLERS_DIR="${INSTALLERS_DIR:-$REPO/run/real/installers}"
+# shellcheck source=lib/server-jars.sh
+. "$REPO/scripts/lib/server-jars.sh"
+CLIENT_SMOKE_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/ClientSmoke.java"
+# 🔑 ClientSmoke.PROPERTY. Change both together (the self-test checks they agree).
+CLIENT_SMOKE_PROPERTY='mcmmo.clientSmoke'
+# FML's first line in a client's console. Its presence is the difference between 1 and 2, as LAUNCH_MARKER is.
+NF_LAUNCH_MARKER='Starting FancyModLoader version'
+# A hung client is killed after this long (../CTCL uses the same 15 minutes); only the process this script started.
+NF_TIMEOUT="${CLIENT_CHECK_TIMEOUT:-900}"
+# Content-addressed and SHA-1 checked by mclaunch.py, so one store serves every version and run.
+MCLAUNCH_ASSETS="${MCLAUNCH_ASSETS:-$HOME/.gradle/caches/mcmmo-mclaunch/assets}"
+
+# Echoes pass | fail | env for a NeoForge run. A function so --self-test drives the REAL logic.
+#   env  : no console, or no FML line in it -- the game never started, nothing was proven
+#   pass : the client exited 0 AND the result file's FIRST line starts with `PASS:` (the caller removed any
+#          earlier file before launching, so a file here is this run's)
+#   fail : anything else -- a FAIL line, no result (a crash or a kill), a PASS with a non-zero exit
+nf_client_verdict() {  # client_rc, console, result
+    local rc="$1" console="$2" result="$3"
+    if [[ ! -f "$console" ]] || ! grep -qF "$NF_LAUNCH_MARKER" "$console"; then
+        echo env; return 0
+    fi
+    if [[ "$rc" == "0" && -f "$result" ]] && head -1 "$result" | tr -d '\r' | grep -q '^PASS: '; then
+        echo pass; return 0
+    fi
+    echo fail
+}
+
+# The client dir is where this script deletes (mods/*.jar, the stale result), so it must sit inside the real
+# installs' root, or a temp dir (the self-test). 🔑 Each root ends in `/`, as boot-check's work_dir_ok.
+client_dir_ok() {  # dir
+    local d="$1" root
+    if [[ -z "$d" || "$d" != /* || "$d" == *"/.."* ]]; then
+        echo "❌ ENVIRONMENT: refusing client directory '$d': not an absolute path free of '..'." >&2
+        return 2
+    fi
+    for root in "$REPO/run/real/neoforge/" "/tmp/" "${TMPDIR:+${TMPDIR%/}/}"; do
+        [[ -n "$root" && "$d/" == "$root"?* ]] && return 0
+    done
+    echo "❌ ENVIRONMENT: refusing client directory '$d': this script deletes inside it, and it is not under $REPO/run/real/neoforge/ or a temp dir." >&2
+    return 2
+}
+
+# A path as the Windows Python and java see it under Git Bash; unchanged elsewhere.
+native() {
+    if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi
+}
+
+# Kills ONE process: the client this script started (boot-check's reap explains the MSYS -> Windows PID step).
+kill_ours() {  # pid
+    local p="$1" w
+    kill "$p" 2>/dev/null
+    sleep 2
+    if kill -0 "$p" 2>/dev/null && command -v taskkill >/dev/null 2>&1; then
+        w="$(ps -W 2>/dev/null | awk -v p="$p" '$1==p {print $4}' | head -1)"
+        [[ -n "$w" ]] && taskkill //PID "$w" //F >/dev/null 2>&1
+    fi
+}
+
+# The whole NeoForge run. Exit codes as the header says.
+run_neoforge() {  # build, probe jar, mcmmo jar
+    local build="$1" probe="$2" jar="$3" mc root game result console rc pid verdict waited py java cmd=()
+    mc="$(neoforge_minecraft "$build")"
+    root="${CLIENT_CHECK_DIR:-$REPO/run/real/neoforge/$mc/$build/client}"
+    client_dir_ok "$root" || return 2
+    game="$root/game"
+    result="$game/mcmmo-client-smoke.txt"
+    console="$game/client-console.log"
+
+    # mods/ holds exactly the two jars under test: a jar left from another run would be tested too.
+    mkdir -p "$game/mods" || { echo "❌ ENVIRONMENT: cannot create $game/mods" >&2; return 2; }
+    rm -f -- "$game"/mods/*.jar "$result"
+    if compgen -G "$game/mods/*.jar" >/dev/null || [[ -e "$result" ]]; then
+        echo "❌ ENVIRONMENT: could not clear $game/mods or $result (a client from an earlier run still open?)" >&2
+        return 2
+    fi
+    cp -- "$jar" "$probe" "$game/mods/" || { echo "❌ ENVIRONMENT: could not stage the jars in $game/mods" >&2; return 2; }
+    echo "=== staged: $(basename "$jar") + $(basename "$probe")"
+    [[ -n "${CLIENT_CHECK_STAGE_ONLY:-}" ]] && return 0
+
+    loader_client neoforge "$build" "$root" \
+        || { echo "❌ ENVIRONMENT: could not install a NeoForge $build client into $root. Nothing was proven." >&2; return 2; }
+    py="$(command -v python || command -v python3)" || { echo "❌ ENVIRONMENT: no python for mclaunch.py" >&2; return 2; }
+    java="$(command -v java)" || { echo "❌ ENVIRONMENT: no java on PATH" >&2; return 2; }
+    "$py" "$(native "$REPO/scripts/mclaunch.py")" --root "$(native "$root")" \
+        --version "$(loader_client_version neoforge "$build")" --game-dir "$(native "$game")" \
+        --assets "$(native "$MCLAUNCH_ASSETS")" --java "$(native "$java")" --username McMMOSmoke \
+        --out "$(native "$game/command.json")" "--jvm-arg=-Xmx3G" \
+        "--jvm-arg=-D$CLIENT_SMOKE_PROPERTY=$(native "$result")" \
+        || { echo "❌ ENVIRONMENT: mclaunch.py could not prepare the client. Nothing was proven." >&2; return 2; }
+    mapfile -d '' -t cmd < <("$py" -c 'import json, sys; sys.stdout.write("\0".join(json.load(open(sys.argv[1], encoding="utf-8"))["command"]))' "$(native "$game/command.json")")
+    (( ${#cmd[@]} > 2 )) || { echo "❌ ENVIRONMENT: $game/command.json holds no command" >&2; return 2; }
+    # The java mclaunch was given, as this shell spells it.
+    cmd[0]="$java"
+
+    echo "=== client-world-check (ship gate 14): NeoForge $build, Minecraft $mc -- a game window will open"
+    echo "=== console: $console"
+    # Every argument is already a Windows path: MSYS must not rewrite any of them.
+    ( cd "$game" && MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${cmd[@]}" ) > "$console" 2>&1 &
+    pid=$!
+    waited=0
+    while kill -0 "$pid" 2>/dev/null && (( waited < NF_TIMEOUT )); do sleep 2; waited=$((waited + 2)); done
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "❌ the client was still running after ${NF_TIMEOUT}s; killing it (pid $pid, ours)" >&2
+        kill_ours "$pid"
+    fi
+    wait "$pid"; rc=$?
+    echo "=== client exit: $rc"
+
+    verdict="$(nf_client_verdict "$rc" "$console" "$result")"
+    grep -E "mcMMO client smoke|Registry loading errors|Failed to load registries|Mixin apply failed|MixinTransformerError|Exception in thread" "$console" \
+        | head -20 | sed 's/^/      | /'
+    [[ -f "$result" ]] && echo "=== result: $(head -1 "$result" | tr -d '\r')"
+    case "$verdict" in
+        pass) echo "=== ✅ client-world-check PASSED on NeoForge $build (Minecraft $mc)"; return 0 ;;
+        env)
+            echo "❌ NOTHING PROVEN: the game never launched (client exit $rc). This is not a verdict on the mod." >&2
+            echo "   Read $console." >&2
+            return 2 ;;
+        *) echo "❌ FAIL: the client launched and the check failed (exit $rc). See $console and $result" >&2; return 1 ;;
+    esac
+}
 
 # --- the verdict -----------------------------------------------------------------------------------
 # Echoes pass | fail | env. A function so --self-test drives the REAL logic with synthetic logs.
@@ -128,14 +264,155 @@ if [[ "${1:-}" == "--self-test" ]]; then
         echo "  PASS  a node settings.gradle does not declare is refused"; pass=$((pass+1))
     fi
 
+    # --- NeoForge (TODO.md 85.G M14) ---
+    nvchk() {  # name, client_rc, console-content ('' = no file), result-content ('' = no file), want
+        local name="$1" rc="$2" want="$5" got
+        rm -f "$tmp/console.log" "$tmp/result.txt"
+        [[ -n "$3" ]] && printf '%s\n' "$3" > "$tmp/console.log"
+        [[ -n "$4" ]] && printf '%s\n' "$4" > "$tmp/result.txt"
+        got="$(nf_client_verdict "$rc" "$tmp/console.log" "$tmp/result.txt")"
+        if [[ "$got" == "$want" ]]; then
+            echo "  PASS  $name (verdict '$got')"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: got '$got', want '$want'"; fail=$((fail+1))
+        fi
+    }
+    fml='[04:17:57] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Starting FancyModLoader version 11.0.5 (CLIENT in PROD)'
+    nvchk "neoforge: launched + exit 0 + PASS result        -> pass" 0 "$fml" "PASS: a new world was created" pass
+    nvchk "neoforge: a CRLF PASS result                     -> pass" 0 "$fml" "$(printf 'PASS: x\r')" pass
+    nvchk "neoforge: launched + exit 0 + NO result (crash)  -> fail" 0 "$fml" "" fail
+    nvchk "neoforge: launched + exit 0 + FAIL result        -> fail" 0 "$fml" "FAIL: TITLE: no save" fail
+    nvchk "neoforge: launched + exit 1 + PASS result        -> fail" 1 "$fml" "PASS: x" fail
+    nvchk "neoforge: PASS on a later line only              -> fail" 0 "$fml" "$(printf 'FAIL: x\nPASS: y')" fail
+    nvchk "neoforge: a bare 'PASS' (no colon)               -> fail" 0 "$fml" "PASS" fail
+    nvchk "neoforge: console without FML's line + exit 1    -> env" 1 "Error: could not find main class" "" env
+    nvchk "neoforge: no console at all                      -> env" 0 "" "PASS: x" env
+
+    # The property and the PASS prefix are a CONTRACT with ClientSmoke.java.
+    if grep -qF "PROPERTY = \"$CLIENT_SMOKE_PROPERTY\"" "$CLIENT_SMOKE_SRC" 2>/dev/null \
+            && grep -qF '"PASS: ' "$CLIENT_SMOKE_SRC"; then
+        echo "  PASS  ClientSmoke declares this property and writes 'PASS: '"; pass=$((pass+1))
+    else
+        echo "  FAIL  $CLIENT_SMOKE_SRC does not declare PROPERTY = \"$CLIENT_SMOKE_PROPERTY\" or write 'PASS: '"; fail=$((fail+1))
+    fi
+
+    # The argument refusals: exit 2, and nothing launched or installed (each refuses before any of that).
+    : > "$tmp/fake-mcmmo.jar"; : > "$tmp/fake-probe.jar"
+    argchk() {  # name, want rc, args...
+        local name="$1" want="$2" rc; shift 2
+        CLIENT_CHECK_DIR="$tmp/never" bash "${BASH_SOURCE[0]}" "$@" >"$tmp/out.txt" 2>&1; rc=$?
+        if [[ "$rc" == "$want" && ! -e "$tmp/never" ]]; then
+            echo "  PASS  $name"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: exit $rc (want $want), dir created: $([[ -e "$tmp/never" ]] && echo yes || echo no)"
+            sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+        fi
+    }
+    argchk "neoforge with no --loader-version -> exit 2"  2 --loader neoforge --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
+    argchk "a garbage NeoForge build -> exit 2"           2 --loader neoforge --loader-version 26.3 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
+    argchk "neoforge with no --probe -> exit 2"           2 --loader neoforge --loader-version 26.3.0.99 "$tmp/fake-mcmmo.jar"
+    argchk "a missing probe jar -> exit 2"                2 --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar"
+    argchk "a missing mcMMO jar -> exit 2"                2 --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/nope.jar"
+    argchk "two jars -> exit 2"                           2 --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" "$tmp/fake-mcmmo.jar"
+    argchk "--probe on fabric -> exit 2"                  2 --probe "$tmp/fake-probe.jar"
+    argchk "a jar on fabric -> exit 2"                    2 "$tmp/fake-mcmmo.jar"
+    argchk "an unknown loader -> exit 2"                  2 --loader forge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
+    argchk "a flag with no value -> exit 2, no hang"      2 --loader
+
+    # The converse: valid arguments stage EXACTLY the two jars, and a stale jar and a stale result go.
+    nfdir="$tmp/nfclient"
+    mkdir -p "$nfdir/game/mods"; : > "$nfdir/game/mods/stale.jar"; echo "PASS: old run" > "$nfdir/game/mcmmo-client-smoke.txt"
+    CLIENT_CHECK_STAGE_ONLY=1 CLIENT_CHECK_DIR="$nfdir" bash "${BASH_SOURCE[0]}" --loader neoforge \
+        --loader-version 26.1.0.19-beta --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" >"$tmp/out.txt" 2>&1
+    rc=$?
+    staged="$(cd "$nfdir/game/mods" && ls | tr '\n' ' ')"
+    if [[ "$rc" == 0 && "$staged" == "fake-mcmmo.jar fake-probe.jar " && ! -e "$nfdir/game/mcmmo-client-smoke.txt" ]]; then
+        echo "  PASS  valid NeoForge arguments stage the two jars only and drop the stale result (exit 0)"; pass=$((pass+1))
+    else
+        echo "  FAIL  staging: exit $rc, mods/ = '$staged', stale result $([[ -e "$nfdir/game/mcmmo-client-smoke.txt" ]] && echo KEPT || echo gone)"
+        sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
+    # The client dir guard, both ways. The sibling case is why each root ends in `/`.
+    if ! client_dir_ok "$REPO/run/real/neoforge-other/x" 2>/dev/null && ! client_dir_ok "$REPO/build" 2>/dev/null \
+            && ! client_dir_ok "$REPO/run/real/neoforge/../x" 2>/dev/null && ! client_dir_ok "relative/x" 2>/dev/null \
+            && client_dir_ok "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/client" 2>/dev/null; then
+        echo "  PASS  the client dir guard refuses a sibling, the repo's build, '..' and a relative path, and takes run/real/neoforge/"; pass=$((pass+1))
+    else
+        echo "  FAIL  the client dir guard"; fail=$((fail+1))
+    fi
+    # A guard refusal must create and write NOTHING.
+    if CLIENT_CHECK_STAGE_ONLY=1 CLIENT_CHECK_DIR="$REPO/build/client-world-check-guard-$$" bash "${BASH_SOURCE[0]}" \
+            --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" >/dev/null 2>&1; then
+        echo "  FAIL  a client dir under build/ was accepted"; fail=$((fail+1))
+    elif [[ -e "$REPO/build/client-world-check-guard-$$" ]]; then
+        echo "  FAIL  the refused client dir was created anyway"; fail=$((fail+1))
+    else
+        echo "  PASS  a refused client dir is neither created nor written (exit non-zero)"; pass=$((pass+1))
+    fi
+
+    if [[ "$(loader_client_version neoforge 26.3.0.99)" == "neoforge-26.3.0.99" ]] \
+            && [[ "$(neoforge_minecraft 26.1.0.19-beta)" == "26.1" && "$(neoforge_minecraft 26.1.2.124)" == "26.1.2" ]]; then
+        echo "  PASS  loader_client_version + neoforge_minecraft name the installed id and the Minecraft line"; pass=$((pass+1))
+    else
+        echo "  FAIL  loader_client_version / neoforge_minecraft"; fail=$((fail+1))
+    fi
+
+    # mclaunch.py's own tests (rules, inheritance, SHA-1-checked downloads): it is half of this gate.
+    if (cd "$REPO/scripts" && python -m unittest discover -s . -p "test_mclaunch.py") >"$tmp/out.txt" 2>&1 \
+            && grep -qE '^Ran [1-9][0-9]* tests' "$tmp/out.txt"; then
+        echo "  PASS  scripts/test_mclaunch.py ($(grep -oE '^Ran [0-9]+ tests' "$tmp/out.txt"))"; pass=$((pass+1))
+    else
+        echo "  FAIL  scripts/test_mclaunch.py"; sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
     echo
     echo "  $pass passed, $fail failed"
-    # A self-test that ran nothing proves nothing: ten checks are declared above.
-    [[ "$fail" -eq 0 && "$pass" -eq 10 ]]; exit $?
+    # A self-test that ran nothing proves nothing: 35 checks are declared above (10 Fabric, 25 NeoForge).
+    [[ "$fail" -eq 0 && "$pass" -eq 35 ]]; exit $?
 fi
 
-if [[ "${1:-}" == "--node" ]]; then export MCMMO_NODE="${2:-}"; shift 2; fi
-[[ $# -eq 0 ]] || { echo "usage: scripts/client-world-check.sh [--self-test | --node <v>]" >&2; exit 2; }
+# --- arguments ---------------------------------------------------------------------------------
+# Fabric (the default) takes --node only, as before. NeoForge takes its build, the probe jar and the built jar.
+LOADER_KIND=fabric
+LOADER_BUILD=""
+PROBE_JAR=""
+positional=()
+while (( $# > 0 )); do
+    case "$1" in
+        --node | --loader | --loader-version | --probe)
+            # `shift 2` with one argument left shifts NOTHING, and this loop would never end.
+            (( $# >= 2 )) || { echo "error: $1 needs a value" >&2; exit 2; }
+            case "$1" in
+                --node) export MCMMO_NODE="$2" ;;
+                --loader) LOADER_KIND="$2" ;;
+                --loader-version) LOADER_BUILD="$2" ;;
+                --probe) PROBE_JAR="$2" ;;
+            esac
+            shift 2 ;;
+        --*) echo "error: unknown option $1" >&2; exit 2 ;;
+        *) positional+=("$1"); shift ;;
+    esac
+done
+
+case "$LOADER_KIND" in
+    fabric)
+        if [[ -n "$LOADER_BUILD" || -n "$PROBE_JAR" || ${#positional[@]} -gt 0 ]]; then
+            echo "usage: scripts/client-world-check.sh [--self-test | --node <v>]  (Fabric runs the source tree: no jar, no --probe)" >&2
+            exit 2
+        fi ;;
+    neoforge)
+        [[ -n "$(neoforge_minecraft "$LOADER_BUILD")" ]] \
+            || { echo "error: --loader neoforge needs --loader-version <build> (e.g. 26.3.0.99), got '$LOADER_BUILD'" >&2; exit 2; }
+        [[ -n "$PROBE_JAR" && -f "$PROBE_JAR" ]] \
+            || { echo "error: --loader neoforge needs --probe <the node's mcmmo-neoforge-probe jar>, got '$PROBE_JAR'" >&2; exit 2; }
+        [[ ${#positional[@]} -eq 1 && -f "${positional[0]}" ]] \
+            || { echo "error: --loader neoforge takes exactly one jar, the built mcmmo-neoforge jar" >&2; exit 2; }
+        abs() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
+        run_neoforge "$LOADER_BUILD" "$(abs "$PROBE_JAR")" "$(abs "${positional[0]}")"
+        exit $? ;;
+    *) echo "error: --loader is fabric or neoforge, got '$LOADER_KIND'" >&2; exit 2 ;;
+esac
 require_node || exit 2
 [[ -f "$GAMETEST_SRC" ]] || { echo "❌ ENVIRONMENT: $GAMETEST_SRC is missing -- this branch has no gate 14 game test" >&2; exit 2; }
 

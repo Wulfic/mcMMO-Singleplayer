@@ -5,6 +5,7 @@
 #
 #   loader_server neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/server"
 #   loader_args neoforge 26.1.0.19-beta   # the argument file to hand java, relative to that dir
+#   loader_client neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/client"   # a client (M14)
 #
 # Every function prints what it did to stderr and returns non-zero on failure, leaving no half-written
 # file behind. Paths are absolute (the caller passes them), never relative to the shell's cwd.
@@ -38,6 +39,17 @@ fetch_checked() {
     fi
     mv -- "$dest.tmp" "$dest"
     echo "server-jars: $dest (SHA-1 $sha1)" >&2
+}
+
+# The Minecraft version a NeoForge build is for: 26.1.0.19-beta -> 26.1, 26.1.2.124 -> 26.1.2. NeoForge's
+# version IS <minor>.<patch-of-minecraft>.<build>, so a `.0` patch is the bare release. Empty on anything else.
+neoforge_minecraft() {  # build
+    [[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.[0-9]+(-beta)?$ ]] || return 0
+    if [[ "${BASH_REMATCH[3]}" == 0 ]]; then
+        echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+    else
+        echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+    fi
 }
 
 # loader_artifact <loader> <build>: "<maven version> <maven path without extension>".
@@ -81,5 +93,45 @@ loader_server() {
         return 1
     fi
     [[ -f "$dir/$args" ]] || { echo "server-jars: the $loader installer wrote no $args" >&2; return 1; }
+    echo "$stamp" > "$dir/.mcmmo-loader-install"
+}
+
+# loader_client_version <loader> <build>: the version id the installer writes under <dir>/versions/, which
+# scripts/mclaunch.py launches.
+loader_client_version() {
+    local artifact
+    artifact="$(loader_artifact "$@")" || return 1
+    case "$1" in
+        neoforge) echo "neoforge-${artifact%% *}" ;;
+    esac
+}
+
+# loader_client <loader> <build> <dir>: that loader build installed as a CLIENT into <dir>, a launcher dir (TODO.md
+# 85.G M14). The installer refuses a dir with no launcher_profiles.json, so an empty one is written if absent (../CTCL
+# does the same). It writes versions/ and libraries/ but runs nothing: scripts/mclaunch.py does the launcher's part.
+# Skipped when <dir> already holds that install.
+loader_client() {
+    local loader="$1" build="$2" dir="$3" artifact maven url jar stamp version
+    artifact="$(loader_artifact "$loader" "$build")" || return 1
+    maven="${artifact%% *}"
+    url="${artifact#* }-installer.jar"
+    version="$(loader_client_version "$loader" "$build")" || return 1
+    stamp="loader=$loader version=$maven side=client"
+    if [[ -f "$dir/versions/$version/$version.json" && -f "$dir/.mcmmo-loader-install" \
+          && "$(< "$dir/.mcmmo-loader-install")" == "$stamp" ]]; then
+        return 0
+    fi
+    jar="$INSTALLERS_DIR/$loader-$maven-installer.jar"
+    fetch_checked "$url" "$(curl -fsS --max-time 30 "$url.sha1" | tr -d '[:space:]')" "$jar" || return 1
+    mkdir -p "$dir"
+    [[ -f "$dir/launcher_profiles.json" ]] || echo '{"profiles":{}}' > "$dir/launcher_profiles.json"
+    echo "server-jars: installing $loader $maven as a client into $dir" >&2
+    # --install-client: the spelling ../CTCL ran on every NeoForge build in the band (2026-10-01).
+    if ! java -jar "$jar" --install-client "$dir" > "$dir/../client-installer.log" 2>&1; then
+        echo "server-jars: the $loader client installer failed; see $dir/../client-installer.log" >&2
+        return 1
+    fi
+    [[ -f "$dir/versions/$version/$version.json" ]] \
+        || { echo "server-jars: the $loader installer wrote no versions/$version/$version.json" >&2; return 1; }
     echo "$stamp" > "$dir/.mcmmo-loader-install"
 }
