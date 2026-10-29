@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 # Installing a real loader server outside Gradle, each download checked against the SHA-1 its maven
 # lists before it's used. SOURCE this. Ported from ../Commitment d7581d7 scripts/server-jars.sh (TODO.md
-# 85.G M13): NeoForge only. Forge adds its row in 85.H, so no untested branch ships here first.
+# 85.G M13): NeoForge, and Quilt (85.F F.3a). Forge adds its row in 85.H, so no untested branch ships here first.
 #
 #   loader_server neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/server"
+#   QUILT_INSTALLER_VERSION=0.15.1 loader_server quilt 0.30.1 "$REPO/run/real/quilt/26.1/0.30.1/server" 26.1
 #   loader_args neoforge 26.1.0.19-beta   # the argument file to hand java, relative to that dir
 #   loader_client neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/client"   # a client (M14)
 #
@@ -11,6 +12,7 @@
 # file behind. Paths are absolute (the caller passes them), never relative to the shell's cwd.
 
 NEOFORGE_MAVEN=https://maven.neoforged.net/releases/net/neoforged/neoforge
+QUILT_INSTALLER_MAVEN=https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer
 # Where installer jars are kept between runs. The caller sources this after setting REPO.
 INSTALLERS_DIR="${INSTALLERS_DIR:-$REPO/run/real/installers}"
 
@@ -52,10 +54,16 @@ neoforge_minecraft() {  # build
     fi
 }
 
-# loader_artifact <loader> <build>: "<maven version> <maven path without extension>".
+# loader_artifact <loader> <build>: "<maven version> <maven path without extension>" of its INSTALLER jar.
+# Quilt's installer is versioned apart from the loader, so its row takes QUILT_INSTALLER_VERSION (the caller reads
+# quilt_installer_version) and refuses without one; the <maven version> is still the loader build.
 loader_artifact() {
     case "$1" in
         neoforge) echo "$2 $NEOFORGE_MAVEN/$2/neoforge-$2" ;;
+        quilt)
+            [[ -n "${QUILT_INSTALLER_VERSION:-}" ]] \
+                || { echo "server-jars: QUILT_INSTALLER_VERSION is unset (gradle.properties quilt_installer_version)" >&2; return 1; }
+            echo "$2 $QUILT_INSTALLER_MAVEN/$QUILT_INSTALLER_VERSION/quilt-installer-$QUILT_INSTALLER_VERSION" ;;
         *) echo "server-jars: no installer for loader '$1'" >&2; return 1 ;;
     esac
 }
@@ -68,31 +76,47 @@ loader_args() {
     case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) os=win ;; esac
     case "$1" in
         neoforge) echo "libraries/net/neoforged/neoforge/${artifact%% *}/${os}_args.txt" ;;
+        *) echo "server-jars: $1 has no argument file (Quilt launches quilt-server-launch.jar)" >&2; return 1 ;;
     esac
 }
 
-# loader_server <loader> <build> <dir>: that loader build installed as a server into <dir> (its installer
+# loader_server <loader> <build> <dir> [<mc>]: that loader build installed as a server into <dir> (its installer
 # downloads and checks the vanilla server and the libraries). Skipped when <dir> already holds that install.
-# The installer jar is kept in INSTALLERS_DIR.
+# The installer jar is kept in INSTALLERS_DIR. Quilt needs <mc> (a Quilt build implies no Minecraft version) and
+# leaves quilt-server-launch.jar, launched with `java -jar`; NeoForge leaves the argument file loader_args names.
 loader_server() {
-    local loader="$1" build="$2" dir="$3" artifact maven url jar stamp args
+    local loader="$1" build="$2" dir="$3" mc="${4:-}" artifact maven url jar stamp done_file
     artifact="$(loader_artifact "$loader" "$build")" || return 1
     maven="${artifact%% *}"
-    url="${artifact#* }-installer.jar"
-    args="$(loader_args "$loader" "$build")" || return 1
-    stamp="loader=$loader version=$maven"
-    if [[ -f "$dir/$args" && -f "$dir/.mcmmo-loader-install" && "$(< "$dir/.mcmmo-loader-install")" == "$stamp" ]]; then
+    case "$loader" in
+        neoforge)
+            url="${artifact#* }-installer.jar"
+            jar="$INSTALLERS_DIR/$loader-$maven-installer.jar"
+            done_file="$(loader_args "$loader" "$build")" || return 1
+            stamp="loader=$loader version=$maven" ;;
+        quilt)
+            [[ -n "$mc" ]] || { echo "server-jars: a Quilt server needs its Minecraft version" >&2; return 1; }
+            url="${artifact#* }.jar"
+            jar="$INSTALLERS_DIR/quilt-installer-$QUILT_INSTALLER_VERSION.jar"
+            done_file=quilt-server-launch.jar
+            stamp="loader=$loader version=$maven mc=$mc installer=$QUILT_INSTALLER_VERSION" ;;
+    esac
+    if [[ -f "$dir/$done_file" && -f "$dir/.mcmmo-loader-install" && "$(< "$dir/.mcmmo-loader-install")" == "$stamp" ]]; then
         return 0
     fi
-    jar="$INSTALLERS_DIR/$loader-$maven-installer.jar"
     fetch_checked "$url" "$(curl -fsS --max-time 30 "$url.sha1" | tr -d '[:space:]')" "$jar" || return 1
     mkdir -p "$dir"
-    echo "server-jars: installing $loader $maven as a server into $dir" >&2
-    if ! java -jar "$jar" --installServer "$dir" > "$dir/../installer.log" 2>&1; then
+    echo "server-jars: installing $loader $maven${mc:+ for Minecraft $mc} as a server into $dir" >&2
+    local cmd=(java -jar "$jar" --installServer "$dir") wdir="$dir"
+    # --install-dir takes the path in the same argument (the spelling `quilt-installer help` prints, 0.15.1), so
+    # MSYS's own rewrite of a bare /c/... argument can't be relied on: hand the Windows JVM a Windows path.
+    command -v cygpath >/dev/null 2>&1 && wdir="$(cygpath -w "$dir")"
+    [[ "$loader" == quilt ]] && cmd=(java -jar "$jar" install server "$mc" "$build" "--install-dir=$wdir" --download-server)
+    if ! "${cmd[@]}" > "$dir/../installer.log" 2>&1; then
         echo "server-jars: the $loader installer failed; see $dir/../installer.log" >&2
         return 1
     fi
-    [[ -f "$dir/$args" ]] || { echo "server-jars: the $loader installer wrote no $args" >&2; return 1; }
+    [[ -f "$dir/$done_file" ]] || { echo "server-jars: the $loader installer wrote no $done_file" >&2; return 1; }
     echo "$stamp" > "$dir/.mcmmo-loader-install"
 }
 
@@ -103,6 +127,7 @@ loader_client_version() {
     artifact="$(loader_artifact "$@")" || return 1
     case "$1" in
         neoforge) echo "neoforge-${artifact%% *}" ;;
+        *) echo "server-jars: no client install for loader '$1' yet" >&2; return 1 ;;
     esac
 }
 

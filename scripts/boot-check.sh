@@ -11,11 +11,17 @@
 #   scripts/boot-check.sh path/to/mcmmo.jar 1.21.8 0.19.3 0.130.0+1.21.8    # explicit loader / fabric-api
 #   scripts/boot-check.sh --loader neoforge --loader-version 26.1.0.19-beta \
 #       --probe <mcmmo-neoforge-probe.jar> <mcmmo-neoforge.jar>              # NeoForge; Minecraft from the build
+#   scripts/boot-check.sh --loader quilt --loader-version 0.30.1 <mcmmo.jar> 26.1 [fabricapi]   # Quilt; MC required
 #   scripts/boot-check.sh --self-test                                       # prove the staging refusal
 #
 # NeoForge (TODO.md 85.G M13): the build's server is installed into run/real/neoforge/<mc>/<build>/server with
 # its own installer, SHA-1 checked (lib/server-jars.sh). --probe adds the forward probe mod
 # (neoforge/src/gametest, `:neoforge:<node>:probeJar`), and its verdict file must read PASS.
+#
+# Quilt (TODO.md 85.F F.3a): the Fabric jar + Fabric API on a real Quilt Loader server, installed into
+# run/real/quilt/<mc>/<v>/server by Quilt's installer (quilt_installer_version, SHA-1 checked). The Minecraft
+# version is REQUIRED (a Quilt build implies none) and must be in a node's supported_minecraft_versions; that
+# node's fabric_version is the default fabric-api. The verdict also needs Quilt's own loader line.
 #
 # ENV:
 #   BOOT_CHECK_PORT=<n>   bind this port instead of 25565. A busy 25565 used to spend 420s and
@@ -138,11 +144,11 @@ probe_verdict() {  # file
 launcher_current() {  # stamp file, want
     [[ -f "$1" ]] && [[ "$(tr -d '\r' < "$1")" == "$2" ]]
 }
-# fabric_loader_ran: "<mc> <loader>" from the server's own "Loading Minecraft <mc> with Fabric Loader <v>" line;
-# nothing when there is no such line (a Quilt or NeoForge log has none).
-fabric_loader_ran() {  # log
-    grep -m1 -oE 'Loading Minecraft [^ ]+ with Fabric Loader [^ ]+' "$1" 2>/dev/null | tr -d '\r' \
-        | sed -E 's/^Loading Minecraft ([^ ]+) with Fabric Loader ([^ ]+)$/\1 \2/'
+# loader_ran: "<mc> <loader>" from the server's own "Loading Minecraft <mc> with <Fabric|Quilt> Loader <v>" line;
+# nothing when there is no such line for that loader (a NeoForge log has neither, a Quilt log no Fabric one).
+loader_ran() {  # log, Fabric | Quilt
+    grep -m1 -oE "Loading Minecraft [^ ]+ with $2 Loader [^ ]+" "$1" 2>/dev/null | tr -d '\r' \
+        | sed -E "s/^Loading Minecraft ([^ ]+) with $2 Loader ([^ ]+)\$/\1 \2/"
 }
 
 # --- self-test ---------------------------------------------------------------------------------
@@ -361,7 +367,7 @@ STUB
             echo "  FAIL  $name: exit=$rc (want $want)"; sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
         fi
     }
-    argchk "an unknown loader -> exit 2"                    2 --loader quilt "$tmp/fake-mcmmo.jar"
+    argchk "an unknown loader -> exit 2"                    2 --loader forge "$tmp/fake-mcmmo.jar"
     argchk "neoforge with no --loader-version -> exit 2"    2 --loader neoforge "$tmp/fake-mcmmo.jar"
     argchk "a garbage NeoForge build -> exit 2"             2 --loader neoforge --loader-version 26.3 "$tmp/fake-mcmmo.jar"
     argchk "a Minecraft that is not the build's -> exit 2"  2 --loader neoforge --loader-version 26.3.0.99 "$tmp/fake-mcmmo.jar" 26.2
@@ -381,6 +387,51 @@ STUB
     else
         echo "  FAIL  valid NeoForge arguments: exit=$rc, mods/ = $(ls "$nfwork/mods" | paste -sd' ')"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
+    echo
+    echo "boot-check self-test: Quilt (TODO.md 85.F F.3a)"
+    argchk "quilt with no --loader-version -> exit 2"       2 --loader quilt "$tmp/fake-mcmmo.jar" 26.3
+    argchk "a garbage Quilt version -> exit 2"              2 --loader quilt --loader-version 0.30 "$tmp/fake-mcmmo.jar" 26.3
+    argchk "quilt with no Minecraft version -> exit 2"      2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar"
+    argchk "a Minecraft no node ships -> exit 2"            2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.4
+    argchk "--probe on quilt -> exit 2"                     2 --loader quilt --loader-version 0.30.1 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
+    argchk "quilt with a 4th positional -> exit 2"          2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.3 x y
+    # The converse: valid Quilt arguments stage mcMMO + the fabric-api of the node that SHIPS that Minecraft (26.1 is the
+    # 26.1.2 node's), from a fake cache, and a stale jar goes. A default read from the active node would stage another.
+    q_node="$(node_for_minecraft 26.1)"; q_fapi="$(MCMMO_NODE="$q_node" prop fabric_version)"
+    mkdir -p "$tmp/qcache/$q_fapi/h"; : > "$tmp/qcache/$q_fapi/h/fabric-api-$q_fapi.jar"
+    qwork="$tmp/q$RANDOM"; mkdir -p "$qwork/mods"; : > "$qwork/mods/stale-other-mod.jar"
+    BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$qwork" BOOT_CHECK_FAPI_CACHE="$tmp/qcache" bash "${BASH_SOURCE[0]}" \
+        --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
+    rc=$?
+    if [[ "$rc" == 0 && -n "$q_fapi" && -f "$qwork/mods/fake-mcmmo.jar" && -f "$qwork/mods/fabric-api-$q_fapi.jar" \
+            && ! -e "$qwork/mods/stale-other-mod.jar" && "$(ls "$qwork/mods" | wc -l)" == 2 ]]; then
+        echo "  PASS  valid Quilt arguments stage mcMMO + node $q_node's fabric-api $q_fapi only (exit 0)"; pass=$((pass+1))
+    else
+        echo "  FAIL  valid Quilt arguments: exit=$rc, fapi='$q_fapi', mods/ = $(ls "$qwork/mods" | paste -sd' ')"
+        sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+    nmchk() {  # mc, want
+        local got; got="$(node_for_minecraft "$1")"
+        if [[ "$got" == "$2" ]]; then
+            echo "  PASS  node_for_minecraft $1 -> '${got}'"; pass=$((pass+1))
+        else
+            echo "  FAIL  node_for_minecraft $1: got '$got', want '$2'"; fail=$((fail+1))
+        fi
+    }
+    nmchk 26.1   26.1.2
+    nmchk 26.1.1 26.1.2
+    nmchk 26.3   26.3
+    nmchk 26.4   ""
+    nmchk 26     ""
+    got_qart="$(QUILT_INSTALLER_VERSION=0.15.1 loader_artifact quilt 0.30.1)"
+    if [[ "$got_qart" == "0.30.1 https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer/0.15.1/quilt-installer-0.15.1" ]] \
+            && ! QUILT_INSTALLER_VERSION="" loader_artifact quilt 0.30.1 >/dev/null 2>&1 \
+            && ! QUILT_INSTALLER_VERSION=0.15.1 loader_server quilt 0.30.1 "$tmp/qs" "" 2>/dev/null && [[ ! -e "$tmp/qs" ]]; then
+        echo "  PASS  loader_artifact quilt names the installer's coordinate; no installer version or no MC is refused"; pass=$((pass+1))
+    else
+        echo "  FAIL  loader_artifact quilt='$got_qart', or an empty installer version / MC was accepted"; fail=$((fail+1))
     fi
 
     mcchk() {  # build, want
@@ -470,10 +521,10 @@ STUB
     lcchk "launcher stamp: another loader -> refetch"                "26.3 0.19.5 1.1.2" "26.3 0.19.3 1.1.2" 1
     lcchk "launcher stamp: a loader sharing the prefix -> refetch"   "26.3 0.19.35 1.1.2" "26.3 0.19.3 1.1.2" 1
     lcchk "launcher stamp: none (a pre-stamp launcher) -> refetch"   "" "26.3 0.19.3 1.1.2" 1
-    flchk() {  # name, log line ("" = empty log), want output
+    flchk() {  # name, log line ("" = empty log), want output, [loader name, default Fabric]
         local name="$1" got f="$tmp/fl$RANDOM.log"
         printf '%s\n' "$2" > "$f"
-        got="$(fabric_loader_ran "$f")"
+        got="$(loader_ran "$f" "${4:-Fabric}")"
         if [[ "$got" == "$3" ]]; then
             echo "  PASS  $name ('$got')"; pass=$((pass+1))
         else
@@ -487,6 +538,12 @@ STUB
     flchk "loader line: a Quilt server -> nothing" \
         "[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Quilt Loader 0.30.1" ""
     flchk "loader line: no line -> nothing"  "" ""
+    flchk "loader line: Quilt -> mc and loader" \
+        "[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Quilt Loader 0.30.1" "26.3 0.30.1" Quilt
+    flchk "loader line: a CRLF Quilt line -> the same, no CR" \
+        "$(printf '[03:42:35] [main/INFO]: Loading Minecraft 26.1.1 with Quilt Loader 0.30.1\r')" "26.1.1 0.30.1" Quilt
+    flchk "loader line: a Fabric server, asked for Quilt -> nothing" \
+        "[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Fabric Loader 0.19.5" "" Quilt
 
     # The work-dir guard, on the REAL function and through the script. 🔑 `build/boot-check-guardtest` shares
     # the string prefix `build/boot-check`; a guard without the trailing `/` passes it and deletes inside it.
@@ -553,6 +610,7 @@ JAR="${1:-}"
 [[ -n "$JAR" && -f "$JAR" ]] || {
     echo "usage: scripts/boot-check.sh <mcmmo.jar> [mcversion] [loader] [fabricapi]" >&2
     echo "       scripts/boot-check.sh --loader neoforge --loader-version <build> [--probe <probe.jar>] <mcmmo-neoforge.jar> [mcversion]" >&2
+    echo "       scripts/boot-check.sh --loader quilt --loader-version <quilt loader> <mcmmo.jar> <mcversion> [fabricapi]" >&2
     exit 2
 }
 JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
@@ -560,7 +618,7 @@ JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
 case "$LOADER_KIND" in
     fabric)
         if [[ -n "$LOADER_BUILD" || -n "$PROBE_JAR" ]]; then
-            echo "error: --loader-version and --probe are NeoForge's. Fabric takes [mcversion] [loader] [fabricapi], and its forwards are gate 6's." >&2
+            echo "error: --loader-version and --probe are NeoForge's and Quilt's. Fabric takes [mcversion] [loader] [fabricapi], and its forwards are gate 6's." >&2
             exit 2
         fi
         MC="${2:-$(prop minecraft_version)}"
@@ -583,7 +641,22 @@ case "$LOADER_KIND" in
         INIT_NAME=NeoForge
         WORK="${BOOT_CHECK_DIR:-$REPO/run/real/neoforge/$MC/$LOADER_BUILD/server}"
         ;;
-    *) echo "error: --loader is fabric or neoforge, got '$LOADER_KIND'" >&2; exit 2 ;;
+    quilt)
+        [[ "$LOADER_BUILD" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] \
+            || { echo "error: --loader quilt needs --loader-version <Quilt Loader> (e.g. 0.30.1), got '$LOADER_BUILD'" >&2; exit 2; }
+        [[ -z "$PROBE_JAR" ]] || { echo "error: --probe is refused for quilt: the Fabric probe is client-only (client-world-check, TODO.md 85.F F.3b)" >&2; exit 2; }
+        (( $# >= 2 && $# <= 3 )) || { echo "error: --loader quilt takes <jar> <mcversion> [fabricapi]; a Quilt build implies no Minecraft version" >&2; exit 2; }
+        MC="$2"
+        # The node that SHIPS this Minecraft, so its fabric-api is the default; never the active node's.
+        Q_NODE="$(node_for_minecraft "$MC")" \
+            || { echo "error: no node declares Minecraft $MC in supported_minecraft_versions (nodes: $(declared_nodes | paste -sd' '))" >&2; exit 2; }
+        LOADER="$LOADER_BUILD"
+        FAPI="${3:-$(MCMMO_NODE="$Q_NODE" prop fabric_version)}"
+        QUILT_INSTALLER_VERSION="$(prop quilt_installer_version)"
+        INIT_NAME=Fabric
+        WORK="${BOOT_CHECK_DIR:-$REPO/run/real/quilt/$MC/$LOADER_BUILD/server}"
+        ;;
+    *) echo "error: --loader is fabric, neoforge or quilt, got '$LOADER_KIND'" >&2; exit 2 ;;
 esac
 # An env var, not a 5th positional -- the same call the fabric-api coordinate already made.
 PORT="${BOOT_CHECK_PORT:-25565}"
@@ -595,6 +668,8 @@ mkdir -p "$WORK/mods"
 
 if [[ "$LOADER_KIND" == fabric ]]; then
     echo "=== boot-check: MC $MC / loader $LOADER / fabric-api $FAPI"
+elif [[ "$LOADER_KIND" == quilt ]]; then
+    echo "=== boot-check: MC $MC / Quilt Loader $LOADER (installer $QUILT_INSTALLER_VERSION, node $Q_NODE) / fabric-api $FAPI"
 else
     echo "=== boot-check: MC $MC / NeoForge $LOADER_BUILD${PROBE_JAR:+ / probe $PROBE_JAR}"
 fi
@@ -619,8 +694,9 @@ command -v sha256sum >/dev/null && sha256sum "$JAR"
 rm -f "$WORK"/mods/*.jar
 cp "$JAR" "$WORK/mods/" || { echo "error: could not stage $JAR into $WORK/mods" >&2; exit 2; }
 
-# fabric-api is Fabric's; NeoForge needs nothing beside mcMMO (and, with --probe, the probe).
-if [[ "$LOADER_KIND" == fabric ]]; then
+# fabric-api is Fabric's and Quilt's (Quilt runs the Fabric jar on Fabric API, R-ag); NeoForge needs nothing beside
+# mcMMO (and, with --probe, the probe).
+if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
     FAPI_CACHE_ROOT="${BOOT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}"
     FAPI_CACHE_DIR="$FAPI_CACHE_ROOT/$FAPI"
     FAPI_URL="https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${FAPI}/fabric-api-${FAPI}.jar"
@@ -643,7 +719,7 @@ if [[ "$LOADER_KIND" == fabric ]]; then
                 echo "   url  : $FAPI_URL"
                 echo "   Refusing to boot without it. A missing dependency and a broken mod BOTH print"
                 echo "   \"never reached 'Done ('\", and telling those apart is this script's whole job."
-                echo "   Fix: pass the right coordinate as \$4, or build once against this MC version."
+                echo "   Fix: pass the right coordinate as the [fabricapi] argument, or build once against this MC version."
             } >&2
             exit 2
         fi
@@ -684,6 +760,10 @@ if [[ "$LOADER_KIND" == fabric ]]; then
         printf '%s\n' "$LAUNCH_WANT" > "$LAUNCH_STAMP"
     fi
     LAUNCH_CMD=(java -Xmx2G -jar "$LAUNCH" nogui)
+elif [[ "$LOADER_KIND" == quilt ]]; then
+    # The installer's own launch jar; it finds server.jar through quilt-server-launcher.properties beside it.
+    loader_server quilt "$LOADER" "$WORK" "$MC" || { echo "❌ ENVIRONMENT: could not install a Quilt $LOADER server for $MC into $WORK" >&2; exit 2; }
+    LAUNCH_CMD=(java -Xmx2G -jar quilt-server-launch.jar nogui)
 else
     # The installer's own launch line (its run.bat), as ../Commitment's smokes run it. 3G as there.
     loader_server neoforge "$LOADER_BUILD" "$WORK" || { echo "❌ ENVIRONMENT: could not install a NeoForge $LOADER_BUILD server into $WORK" >&2; exit 2; }
@@ -767,12 +847,13 @@ fi
 # The loader that RAN, from the server's own line (see launcher_current). Another loader than the one asked for is
 # exit 2: nothing was proven on the requested one. No line at all on a server that never booted falls through to
 # the exit 1 below, as before.
-if [[ "$LOADER_KIND" == fabric ]]; then
-    ran="$(fabric_loader_ran "$LOG")"
+if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
+    LOADER_NAME=Fabric; [[ "$LOADER_KIND" == quilt ]] && LOADER_NAME=Quilt
+    ran="$(loader_ran "$LOG" "$LOADER_NAME")"
     if [[ "$ran" != "$MC $LOADER" && ( -n "$ran" || "$booted" == "1" ) ]]; then
         {
-            echo "❌ ENVIRONMENT: asked for Minecraft $MC on Fabric Loader $LOADER; the server's log reports '${ran:-no loader line}'."
-            echo "   Nothing was proven about the mod on Fabric Loader $LOADER. Check $LAUNCH_STAMP and the launcher."
+            echo "❌ ENVIRONMENT: asked for Minecraft $MC on $LOADER_NAME Loader $LOADER; the server's log reports '${ran:-no loader line}'."
+            echo "   Nothing was proven about the mod on $LOADER_NAME Loader $LOADER. Check the launcher in $WORK."
         } >&2
         echo "stop" >> "$WORK/commands.txt"
         sleep 10; reap
@@ -813,7 +894,7 @@ reap
 fail=0
 chk() { if grep -q "$2" "$LOG" 2>/dev/null; then echo "  ✅ $1"; else echo "  ❌ $1"; fail=1; fi; }
 echo "=== results ($MC) ==="
-[[ "$LOADER_KIND" == fabric ]] && echo "  ✅ ran Fabric Loader $LOADER (the server's own line)"
+[[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]] && echo "  ✅ ran $LOADER_NAME Loader $LOADER (the server's own line)"
 chk "console live (canary rejected)"  "$CANARY"
 chk "mcMMO initialised"               "mcMMO ($INIT_NAME) initializing"
 chk "configs loaded"                  "mcMMO configs loaded"

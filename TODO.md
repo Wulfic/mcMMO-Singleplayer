@@ -3230,6 +3230,76 @@ empty for fabric/neoforge).
 F.3. No common or neoforge file changed, so their suites were not re-run.
 ⬜ **NEXT:** owner review of M17 → M18 = F.3 (gate 3 + the real client on Quilt, and the open Fabric `0.19.3` client row).
 
+### 85.F milestones 18 + 19 (F.3) — rulings (session 45, 2026-10-29)
+
+1. **M17 accepted** ("continue"). **F.3 is split:** **M18 = F.3a** the server side, **M19 = F.3b** the client side,
+   a pause after each.
+   - F.3a: `server-jars.sh` + `boot-check.sh --loader quilt`, the built jars on a real Quilt `0.30.1` server on all
+     five versions.
+   - F.3b: the probe source set, the recorder move, `client-world-check --loader quilt` on all five, the Fabric
+     `0.19.3` client, and NeoForge re-run after the move.
+2. **The real Fabric `0.19.3` client (the F.1 open row) runs through the script.** `client-world-check` learns
+   `--loader fabric --loader-version <v> --probe <jar>`: the Fabric installer (SHA-1 checked), `mclaunch.py`, and the
+   F.3 probe, on the same route as Quilt. Rejected: a one-off hand run; Loom's production client with the loader
+   swapped.
+3. **The real Fabric client also runs on all five versions in F.3b.** 26.1 and 26.1.1 have never had a client
+   launched. The plan's "NOT doing: no Fabric real-client check across all five versions" is lifted.
+
+### 85.F F.3a (M18) — plan (session 45), written before any code
+
+Measured (2026-10-29): `quilt-installer-0.15.1.jar` from the Quilt maven matches its `.sha1`
+(`e4c4e80c…`). The installer's CLI (`help`): `install server <mc> [<loader>] --install-dir=<dir> --download-server`
+writes `quilt-server-launch.jar` + `server.jar` + `libraries/`; it is launched `java -jar quilt-server-launch.jar`.
+
+```
+~ scripts/lib/server-jars.sh   a `quilt` row. loader_artifact quilt <v> -> "<v> <Quilt maven>/quilt-installer/
+                      <installer>/quilt-installer-<installer>" (installer = QUILT_INSTALLER_VERSION, set by the caller
+                      from quilt_installer_version; empty = refused). loader_server quilt <v> <dir> <mc>: MC REQUIRED
+                      (a Quilt build implies none), `install server <mc> <v> --install-dir=<dir> --download-server`,
+                      stamp "loader=quilt version=<v> mc=<mc> installer=<i>", done only when quilt-server-launch.jar is
+                      there. loader_args is NeoForge's only (Quilt has a launch jar, no argfile).
+~ scripts/boot-check.sh   --loader quilt --loader-version <v> <jar> <mc> [fabricapi]. Refused (exit 2): no or a
+                      malformed version, no MC, an MC this checkout's nodes don't declare in supported_minecraft_versions,
+                      more positionals, --probe (the probe is client-only, F.3b). fabric-api by Fabric's rule (cache,
+                      download, refuse) for the node whose supported_minecraft_versions holds <mc>. Work dir
+                      run/real/quilt/<mc>/<v>/server, guarded by work_dir_ok. Verdict = Fabric's (init line
+                      "mcMMO (Fabric) initializing") plus the server's own "Loading Minecraft <mc> with Quilt Loader
+                      <v>" line; another loader or version = exit 2. fabric_loader_ran -> loader_ran <log> <Fabric|Quilt>.
+                      --self-test: the quilt argument refusals, the converse staging (mcMMO + fabric-api, stale jar gone),
+                      the coordinate, the stamp, the Quilt loader-line cases.
+Proof: boot-check --self-test; then boot-check --loader quilt --loader-version 0.30.1 exit 0 on 26.1, 26.1.1, 26.1.2
+       (26.1.2 jar), 26.2, 26.3, each with its line's built jar. Fabric gate 3 on 26.3 exit 0 (the shared code moved).
+       NeoForge gate 3 + probe on 26.3 exit 0 (the same). Seen RED, restored sha-identical: the 26.3 floor back at
+       0.19.5 (jar rebuilt) -> Quilt gate 3 exit 1 (the loader's refusal); the Quilt loader-line check fed a Fabric log
+       -> the self-test red.
+```
+
+**NOT doing in F.3a:** no client, no probe, no code under `fabric/` or `common/` beyond the red mutation (rebuilt back
+after it). No push.
+
+### 85.F F.3a (M18) — RESULT (session 45, 2026-10-29)
+
+**What landed:** `scripts/lib/server-jars.sh` has a `quilt` row: the installer `org.quiltmc:quilt-installer:<quilt_installer_version>`
+(SHA-1 from its maven `.sha1`), `install server <mc> <v> --install-dir=<windows path> --download-server`, a stamp with
+loader + MC + installer, done only when `quilt-server-launch.jar` is there. `loader_client` refuses Quilt until F.3b.
+`scripts/lib/node-props.sh` has `node_for_minecraft <mc>`. `scripts/boot-check.sh --loader quilt --loader-version <v> <jar>
+<mc> [fabricapi]` installs into `run/real/quilt/<mc>/<v>/server`. Its default fabric-api comes from the node that SHIPS
+`<mc>`, never the active node. The verdict needs Quilt's own `Loading Minecraft <mc> with Quilt Loader <v>` line
+(`fabric_loader_ran` → `loader_ran <log> <Fabric|Quilt>`).
+
+| proof | result |
+|---|---|
+| `boot-check --self-test` | **85 / 0** (was 69): 6 Quilt argument refusals, the converse staging, 5 `node_for_minecraft`, the coordinate + refusals, 3 Quilt loader-line cases |
+| `client-world-check --self-test` / `dev-server-smoke --self-test` (they source the changed libs) | 35 / 0 · 55 / 0 |
+| **gate 3 on a real Quilt `0.30.1` server**, built jars at HEAD (`:fabric:<n>:assemble` UP-TO-DATE), loader read from the server's own line | **26.1, 26.1.1, 26.1.2** (26.1.2 jar, fabric-api `0.155.2+26.1.2`), **26.2** (`0.158.0+26.2`), **26.3** (`0.161.0+26.3`, MixinExtras 0.5.5 from the mcMMO jar): **exit 0 ×5**, 0 ERROR, 0 mixin failures |
+| Fabric gate 3 26.3 (Fabric Loader `0.19.5`) | exit 0 |
+| NeoForge gate 3 26.3 + probe (`:neoforge:26.3:assemble` first) | exit 0, PASS 37 |
+| seen RED, each restored sha-identical | M1 `loader_floor.26.3=0.19.5`, jar rebuilt → Quilt gate 3 **exit 1**, *"mcMMO requires version [0.19.5, ∞) of fabricloader"*; rebuilt back, jar sha `106a6b0b…` identical · M2 `loader_ran` ignores the loader name → self-test 83 / 2, exactly the two cross-loader cases · M3 fabric-api from the active node → self-test 84 / 1, the converse staging case |
+
+**Not covered, stated:** no server forward probe on Quilt (85.F plan's NOT-doing). The client is F.3b. No docs mention
+Quilt yet (grep of README + wiki: none), so there's no caveat to expire.
+⬜ **NEXT:** owner review of M18 → M19 = F.3b.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

@@ -71,6 +71,14 @@ require_node() {  # returns 0 if the node in effect is declared, else prints why
     fi
 }
 
+node_for_minecraft() {  # mc -> the declared node whose supported_minecraft_versions lists it; nothing and 1 if none
+    local n
+    while read -r n; do
+        MCMMO_NODE="$n" prop supported_minecraft_versions | tr ',' '\n' | grep -qxF "$1" && { printf '%s\n' "$n"; return 0; }
+    done < <(declared_nodes)
+    return 1
+}
+
 prop() {  # key -> the node's value: `<key>.<node>`, else the shared `<key>`; whitespace (and CR) stripped
     local n v; n="$(mcmmo_node)"
     if [[ "$1" == minecraft_version ]]; then printf '%s\n' "$n"; return; fi
