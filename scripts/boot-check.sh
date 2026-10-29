@@ -129,6 +129,22 @@ probe_verdict() {  # file
     head -1 "$1" | tr -d '\r' | grep -qE '^PASS [0-9]+$'
 }
 
+# 🔴 The Fabric server launcher is cached in a work dir keyed by Minecraft ONLY, and until 2026-10-29 (TODO.md 85.F
+# M16) a cached one was reused whatever loader was asked for: `boot-check.sh <jar> 26.3 0.19.3` printed
+# "loader 0.19.3", booted Fabric Loader 0.19.5 and PASSED. So the launcher carries a stamp of what it was fetched
+# for, and the verdict reads the loader the server ITSELF reports, never the request.
+#
+# launcher_current: 0 only if <stamp> says exactly <want> ("<mc> <loader> <installer>").
+launcher_current() {  # stamp file, want
+    [[ -f "$1" ]] && [[ "$(tr -d '\r' < "$1")" == "$2" ]]
+}
+# fabric_loader_ran: "<mc> <loader>" from the server's own "Loading Minecraft <mc> with Fabric Loader <v>" line;
+# nothing when there is no such line (a Quilt or NeoForge log has none).
+fabric_loader_ran() {  # log
+    grep -m1 -oE 'Loading Minecraft [^ ]+ with Fabric Loader [^ ]+' "$1" 2>/dev/null | tr -d '\r' \
+        | sed -E 's/^Loading Minecraft ([^ ]+) with Fabric Loader ([^ ]+)$/\1 \2/'
+}
+
 # --- self-test ---------------------------------------------------------------------------------
 # Proves the refusal added in §12.2, and its converse. Boots nothing: BOOT_CHECK_STAGE_ONLY stops
 # the script the moment staging has succeeded, which is the only part being asserted on.
@@ -438,6 +454,40 @@ STUB
     pvchk "probe_verdict: a bare 'PASS' (no count) -> 1"      "PASS" 1
     pvchk "probe_verdict: no file -> 1"                       "" 1
 
+    # TODO.md 85.F M16: the cached launcher answered a request for another loader, and nothing noticed.
+    lcchk() {  # name, stamp content ("" = no file), want, want-rc
+        local name="$1" rc f="$tmp/lc$RANDOM.for"
+        [[ -n "$2" ]] && printf '%s\n' "$2" > "$f"
+        launcher_current "$f" "$3"; rc=$?
+        if [[ "$rc" == "$4" ]]; then
+            echo "  PASS  $name (rc $rc)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: rc $rc, want $4"; fail=$((fail+1))
+        fi
+    }
+    lcchk "launcher stamp: the same mc/loader/installer -> current"  "26.3 0.19.3 1.1.2" "26.3 0.19.3 1.1.2" 0
+    lcchk "launcher stamp: a CRLF stamp of the same -> current"      "$(printf '26.3 0.19.3 1.1.2\r')" "26.3 0.19.3 1.1.2" 0
+    lcchk "launcher stamp: another loader -> refetch"                "26.3 0.19.5 1.1.2" "26.3 0.19.3 1.1.2" 1
+    lcchk "launcher stamp: a loader sharing the prefix -> refetch"   "26.3 0.19.35 1.1.2" "26.3 0.19.3 1.1.2" 1
+    lcchk "launcher stamp: none (a pre-stamp launcher) -> refetch"   "" "26.3 0.19.3 1.1.2" 1
+    flchk() {  # name, log line ("" = empty log), want output
+        local name="$1" got f="$tmp/fl$RANDOM.log"
+        printf '%s\n' "$2" > "$f"
+        got="$(fabric_loader_ran "$f")"
+        if [[ "$got" == "$3" ]]; then
+            echo "  PASS  $name ('$got')"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: got '$got', want '$3'"; fail=$((fail+1))
+        fi
+    }
+    flchk "loader line: Fabric -> mc and loader" \
+        "[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Fabric Loader 0.19.5" "26.3 0.19.5"
+    flchk "loader line: a CRLF line -> the same, no CR" \
+        "$(printf '[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Fabric Loader 0.19.3\r')" "26.3 0.19.3"
+    flchk "loader line: a Quilt server -> nothing" \
+        "[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Quilt Loader 0.30.1" ""
+    flchk "loader line: no line -> nothing"  "" ""
+
     # The work-dir guard, on the REAL function and through the script. 🔑 `build/boot-check-guardtest` shares
     # the string prefix `build/boot-check`; a guard without the trailing `/` passes it and deletes inside it.
     wdchk() {  # name, dir, want-rc
@@ -614,11 +664,24 @@ fi
 # exit 2, not 1, on either loader: a server that could not be fetched or installed says nothing about the mod.
 PROBE_FILE="$WORK/forward-probe.txt"
 if [[ "$LOADER_KIND" == fabric ]]; then
+    # The path stays put: brew-smoke.sh and gameplay-smoke.sh launch this same file. A launcher fetched for another
+    # loader (or with no stamp) is replaced, through a temp file, so a failed fetch leaves no half-written jar.
     LAUNCH="$WORK/fabric-server-launch.jar"
-    if [[ ! -f "$LAUNCH" ]]; then
+    LAUNCH_STAMP="$WORK/fabric-server-launch.for"
+    LAUNCH_WANT="$MC $LOADER $INSTALLER"
+    if [[ ! -f "$LAUNCH" ]] || ! launcher_current "$LAUNCH_STAMP" "$LAUNCH_WANT"; then
         URL="https://meta.fabricmc.net/v2/versions/loader/${MC}/${LOADER}/${INSTALLER}/server/jar"
-        echo "=== downloading $URL"
-        curl -fsS --max-time 300 -o "$LAUNCH" "$URL" || { echo "❌ ENVIRONMENT: could not fetch the server launcher for $MC / $LOADER" >&2; exit 2; }
+        cached=none
+        [[ -f "$LAUNCH" ]] && cached='no stamp'
+        [[ -f "$LAUNCH" && -f "$LAUNCH_STAMP" ]] && cached="$(tr -d '\r' < "$LAUNCH_STAMP")"
+        echo "=== downloading $URL (cached launcher: $cached)"
+        rm -f "$LAUNCH_STAMP" "$LAUNCH.part"
+        if ! curl -fsS --max-time 300 -o "$LAUNCH.part" "$URL"; then
+            rm -f "$LAUNCH.part"
+            echo "❌ ENVIRONMENT: could not fetch the server launcher for $MC / $LOADER" >&2; exit 2
+        fi
+        mv -f "$LAUNCH.part" "$LAUNCH" || { echo "❌ ENVIRONMENT: could not replace $LAUNCH" >&2; exit 2; }
+        printf '%s\n' "$LAUNCH_WANT" > "$LAUNCH_STAMP"
     fi
     LAUNCH_CMD=(java -Xmx2G -jar "$LAUNCH" nogui)
 else
@@ -701,6 +764,21 @@ if [[ "$verdict" == "portbusy" ]]; then
     sleep 3; reap
     exit 2
 fi
+# The loader that RAN, from the server's own line (see launcher_current). Another loader than the one asked for is
+# exit 2: nothing was proven on the requested one. No line at all on a server that never booted falls through to
+# the exit 1 below, as before.
+if [[ "$LOADER_KIND" == fabric ]]; then
+    ran="$(fabric_loader_ran "$LOG")"
+    if [[ "$ran" != "$MC $LOADER" && ( -n "$ran" || "$booted" == "1" ) ]]; then
+        {
+            echo "❌ ENVIRONMENT: asked for Minecraft $MC on Fabric Loader $LOADER; the server's log reports '${ran:-no loader line}'."
+            echo "   Nothing was proven about the mod on Fabric Loader $LOADER. Check $LAUNCH_STAMP and the launcher."
+        } >&2
+        echo "stop" >> "$WORK/commands.txt"
+        sleep 10; reap
+        exit 2
+    fi
+fi
 if [[ "$booted" != "1" ]]; then
     echo "❌ FAIL: never reached 'Done (' — see $LOG" >&2
     echo "stop" >> "$WORK/commands.txt"
@@ -735,6 +813,7 @@ reap
 fail=0
 chk() { if grep -q "$2" "$LOG" 2>/dev/null; then echo "  ✅ $1"; else echo "  ❌ $1"; fail=1; fi; }
 echo "=== results ($MC) ==="
+[[ "$LOADER_KIND" == fabric ]] && echo "  ✅ ran Fabric Loader $LOADER (the server's own line)"
 chk "console live (canary rejected)"  "$CANARY"
 chk "mcMMO initialised"               "mcMMO ($INIT_NAME) initializing"
 chk "configs loaded"                  "mcMMO configs loaded"
