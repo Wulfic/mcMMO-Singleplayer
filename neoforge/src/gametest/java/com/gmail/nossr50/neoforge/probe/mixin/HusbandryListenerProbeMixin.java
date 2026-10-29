@@ -1,7 +1,7 @@
 package com.gmail.nossr50.neoforge.probe.mixin;
 
 import com.gmail.nossr50.mc.listeners.HusbandryListener;
-import com.gmail.nossr50.neoforge.probe.ProbeRecorder;
+import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;

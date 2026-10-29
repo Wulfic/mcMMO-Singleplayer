@@ -1,11 +1,12 @@
-package com.gmail.nossr50.neoforge.probe;
+package com.gmail.nossr50.clientsmoke.probe;
 
 import com.gmail.nossr50.loader.LoaderEvents;
 
 /**
- * NeoForge's {@link LoaderEvents}, with every handler mcMMO registers wrapped so that it records its forward's name
- * and then runs unchanged. {@code McMMONeoForgeProbeMixin} hands this to {@code McMMOMod.init} in place of the
- * real one, so each count is a NeoForge event that really reached a mcMMO handler through NeoForgeLoaderEvents.
+ * The loader's {@link LoaderEvents}, with every handler mcMMO registers wrapped so that it records its forward's name
+ * and then runs unchanged. Each loader's probe mixin ({@code McMMONeoForgeProbeMixin}, {@code McMMOFabricProbeMixin})
+ * hands this to {@code McMMOMod.init} in place of the real one, so each count is a loader event that really reached a
+ * mcMMO handler through that loader's own LoaderEvents. Shared by both probes (TODO.md 85.F F.3b); loader-free.
  */
 public final class RecordingLoaderEvents implements LoaderEvents {
 

@@ -4,10 +4,12 @@ Ported from ../CTCL 10765e8 tools/mclaunch.py for gate 14 on NeoForge (TODO.md 8
 and the paths in this docstring changed. scripts/test_mclaunch.py is its test.
 
 NeoForge and Forge only install a client into a launcher directory (`--install-client`), and no tool runs one without
-the launcher. This does the launcher's part for scripts/client-world-check.sh --loader neoforge:
+the launcher. This does the launcher's part for scripts/client-world-check.sh --loader neoforge (and fabric / quilt
+with --loader-version, TODO.md 85.F F.3b):
 - reads versions/<id>/<id>.json, following inheritsFrom, and fetches a vanilla one the installer didn't write (Forge's);
 - applies the OS and feature rules;
-- downloads any missing library or asset and checks every file's sha1;
+- downloads any missing library or asset and checks every file's sha1. A Maven-name library that lists none (Quilt's,
+  fabric-loader) is checked against its maven's <url>.sha1, or refused; only an installer-made jar (no url) isn't;
 - substitutes the ${...} arguments.
 
 It writes the command as JSON and does not start the game. The harness starts it, so it owns the process and can end
@@ -181,7 +183,12 @@ def ensure_file(path: Path, url: str, sha1: str) -> bool:
 
 
 def library_path(library: dict) -> tuple:
-    """(relative path, url, sha1) for a library, from its downloads entry or its Maven name."""
+    """(relative path, url, sha1) for a library, from its downloads entry or its Maven name.
+
+    A Maven-name entry with a url gets its own sha1 when it lists one (Fabric's do, except fabric-loader's), and None
+    otherwise (Quilt's list none): prepare_libraries then asks the maven for <url>.sha1. Never "", which ensure_file
+    would take as "anything goes" (TODO.md 85.F F.3b ruling 4). With no url it is a jar the installer made: unchanged.
+    """
     artifact = library.get("downloads", {}).get("artifact")
     if artifact:
         return artifact["path"], artifact.get("url", ""), artifact.get("sha1", "")
@@ -189,7 +196,22 @@ def library_path(library: dict) -> tuple:
     classifier = f"-{rest[0]}" if rest else ""
     path = f"{group.replace('.', '/')}/{name}/{version}/{name}-{version}{classifier}.jar"
     base = library.get("url", "")
-    return path, (base.rstrip("/") + "/" + path) if base else "", ""
+    if not base:
+        return path, "", ""
+    return path, base.rstrip("/") + "/" + path, library.get("sha1") or None
+
+
+def maven_sha1(url: str) -> str:
+    """The sha1 a maven publishes beside url, as <url>.sha1. Refuses rather than let url be used unchecked."""
+    try:
+        with urllib.request.urlopen(url + ".sha1", timeout=60) as response:
+            text = response.read().decode("ascii", "replace").strip()
+    except OSError as error:
+        raise SystemExit(f"{url} lists no sha1 and {url}.sha1 can't be read ({error}); refusing to use it unchecked")
+    sha1 = text.split()[0].lower() if text else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha1):
+        raise SystemExit(f"{url}.sha1 holds no sha1 ({text[:60]!r}); refusing to use {url} unchecked")
+    return sha1
 
 
 def prepare_libraries(root: Path, libraries: list, features: dict, os_id: str, is_x86: bool) -> list:
@@ -201,6 +223,9 @@ def prepare_libraries(root: Path, libraries: list, features: dict, os_id: str, i
             continue
         path, url, sha1 = library_path(library)
         wanted.append((root / "libraries" / path, url, sha1))
+    with concurrent.futures.ThreadPoolExecutor(DOWNLOAD_WORKERS) as pool:
+        sidecars = list(pool.map(maven_sha1, [url for _, url, sha1 in wanted if sha1 is None]))
+    wanted = [(path, url, sidecars.pop(0) if sha1 is None else sha1) for path, url, sha1 in wanted]
     with concurrent.futures.ThreadPoolExecutor(DOWNLOAD_WORKERS) as pool:
         downloaded = sum(pool.map(lambda entry: ensure_file(*entry), wanted))
     log(f"{len(wanted)} libraries ready ({downloaded} downloaded)")
@@ -219,11 +244,22 @@ def prepare_assets(assets: Path, index: dict) -> None:
 
 
 def version_jar(root: Path, chain: list) -> Path:
-    """The launched version's own jar, or its nearest parent's: an installer-made version has none of its own."""
+    """The launched version's own jar, or its nearest parent's: an installer-made version has none of its own.
+
+    When the vanilla JSON lists downloads.client, only a jar with that sha1 counts. Fabric's and Quilt's installers
+    leave a 0-byte placeholder under their own version id and no vanilla jar at all (the launcher's job, TODO.md 85.F
+    F.3b), so with no matching jar in the chain the client is downloaded into the vanilla version's dir, checked.
+    """
+    owner = next((data for data in reversed(chain) if data.get("downloads", {}).get("client")), None)
+    client = owner["downloads"]["client"] if owner else {}
     for data in chain:
         jar = root / "versions" / data["id"] / f"{data['id']}.jar"
-        if jar.is_file():
+        if jar.is_file() and (not client.get("sha1") or sha1_of(jar) == client["sha1"]):
             return jar
+    if client.get("url") and client.get("sha1"):
+        jar = root / "versions" / owner["id"] / f"{owner['id']}.jar"
+        ensure_file(jar, client["url"], client["sha1"])
+        return jar
     raise SystemExit(f"no client jar for {chain[0]['id']} or its parents under {root / 'versions'}")
 
 

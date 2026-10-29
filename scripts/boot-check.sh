@@ -39,6 +39,9 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # prop: the per-node gradle.properties lookup (MCMMO_NODE; unset = the active Stonecutter node).
 # shellcheck source=lib/node-props.sh
 . "$REPO/scripts/lib/node-props.sh"
+# stage_fabric_api: fabric-api into mods/ -- the Gradle cache, then maven.fabricmc.net, then REFUSE.
+# shellcheck source=lib/fabric-api.sh
+. "$REPO/scripts/lib/fabric-api.sh"
 
 # --- server.properties, with the port ------------------------------------------------------------
 # A function rather than an inline printf so --self-test can assert the port actually REACHES the
@@ -144,12 +147,7 @@ probe_verdict() {  # file
 launcher_current() {  # stamp file, want
     [[ -f "$1" ]] && [[ "$(tr -d '\r' < "$1")" == "$2" ]]
 }
-# loader_ran: "<mc> <loader>" from the server's own "Loading Minecraft <mc> with <Fabric|Quilt> Loader <v>" line;
-# nothing when there is no such line for that loader (a NeoForge log has neither, a Quilt log no Fabric one).
-loader_ran() {  # log, Fabric | Quilt
-    grep -m1 -oE "Loading Minecraft [^ ]+ with $2 Loader [^ ]+" "$1" 2>/dev/null | tr -d '\r' \
-        | sed -E "s/^Loading Minecraft ([^ ]+) with $2 Loader ([^ ]+)\$/\1 \2/"
-}
+# loader_ran (lib/server-log.sh) reads the loader the server itself reports.
 
 # --- self-test ---------------------------------------------------------------------------------
 # Proves the refusal added in §12.2, and its converse. Boots nothing: BOOT_CHECK_STAGE_ONLY stops
@@ -624,7 +622,9 @@ case "$LOADER_KIND" in
         MC="${2:-$(prop minecraft_version)}"
         LOADER="${3:-$(prop loader_version)}"
         FAPI="${4:-$(prop fabric_version)}"
-        INSTALLER="1.1.2"
+        INSTALLER="$(prop fabric_installer_version)"
+        [[ "$INSTALLER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "error: gradle.properties fabric_installer_version is not a release version: '$INSTALLER'" >&2; exit 2; }
         INIT_NAME=Fabric
         WORK="${BOOT_CHECK_DIR:-$REPO/build/boot-check/$MC}"
         ;;
@@ -697,33 +697,8 @@ cp "$JAR" "$WORK/mods/" || { echo "error: could not stage $JAR into $WORK/mods" 
 # fabric-api is Fabric's and Quilt's (Quilt runs the Fabric jar on Fabric API, R-ag); NeoForge needs nothing beside
 # mcMMO (and, with --probe, the probe).
 if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
-    FAPI_CACHE_ROOT="${BOOT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}"
-    FAPI_CACHE_DIR="$FAPI_CACHE_ROOT/$FAPI"
-    FAPI_URL="https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${FAPI}/fabric-api-${FAPI}.jar"
-    FAPI_JAR="$(find "$FAPI_CACHE_DIR" -name "fabric-api-${FAPI}.jar" 2>/dev/null | head -1)"
-
-    if [[ -n "$FAPI_JAR" ]]; then
-        cp "$FAPI_JAR" "$WORK/mods/" || { echo "error: could not copy $FAPI_JAR" >&2; exit 2; }
-        echo "=== fabric-api $FAPI staged from the Gradle cache"
-    else
-        # The `+` in the coordinate is literal in a Maven path and needs no escaping (verified
-        # 2026-08-17: 0.106.1+1.21.2 and 0.114.1+1.21.3 both return 200).
-        echo "=== fabric-api $FAPI is not in the Gradle cache; fetching $FAPI_URL"
-        if curl -fsS --max-time 300 -o "$WORK/mods/fabric-api-${FAPI}.jar" "$FAPI_URL"; then
-            echo "=== fabric-api $FAPI staged from maven.fabricmc.net"
-        else
-            rm -f "$WORK/mods/fabric-api-${FAPI}.jar"
-            {
-                echo "❌ ENVIRONMENT: could not stage fabric-api ${FAPI} for MC ${MC}."
-                echo "   cache: $FAPI_CACHE_DIR"
-                echo "   url  : $FAPI_URL"
-                echo "   Refusing to boot without it. A missing dependency and a broken mod BOTH print"
-                echo "   \"never reached 'Done ('\", and telling those apart is this script's whole job."
-                echo "   Fix: pass the right coordinate as the [fabricapi] argument, or build once against this MC version."
-            } >&2
-            exit 2
-        fi
-    fi
+    stage_fabric_api "$FAPI" "$WORK/mods" "$MC" \
+        "${BOOT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}" || exit 2
 fi
 if [[ -n "$PROBE_JAR" ]]; then
     cp "$PROBE_JAR" "$WORK/mods/" || { echo "error: could not stage $PROBE_JAR into $WORK/mods" >&2; exit 2; }
@@ -916,7 +891,8 @@ echo "  mixin failures:    $mixf"
 
 if [[ -n "$PROBE_JAR" ]]; then
     if probe_verdict "$PROBE_FILE"; then
-        echo "  ✅ forward probe: $(head -1 "$PROBE_FILE" | tr -d '')"
+        echo "  ✅ forward probe: $(head -1 "$PROBE_FILE" | tr -d '
+')"
     else
         echo "  ❌ forward probe (verdict file: $PROBE_FILE)"
         if [[ -f "$PROBE_FILE" ]]; then sed 's/^/      | /' "$PROBE_FILE" | head -40; else echo "      | (never written)"; fi

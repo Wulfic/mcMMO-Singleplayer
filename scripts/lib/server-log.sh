@@ -53,3 +53,11 @@ await_server_stop() {  # log [timeout=90] [quiet=3]
     done
     return 1
 }
+
+# loader_ran: "<mc> <loader>" from the game's own "Loading Minecraft <mc> with <Fabric|Quilt> Loader <v>" line (a
+# server's log or a client's console); nothing when there is no such line for that loader (a NeoForge log has neither,
+# a Quilt log no Fabric one). Moved here from boot-check.sh so client-world-check.sh reads it the same way (85.F F.3b).
+loader_ran() {  # log, Fabric | Quilt
+    grep -m1 -oE "Loading Minecraft [^ ]+ with $2 Loader [^ ]+" "$1" 2>/dev/null | tr -d '\r' \
+        | sed -E "s/^Loading Minecraft ([^ ]+) with $2 Loader ([^ ]+)\$/\1 \2/"
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "mcmmo_probe",
+  "version": "${version}",
+  "name": "mcMMO client probe",
+  "description": "Gate 14 on a real Fabric or Quilt install (TODO.md 85.F F.3b): runs common's client smoke beside mcMMO's BUILT jar. Inert without -Dmcmmo.clientSmoke. Never shipped.",
+  "license": "GPL-3.0-only",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.gmail.nossr50.fabric.probe.McMMOFabricClientSmoke"
+    ]
+  },
+  "mixins": [
+    "mcmmo_probe.mixins.json"
+  ],
+  "depends": {
+    "mcmmo": "*",
+    "fabricloader": ">=${loaderFloor}",
+    "minecraft": ["${minecraftVersions}"],
+    "fabric-api": "*"
+  }
+}

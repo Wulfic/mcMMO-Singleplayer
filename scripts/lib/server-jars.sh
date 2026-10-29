@@ -1,18 +1,21 @@
 # shellcheck shell=bash
 # Installing a real loader server outside Gradle, each download checked against the SHA-1 its maven
 # lists before it's used. SOURCE this. Ported from ../Commitment d7581d7 scripts/server-jars.sh (TODO.md
-# 85.G M13): NeoForge, and Quilt (85.F F.3a). Forge adds its row in 85.H, so no untested branch ships here first.
+# 85.G M13): NeoForge, and Quilt (85.F F.3a). Fabric and Quilt clients (85.F F.3b). Forge adds its row in 85.H, so no
+# untested branch ships here first.
 #
 #   loader_server neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/server"
 #   QUILT_INSTALLER_VERSION=0.15.1 loader_server quilt 0.30.1 "$REPO/run/real/quilt/26.1/0.30.1/server" 26.1
 #   loader_args neoforge 26.1.0.19-beta   # the argument file to hand java, relative to that dir
 #   loader_client neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/client"   # a client (M14)
+#   FABRIC_INSTALLER_VERSION=1.1.2 loader_client fabric 0.19.3 "$REPO/run/real/fabric/26.3/0.19.3/client" 26.3
 #
 # Every function prints what it did to stderr and returns non-zero on failure, leaving no half-written
 # file behind. Paths are absolute (the caller passes them), never relative to the shell's cwd.
 
 NEOFORGE_MAVEN=https://maven.neoforged.net/releases/net/neoforged/neoforge
 QUILT_INSTALLER_MAVEN=https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer
+FABRIC_INSTALLER_MAVEN=https://maven.fabricmc.net/net/fabricmc/fabric-installer
 # Where installer jars are kept between runs. The caller sources this after setting REPO.
 INSTALLERS_DIR="${INSTALLERS_DIR:-$REPO/run/real/installers}"
 
@@ -55,8 +58,9 @@ neoforge_minecraft() {  # build
 }
 
 # loader_artifact <loader> <build>: "<maven version> <maven path without extension>" of its INSTALLER jar.
-# Quilt's installer is versioned apart from the loader, so its row takes QUILT_INSTALLER_VERSION (the caller reads
-# quilt_installer_version) and refuses without one; the <maven version> is still the loader build.
+# Quilt's and Fabric's installers are versioned apart from the loader, so their rows take QUILT_INSTALLER_VERSION /
+# FABRIC_INSTALLER_VERSION (the caller reads quilt_installer_version / fabric_installer_version) and refuse without
+# one; the <maven version> is still the loader build.
 loader_artifact() {
     case "$1" in
         neoforge) echo "$2 $NEOFORGE_MAVEN/$2/neoforge-$2" ;;
@@ -64,6 +68,10 @@ loader_artifact() {
             [[ -n "${QUILT_INSTALLER_VERSION:-}" ]] \
                 || { echo "server-jars: QUILT_INSTALLER_VERSION is unset (gradle.properties quilt_installer_version)" >&2; return 1; }
             echo "$2 $QUILT_INSTALLER_MAVEN/$QUILT_INSTALLER_VERSION/quilt-installer-$QUILT_INSTALLER_VERSION" ;;
+        fabric)
+            [[ -n "${FABRIC_INSTALLER_VERSION:-}" ]] \
+                || { echo "server-jars: FABRIC_INSTALLER_VERSION is unset (gradle.properties fabric_installer_version)" >&2; return 1; }
+            echo "$2 $FABRIC_INSTALLER_MAVEN/$FABRIC_INSTALLER_VERSION/fabric-installer-$FABRIC_INSTALLER_VERSION" ;;
         *) echo "server-jars: no installer for loader '$1'" >&2; return 1 ;;
     esac
 }
@@ -100,6 +108,7 @@ loader_server() {
             jar="$INSTALLERS_DIR/quilt-installer-$QUILT_INSTALLER_VERSION.jar"
             done_file=quilt-server-launch.jar
             stamp="loader=$loader version=$maven mc=$mc installer=$QUILT_INSTALLER_VERSION" ;;
+        *) echo "server-jars: no server install for loader '$loader' (Fabric's gate 3 launches meta's server jar)" >&2; return 1 ;;
     esac
     if [[ -f "$dir/$done_file" && -f "$dir/.mcmmo-loader-install" && "$(< "$dir/.mcmmo-loader-install")" == "$stamp" ]]; then
         return 0
@@ -120,39 +129,63 @@ loader_server() {
     echo "$stamp" > "$dir/.mcmmo-loader-install"
 }
 
-# loader_client_version <loader> <build>: the version id the installer writes under <dir>/versions/, which
-# scripts/mclaunch.py launches.
+# loader_client_version <loader> <build> [<mc>]: the version id the installer writes under <dir>/versions/, which
+# scripts/mclaunch.py launches. Fabric's and Quilt's name the Minecraft version too, so they need <mc>.
 loader_client_version() {
-    local artifact
-    artifact="$(loader_artifact "$@")" || return 1
-    case "$1" in
+    local loader="$1" build="$2" mc="${3:-}" artifact
+    artifact="$(loader_artifact "$loader" "$build")" || return 1
+    case "$loader" in
         neoforge) echo "neoforge-${artifact%% *}" ;;
-        *) echo "server-jars: no client install for loader '$1' yet" >&2; return 1 ;;
+        fabric | quilt)
+            [[ -n "$mc" ]] || { echo "server-jars: a $loader client id needs its Minecraft version" >&2; return 1; }
+            echo "$loader-loader-${artifact%% *}-$mc" ;;
+        *) echo "server-jars: no client install for loader '$loader'" >&2; return 1 ;;
     esac
 }
 
-# loader_client <loader> <build> <dir>: that loader build installed as a CLIENT into <dir>, a launcher dir (TODO.md
-# 85.G M14). The installer refuses a dir with no launcher_profiles.json, so an empty one is written if absent (../CTCL
-# does the same). It writes versions/ and libraries/ but runs nothing: scripts/mclaunch.py does the launcher's part.
+# loader_client <loader> <build> <dir> [<mc>]: that loader build installed as a CLIENT into <dir>, a launcher dir (TODO.md
+# 85.G M14; Fabric and Quilt, 85.F F.3b, which need <mc>). The installers refuse a dir with no launcher_profiles.json,
+# so an empty one is written if absent (../CTCL does the same). It writes versions/ and libraries/ but runs nothing:
+# scripts/mclaunch.py does the launcher's part (and checks every library's SHA-1, the installers' downloads included).
 # Skipped when <dir> already holds that install.
 loader_client() {
-    local loader="$1" build="$2" dir="$3" artifact maven url jar stamp version
+    local loader="$1" build="$2" dir="$3" mc="${4:-}" artifact maven url jar stamp version wdir cmd
     artifact="$(loader_artifact "$loader" "$build")" || return 1
     maven="${artifact%% *}"
-    url="${artifact#* }-installer.jar"
-    version="$(loader_client_version "$loader" "$build")" || return 1
-    stamp="loader=$loader version=$maven side=client"
+    version="$(loader_client_version "$loader" "$build" "$mc")" || return 1
+    wdir="$dir"
+    # Fabric's and Quilt's installers get a Windows path (Quilt's takes it in the same argument, which MSYS leaves
+    # alone); NeoForge's keeps the spelling it was proven with in M14.
+    command -v cygpath >/dev/null 2>&1 && wdir="$(cygpath -w "$dir")"
+    case "$loader" in
+        neoforge)
+            url="${artifact#* }-installer.jar"
+            jar="$INSTALLERS_DIR/$loader-$maven-installer.jar"
+            stamp="loader=$loader version=$maven side=client"
+            # --install-client: the spelling ../CTCL ran on every NeoForge build in the band (2026-10-01).
+            cmd=(--install-client "$dir") ;;
+        fabric)
+            url="${artifact#* }.jar"
+            jar="$INSTALLERS_DIR/fabric-installer-$FABRIC_INSTALLER_VERSION.jar"
+            stamp="loader=$loader version=$maven mc=$mc installer=$FABRIC_INSTALLER_VERSION side=client"
+            # The spelling `fabric-installer help` prints (1.1.2), plus -noprofile: no launcher profile is wanted.
+            cmd=(client -dir "$wdir" -mcversion "$mc" -loader "$build" -noprofile) ;;
+        quilt)
+            url="${artifact#* }.jar"
+            jar="$INSTALLERS_DIR/quilt-installer-$QUILT_INSTALLER_VERSION.jar"
+            stamp="loader=$loader version=$maven mc=$mc installer=$QUILT_INSTALLER_VERSION side=client"
+            # The spelling `quilt-installer help` prints (0.15.1), as the server row's.
+            cmd=(install client "$mc" "$build" "--install-dir=$wdir" --no-profile) ;;
+    esac
     if [[ -f "$dir/versions/$version/$version.json" && -f "$dir/.mcmmo-loader-install" \
           && "$(< "$dir/.mcmmo-loader-install")" == "$stamp" ]]; then
         return 0
     fi
-    jar="$INSTALLERS_DIR/$loader-$maven-installer.jar"
     fetch_checked "$url" "$(curl -fsS --max-time 30 "$url.sha1" | tr -d '[:space:]')" "$jar" || return 1
     mkdir -p "$dir"
     [[ -f "$dir/launcher_profiles.json" ]] || echo '{"profiles":{}}' > "$dir/launcher_profiles.json"
-    echo "server-jars: installing $loader $maven as a client into $dir" >&2
-    # --install-client: the spelling ../CTCL ran on every NeoForge build in the band (2026-10-01).
-    if ! java -jar "$jar" --install-client "$dir" > "$dir/../client-installer.log" 2>&1; then
+    echo "server-jars: installing $loader $maven${mc:+ for Minecraft $mc} as a client into $dir" >&2
+    if ! java -jar "$jar" "${cmd[@]}" > "$dir/../client-installer.log" 2>&1; then
         echo "server-jars: the $loader client installer failed; see $dir/../client-installer.log" >&2
         return 1
     fi

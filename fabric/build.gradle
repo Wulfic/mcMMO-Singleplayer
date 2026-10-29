@@ -331,6 +331,55 @@ tasks.register('runQuiltServer', JavaExec) {
     }
 }
 
+// -----------------------------------------------------------------------------
+// The client probe (TODO.md 85.F F.3b): a separate client-only mod, `mcmmo_probe`, in its own jar (probeJar, below),
+// that scripts/client-world-check.sh --loader fabric|quilt --loader-version drops beside mcMMO's BUILT jar on a real
+// Fabric or Quilt client install. It carries gate 14's client smoke: common's loader-free driver and recorder,
+// compiled from common's source here (neoforge's probe does the same), and this branch's adapter + recorder mixin.
+// NOT the `gametest` source set: that one is Loom's dev-tree gate 14 and stays as it is. Never in mcMMO's jar.
+// -----------------------------------------------------------------------------
+sourceSets {
+    probe {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+configurations {
+    commonClientSmokeJava {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+dependencies {
+    commonClientSmokeJava project(path: common, configuration: 'commonClientSmokeJava')
+}
+tasks.named('compileProbeJava', JavaCompile) {
+    dependsOn configurations.commonClientSmokeJava
+    source configurations.commonClientSmokeJava
+}
+
+// The probe's metadata takes mcMMO's loader floor and Minecraft list, so it loads wherever mcMMO does.
+tasks.named('processProbeResources', ProcessResources) {
+    def properties = [
+            version          : project.version.toString(),
+            loaderFloor      : loaderFloor,
+            minecraftVersions: bandVersions.join('", "'),
+    ]
+    inputs.properties properties
+    filesMatching('fabric.mod.json') {
+        expand properties
+    }
+}
+
+// mcmmo-fabric-probe-<version>+mc<band>.jar. Built with `assemble`, so `:fabric:<node>:build` proves it compiles.
+def probeJar = tasks.register('probeJar', Jar) {
+    description = 'The client probe mod (mcmmo_probe), for scripts/client-world-check.sh --loader fabric|quilt. Never shipped.'
+    archiveBaseName = "${project.archives_base_name}-fabric-probe"
+    from sourceSets.probe.output
+}
+tasks.named('assemble') {
+    dependsOn probeJar
+}
+
 processResources {
     // common's resources (every one except fabric.mod.json) ship in this jar.
     from configurations.commonResources

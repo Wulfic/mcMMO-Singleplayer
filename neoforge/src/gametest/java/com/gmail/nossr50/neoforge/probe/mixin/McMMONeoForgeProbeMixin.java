@@ -2,7 +2,7 @@ package com.gmail.nossr50.neoforge.probe.mixin;
 
 import com.gmail.nossr50.loader.LoaderEvents;
 import com.gmail.nossr50.neoforge.McMMONeoForge;
-import com.gmail.nossr50.neoforge.probe.RecordingLoaderEvents;
+import com.gmail.nossr50.clientsmoke.probe.RecordingLoaderEvents;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;

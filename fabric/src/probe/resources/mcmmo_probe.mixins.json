@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gmail.nossr50.fabric.probe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "McMMOFabricProbeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

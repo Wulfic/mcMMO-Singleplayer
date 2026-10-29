@@ -1,5 +1,6 @@
 package com.gmail.nossr50.neoforge.probe;
 
+import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import com.mojang.authlib.GameProfile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

@@ -1,0 +1,28 @@
+package com.gmail.nossr50.fabric.probe;
+
+import com.gmail.nossr50.clientsmoke.ClientSmoke;
+import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
+import com.gmail.nossr50.mc.McMMOMod;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+
+/**
+ * Runs common's {@link ClientSmoke} (gate 14 on a real Fabric or Quilt install, TODO.md 85.F F.3b) when the harness
+ * asks for it with {@code -Dmcmmo.clientSmoke}. Fabric's client game test runs only from the source tree, so this
+ * feeds the smoke its ticks and screens beside the BUILT jar. The forward counts are {@link ProbeRecorder}:
+ * {@code McMMOFabricProbeMixin} wraps every forward mcMMO registers.
+ */
+public final class McMMOFabricClientSmoke implements ClientModInitializer {
+
+    @Override
+    public void onInitializeClient() {
+        ClientSmoke.fromSystemProperty(ProbeRecorder::count).ifPresentOrElse(smoke -> {
+            ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+                smoke.onScreenOpened(screen);
+                ScreenEvents.remove(screen).register(smoke::onScreenClosed);
+            });
+            ClientTickEvents.END_CLIENT_TICK.register(smoke::tick);
+        }, () -> McMMOMod.LOGGER.info("mcMMO client smoke: inactive (no -D{})", ClientSmoke.PROPERTY));
+    }
+}

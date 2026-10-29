@@ -92,6 +92,39 @@ class InheritanceTest(unittest.TestCase):
         jar.write_bytes(b"jar")
         self.assertEqual(mclaunch.version_jar(self.root, mclaunch.load_version(self.root, "neoforge-26.2.0.88")), jar)
 
+    def test_a_placeholder_jar_is_skipped_and_the_vanilla_client_downloaded_checked(self):
+        # Fabric's and Quilt's installers: a 0-byte <id>.jar of their own, no vanilla jar (TODO.md 85.F F.3b).
+        remote = self.root / "remote-client.jar"
+        remote.write_bytes(b"vanilla client")
+        sha1 = hashlib.sha1(b"vanilla client").hexdigest()
+        self.set_client({"url": remote.as_uri(), "sha1": sha1})
+        placeholder = self.root / "versions" / "neoforge-26.2.0.88" / "neoforge-26.2.0.88.jar"
+        placeholder.write_bytes(b"")
+        jar = mclaunch.version_jar(self.root, mclaunch.load_version(self.root, "neoforge-26.2.0.88"))
+        self.assertEqual(jar, self.root / "versions" / "26.2" / "26.2.jar")
+        self.assertEqual(jar.read_bytes(), b"vanilla client")
+
+    def test_a_vanilla_client_with_the_wrong_sha1_is_refused(self):
+        remote = self.root / "remote-client.jar"
+        remote.write_bytes(b"tampered client")
+        self.set_client({"url": remote.as_uri(), "sha1": hashlib.sha1(b"vanilla client").hexdigest()})
+        with self.assertRaises(SystemExit):
+            mclaunch.version_jar(self.root, mclaunch.load_version(self.root, "neoforge-26.2.0.88"))
+        self.assertFalse((self.root / "versions" / "26.2" / "26.2.jar").exists())
+
+    def test_an_installer_downloaded_vanilla_jar_that_matches_is_used_as_is(self):
+        # NeoForge's installer downloads the vanilla jar itself: nothing to fetch.
+        jar = self.root / "versions" / "26.2" / "26.2.jar"
+        jar.write_bytes(b"vanilla client")
+        self.set_client({"url": "file:///nowhere", "sha1": hashlib.sha1(b"vanilla client").hexdigest()})
+        self.assertEqual(mclaunch.version_jar(self.root, mclaunch.load_version(self.root, "neoforge-26.2.0.88")), jar)
+
+    def set_client(self, client: dict) -> None:
+        path = self.root / "versions" / "26.2" / "26.2.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["downloads"] = {"client": client}
+        path.write_text(json.dumps(data), encoding="utf-8")
+
     def test_a_missing_version_the_manifest_lacks_fails(self):
         manifest = write_manifest(self.root / "remote", {})
         with self.assertRaises(SystemExit):
@@ -188,6 +221,73 @@ class EnsureFileTest(unittest.TestCase):
     def test_old_style_natives_are_refused(self):
         with self.assertRaises(SystemExit):
             mclaunch.prepare_libraries(self.dir, [{"name": "a:b:1", "natives": {"linux": "natives-linux"}}], {}, "linux", False)
+
+
+class MavenSha1Test(unittest.TestCase):
+    """A Maven-name library (Fabric's and Quilt's installers write them) is never used unchecked (TODO.md 85.F F.3b)."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.maven = self.dir / "maven"
+        self.jar = self.maven / "org" / "example" / "lib" / "1.0" / "lib-1.0.jar"
+        self.jar.parent.mkdir(parents=True)
+        self.jar.write_bytes(b"maven bytes")
+        self.sha1 = hashlib.sha1(b"maven bytes").hexdigest()
+        self.root = self.dir / "client"
+        self.target = self.root / "libraries" / "org" / "example" / "lib" / "1.0" / "lib-1.0.jar"
+
+    def library(self, **extra) -> dict:
+        return {"name": "org.example:lib:1.0", "url": self.maven.as_uri() + "/", **extra}
+
+    def sidecar(self, text: str) -> None:
+        (self.jar.parent / "lib-1.0.jar.sha1").write_text(text, encoding="ascii")
+
+    def prepare(self, library: dict) -> list:
+        return mclaunch.prepare_libraries(self.root, [library], {}, "linux", False)
+
+    def test_the_entrys_own_sha1_is_used_and_a_wrong_one_refused(self):
+        self.assertEqual(self.prepare(self.library(sha1=self.sha1)), [self.target])
+        self.assertEqual(self.target.read_bytes(), b"maven bytes")
+        self.target.unlink()
+        with self.assertRaises(SystemExit):
+            self.prepare(self.library(sha1="0" * 40))
+        self.assertFalse(self.target.exists())
+
+    def test_with_no_sha1_listed_the_mavens_sidecar_is_used(self):
+        self.sidecar(self.sha1 + "  lib-1.0.jar\n")
+        self.assertEqual(self.prepare(self.library()), [self.target])
+        self.assertEqual(self.target.read_bytes(), b"maven bytes")
+
+    def test_a_sidecar_that_disagrees_with_the_jar_is_refused(self):
+        self.sidecar("0" * 40)
+        with self.assertRaises(SystemExit):
+            self.prepare(self.library())
+        self.assertFalse(self.target.exists())
+
+    def test_no_sha1_listed_and_no_sidecar_is_refused_not_used_unchecked(self):
+        with self.assertRaises(SystemExit):
+            self.prepare(self.library())
+        self.assertFalse(self.target.exists())
+
+    def test_a_sidecar_holding_no_sha1_is_refused(self):
+        self.sidecar("<html>not found</html>")
+        with self.assertRaises(SystemExit):
+            self.prepare(self.library())
+
+    def test_a_jar_the_installer_already_downloaded_is_checked_too(self):
+        # Fabric's and Quilt's installers download their libraries before mclaunch runs: on disk is not proof.
+        self.target.parent.mkdir(parents=True)
+        self.target.write_bytes(b"tampered bytes")
+        self.sidecar(self.sha1)
+        self.assertEqual(self.prepare(self.library()), [self.target])
+        self.assertEqual(self.target.read_bytes(), b"maven bytes")
+
+    def test_an_installer_made_jar_with_no_url_is_unchanged(self):
+        # NeoForge's patched client: no url, no sha1, made by the installer. It must exist; no maven is asked.
+        self.target.parent.mkdir(parents=True)
+        self.target.write_bytes(b"made by the installer")
+        self.assertEqual(self.prepare({"name": "org.example:lib:1.0"}), [self.target])
+        self.assertEqual(mclaunch.library_path({"name": "org.example:lib:1.0"})[1:], ("", ""))
 
 
 if __name__ == "__main__":

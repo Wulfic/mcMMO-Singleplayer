@@ -1,6 +1,7 @@
 package com.gmail.nossr50.neoforge.probe;
 
 import com.gmail.nossr50.clientsmoke.ClientSmoke;
+import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;

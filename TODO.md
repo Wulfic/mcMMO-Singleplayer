@@ -3122,7 +3122,8 @@ didn't start.
    built jar, with the F.3 probe. Until then the gap is an open row below. Nothing ships before F.3 (no push, no
    release). Rejected: server proof alone; keeping the 0.19.5 floor (a Quilt beta would ship).
 
-- [ ] **Open (F.1 → F.3):** 26.3 jar on a real Fabric Loader `0.19.3` CLIENT, not yet proven (ruling 2 above).
+- [x] **Open (F.1 → F.3):** 26.3 jar on a real Fabric Loader `0.19.3` CLIENT, not yet proven (ruling 2 above).
+      **Closed by M19 (F.3b, 2026-10-29):** `client-world-check --loader fabric --loader-version 0.19.3` on 26.3, exit 0.
 **🔴 Measured mid-M16 (2026-10-29): ruling 6's premise is FALSE for 26.3.** F.1's first cut, before ruling 3:
 `loader_floor.<node>`, the Quilt pins, `QuiltFloorTest` (5 tests; mutations M1 / M2′ / M2″ / M3 each red for the right
 reason, restored sha-identical), `ReleaseOnlyPinsTest` entry. Builds: fabric ×3, neoforge ×3 exit 0. Suites: common
@@ -3299,6 +3300,116 @@ loader + MC + installer, done only when `quilt-server-launch.jar` is there. `loa
 **Not covered, stated:** no server forward probe on Quilt (85.F plan's NOT-doing). The client is F.3b. No docs mention
 Quilt yet (grep of README + wiki: none), so there's no caveat to expire.
 ⬜ **NEXT:** owner review of M18 → M19 = F.3b.
+
+### 85.F F.3b (M19) — rulings (session 46, 2026-10-29)
+
+Measured first (2026-10-29): Fabric meta now flags **`0.20.1`** as the only `stable: true` Fabric Loader (`0.19.5` and
+`0.19.3` are full releases, no longer flagged). Fabric installer `1.1.2` is the stable one (maven `.sha1` matches,
+`74685b5a…`). Its `client -dir <d> -mcversion <mc> -loader <v> -noprofile` (into `run/real/fabric/26.3/0.19.3/client`)
+writes `versions/fabric-loader-<v>-<mc>/` (main `KnotClient`, `inheritsFrom <mc>`) and downloads the 7 loader
+libraries itself. 🔴 **`mclaunch.py` checks no maven-style library** (`{name, url}`, no `downloads.artifact`): its
+`library_path` returns an empty SHA-1 for them. Fabric's JSON lists `sha1` on 6 of 7 (not `fabric-loader`); Quilt's
+lists it on **none** of its 9. Both mavens serve `<jar>.sha1`.
+
+1. **M18 accepted** ("continue"). **M19 = F.3b**, then pause for review.
+2. **Real Fabric client:** Fabric Loader `0.19.3` (the declared floor) on all five versions, plus `0.19.5` (26.3's
+   pin) on 26.3, built jars.
+3. **Fabric Loader `0.20.1`: measure, record, no pin change.** Gate 3 + the real client on 26.3. If it fails, stop
+   and ask.
+4. **`mclaunch.py` checks every maven-style library:** the entry's `sha1`, else the maven's `<url>.sha1` sidecar,
+   else refuse. `test_mclaunch.py` covers all three, both polarities.
+
+### 85.F F.3b (M19) — plan (session 46), written before any code
+
+```
+~ common/src/clientSmoke   RecordingLoaderEvents + ProbeRecorder MOVE here from neoforge/src/gametest (git mv), package
+                      com.gmail.nossr50.clientsmoke.probe. They import only LoaderEvents, so LoaderFreeTest holds.
+~ neoforge/src/gametest   imports only (McMMONeoForgeProbeMixin, McMMONeoForgeClientSmoke, McMMOForwardProbe, ProbeRun,
+                      the other probe mixins as needed).
++ fabric/src/probe/   new source set (NOT gametest: gate 14's dev run is untouched), compiled against main's output +
+                      classpath and common's clientSmoke SOURCE (neoforge's commonClientSmokeJava pattern). Mod id
+                      `mcmmo_probe`, environment client, depends mcmmo + fabric-api, the node's fabricloader floor and
+                      minecraft list (expanded like mcMMO's):
+                        McMMOFabricClientSmoke (ClientModInitializer): ClientSmoke.fromSystemProperty(ProbeRecorder::count)
+                          fed by ScreenEvents.AFTER_INIT (+ ScreenEvents.remove(screen)) and ClientTickEvents.END_CLIENT_TICK.
+                        McMMOFabricProbeMixin: @ModifyArg(allow = 1) on McMMOFabric.onInitialize's McMMOMod.init call ->
+                          new RecordingLoaderEvents(events). mcmmo_probe.mixins.json, required, defaultRequire 1.
+~ fabric/build.gradle   the probe source set + processProbeResources + probeJar (mcmmo-fabric-probe-<version>+mc<band>.jar,
+                      built by assemble, never shipped).
+~ gradle.properties   fabric_installer_version=1.1.2 (release-only key in ReleaseOnlyPinsTest). boot-check's hard-coded
+                      Fabric INSTALLER reads it; brew-smoke / gameplay-smoke keep their copies (open row below).
+~ scripts/mclaunch.py + test_mclaunch.py   ruling 4. Maven-style with a url: entry sha1, else <url>.sha1, else refuse
+                      (exit, naming the library). No url (an installer-made jar) and downloads.artifact: unchanged.
+                      Applies to a file already on disk too, so the jars the Fabric/Quilt installers downloaded are checked.
+~ scripts/lib/server-jars.sh   fabric + quilt CLIENT rows: loader_client_version <loader> <v> [<mc>] -> fabric-loader-<v>-<mc>
+                      / quilt-loader-<v>-<mc>; loader_client <loader> <v> <dir> [<mc>]: MC required for both, Fabric
+                      `client -dir <win> -mcversion <mc> -loader <v> -noprofile` (installer fabric_installer_version, SHA-1
+                      checked), Quilt `install client <mc> <v> --install-dir=<win> --no-profile`; stamp with loader, MC,
+                      installer; launcher_profiles.json written if absent.
++ scripts/lib/fabric-api.sh   stage_fabric_api <coord> <mods dir>: boot-check's cache -> maven -> refuse block, moved
+                      verbatim so the client check stages the same jar the same way. boot-check sources it.
+~ scripts/client-world-check.sh   --loader fabric|quilt --loader-version <v> --probe <fabric probe jar> <jar> <mc> [fabricapi]:
+                      `--loader fabric` WITHOUT --loader-version stays the dev-tree gate 14. MC required and declared by a
+                      node (node_for_minecraft); fabric-api from that node. run_neoforge generalised to one installed-client
+                      route: client dir run/real/<loader>/<mc>/<v>/client (client_dir_ok learns the fabric + quilt roots),
+                      mods/ = exactly mcMMO + fabric-api + probe (NeoForge: mcMMO + probe), stale result removed, mclaunch,
+                      PID-owned launch, 15 min cap. The launch marker for fabric/quilt is the loader's own
+                      `Loading Minecraft <mc> with <Fabric|Quilt> Loader <v>` line: absent or naming another loader or
+                      version = exit 2. --self-test grows (verdicts, refusals, staging converse, dir guard, client ids).
+Proof: :fabric:<n>:build x3 (probeJar), :neoforge:<n>:build x3, common test + tagBoundTest x3 (one task per invocation),
+       fabric test x3 (ReleaseOnlyPinsTest is common's; the gradle.properties change). Self-tests: client-world-check,
+       boot-check, dev-server-smoke, test_mclaunch.
+       Real clients, built jars, new world each: Quilt 0.30.1 on 26.1 / 26.1.1 / 26.1.2 (26.1.2 jar), 26.2, 26.3;
+       Fabric 0.19.3 on the same five; Fabric 0.19.5 on 26.3; Fabric 0.20.1 on 26.3 + gate 3 (ruling 3, measurement).
+       NeoForge after the move: client-world-check --loader neoforge + boot-check --loader neoforge --probe, 26.3.
+       Fabric gate 14 (dev tree) 26.3. Fabric gate 3 26.3 (boot-check's fabric-api block moved).
+       Seen RED, restored sha-identical: the probe's ModifyArg removed -> client FAIL at PROFILE; a wrong sha1 sidecar
+       -> mclaunch refuses (test); a Fabric line on a Quilt run -> env (self-test).
+```
+
+**Blast radius + rollback:** one local commit on `mc/26.x` (`git revert`). Deletes only in our own dirs: `mods/*.jar`
+and the stale result inside `run/real/{fabric,quilt,neoforge}/…/client/game`, behind `client_dir_ok`. 14 game windows
+open; before each I check running `java` processes and never kill one I didn't start.
+
+**NOT doing in F.3b:** no pin change (ruling 3); no server forward probe on Quilt/Fabric; no change to brew-smoke /
+gameplay-smoke; no push, no release.
+
+### 85.F F.3b (M19) — RESULT (session 46, 2026-10-29)
+
+**What landed:** `ProbeRecorder` + `RecordingLoaderEvents` moved to `common/src/clientSmoke` (`…clientsmoke.probe`), shared
+by both probes. `fabric/src/probe` (mod `mcmmo_probe`, client only): `McMMOFabricClientSmoke` + `McMMOFabricProbeMixin`;
+`:fabric:<node>:probeJar` (built by `assemble`). `fabric_installer_version=1.1.2` (release-only key; boot-check reads
+it). `scripts/lib/fabric-api.sh` (`stage_fabric_api`, moved out of boot-check), `loader_ran` moved to
+`lib/server-log.sh`, `server-jars.sh` Fabric + Quilt client rows. `client-world-check --loader quilt|fabric
+--loader-version <v> --probe <jar> <jar> <mc> [fabricapi]` (one installed-client route with NeoForge's).
+`mclaunch.py`: ruling 4, and **two defects the first Quilt run found** (it said exit 2, nothing proven): it took the
+installers' 0-byte `<id>.jar` placeholder as the game jar, and never downloaded the vanilla client (Fabric's and
+Quilt's installers leave that to the launcher). Now a jar counts only if it matches `downloads.client`'s sha1, else it
+is downloaded into the vanilla version dir, checked (gotchas.md 2026-10-29).
+
+| proof | result |
+|---|---|
+| `:fabric:<n>:build` ×3 (probeJar), `:neoforge:<n>:build` ×3, `--no-parallel`, one task per invocation | exit 0 ×6 |
+| suites | common `test`+`tagBoundTest` **1944 / 1940 / 1940** (ran fresh), fabric **51** ×3, neoforge **14** ×3; 0 failed |
+| self-tests | client-world-check **51 / 0** (was 35); boot-check **85 / 0**; dev-server-smoke **55 / 0**; test_mclaunch **31** (was 21) |
+| **real Quilt `0.30.1` client**, built jar + fabric-api + probe, new world | **26.1, 26.1.1, 26.1.2** (26.1.2 jar), **26.2, 26.3: exit 0 ×5** |
+| **real Fabric `0.19.3` client** (the floor), same | **26.1, 26.1.1, 26.1.2, 26.2, 26.3: exit 0 ×5** (26.3: MixinExtras 0.5.5, the nested one, initialized) |
+| real Fabric `0.19.5` client (26.3's pin) | 26.3 exit 0 |
+| **Fabric `0.20.1`** (ruling 3, measurement, no pin change) | real client 26.3 exit 0; gate 3 26.3 exit 0, 0 ERROR |
+| every client console above | the loader line names exactly the loader + version asked; 0 mixin failures; ERROR lines only the offline account's (user properties, Realms, profile key) |
+| Fabric gate 3 26.3 (`0.19.5`, boot-check's fabric-api block moved) | exit 0, 0 ERROR |
+| NeoForge after the move: gate 3 + probe 26.3 / real client 26.3 | exit 0, PASS 37 / exit 0 |
+| Fabric gate 14 (dev tree) 26.3 | exit 0 |
+| seen RED, each restored sha-identical | probe's mixin dropped from `mcmmo_probe.mixins.json`, probe rebuilt → real Fabric 26.3 client **exit 1**, *"FAIL: PROFILE: the player has a profile, but the join forward never reached mcMMO"*; probe jar rebuilt to sha `29338a2e…` · Fabric verdict ignoring the version → self-test 49 / 2, exactly the two mismatch cases · `library_path` back to `""` for a maven entry → test_mclaunch 4 red · `version_jar` taking any existing jar → the placeholder test red |
+
+**Not covered, stated:** no server forward probe on Quilt or Fabric (gate 6, carpet, stays Fabric's server forwards).
+NeoForge re-ran on 26.3 only (the move changed imports, no logic). Docs: README / wiki name no Quilt and no client
+check, so no caveat to expire.
+
+- [ ] **Open (F.3b):** `brew-smoke.sh` and `gameplay-smoke.sh` still hard-code Fabric installer `1.1.2`; read
+      `fabric_installer_version` instead.
+
+⬜ **NEXT:** owner review of M19. 85.F (Quilt) is then done except the dated beta row; the owner picks 85.H Forge or R-am.
 
 ### What I am NOT doing
 

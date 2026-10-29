@@ -1,11 +1,11 @@
-package com.gmail.nossr50.neoforge.probe;
+package com.gmail.nossr50.clientsmoke.probe;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * How many times each forward and each common handler has run in this server. The probe's steps read a count
+ * How many times each forward and each common handler has run in this JVM. The probe's steps read a count
  * before and after they act, so a step passes only on what IT caused.
  */
 public final class ProbeRecorder {

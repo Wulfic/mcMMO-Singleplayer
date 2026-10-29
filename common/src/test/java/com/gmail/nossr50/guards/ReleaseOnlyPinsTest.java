@@ -110,7 +110,7 @@ class ReleaseOnlyPinsTest {
         final Set<String> keys = pins.stream().map(Pin::key).collect(Collectors.toSet());
         for (String key : List.of(NodePaths.nodeKey("loader_version"), NodePaths.nodeKey("fabric_version"),
                 NodePaths.nodeKey("modmenu_version"), "dev.kikugie.stonecutter", "quilt_loader_version",
-                "quilt_dev_loader_version", "quilt_installer_version")) {
+                "quilt_dev_loader_version", "quilt_installer_version", "fabric_installer_version")) {
             assertTrue(keys.contains(key), () -> "the scan did not find " + key + "; it found " + keys);
         }
         assertFalse(keys.contains("mod_version"), "mod_version is this mod's own version, not a pin");
