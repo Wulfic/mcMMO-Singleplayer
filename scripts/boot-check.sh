@@ -30,6 +30,11 @@
 # supported_minecraft_versions. --probe adds the forward probe (forge/src/gametest, `:forge:<node>:probeJar`). The
 # verdict needs Forge's own loader line, and the MixinExtras version that loaded is printed (ruling 7).
 #
+# --probe means TWO boots (TODO.md 85.H M22b), on NeoForge and Forge: boot 1 runs the forward probe and stamps
+# mcMMO's two entity markers; once its JVM has exited, boot 2 re-opens the SAME world with
+# -Dmcmmo.forwardProbe.phase=verify and reads them back into forward-probe-verify.txt, which must also read PASS.
+# Boot 2 never clears the world (boot_clear_paths). Boot 1's log is kept as boot-1.log.
+#
 # ENV:
 #   BOOT_CHECK_PORT=<n>   bind this port instead of 25565. A busy 25565 used to spend 420s and
 #                         then report exit 1 (THE MOD IS BAD) for a purely environmental fact.
@@ -143,6 +148,20 @@ work_dir_ok() {  # dir
 probe_verdict() {  # file
     [[ -f "$1" ]] || return 1
     head -1 "$1" | tr -d '\r' | grep -qE '^PASS [0-9]+$'
+}
+
+# The paths each boot clears, one per line (TODO.md 85.H M22b). With --probe the world is booted TWICE: boot 1
+# stamps mcMMO's two entity markers, boot 2 re-opens the same world and reads them back. 🔴 So boot 2's list must
+# NEVER hold the world: clearing it there makes every marker "lost" and the check says the loader's storage is
+# broken. Boot 2 clears LESS than boot 1, never more. Any other phase is refused (2).
+boot_clear_paths() {  # work dir, level name, phase (1|2)
+    [[ -n "$1" && -n "$2" ]] || return 2
+    case "$3" in
+        1) printf '%s\n' "$1/logs" "$1/$2" "$1/commands.txt" "$1/java.exit" "$1/forward-probe.txt" \
+               "$1/forward-probe-verify.txt" "$1/boot-1.log" ;;
+        2) printf '%s\n' "$1/logs" "$1/commands.txt" "$1/java.exit" "$1/forward-probe-verify.txt" ;;
+        *) return 2 ;;
+    esac
 }
 
 # 🔴 The Fabric server launcher is cached in a work dir keyed by Minecraft ONLY, and until 2026-10-29 (TODO.md 85.F
@@ -347,14 +366,20 @@ STUB
         echo "  PASS  clear_work's exit 0 means the path is actually gone"; pass=$((pass+1))
     fi
     # A refusal the CALLER SWALLOWS is not a refusal (§61 found exactly that in brew-smoke's `both`
-    # mode). Only column-0 calls are real; the indented ones above are this test driving it.
-    cw_calls=$(grep -cE '^clear_work ' "$0")
-    cw_guarded=$(grep -cE '^clear_work .*\|\| exit 2' "$0")
-    if [[ "$cw_calls" -ge 1 && "$cw_calls" == "$cw_guarded" ]]; then
-        echo "  PASS  every clear_work call site propagates its refusal ($cw_guarded/$cw_calls)"; pass=$((pass+1))
+    # mode). Only calls below the self-test are real; the ones above are this test driving it. Since M22b
+    # the clear runs inside boot_server, which returns the 2, so every boot_server call must also turn a 2
+    # into exit 2 on its next line.
+    cw_body="$(sed -n '/^# --- arguments ---/,$p' "$0")"
+    cw_calls=$(grep -cE '^ *clear_work ' <<< "$cw_body")
+    cw_guarded=$(grep -cE '^ *clear_work .*\|\| (exit|return) 2$' <<< "$cw_body")
+    bs_calls=$(grep -cE '^ *boot_server [0-9]' <<< "$cw_body")
+    bs_guarded=$(grep -A1 -E '^ *boot_server [0-9]; rc=\$\?$' <<< "$cw_body" \
+        | grep -cE '^ *(\(\( rc == 0 \)\) \|\| exit "\$rc"|\(\( rc == 2 \)\) && exit 2)$')
+    if [[ "$cw_calls" -ge 1 && "$cw_calls" == "$cw_guarded" && "$bs_calls" -ge 2 && "$bs_calls" == "$bs_guarded" ]]; then
+        echo "  PASS  every clear_work call site propagates its refusal ($cw_guarded/$cw_calls, boot_server $bs_guarded/$bs_calls)"; pass=$((pass+1))
     else
         # Zero call sites is a FAILURE, not a pass: it means this check measured nothing.
-        echo "  FAIL  clear_work call sites: $cw_guarded of $cw_calls propagate the refusal"; fail=$((fail+1))
+        echo "  FAIL  clear_work call sites: $cw_guarded of $cw_calls propagate the refusal, boot_server $bs_guarded of $bs_calls"; fail=$((fail+1))
     fi
 
     echo
@@ -545,6 +570,39 @@ STUB
     pvchk "probe_verdict: PASS on a later line only -> 1"     "$(printf 'FAIL: x\nPASS 3')" 1
     pvchk "probe_verdict: a bare 'PASS' (no count) -> 1"      "PASS" 1
     pvchk "probe_verdict: no file -> 1"                       "" 1
+
+    # TODO.md 85.H M22b: boot 2 re-opens boot 1's world. Each row is two-sided where it can be: the world is in
+    # boot 1's list AND not in boot 2's, so a function that returned one list for both fails one of them.
+    bcchk() {  # name, phase, path, want ("in" | "out"), [level, default bootcheck]
+        local name="$1" got list
+        list="$(boot_clear_paths /w "${5-bootcheck}" "$2")"
+        if grep -qxF "$3" <<< "$list"; then got=in; else got=out; fi
+        if [[ "$got" == "$4" ]]; then
+            echo "  PASS  $name"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: $3 is $got, want $4"; fail=$((fail+1))
+        fi
+    }
+    bcchk "clear paths: boot 1 clears the world"                 1 /w/bootcheck in
+    bcchk "clear paths: boot 2 NEVER clears the world"           2 /w/bootcheck out
+    bcchk "clear paths: boot 1 clears both verdict files"        1 /w/forward-probe-verify.txt in
+    bcchk "clear paths: boot 2 clears its own verdict"           2 /w/forward-probe-verify.txt in
+    bcchk "clear paths: boot 2 keeps boot 1's verdict"           2 /w/forward-probe.txt out
+    bcchk "clear paths: boot 2 clears logs (a stale log grades)" 2 /w/logs in
+    bcchk "clear paths: boot 2 clears the java exit marker"      2 /w/java.exit in
+    bcrc() {  # name, want-rc, args...
+        local name="$1" want="$2" rc; shift 2
+        boot_clear_paths "$@" >/dev/null; rc=$?
+        if [[ "$rc" == "$want" ]]; then
+            echo "  PASS  $name (rc $rc)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: rc $rc, want $want"; fail=$((fail+1))
+        fi
+    }
+    bcrc "clear paths: an unknown phase -> refused"   2 /w bootcheck 3
+    bcrc "clear paths: no level name -> refused"      2 /w "" 1
+    bcrc "clear paths: no work dir -> refused"        2 "" bootcheck 1
+    bcrc "clear paths: boot 2 -> ok"                  0 /w bootcheck 2
 
     # TODO.md 85.F M16: the cached launcher answered a request for another loader, and nothing noticed.
     lcchk() {  # name, stamp content ("" = no file), want, want-rc
@@ -829,40 +887,20 @@ else
     [[ "$LOADER_KIND" == forge ]] && NF_VERSION="$MC-$LOADER_BUILD" NF_NAME=Forge
     loader_server "$NF_LOADER" "$NF_VERSION" "$WORK" || { echo "❌ ENVIRONMENT: could not install a $NF_NAME $NF_VERSION server into $WORK" >&2; exit 2; }
     NF_ARGS="$(loader_args "$NF_LOADER" "$NF_VERSION")" || exit 2
-    # Relative, so the Windows JVM reads it against its cwd ($WORK) and MSYS never rewrites a path in it.
+    # Relative, so the Windows JVM reads it against its cwd ($WORK) and MSYS never rewrites a path in it. Boot 2
+    # (the persistence check, below) is launched with the same tail.
+    NF_JAVA_TAIL=(@user_jvm_args.txt "@$NF_ARGS" nogui)
     PROBE_PROP=()
-    [[ -n "$PROBE_JAR" ]] && PROBE_PROP=(-Dmcmmo.forwardProbe=forward-probe.txt)
-    LAUNCH_CMD=(java -Xmx3G ${PROBE_PROP[@]+"${PROBE_PROP[@]}"} @user_jvm_args.txt "@$NF_ARGS" nogui)
+    [[ -n "$PROBE_JAR" ]] && PROBE_PROP=(-Dmcmmo.forwardProbe=forward-probe.txt -Dmcmmo.forwardProbe.phase=stamp)
+    LAUNCH_CMD=(java -Xmx3G ${PROBE_PROP[@]+"${PROBE_PROP[@]}"} "${NF_JAVA_TAIL[@]}")
 fi
+VERIFY_FILE="$WORK/forward-probe-verify.txt"
 
+LEVEL=bootcheck
 echo "eula=true" > "$WORK/eula.txt"
-server_props bootcheck "$PORT" > "$WORK/server.properties"
+server_props "$LEVEL" "$PORT" > "$WORK/server.properties"
 
-clear_work "$WORK/logs" "$WORK/bootcheck" "$WORK/commands.txt" "$PROBE_FILE" || exit 2
-: > "$WORK/commands.txt"
-
-# ⚠️⚠️ NEVER drive the JVM from a mkfifo. Under git-bash on Windows, MSYS emulates the FIFO and a
-# native Win32 JVM cannot read it: the console handler dies instantly with
-# `java.io.IOException: The handle is invalid`, the server keeps running, and EVERY command is
-# silently discarded -- while the boot still reaches "Done (" and still logs zero errors. That
-# failure is indistinguishable from success. `tail -f` on a regular file pipes natively.
 cd "$WORK" || exit 2
-# ⚠️⚠️ Never `wait` on this pipeline. Under MSYS bash `$!` is the PID of the PIPELINE, not of java,
-# and the pipeline cannot finish while `tail -f` lives -- so `wait` hangs forever after a run that
-# otherwise completed perfectly (server booted, every command ran, clean shutdown in the log). Both
-# early drafts of this script died exactly there, ten minutes at a time. Progress is therefore
-# tracked ONLY through the log, which is the one signal that reflects the server rather than the
-# shell's process bookkeeping.
-#
-# ⚠️⚠️ The `> server-console.out 2>&1` is NOT cosmetic. A backgrounded pipeline inherits the
-# script's stdout, and `tail -f` never exits -- so it holds that pipe open forever. Anything
-# consuming this script's output (`… | tail -20`, a CI log collector, command substitution) then
-# blocks after the script has already finished, and it looks exactly like the server hung.
-# Redirecting to a file means nothing but the script itself ever writes to stdout.
-# The subshell records its own PID and then `exec`s tail, so tail INHERITS that exact PID and
-# reap() can target it precisely instead of pattern-matching every tail on the machine.
-( echo $BASHPID > tail.pid; exec tail -f -n +1 commands.txt ) \
-    | "${LAUNCH_CMD[@]}" > server-console.out 2>&1 &
 
 # Kill ONLY the tail this script started, identified by the PID it recorded for itself.
 #
@@ -885,59 +923,106 @@ reap() {
     rm -f "$WORK/tail.pid"
 }
 
-booted=0
-verdict=""
-for _ in $(seq 1 420); do
-    verdict="$(boot_verdict "$LOG")"
-    [[ "$verdict" == "up" ]] && { booted=1; break; }
-    # Break immediately rather than waiting out the remaining ~400s: the server has already gone.
-    [[ "$verdict" == "portbusy" ]] && break
-    sleep 1
-done
-if [[ "$verdict" == "portbusy" ]]; then
-    {
-        echo "❌ ENVIRONMENT: port $PORT is already in use — the server shut down before it booted."
-        echo "   Nothing was proven about the mod. Exit 2 for the same reason a missing dependency"
-        echo "   is: \"never reached 'Done ('\" would have been a verdict on the mod, and wrong."
-        echo "   Fix: BOOT_CHECK_PORT=<free port> scripts/boot-check.sh ...   (or free port $PORT)"
-    } >&2
-    echo "stop" >> "$WORK/commands.txt"
-    sleep 3; reap
-    exit 2
-fi
-# The loader that RAN, from the server's own line (see launcher_current). Another loader than the one asked for is
-# exit 2: nothing was proven on the requested one. No line at all on a server that never booted falls through to
-# the exit 1 below, as before.
-if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
-    LOADER_NAME=Fabric; [[ "$LOADER_KIND" == quilt ]] && LOADER_NAME=Quilt
-    ran="$(loader_ran "$LOG" "$LOADER_NAME")"
-    if [[ "$ran" != "$MC $LOADER" && ( -n "$ran" || "$booted" == "1" ) ]]; then
+# One boot of $LAUNCH_CMD: clear what this phase clears (boot_clear_paths), launch, wait for "Done (". Returns 0
+# once the server is up on the loader asked for, 1 if it never booted (THE MOD IS BAD), 2 for the environment (a
+# busy port, another loader than asked, a work dir that would not clear). With --probe it runs twice (M22b).
+boot_server() {  # phase (1|2)
+    local list ran
+    local -a paths
+    list="$(boot_clear_paths "$WORK" "$LEVEL" "$1")" || return 2
+    mapfile -t paths <<< "$list"
+    clear_work "${paths[@]}" || return 2
+    : > "$WORK/commands.txt"
+
+    # ⚠️⚠️ NEVER drive the JVM from a mkfifo. Under git-bash on Windows, MSYS emulates the FIFO and a
+    # native Win32 JVM cannot read it: the console handler dies instantly with
+    # `java.io.IOException: The handle is invalid`, the server keeps running, and EVERY command is
+    # silently discarded -- while the boot still reaches "Done (" and still logs zero errors. That
+    # failure is indistinguishable from success. `tail -f` on a regular file pipes natively.
+    #
+    # ⚠️⚠️ Never `wait` on this pipeline. Under MSYS bash `$!` is the PID of the PIPELINE, not of java,
+    # and the pipeline cannot finish while `tail -f` lives -- so `wait` hangs forever after a run that
+    # otherwise completed perfectly (server booted, every command ran, clean shutdown in the log). Both
+    # early drafts of this script died exactly there, ten minutes at a time. Progress is therefore
+    # tracked ONLY through the log, which is the one signal that reflects the server rather than the
+    # shell's process bookkeeping. The one exception is java.exit, which the right-hand subshell writes
+    # when java itself has exited: boot 2 must not open the world while boot 1's JVM still holds it.
+    #
+    # ⚠️⚠️ The `> server-console.out 2>&1` is NOT cosmetic. A backgrounded pipeline inherits the
+    # script's stdout, and `tail -f` never exits -- so it holds that pipe open forever. Anything
+    # consuming this script's output (`… | tail -20`, a CI log collector, command substitution) then
+    # blocks after the script has already finished, and it looks exactly like the server hung.
+    # Redirecting to a file means nothing but the script itself ever writes to stdout.
+    # The subshell records its own PID and then `exec`s tail, so tail INHERITS that exact PID and
+    # reap() can target it precisely instead of pattern-matching every tail on the machine.
+    ( echo $BASHPID > tail.pid; exec tail -f -n +1 commands.txt ) \
+        | ( "${LAUNCH_CMD[@]}" > server-console.out 2>&1; echo $? > java.exit ) &
+
+    booted=0
+    verdict=""
+    for _ in $(seq 1 420); do
+        verdict="$(boot_verdict "$LOG")"
+        [[ "$verdict" == "up" ]] && { booted=1; break; }
+        # Break immediately rather than waiting out the remaining ~400s: the server has already gone.
+        [[ "$verdict" == "portbusy" ]] && break
+        sleep 1
+    done
+    if [[ "$verdict" == "portbusy" ]]; then
         {
-            echo "❌ ENVIRONMENT: asked for Minecraft $MC on $LOADER_NAME Loader $LOADER; the server's log reports '${ran:-no loader line}'."
-            echo "   Nothing was proven about the mod on $LOADER_NAME Loader $LOADER. Check the launcher in $WORK."
+            echo "❌ ENVIRONMENT: port $PORT is already in use — the server shut down before it booted (boot $1)."
+            echo "   Nothing was proven about the mod. Exit 2 for the same reason a missing dependency"
+            echo "   is: \"never reached 'Done ('\" would have been a verdict on the mod, and wrong."
+            echo "   Fix: BOOT_CHECK_PORT=<free port> scripts/boot-check.sh ...   (or free port $PORT)"
         } >&2
         echo "stop" >> "$WORK/commands.txt"
-        sleep 10; reap
-        exit 2
+        sleep 3; reap
+        return 2
     fi
-elif [[ "$LOADER_KIND" == forge ]]; then
-    ran="$(forge_ran "$LOG")"
-    if [[ "$ran" != "$MC $LOADER_BUILD" && ( -n "$ran" || "$booted" == "1" ) ]]; then
-        {
-            echo "❌ ENVIRONMENT: asked for Minecraft $MC on Forge $LOADER_BUILD; the server's log reports '${ran:-no Forge line}'."
-            echo "   Nothing was proven about the mod on Forge $LOADER_BUILD. Check the install in $WORK."
-        } >&2
+    # The loader that RAN, from the server's own line (see launcher_current). Another loader than the one asked
+    # for is exit 2: nothing was proven on the requested one. No line at all on a server that never booted falls
+    # through to the exit 1 below, as before.
+    if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
+        LOADER_NAME=Fabric; [[ "$LOADER_KIND" == quilt ]] && LOADER_NAME=Quilt
+        ran="$(loader_ran "$LOG" "$LOADER_NAME")"
+        if [[ "$ran" != "$MC $LOADER" && ( -n "$ran" || "$booted" == "1" ) ]]; then
+            {
+                echo "❌ ENVIRONMENT: asked for Minecraft $MC on $LOADER_NAME Loader $LOADER; the server's log reports '${ran:-no loader line}'."
+                echo "   Nothing was proven about the mod on $LOADER_NAME Loader $LOADER. Check the launcher in $WORK."
+            } >&2
+            echo "stop" >> "$WORK/commands.txt"
+            sleep 10; reap
+            return 2
+        fi
+    elif [[ "$LOADER_KIND" == forge ]]; then
+        ran="$(forge_ran "$LOG")"
+        if [[ "$ran" != "$MC $LOADER_BUILD" && ( -n "$ran" || "$booted" == "1" ) ]]; then
+            {
+                echo "❌ ENVIRONMENT: asked for Minecraft $MC on Forge $LOADER_BUILD; the server's log reports '${ran:-no Forge line}'."
+                echo "   Nothing was proven about the mod on Forge $LOADER_BUILD. Check the install in $WORK."
+            } >&2
+            echo "stop" >> "$WORK/commands.txt"
+            sleep 10; reap
+            return 2
+        fi
+    fi
+    if [[ "$booted" != "1" ]]; then
+        echo "❌ FAIL: never reached 'Done (' on boot $1 — see $LOG" >&2
         echo "stop" >> "$WORK/commands.txt"
         sleep 10; reap
-        exit 2
+        return 1
     fi
-fi
-if [[ "$booted" != "1" ]]; then
-    echo "❌ FAIL: never reached 'Done (' — see $LOG" >&2
-    echo "stop" >> "$WORK/commands.txt"
-    sleep 10; reap
-    exit 1
-fi
+    return 0
+}
+
+# The probe drives its sequence over server ticks from ServerStarted. `stop` before it finishes would grade a
+# half-run sequence, so wait for its own end line (it logs ABORTED on a step that threw or an unknown phase).
+await_probe_end() {
+    for _ in $(seq 1 240); do grep -qE 'mcMMO forward probe: (all steps ran|ABORTED)' "$LOG" 2>/dev/null && return 0; sleep 1; done
+    return 1
+}
+
+boot_server 1; rc=$?
+(( rc == 0 )) || exit "$rc"
 
 # 🔑 Canary FIRST. Until an invalid command is provably rejected in the log, nothing below proves
 # anything -- a dead console looks exactly like a passing test.
@@ -948,11 +1033,7 @@ for _ in $(seq 1 30); do grep -q "$CANARY" "$LOG" 2>/dev/null && break; sleep 1;
 { echo "mcmmo"; echo "mcstats"; echo "help mcstats"; } >> "$WORK/commands.txt"
 for _ in $(seq 1 30); do grep -q '/mcstats \[' "$LOG" 2>/dev/null && break; sleep 1; done
 sleep 2
-# The probe drives its sequence over server ticks from ServerStarted. `stop` before it finishes would grade a
-# half-run sequence, so wait for its own end line (it logs ABORTED on a step that threw).
-if [[ -n "$PROBE_JAR" ]]; then
-    for _ in $(seq 1 240); do grep -qE 'mcMMO forward probe: (all steps ran|ABORTED)' "$LOG" 2>/dev/null && break; sleep 1; done
-fi
+[[ -n "$PROBE_JAR" ]] && await_probe_end
 echo "stop" >> "$WORK/commands.txt"
 # Shutdown is confirmed from the log, not from process state -- see the note above.
 await_server_stop "$LOG" 90 || echo "warn: no 'Stopping server' followed by a quiet log within 90 s" >&2
@@ -979,26 +1060,73 @@ chk "/mcmmo renders"                  "Use /mcstats to view your skills"
 chk "/mcstats dispatches"             "A player is required to run this command here"
 chk "clean shutdown"                  "mcMMO server session stopping"
 
+# ERROR / FATAL lines and mixin failures in $LOG; either one sets fail.
 # NB: `grep -c` prints 0 and exits 1 when there are no matches, so a `|| echo 0` fallback appends a
 # SECOND zero and the arithmetic tests below break on "0\n0". The count alone is already correct.
-err_lines="$(log_errors "$LOG")"
-errs=0; [[ -n "$err_lines" ]] && errs=$(printf '%s\n' "$err_lines" | wc -l | tr -d ' ')
-known=$(grep -cF "$KNOWN_HARNESS_ERROR" "$LOG" 2>/dev/null); known=${known:-0}
-mixf=$(grep -icE "mixin apply failed|InvalidInjectionException|Critical injection failure" "$LOG" 2>/dev/null); mixf=${mixf:-0}
-echo "  ERROR/FATAL lines: $errs   (+$known excluded: the harness's own superflat '$KNOWN_HARNESS_ERROR')"
-[[ -n "$err_lines" ]] && printf '%s\n' "$err_lines" | head -10 | sed 's/^/      | /'
-echo "  mixin failures:    $mixf"
-[[ "$errs" -eq 0 ]] || fail=1
-[[ "$mixf" -eq 0 ]] || fail=1
+grade_errors() {
+    local err_lines errs known mixf
+    err_lines="$(log_errors "$LOG")"
+    errs=0; [[ -n "$err_lines" ]] && errs=$(printf '%s\n' "$err_lines" | wc -l | tr -d ' ')
+    known=$(grep -cF "$KNOWN_HARNESS_ERROR" "$LOG" 2>/dev/null); known=${known:-0}
+    mixf=$(grep -icE "mixin apply failed|InvalidInjectionException|Critical injection failure" "$LOG" 2>/dev/null); mixf=${mixf:-0}
+    echo "  ERROR/FATAL lines: $errs   (+$known excluded: the harness's own superflat '$KNOWN_HARNESS_ERROR')"
+    [[ -n "$err_lines" ]] && printf '%s\n' "$err_lines" | head -10 | sed 's/^/      | /'
+    echo "  mixin failures:    $mixf"
+    [[ "$errs" -eq 0 ]] || fail=1
+    [[ "$mixf" -eq 0 ]] || fail=1
+}
 
-if [[ -n "$PROBE_JAR" ]]; then
-    if probe_verdict "$PROBE_FILE"; then
-        echo "  ✅ forward probe: $(head -1 "$PROBE_FILE" | tr -d '
-')"
+# A probe verdict file; anything but a first line `PASS <n>` sets fail and prints the file.
+grade_probe() {  # label, file
+    if probe_verdict "$2"; then
+        echo "  ✅ $1: $(head -1 "$2" | tr -d '\r\n')"
     else
-        echo "  ❌ forward probe (verdict file: $PROBE_FILE)"
-        if [[ -f "$PROBE_FILE" ]]; then sed 's/^/      | /' "$PROBE_FILE" | head -40; else echo "      | (never written)"; fi
+        echo "  ❌ $1 (verdict file: $2)"
+        if [[ -f "$2" ]]; then sed 's/^/      | /' "$2" | head -40; else echo "      | (never written)"; fi
         fail=1
+    fi
+}
+
+grade_errors
+[[ -n "$PROBE_JAR" ]] && grade_probe "forward probe" "$PROBE_FILE"
+
+# --- boot 2: the same world again, the persistence read-back (TODO.md 85.H M22b) -----------------
+# Boot 1's probe stamped mcMMO's two entity markers on a pig and the server saved the world as it stopped. Boot 2
+# re-opens THAT world (boot_clear_paths 2 never clears it) and the probe reads the markers back: the only check
+# that the loader's storage writes them into the save rather than holding them for one session. Every --probe run
+# does it (ruling 4). Skipped when boot 1 already failed: the verdict is exit 1 either way, and a boot 2 on a
+# world whose stamp step may never have run would only add a second, misleading failure.
+if [[ -n "$PROBE_JAR" ]]; then
+    if [[ "$fail" -ne 0 ]]; then
+        echo "  ⏭ boot 2 (persistence) not run: boot 1 failed"
+    else
+        # Boot 1's JVM must be GONE before boot 2 opens its world: a live one still holds session.lock.
+        for _ in $(seq 1 60); do [[ -s "$WORK/java.exit" ]] && break; sleep 1; done
+        if [[ ! -s "$WORK/java.exit" ]]; then
+            echo "❌ ENVIRONMENT: boot 1's server had not exited 60 s after it stopped; boot 2 was not started." >&2
+            echo "   Nothing was proven about persistence. Its log: $LOG" >&2
+            exit 2
+        fi
+        cp "$LOG" "$WORK/boot-1.log" || { echo "❌ ENVIRONMENT: could not keep boot 1's log as $WORK/boot-1.log" >&2; exit 2; }
+        echo "=== boot 2 ($MC): the same world, -Dmcmmo.forwardProbe.phase=verify (boot 1's log kept: $WORK/boot-1.log)"
+        LAUNCH_CMD=(java -Xmx3G -Dmcmmo.forwardProbe=forward-probe-verify.txt -Dmcmmo.forwardProbe.phase=verify
+            "${NF_JAVA_TAIL[@]}")
+        boot_server 2; rc=$?
+        (( rc == 2 )) && exit 2
+        if (( rc == 0 )); then
+            await_probe_end
+            echo "stop" >> "$WORK/commands.txt"
+            await_server_stop "$LOG" 90 || echo "warn: boot 2: no 'Stopping server' followed by a quiet log within 90 s" >&2
+            for _ in $(seq 1 30); do [[ -s "$VERIFY_FILE" ]] && break; sleep 1; done
+            reap
+        else
+            fail=1
+        fi
+        echo "=== results, boot 2: persistence ($MC) ==="
+        chk "mcMMO initialised"               "mcMMO ($INIT_NAME) initializing"
+        chk "clean shutdown"                  "mcMMO server session stopping"
+        grade_errors
+        grade_probe "persistence probe" "$VERIFY_FILE"
     fi
 fi
 

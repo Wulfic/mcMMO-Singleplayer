@@ -27,7 +27,8 @@ public final class McMMOForgeForwardProbe {
             ProbeRun.LOGGER.info("mcMMO forward probe: inactive (no -Dmcmmo.forwardProbe)");
             return;
         }
-        final ProbeRun run = new ProbeRun(Path.of(out), ProbePlayer::create);
+        final ProbeRun run = new ProbeRun(Path.of(out), System.getProperty(ProbeRun.PHASE_PROPERTY),
+                ProbePlayer::create);
         ServerStartedEvent.BUS.addListener(event -> run.start(event.getServer()));
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> run.tick());
         // HIGHEST, so these run before mcMMO's NORMAL listeners: the two cancel steps take Forge's cancel exits. A

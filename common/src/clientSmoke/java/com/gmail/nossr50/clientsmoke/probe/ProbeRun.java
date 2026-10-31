@@ -1,5 +1,7 @@
 package com.gmail.nossr50.clientsmoke.probe;
 
+import com.gmail.nossr50.datatypes.mobs.MobOrigin;
+import com.gmail.nossr50.loader.EntityData;
 import com.mojang.authlib.GameProfile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -9,7 +11,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,6 +48,11 @@ import org.slf4j.LoggerFactory;
  * feeds it the server's lifecycle, hands it a fake player through {@link Loader}, and asks it whether to cancel the
  * two events the cancel steps need ({@link #cancelInteract}, {@link #cancelArrow}).
  *
+ * <p>Two phases (TODO.md 85.H M22b): {@link Phase#STAMP}, the default, runs the forward steps and stamps both
+ * {@link EntityData} markers on a pig; boot-check then stops the server and boots the SAME world with
+ * {@code -Dmcmmo.forwardProbe.phase=verify}, and {@link Phase#VERIFY} reads them back. That is the only check that
+ * the loader's storage writes the markers into the save, rather than holding them in memory for one session.
+ *
  * <p>NOT covered, stated rather than hidden: {@code playerJoin}, {@code playerDisconnect} and {@code afterRespawn}
  * (a fake player never logs in; the real client check covers join), and every client-side fire.
  */
@@ -52,10 +61,20 @@ public final class ProbeRun {
     /** The probe mods' logger: boot-check reads its lines. */
     public static final Logger LOGGER = LoggerFactory.getLogger("mcmmo_gametest");
 
+    /** Which phase this boot runs: absent = {@code stamp}; boot-check's second boot passes {@code verify}. */
+    public static final String PHASE_PROPERTY = "mcmmo.forwardProbe.phase";
+
     /** The probe's site: high above a superflat spawn, in chunks it forceloads. */
     private static final BlockPos ORIGIN = new BlockPos(0, 100, 0);
     private static final BlockPos LAVA_SITE = new BlockPos(24, 100, 8);
     private static final String CANCEL_TAG = "mcmmo_probe_cancel";
+    /** The persistence pigs, at fixed UUIDs so the verify boot can find them, inside the forceloaded chunks. */
+    private static final UUID MARKED = UUID.fromString("6d636d6d-6f00-4000-8000-6d61726b6564");
+    private static final UUID CONTROL = UUID.fromString("6d636d6d-6f00-4000-8000-636f6e74726f");
+    private static final UUID BREEDER = UUID.fromString("6d636d6d-6f00-4000-8000-627265656472");
+    private static final BlockPos PERSIST_SITE = ORIGIN.offset(16, 0, 0);
+    /** A value no spawn could stamp on these pigs: they are created NATURAL, which mcMMO leaves unmarked. */
+    private static final String STAMPED_ORIGIN = MobOrigin.SPAWNER.storageKey();
     // The vanilla entity types moved from EntityType to EntityTypes in 26.2.
     //? if >=26.2 {
     private static final EntityType<?> PIG = EntityTypes.PIG;
@@ -84,10 +103,24 @@ public final class ProbeRun {
     private int waited;
     private boolean cancelNextArrow;
 
-    public ProbeRun(Path verdictFile, Loader loader) {
+    /** {@code phase} is the {@link #PHASE_PROPERTY} value; an unknown one is a failed run, never a quiet STAMP. */
+    public ProbeRun(Path verdictFile, String phase, Loader loader) {
         this.verdictFile = verdictFile;
         this.loader = loader;
-        defineSteps();
+        final Phase parsed = Phase.parse(phase);
+        if (parsed == null) {
+            LOGGER.error("mcMMO forward probe: ABORTED, unknown -D{}={} (stamp or verify)", PHASE_PROPERTY, phase);
+            failed.add("setup: unknown phase '" + phase + "'");
+            finished = true;
+            return;
+        }
+        if (parsed == Phase.VERIFY) {
+            defineVerifySteps();
+        } else {
+            defineSteps();
+            defineStampSteps();
+        }
+        LOGGER.info("mcMMO forward probe: phase {}", parsed);
     }
 
     // --- the steps -----------------------------------------------------------------------------------------------
@@ -207,6 +240,57 @@ public final class ProbeRun {
                         c -> c.server.getCommands().getDispatcher().getRoot().getChild("mcstats") != null))));
     }
 
+    // --- persistence (M22b): STAMP writes both markers, VERIFY reads them after a restart ---------------------------
+
+    private void defineStampSteps() {
+        // The same-boot read-back isolates a VERIFY failure to the save itself.
+        steps.add(new Step("persistStamp", 5, List.of(), List.of(), c -> {
+            final Entity marked = spawn(c, PIG, PERSIST_SITE, EntitySpawnReason.NATURAL, MARKED);
+            spawn(c, PIG, PERSIST_SITE.offset(2, 0, 0), EntitySpawnReason.NATURAL, CONTROL);
+            data().setBredBy(marked, BREEDER);
+            data().setMobOrigin(marked, STAMPED_ORIGIN);
+        }, List.of(
+                new Extra("the marked pig's origin reads back",
+                        c -> STAMPED_ORIGIN.equals(data().mobOrigin(entity(c, MARKED)))),
+                // removeBredBy is the only read the seam has, so the marker is put back for the save.
+                new Extra("the marked pig's breeder reads back", c -> {
+                    final Entity marked = entity(c, MARKED);
+                    final UUID breeder = data().removeBredBy(marked);
+                    data().setBredBy(marked, BREEDER);
+                    return BREEDER.equals(breeder);
+                }),
+                new Extra("the control pig has no origin", c -> data().mobOrigin(entity(c, CONTROL)) == null),
+                new Extra("the control pig has no breeder", c -> data().removeBredBy(entity(c, CONTROL)) == null))));
+    }
+
+    private void defineVerifySteps() {
+        // The pigs come back with their chunks' entity sections, which load after the chunks themselves.
+        steps.add(new Step("persistVerify", 200, List.of(), List.of(), c -> { },
+                c -> c.level.getEntity(MARKED) != null && c.level.getEntity(CONTROL) != null, List.of(
+                new Extra("the marked pig was saved and loaded", c -> c.level.getEntity(MARKED) != null),
+                new Extra("the control pig was saved and loaded", c -> c.level.getEntity(CONTROL) != null),
+                new Extra("the marked pig's origin survived the restart",
+                        c -> STAMPED_ORIGIN.equals(data().mobOrigin(entity(c, MARKED)))),
+                new Extra("the marked pig's breeder survived the restart",
+                        c -> BREEDER.equals(data().removeBredBy(entity(c, MARKED)))),
+                // The converse: a reader that returned a constant would pass the two above and fail these.
+                new Extra("the control pig still has no origin", c -> data().mobOrigin(entity(c, CONTROL)) == null),
+                new Extra("the control pig still has no breeder",
+                        c -> data().removeBredBy(entity(c, CONTROL)) == null))));
+    }
+
+    /**
+     * The seam mcMMO itself writes through, so the loader's real storage is what is tested. Qualified: this class's
+     * own {@link Loader} would shadow an import.
+     */
+    private static EntityData data() {
+        return com.gmail.nossr50.loader.Loader.entityData();
+    }
+
+    private static Entity entity(Ctx c, UUID id) {
+        return Objects.requireNonNull(c.level.getEntity(id), () -> "no entity " + id + " in the overworld");
+    }
+
     private static ItemStack hold(Ctx c, ItemStack stack) {
         c.player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         return stack;
@@ -221,14 +305,23 @@ public final class ProbeRun {
     }
 
     private static Entity spawn(Ctx c, EntityType<?> type, BlockPos at) {
-        final Entity entity = type.create(c.level, EntitySpawnReason.COMMAND);
+        return spawn(c, type, at, EntitySpawnReason.COMMAND, null);
+    }
+
+    /** {@code id}: a fixed UUID, or {@code null} for a random one. */
+    private static Entity spawn(Ctx c, EntityType<?> type, BlockPos at, EntitySpawnReason reason, UUID id) {
+        final Entity entity = type.create(c.level, reason);
         if (entity == null) {
             throw new IllegalStateException("could not create " + EntityType.getKey(type));
+        }
+        if (id != null) {
+            entity.setUUID(id);
         }
         entity.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         entity.setNoGravity(true);
         if (entity instanceof Mob mob) {
             mob.setNoAi(true);
+            mob.setPersistenceRequired();
         }
         if (!c.level.addFreshEntity(entity)) {
             throw new IllegalStateException("could not add " + EntityType.getKey(type) + " to the level");
@@ -301,7 +394,7 @@ public final class ProbeRun {
             return;
         }
         waited++;
-        if (!allRose(current) && waited < current.timeoutTicks()) {
+        if (!(allRose(current) && ready(current)) && waited < current.timeoutTicks()) {
             return;
         }
         grade(current);
@@ -315,6 +408,16 @@ public final class ProbeRun {
             finished = true;
             LOGGER.info("mcMMO forward probe: all steps ran ({} checks passed, {} failed)",
                     passed.size(), failed.size());
+        }
+    }
+
+    /** A ready test that throws is graded now: its extras then say what was missing. */
+    private boolean ready(Step step) {
+        try {
+            return step.ready().test(ctx);
+        } catch (RuntimeException e) {
+            LOGGER.error("mcMMO forward probe: step {}'s ready test threw", step.name(), e);
+            return true;
         }
     }
 
@@ -393,6 +496,23 @@ public final class ProbeRun {
 
     // --- types ------------------------------------------------------------------------------------------------------
 
+    /** The boot's phase; see the class doc. */
+    public enum Phase {
+        STAMP, VERIFY;
+
+        /** Absent or blank = STAMP; {@code null} for a value that is neither. */
+        static Phase parse(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return STAMP;
+            }
+            return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+                case "stamp" -> STAMP;
+                case "verify" -> VERIFY;
+                default -> null;
+            };
+        }
+    }
+
     /** What a loader's probe mod gives the run. */
     @FunctionalInterface
     public interface Loader {
@@ -425,8 +545,16 @@ public final class ProbeRun {
         boolean test(Ctx ctx);
     }
 
-    /** {@code rises}: counts that must go up; {@code stays}: counts that must not. */
-    record Step(String name, int timeoutTicks, List<String> rises, List<String> stays, Act act, List<Extra> extras) {
+    /**
+     * {@code rises}: counts that must go up; {@code stays}: counts that must not; {@code ready}: graded once it holds
+     * (and every rise has risen) or the timeout runs out.
+     */
+    record Step(String name, int timeoutTicks, List<String> rises, List<String> stays, Act act, Test ready,
+            List<Extra> extras) {
+
+        Step(String name, int timeoutTicks, List<String> rises, List<String> stays, Act act, List<Extra> extras) {
+            this(name, timeoutTicks, rises, stays, act, c -> true, extras);
+        }
     }
 
     record Extra(String name, Test check) {

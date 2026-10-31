@@ -30,7 +30,8 @@ public final class McMMOForwardProbe {
             LOGGER.info("mcMMO forward probe: inactive (no -Dmcmmo.forwardProbe)");
             return;
         }
-        final ProbeRun run = new ProbeRun(Path.of(out), FakePlayerFactory::get);
+        final ProbeRun run = new ProbeRun(Path.of(out), System.getProperty(ProbeRun.PHASE_PROPERTY),
+                FakePlayerFactory::get);
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> run.start(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> run.tick());
         // HIGHEST, so these run before mcMMO's NORMAL listeners: the two cancel steps take NeoForge's cancel exits.

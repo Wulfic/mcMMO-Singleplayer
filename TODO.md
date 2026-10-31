@@ -3774,6 +3774,112 @@ swapping its output order), `brew-smoke` 28/0, `gameplay-smoke` 23/0.
 **Not proven by M22a, stated:** marker persistence across a restart (M22b), the real Forge client (H.3), and
 join / disconnect / respawn on Forge (a fake player never logs in; H.3's client covers join).
 
+### 85.H milestone 22b (H.2, second half) — rulings (session 50, 2026-10-31)
+
+1. **M22a accepted** ("continue with the project"). M22b = ruling 8's persistence phase; pause after it.
+2. **NeoForge on all five versions** too: 26.1 (`26.1.0.19-beta`), 26.1.1 (`26.1.1.15-beta`), 26.1.2, 26.2, 26.3.
+   Rejected: 26.3 only (the betas' attachments would stay unproven).
+3. **The verify boot runs the persistence read-back + the five lifecycle checks only**, into its own verdict file.
+   Boot 1 keeps the 37 and gains the stamp checks. Rejected: the full 37 again (it proves nothing new).
+4. **Every `--probe` run is two boots.** No flag. Rejected: an opt-in `--persist` (a gate that can be left off).
+5. **Fabric / Quilt: an open row, not M22b.** Fabric's probe is client-only, so this gate cannot reach Fabric API's
+   `createPersistent` attachments. Rejected: a Fabric server probe now (outside the H.2 plan).
+
+### 85.H milestone 22b — plan (session 50), written before any code
+
+```
+~ common/src/clientSmoke/…/probe/ProbeRun.java
+    + Phase (STAMP | VERIFY), read by each loader's adapter from -Dmcmmo.forwardProbe.phase (absent = STAMP; any
+      other value = refuse: the verdict says FAIL "unknown phase", never a silent STAMP).
+    + Step gains an optional `ready` test: the step is graded once ready is true or its timeout runs out (the VERIFY
+      step waits for the entity sections to load). Every existing step keeps `ready = always`, so the 37 are unchanged.
+    + STAMP adds one step, "persistStamp": two pigs at fixed UUIDs (MARKED, CONTROL) in the forceloaded chunks, no AI,
+      no gravity, persistence-required. MARKED gets setBredBy(BREEDER) + setMobOrigin(SPAWNER's key) through
+      Loader.entityData() (the seam mcMMO itself uses, so the loader's real storage is what is tested). Extras: the
+      origin reads back; removeBredBy returns BREEDER (then it is set again); CONTROL reads null for both.
+    + VERIFY runs one step, "persistVerify" (ready = both UUIDs resolve in the overworld, timeout 200 ticks): both pigs
+      were loaded; MARKED's origin == SPAWNER's key; removeBredBy(MARKED) == BREEDER; CONTROL reads null for both
+      (the converse: a reader returning a constant fails here). Then the lifecycle checks, as now.
+~ neoforge/src/gametest/…/McMMOForwardProbe.java, forge/src/gametest/…/McMMOForgeForwardProbe.java
+    pass the phase through. Nothing else.
+~ scripts/boot-check.sh
+    the launch → "Done (" → port / loader-line / never-booted classification moves into one function, run twice:
+    boot 1 (world, logs, both verdict files cleared) as now; then, with --probe only, boot 2 on the SAME world
+    (`-Dmcmmo.forwardProbe=forward-probe-verify.txt -Dmcmmo.forwardProbe.phase=verify`), clearing logs/ and its own
+    verdict file but NEVER the world. Boot 1's log is kept as boot-1.log. Boot 1 is graded before boot 2 starts
+    (boot 2 overwrites latest.log). Boot 2 is graded on: Done, 0 ERROR, 0 mixin failures, verify verdict PASS. A busy
+    port on boot 2 is exit 2, as on boot 1.
+    + boot_clear_paths <phase>: the paths each boot clears, a function so --self-test asserts it: boot 1's list holds
+      the world, boot 2's holds logs + the verify verdict and NOT the world (seen red by adding the world to boot 2's).
+Proof: :common / :neoforge / :forge build on every node (one task per invocation); suites equal M22a (1944 / 1940 / 1940,
+       fabric 51, neoforge 15, forge 19 ×3); boot-check --self-test; gate 3 --loader forge --probe exit 0 on all five
+       (62.0.9 / 63.0.2 / 64.1.5 / 65.1.5 / 66.1.0), --loader neoforge --probe exit 0 on all five, each boot-1 count
+       and boot-2 count recorded. MUTATIONS, each on 26.3, a temporary edit then reverted (and the revert shown by
+       `git diff` empty for that file): NeoForge attachments without `.serialize(...)` (the realistic defect: in
+       memory, never saved) → boot 1 PASS, boot 2 FAIL on the read-back; Forge markers held in an in-memory map
+       instead of getPersistentData() → the same.
+```
+
+**What I am NOT doing in M22b:** no Fabric / Quilt persistence (ruling 5), no change to `EntityData`, its NBT keys or
+any loader's storage, no real mcMMO earning path through breeding or a spawner (the seam is called directly: the paths
+that stamp are other gates'), no H.3 work.
+
+**Blast radius + rollback:** one local commit on `mc/26.x`, `git revert` undoes it. boot-check's deletes stay
+`clear_work` under `work_dir_ok`; boot 2 deletes LESS than boot 1, never more. The two mutations are edits of one
+named file each, reverted with the Edit tool and proven by `git diff --stat` before the commit.
+
+### 85.H milestone 22b (H.2, second half) — RESULT (session 50, 2026-10-31)
+
+mcMMO's two entity markers (`mcmmo:bred_by`, `mcmmo:mob_origin`) survive a server restart on NeoForge and Forge, all
+five versions each, proven on the BUILT jars. Nothing pushed.
+
+**What changed:**
+- `ProbeRun` has two phases (`-Dmcmmo.forwardProbe.phase`, absent = `stamp`, an unknown value = ABORTED + FAIL).
+  STAMP = the 37 + `persistStamp` (4 checks): two pigs at fixed UUIDs made `NATURAL`, the marked one stamped through
+  `Loader.entityData()` with a breeder and `SPAWNER`, both markers read back in the same boot, the control reads
+  null. VERIFY = `persistVerify` (6 checks: both pigs loaded, both markers survived, the control still reads null) +
+  the 5 lifecycle checks. `Step` gained a `ready` test (VERIFY waits for the entity sections to load).
+- 🔑 The control pig needs `NATURAL`: the probe's old `COMMAND` maps to `PLAYER_PLACED`, which mcMMO's own spawn
+  mixin stamps, so a `COMMAND` control could never read null (decisions.md 2026-10-31).
+- `boot-check --probe` is always two boots (ruling 4). The launch moved into `boot_server <phase>`, run twice; what
+  each boot clears is `boot_clear_paths` (boot 2 never the world); boot 2 starts only once boot 1's JVM has exited
+  (`java.exit`, written by the pipeline's right-hand subshell: a live JVM still holds `session.lock`); boot 1's log
+  is kept as `boot-1.log`; boot 1 is graded before boot 2 starts. The `clear_work` call-site guard follows the move:
+  every `boot_server` call must also turn a 2 into `exit 2`.
+- 🔴 **`:forge:<n>:jar` writes only `-slim.jar`.** The first Forge mutation run PASSED because it booted the old
+  shipped jar; `assemble` builds the real one (gotchas.md 2026-10-31, AGENTS.md's boot-check row).
+
+| `boot-check --probe` (built jar + probe jar of the node) | 26.1 | 26.1.1 | 26.1.2 | 26.2 | 26.3 |
+|---|---|---|---|---|---|
+| Forge build | 62.0.9 | 63.0.2 | 64.1.5 | 65.1.5 | 66.1.0 |
+| Forge exit / boot 1 / boot 2 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 |
+| NeoForge build | 26.1.0.19-beta | 26.1.1.15-beta | 26.1.2.124 | 26.2.0.93 | 26.3.0.99 |
+| NeoForge exit / boot 1 / boot 2 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 | ✅ 0 / PASS 41 / PASS 11 |
+| ERROR lines (both boots) / mixin failures / MixinExtras | 0 / 0 / 0.5.5, every cell | | | | |
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:fabric` / `:neoforge` / `:forge:<n>:build` + both `probeJar` (one invocation each, all 30 tasks exit 0) | ✅ | ✅ | ✅ |
+| common `test` + `tagBoundTest` (`--rerun`) | ✅ 1931 + 13 = **1944** | ✅ 1932 + 8 = **1940** | ✅ **1940** |
+| fabric / neoforge / forge `test` (`--rerun`) | ✅ 51 / 15 / 19 | ✅ 51 / 15 / 19 | ✅ 51 / 15 / 19 |
+| `boot-check --self-test` | ✅ **111/0** (100 + 11 clear-path rows) | | |
+
+**Mutations, each seen red, then reverted (`git diff` of the file empty before the commit):**
+- Forge 26.3, `ForgeEntityData` keeping the markers in an in-memory map instead of `getPersistentData()`: exit 1,
+  boot 1 PASS 41, boot 2 FAIL on exactly "origin survived" + "breeder survived" (both pigs loaded, controls clean).
+- NeoForge 26.3, both attachments without `.serialize(...)`: exit 1, the same two checks, nothing else.
+- `boot-check --self-test` with the world in boot 2's clear list: FAIL "boot 2 NEVER clears the world"; with boot 2's
+  `(( rc == 2 )) && exit 2` removed: FAIL on the call-site guard (`boot_server 1 of 2`).
+
+Suites equal M22a everywhere (no mcMMO source changed; `ProbeRun` is in the probe jars only), so no dev-server smoke
+was re-run: the mod jars' code is M22a's.
+
+**Not proven by M22b, stated:**
+- [ ] **Fabric / Quilt marker persistence across a restart** (ruling 5): Fabric's probe is client-only, so this gate
+      cannot reach Fabric API's `createPersistent` attachments. Open until a Fabric server-side probe exists.
+- The markers through mcMMO's real stamping paths (breeding, a spawner) on NeoForge / Forge: the seam is called
+  directly; those paths are other gates'. A world moved between loaders still loses both markers (85.G ruling 4).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
