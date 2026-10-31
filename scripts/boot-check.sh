@@ -12,6 +12,8 @@
 #   scripts/boot-check.sh --loader neoforge --loader-version 26.1.0.19-beta \
 #       --probe <mcmmo-neoforge-probe.jar> <mcmmo-neoforge.jar>              # NeoForge; Minecraft from the build
 #   scripts/boot-check.sh --loader quilt --loader-version 0.30.1 <mcmmo.jar> 26.1 [fabricapi]   # Quilt; MC required
+#   scripts/boot-check.sh --loader forge --loader-version 62.0.9 \
+#       --probe <mcmmo-forge-probe.jar> <mcmmo-forge.jar> 26.1               # Forge; MC required
 #   scripts/boot-check.sh --self-test                                       # prove the staging refusal
 #
 # NeoForge (TODO.md 85.G M13): the build's server is installed into run/real/neoforge/<mc>/<build>/server with
@@ -22,6 +24,11 @@
 # run/real/quilt/<mc>/<v>/server by Quilt's installer (quilt_installer_version, SHA-1 checked). The Minecraft
 # version is REQUIRED (a Quilt build implies none) and must be in a node's supported_minecraft_versions; that
 # node's fabric_version is the default fabric-api. The verdict also needs Quilt's own loader line.
+#
+# Forge (TODO.md 85.H H.2): the build's server, installed into run/real/forge/<mc>/<build>/server by its installer
+# (SHA-1 checked). The Minecraft version is REQUIRED (Forge's maven names a build by both) and must be in a node's
+# supported_minecraft_versions. --probe adds the forward probe (forge/src/gametest, `:forge:<node>:probeJar`). The
+# verdict needs Forge's own loader line, and the MixinExtras version that loaded is printed (ruling 7).
 #
 # ENV:
 #   BOOT_CHECK_PORT=<n>   bind this port instead of 25565. A busy 25565 used to spend 420s and
@@ -365,7 +372,7 @@ STUB
             echo "  FAIL  $name: exit=$rc (want $want)"; sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
         fi
     }
-    argchk "an unknown loader -> exit 2"                    2 --loader forge "$tmp/fake-mcmmo.jar"
+    argchk "an unknown loader -> exit 2"                    2 --loader forgee "$tmp/fake-mcmmo.jar"
     argchk "neoforge with no --loader-version -> exit 2"    2 --loader neoforge "$tmp/fake-mcmmo.jar"
     argchk "a garbage NeoForge build -> exit 2"             2 --loader neoforge --loader-version 26.3 "$tmp/fake-mcmmo.jar"
     argchk "a Minecraft that is not the build's -> exit 2"  2 --loader neoforge --loader-version 26.3.0.99 "$tmp/fake-mcmmo.jar" 26.2
@@ -384,6 +391,28 @@ STUB
         echo "  PASS  valid NeoForge arguments stage mcMMO + the probe only (exit 0)"; pass=$((pass+1))
     else
         echo "  FAIL  valid NeoForge arguments: exit=$rc, mods/ = $(ls "$nfwork/mods" | paste -sd' ')"
+        sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
+    echo
+    echo "boot-check self-test: Forge (TODO.md 85.H H.2)"
+    argchk "forge with no --loader-version -> exit 2"       2 --loader forge "$tmp/fake-mcmmo.jar" 26.3
+    argchk "a garbage Forge build -> exit 2"                2 --loader forge --loader-version 66.1 "$tmp/fake-mcmmo.jar" 26.3
+    argchk "a Forge maven version as the build -> exit 2"   2 --loader forge --loader-version 26.3-66.1.0 "$tmp/fake-mcmmo.jar" 26.3
+    argchk "forge with no Minecraft version -> exit 2"      2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar"
+    argchk "forge on a Minecraft no node ships -> exit 2"   2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar" 26.4
+    argchk "forge with a 3rd positional -> exit 2"          2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar" 26.3 x
+    argchk "forge: a missing probe jar -> exit 2"           2 --loader forge --loader-version 66.1.0 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar" 26.3
+    # The converse: valid Forge arguments stage mcMMO AND the probe, no fabric-api, and a stale jar goes.
+    fwork="$tmp/f$RANDOM"; mkdir -p "$fwork/mods"; : > "$fwork/mods/stale-other-mod.jar"
+    BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$fwork" bash "${BASH_SOURCE[0]}" --loader forge --loader-version 62.0.9 \
+        --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
+    rc=$?
+    if [[ "$rc" == 0 && -f "$fwork/mods/fake-mcmmo.jar" && -f "$fwork/mods/fake-probe.jar" \
+            && ! -e "$fwork/mods/stale-other-mod.jar" && "$(ls "$fwork/mods" | wc -l)" == 2 ]]; then
+        echo "  PASS  valid Forge arguments stage mcMMO + the probe only (exit 0)"; pass=$((pass+1))
+    else
+        echo "  FAIL  valid Forge arguments: exit=$rc, mods/ = $(ls "$fwork/mods" | paste -sd' ')"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
     fi
 
@@ -457,10 +486,24 @@ STUB
     else
         echo "  FAIL  loader_args='$got_args' (want $want_args), loader_artifact='$got_art'"; fail=$((fail+1))
     fi
-    if ! loader_artifact forge 26.3 >/dev/null 2>&1; then
+    if ! loader_artifact forgee 26.3 >/dev/null 2>&1; then
         echo "  PASS  loader_artifact refuses a loader it has no row for"; pass=$((pass+1))
     else
-        echo "  FAIL  loader_artifact accepted 'forge', which has no tested row"; fail=$((fail+1))
+        echo "  FAIL  loader_artifact accepted 'forgee', which has no row"; fail=$((fail+1))
+    fi
+    # Forge (TODO.md 85.H H.2): the coordinate and argument file of <mc>-<build>; a bare build names no installer.
+    want_fargs="libraries/net/minecraftforge/forge/26.3-66.1.0/unix_args.txt"
+    case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) want_fargs="libraries/net/minecraftforge/forge/26.3-66.1.0/win_args.txt" ;; esac
+    got_fargs="$(loader_args forge 26.3-66.1.0)"
+    got_fart="$(loader_artifact forge 26.3-66.1.0)"
+    if [[ "$got_fargs" == "$want_fargs" \
+            && "$got_fart" == "26.3-66.1.0 https://maven.minecraftforge.net/net/minecraftforge/forge/26.3-66.1.0/forge-26.3-66.1.0" \
+            && "$(loader_artifact forge 26.1.2-64.1.5)" == "26.1.2-64.1.5 https://maven.minecraftforge.net/net/minecraftforge/forge/26.1.2-64.1.5/forge-26.1.2-64.1.5" ]] \
+            && ! loader_artifact forge 66.1.0 >/dev/null 2>&1 && ! loader_artifact forge 26.3-66.1 >/dev/null 2>&1 \
+            && ! loader_server forge 66.1.0 "$tmp/fs" 2>/dev/null && [[ ! -e "$tmp/fs" ]]; then
+        echo "  PASS  loader_args / loader_artifact forge name the exact file and coordinate; a bare build is refused"; pass=$((pass+1))
+    else
+        echo "  FAIL  loader_args forge='$got_fargs' (want $want_fargs), loader_artifact forge='$got_fart', or a bare build was accepted"; fail=$((fail+1))
     fi
 
     # fetch_checked against the stub curl, which writes an EMPTY file (SHA-1 da39a3ee...). The REAL function.
@@ -542,6 +585,29 @@ STUB
         "$(printf '[03:42:35] [main/INFO]: Loading Minecraft 26.1.1 with Quilt Loader 0.30.1\r')" "26.1.1 0.30.1" Quilt
     flchk "loader line: a Fabric server, asked for Quilt -> nothing" \
         "[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Fabric Loader 0.19.5" "" Quilt
+    # Forge's own line (TODO.md 85.H H.2), as Forge 66.1.0 logs it.
+    rdchk() {  # name, reader, log line ("" = empty log), want output
+        local name="$1" got f="$tmp/rd$RANDOM.log"
+        printf '%s\n' "$3" > "$f"
+        got="$("$2" "$f")"
+        if [[ "$got" == "$4" ]]; then
+            echo "  PASS  $name ('$got')"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: got '$got', want '$4'"; fail=$((fail+1))
+        fi
+    }
+    rdchk "forge line: -> mc and build" forge_ran \
+        "[29Oct2026 18:29:21.626] [modloading-worker-0/INFO] [net.minecraftforge.common.ForgeMod/FORGEMOD]: Forge mod loading, version 66.1.0, for MC 26.3 with MCP 20260918.230105" \
+        "26.3 66.1.0"
+    rdchk "forge line: a CRLF line -> the same, no CR" forge_ran \
+        "$(printf '[x] [y/INFO] [z/FORGEMOD]: Forge mod loading, version 62.0.9, for MC 26.1 with MCP 1\r')" "26.1 62.0.9"
+    rdchk "forge line: a Fabric log -> nothing" forge_ran \
+        "[03:42:35] [main/INFO]: Loading Minecraft 26.3 with Fabric Loader 0.19.5" ""
+    rdchk "forge line: no line -> nothing" forge_ran "" ""
+    rdchk "MixinExtras: the version initialised" mixinextras_loaded \
+        "[29Oct2026 18:29:11.121] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.4)." \
+        "0.5.4"
+    rdchk "MixinExtras: no line -> nothing" mixinextras_loaded "" ""
 
     # The work-dir guard, on the REAL function and through the script. 🔑 `build/boot-check-guardtest` shares
     # the string prefix `build/boot-check`; a guard without the trailing `/` passes it and deletes inside it.
@@ -609,6 +675,7 @@ JAR="${1:-}"
     echo "usage: scripts/boot-check.sh <mcmmo.jar> [mcversion] [loader] [fabricapi]" >&2
     echo "       scripts/boot-check.sh --loader neoforge --loader-version <build> [--probe <probe.jar>] <mcmmo-neoforge.jar> [mcversion]" >&2
     echo "       scripts/boot-check.sh --loader quilt --loader-version <quilt loader> <mcmmo.jar> <mcversion> [fabricapi]" >&2
+    echo "       scripts/boot-check.sh --loader forge --loader-version <build> [--probe <probe.jar>] <mcmmo-forge.jar> <mcversion>" >&2
     exit 2
 }
 JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
@@ -616,7 +683,7 @@ JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
 case "$LOADER_KIND" in
     fabric)
         if [[ -n "$LOADER_BUILD" || -n "$PROBE_JAR" ]]; then
-            echo "error: --loader-version and --probe are NeoForge's and Quilt's. Fabric takes [mcversion] [loader] [fabricapi], and its forwards are gate 6's." >&2
+            echo "error: --loader-version and --probe are the other loaders'. Fabric takes [mcversion] [loader] [fabricapi], and its forwards are gate 6's." >&2
             exit 2
         fi
         MC="${2:-$(prop minecraft_version)}"
@@ -656,7 +723,21 @@ case "$LOADER_KIND" in
         INIT_NAME=Fabric
         WORK="${BOOT_CHECK_DIR:-$REPO/run/real/quilt/$MC/$LOADER_BUILD/server}"
         ;;
-    *) echo "error: --loader is fabric, neoforge or quilt, got '$LOADER_KIND'" >&2; exit 2 ;;
+    forge)
+        [[ "$LOADER_BUILD" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "error: --loader forge needs --loader-version <Forge build> (e.g. 66.1.0), got '$LOADER_BUILD'" >&2; exit 2; }
+        (( $# == 2 )) || { echo "error: --loader forge takes <jar> <mcversion>; a Forge build implies no Minecraft version" >&2; exit 2; }
+        MC="$2"
+        F_NODE="$(node_for_minecraft "$MC")" \
+            || { echo "error: no node declares Minecraft $MC in supported_minecraft_versions (nodes: $(declared_nodes | paste -sd' '))" >&2; exit 2; }
+        if [[ -n "$PROBE_JAR" ]]; then
+            [[ -f "$PROBE_JAR" ]] || { echo "error: no probe jar at $PROBE_JAR" >&2; exit 2; }
+            PROBE_JAR="$(cd "$(dirname "$PROBE_JAR")" && pwd)/$(basename "$PROBE_JAR")"
+        fi
+        INIT_NAME=Forge
+        WORK="${BOOT_CHECK_DIR:-$REPO/run/real/forge/$MC/$LOADER_BUILD/server}"
+        ;;
+    *) echo "error: --loader is fabric, neoforge, quilt or forge, got '$LOADER_KIND'" >&2; exit 2 ;;
 esac
 # An env var, not a 5th positional -- the same call the fabric-api coordinate already made.
 PORT="${BOOT_CHECK_PORT:-25565}"
@@ -670,6 +751,8 @@ if [[ "$LOADER_KIND" == fabric ]]; then
     echo "=== boot-check: MC $MC / loader $LOADER / fabric-api $FAPI"
 elif [[ "$LOADER_KIND" == quilt ]]; then
     echo "=== boot-check: MC $MC / Quilt Loader $LOADER (installer $QUILT_INSTALLER_VERSION, node $Q_NODE) / fabric-api $FAPI"
+elif [[ "$LOADER_KIND" == forge ]]; then
+    echo "=== boot-check: MC $MC / Forge $LOADER_BUILD (node $F_NODE)${PROBE_JAR:+ / probe $PROBE_JAR}"
 else
     echo "=== boot-check: MC $MC / NeoForge $LOADER_BUILD${PROBE_JAR:+ / probe $PROBE_JAR}"
 fi
@@ -694,7 +777,7 @@ command -v sha256sum >/dev/null && sha256sum "$JAR"
 rm -f "$WORK"/mods/*.jar
 cp "$JAR" "$WORK/mods/" || { echo "error: could not stage $JAR into $WORK/mods" >&2; exit 2; }
 
-# fabric-api is Fabric's and Quilt's (Quilt runs the Fabric jar on Fabric API, R-ag); NeoForge needs nothing beside
+# fabric-api is Fabric's and Quilt's (Quilt runs the Fabric jar on Fabric API, R-ag); NeoForge and Forge need nothing beside
 # mcMMO (and, with --probe, the probe).
 if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
     stage_fabric_api "$FAPI" "$WORK/mods" "$MC" \
@@ -740,9 +823,12 @@ elif [[ "$LOADER_KIND" == quilt ]]; then
     loader_server quilt "$LOADER" "$WORK" "$MC" || { echo "❌ ENVIRONMENT: could not install a Quilt $LOADER server for $MC into $WORK" >&2; exit 2; }
     LAUNCH_CMD=(java -Xmx2G -jar quilt-server-launch.jar nogui)
 else
-    # The installer's own launch line (its run.bat), as ../Commitment's smokes run it. 3G as there.
-    loader_server neoforge "$LOADER_BUILD" "$WORK" || { echo "❌ ENVIRONMENT: could not install a NeoForge $LOADER_BUILD server into $WORK" >&2; exit 2; }
-    NF_ARGS="$(loader_args neoforge "$LOADER_BUILD")" || exit 2
+    # NeoForge and Forge: the installer's own launch line (its run.bat), as ../Commitment's smokes run it. 3G as there.
+    # Forge's installer is named by <mc>-<build> (lib/server-jars.sh).
+    NF_LOADER="$LOADER_KIND" NF_VERSION="$LOADER_BUILD" NF_NAME=NeoForge
+    [[ "$LOADER_KIND" == forge ]] && NF_VERSION="$MC-$LOADER_BUILD" NF_NAME=Forge
+    loader_server "$NF_LOADER" "$NF_VERSION" "$WORK" || { echo "❌ ENVIRONMENT: could not install a $NF_NAME $NF_VERSION server into $WORK" >&2; exit 2; }
+    NF_ARGS="$(loader_args "$NF_LOADER" "$NF_VERSION")" || exit 2
     # Relative, so the Windows JVM reads it against its cwd ($WORK) and MSYS never rewrites a path in it.
     PROBE_PROP=()
     [[ -n "$PROBE_JAR" ]] && PROBE_PROP=(-Dmcmmo.forwardProbe=forward-probe.txt)
@@ -834,6 +920,17 @@ if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
         sleep 10; reap
         exit 2
     fi
+elif [[ "$LOADER_KIND" == forge ]]; then
+    ran="$(forge_ran "$LOG")"
+    if [[ "$ran" != "$MC $LOADER_BUILD" && ( -n "$ran" || "$booted" == "1" ) ]]; then
+        {
+            echo "❌ ENVIRONMENT: asked for Minecraft $MC on Forge $LOADER_BUILD; the server's log reports '${ran:-no Forge line}'."
+            echo "   Nothing was proven about the mod on Forge $LOADER_BUILD. Check the install in $WORK."
+        } >&2
+        echo "stop" >> "$WORK/commands.txt"
+        sleep 10; reap
+        exit 2
+    fi
 fi
 if [[ "$booted" != "1" ]]; then
     echo "❌ FAIL: never reached 'Done (' — see $LOG" >&2
@@ -870,6 +967,11 @@ fail=0
 chk() { if grep -q "$2" "$LOG" 2>/dev/null; then echo "  ✅ $1"; else echo "  ❌ $1"; fail=1; fi; }
 echo "=== results ($MC) ==="
 [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]] && echo "  ✅ ran $LOADER_NAME Loader $LOADER (the server's own line)"
+[[ "$LOADER_KIND" == forge ]] && echo "  ✅ ran Forge $LOADER_BUILD for MC $MC (the server's own line)"
+# Information, not a gate: which MixinExtras applied mcMMO's @Redirect (TODO.md 85.H ruling 7). A failed apply is
+# already a mixin failure below.
+mixinextras_ver="$(mixinextras_loaded "$LOG")"
+echo "  ℹ MixinExtras loaded: ${mixinextras_ver:-none logged}"
 chk "console live (canary rejected)"  "$CANARY"
 chk "mcMMO initialised"               "mcMMO ($INIT_NAME) initializing"
 chk "configs loaded"                  "mcMMO configs loaded"

@@ -1,4 +1,4 @@
-package com.gmail.nossr50.neoforge.probe.mixin;
+package com.gmail.nossr50.clientsmoke.probe.mixin;
 
 import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import com.gmail.nossr50.platform.BlockUtils;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Counts the handler {@code NeoForgeLavaFluidStoneFormationMixin} calls when lava flowing into water makes stone. */
+/** Counts the handler the Lava mixin (common's or the loader's copy) calls when lava flowing into water makes stone. */
 @Mixin(value = BlockUtils.class, remap = false)
 abstract class BlockUtilsProbeMixin {
 

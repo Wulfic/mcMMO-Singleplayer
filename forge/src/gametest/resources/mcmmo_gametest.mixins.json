@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gmail.nossr50.forge.probe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "McMMOForgeProbeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

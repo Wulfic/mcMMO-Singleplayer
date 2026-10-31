@@ -61,3 +61,18 @@ loader_ran() {  # log, Fabric | Quilt
     grep -m1 -oE "Loading Minecraft [^ ]+ with $2 Loader [^ ]+" "$1" 2>/dev/null | tr -d '\r' \
         | sed -E "s/^Loading Minecraft ([^ ]+) with $2 Loader ([^ ]+)\$/\1 \2/"
 }
+
+# forge_ran: "<mc> <build>" from Forge's own "Forge mod loading, version <build>, for MC <mc> with MCP ..." line
+# (TODO.md 85.H H.2); nothing on a log with no such line. The 85.F lesson: the loader asked for is proven from the
+# game's own line, never from the install that was staged.
+forge_ran() {  # log
+    grep -m1 -oE "Forge mod loading, version [^ ,]+, for MC [^ ]+ with" "$1" 2>/dev/null | tr -d '\r' \
+        | sed -E 's/^Forge mod loading, version ([^ ,]+), for MC ([^ ]+) with$/\2 \1/'
+}
+
+# mixinextras_loaded: the MixinExtras version the game initialised ("Initializing MixinExtras via ...(version=X)"),
+# the copy that applies mcMMO's @Redirect (TODO.md 85.H ruling 7); nothing on a log with no such line.
+mixinextras_loaded() {  # log
+    grep -m1 -oE "Initializing MixinExtras via [^ ]+\(version=[^)]+\)" "$1" 2>/dev/null | tr -d '\r' \
+        | sed -E 's/^.*\(version=([^)]+)\)$/\1/'
+}

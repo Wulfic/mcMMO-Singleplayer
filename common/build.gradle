@@ -76,10 +76,18 @@ configurations {
         canBeResolved = false
         canBeConsumed = true
     }
+    // The forward probe's shared mixin config (mcmmo_probe.mixins.json, TODO.md 85.H ruling 9), for each server probe.
+    commonClientSmokeResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
 }
 sourceSets.clientSmoke.java.srcDirs.each { dir ->
     // Stonecutter generates per source set: this one's task is stonecutterGenerateClientSmoke, not main's.
     artifacts.add('commonClientSmokeJava', dir) { builtBy tasks.named('stonecutterGenerateClientSmoke') }
+}
+sourceSets.clientSmoke.resources.srcDirs.each { dir ->
+    artifacts.add('commonClientSmokeResources', dir) { builtBy tasks.named('stonecutterGenerateClientSmoke') }
 }
 tasks.named('assemble') {
     dependsOn 'clientSmokeClasses'

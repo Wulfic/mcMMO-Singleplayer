@@ -1,0 +1,22 @@
+package com.gmail.nossr50.forge.probe.mixin;
+
+import com.gmail.nossr50.clientsmoke.probe.RecordingLoaderEvents;
+import com.gmail.nossr50.forge.McMMOForge;
+import com.gmail.nossr50.loader.LoaderEvents;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+
+/**
+ * Hands {@code McMMOMod.init} a {@link RecordingLoaderEvents} around Forge's own, so every forward the probe drives is
+ * counted at the point it reaches mcMMO. mcMMO's shipped jar has no probe hook: this is the only seam.
+ */
+@Mixin(value = McMMOForge.class, remap = false)
+abstract class McMMOForgeProbeMixin {
+
+    @ModifyArg(method = "<init>", allow = 1, at = @At(value = "INVOKE",
+            target = "Lcom/gmail/nossr50/mc/McMMOMod;init(Lcom/gmail/nossr50/loader/LoaderEvents;)V"))
+    private LoaderEvents mcmmoProbe$record(LoaderEvents events) {
+        return new RecordingLoaderEvents(events);
+    }
+}

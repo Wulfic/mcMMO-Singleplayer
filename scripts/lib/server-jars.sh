@@ -1,10 +1,11 @@
 # shellcheck shell=bash
 # Installing a real loader server outside Gradle, each download checked against the SHA-1 its maven
 # lists before it's used. SOURCE this. Ported from ../Commitment d7581d7 scripts/server-jars.sh (TODO.md
-# 85.G M13): NeoForge, and Quilt (85.F F.3a). Fabric and Quilt clients (85.F F.3b). Forge adds its row in 85.H, so no
-# untested branch ships here first.
+# 85.G M13): NeoForge, and Quilt (85.F F.3a). Fabric and Quilt clients (85.F F.3b). Forge's server (85.H H.2); its
+# client row is H.3's, so no untested branch ships here first.
 #
 #   loader_server neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/server"
+#   loader_server forge 26.3-66.1.0 "$REPO/run/real/forge/26.3/66.1.0/server"   # Forge's maven version, <mc>-<build>
 #   QUILT_INSTALLER_VERSION=0.15.1 loader_server quilt 0.30.1 "$REPO/run/real/quilt/26.1/0.30.1/server" 26.1
 #   loader_args neoforge 26.1.0.19-beta   # the argument file to hand java, relative to that dir
 #   loader_client neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/client"   # a client (M14)
@@ -14,6 +15,7 @@
 # file behind. Paths are absolute (the caller passes them), never relative to the shell's cwd.
 
 NEOFORGE_MAVEN=https://maven.neoforged.net/releases/net/neoforged/neoforge
+FORGE_MAVEN=https://maven.minecraftforge.net/net/minecraftforge/forge
 QUILT_INSTALLER_MAVEN=https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer
 FABRIC_INSTALLER_MAVEN=https://maven.fabricmc.net/net/fabricmc/fabric-installer
 # Where installer jars are kept between runs. The caller sources this after setting REPO.
@@ -60,10 +62,15 @@ neoforge_minecraft() {  # build
 # loader_artifact <loader> <build>: "<maven version> <maven path without extension>" of its INSTALLER jar.
 # Quilt's and Fabric's installers are versioned apart from the loader, so their rows take QUILT_INSTALLER_VERSION /
 # FABRIC_INSTALLER_VERSION (the caller reads quilt_installer_version / fabric_installer_version) and refuse without
-# one; the <maven version> is still the loader build.
+# one; the <maven version> is still the loader build. Forge's maven version names its Minecraft too (26.3-66.1.0): a
+# Forge build alone implies no Minecraft version, so the caller passes both, joined.
 loader_artifact() {
     case "$1" in
         neoforge) echo "$2 $NEOFORGE_MAVEN/$2/neoforge-$2" ;;
+        forge)
+            [[ "$2" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+                || { echo "server-jars: a Forge version is <mc>-<build> (e.g. 26.3-66.1.0), got '$2'" >&2; return 1; }
+            echo "$2 $FORGE_MAVEN/$2/forge-$2" ;;
         quilt)
             [[ -n "${QUILT_INSTALLER_VERSION:-}" ]] \
                 || { echo "server-jars: QUILT_INSTALLER_VERSION is unset (gradle.properties quilt_installer_version)" >&2; return 1; }
@@ -84,6 +91,8 @@ loader_args() {
     case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) os=win ;; esac
     case "$1" in
         neoforge) echo "libraries/net/neoforged/neoforge/${artifact%% *}/${os}_args.txt" ;;
+        # The same shape (Forge 66.1.0's installer: data/win_args.txt + run.bat, read 2026-10-31).
+        forge) echo "libraries/net/minecraftforge/forge/${artifact%% *}/${os}_args.txt" ;;
         *) echo "server-jars: $1 has no argument file (Quilt launches quilt-server-launch.jar)" >&2; return 1 ;;
     esac
 }
@@ -91,13 +100,14 @@ loader_args() {
 # loader_server <loader> <build> <dir> [<mc>]: that loader build installed as a server into <dir> (its installer
 # downloads and checks the vanilla server and the libraries). Skipped when <dir> already holds that install.
 # The installer jar is kept in INSTALLERS_DIR. Quilt needs <mc> (a Quilt build implies no Minecraft version) and
-# leaves quilt-server-launch.jar, launched with `java -jar`; NeoForge leaves the argument file loader_args names.
+# leaves quilt-server-launch.jar, launched with `java -jar`; NeoForge and Forge leave the argument file loader_args
+# names.
 loader_server() {
     local loader="$1" build="$2" dir="$3" mc="${4:-}" artifact maven url jar stamp done_file
     artifact="$(loader_artifact "$loader" "$build")" || return 1
     maven="${artifact%% *}"
     case "$loader" in
-        neoforge)
+        neoforge | forge)
             url="${artifact#* }-installer.jar"
             jar="$INSTALLERS_DIR/$loader-$maven-installer.jar"
             done_file="$(loader_args "$loader" "$build")" || return 1

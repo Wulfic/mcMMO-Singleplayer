@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "[${loaderMajor},)"
+license = "GPL-3.0-only"
+
+# The forward probe (TODO.md 85.H H.2): scripts/boot-check.sh --loader forge --probe only. Never shipped, never on a
+# player's install. It does nothing unless the JVM has -Dmcmmo.forwardProbe=<verdict file>.
+[[mods]]
+modId = "mcmmo_gametest"
+version = "${version}"
+displayName = "mcMMO forward probe"
+description = '''
+Drives each of mcMMO's Forge forwards and mixin copies through vanilla's own code paths and writes PASS or FAIL.
+'''
+
+# No [[mixins]] here: Forge reads mixin configs from the jar manifest's MixinConfigs (forge/build.gradle, probeJar).
+
+# AFTER mcmmo, so mcMMO's listeners are on the bus first, as on a player's server. Any version: the probe is built
+# from the same node, beside the jar it drives, and the Forge and Minecraft ranges are mcMMO's own.
+[[dependencies.mcmmo_gametest]]
+modId = "mcmmo"
+mandatory = true
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mcmmo_gametest]]
+modId = "forge"
+mandatory = true
+versionRange = "${forgeRange}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mcmmo_gametest]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraftRange}"
+ordering = "NONE"
+side = "BOTH"

@@ -17,6 +17,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.listener.Priority;
 
 /**
  * {@link LoaderEvents} on Forge's EventBus 7: each call adds one listener to its event's own {@code BUS}, at normal
@@ -124,15 +125,22 @@ final class ForgeLoaderEvents implements LoaderEvents {
     /**
      * ⚠️ Timing differs from Fabric, stated rather than hidden: {@code LivingDeathEvent} fires at the top of
      * {@code die()}, before the loot drops, and Fabric API's {@code AFTER_DEATH} after them (NeoForge has the same
-     * difference). Neither handler (Hunter's counters, Archery's arrow returns) reads the loot. A monitor, so every
-     * other mod's cancel is seen first, and a cancelled death (the entity lives) is never reported.
+     * difference). Neither handler (Hunter's counters, Archery's arrow returns) reads the loot. LOWEST, as on
+     * NeoForge, so the other mods' cancels come first, and a cancelled death (the entity lives) never reaches it:
+     * EventBus 7 runs no later listener on a cancelled event.
+     *
+     * <p>🔴 Not a monitor ({@code (event, cancelled) ->}). EventBus 7 (7.0.1 – 7.0.6, every pin) installs a no-op
+     * invoker on a cancellable bus whose normal-listener list is empty, and keeps monitors in a separate list, so a
+     * monitor that is the bus's only listener NEVER runs. mcMMO's afterDeath was that monitor until H.2's probe
+     * failed on it (TODO.md 85.H M22a).
      */
     @Override
     public void onAfterDeath(AfterDeath handler) {
-        LivingDeathEvent.BUS.addListener((event, cancelled) -> {
-            if (!cancelled && !event.getEntity().level().isClientSide()) {
+        LivingDeathEvent.BUS.addListener(Priority.LOWEST, event -> {
+            if (!event.getEntity().level().isClientSide()) {
                 handler.afterDeath(event.getEntity(), event.getSource());
             }
+            return false;
         });
     }
 

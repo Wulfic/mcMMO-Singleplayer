@@ -220,6 +220,16 @@ STUB
         && { echo "  PASS  scorer self-test"; pass=$((pass+1)); } \
         || { echo "  FAIL  scorer self-test"; fail=$((fail+1)); }
     echo
+    echo "gameplay-smoke self-test: the Fabric installer pin (TODO.md 85.H M22a)"
+    # Both halves: no literal, AND the one read is there, so a deleted assignment can't pass as "no literal".
+    if [[ "$(grep -cE '^INSTALLER="[0-9]' "$0")" == 0 \
+            && "$(grep -cE '^INSTALLER="\$\(prop fabric_installer_version\)"$' "$0")" == 1 ]]; then
+        echo "  PASS  the Fabric installer is gradle.properties' fabric_installer_version, no literal"; pass=$((pass+1))
+    else
+        echo "  FAIL  the Fabric installer is not read from gradle.properties"; fail=$((fail+1))
+    fi
+
+    echo
     echo "gameplay-smoke self-test: boot verdict and port"
     # Calls the REAL boot_verdict; a re-grep here would pass while the shipped function was broken.
     verdchk() { # name, log-content, want
@@ -388,7 +398,11 @@ JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
 MC="${2:-$(prop minecraft_version)}"
 LOADER="${3:-$(prop loader_version)}"
 FAPI="${4:-$(prop fabric_version)}"
-INSTALLER="1.1.2"
+# The Fabric installer of the server launcher, gradle.properties' as gate 3 reads it (TODO.md 85.H M22a: this was a
+# literal "1.1.2"). The self-test checks this line from the file, since it runs before it.
+INSTALLER="$(prop fabric_installer_version)"
+[[ "$INSTALLER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+    || { echo "error: gradle.properties fabric_installer_version is not a release version: '$INSTALLER'" >&2; exit 2; }
 # An env var, not a 5th positional -- the same call the fabric-api coordinate already made.
 PORT="${GAMEPLAY_SMOKE_PORT:-25565}"
 LEVEL="gpsmoke"

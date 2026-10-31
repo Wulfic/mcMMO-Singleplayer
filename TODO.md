@@ -3697,8 +3697,82 @@ proven by the audit counts only until H.2's probe drives a fake player. Gates 3 
 - [ ] `mixin-allow-audit.py` reads `LavaFluidStoneFormationMixin` as MISSING (`allow=-`) on the 26.2 and 26.1.2 nodes,
       ACTIVE or not, on vanilla too: an annotation whose `target` sits in a `//? if` / `/* … */` switch loses its
       `allow = 1`. `--check` passes (MISSING doesn't fail), so the row is blind there. Measured by javap instead (1 site).
-- [ ] The F.3b row (`brew-smoke.sh` / `gameplay-smoke.sh` hard-code Fabric installer `1.1.2`) is H.2's script pass, per
-      ruling 4 of M20.
+- [x] The F.3b row (`brew-smoke.sh` / `gameplay-smoke.sh` hard-code Fabric installer `1.1.2`) is H.2's script pass, per
+      ruling 4 of M20. **Done in M22a**: both read `fabric_installer_version`.
+
+### 85.H milestone 22 (H.2) — rulings (session 49, 2026-10-31)
+
+1. **M21 accepted** ("continue with the project"). **H.2 is SPLIT**, the way F.3 was, with a pause after each half:
+   - **M22a:** `ProbeRun` moves to common behind a loader adapter (a pure move: NeoForge's probe must read `PASS 37`
+     unchanged), the Forge probe (`forge/src/gametest`, a probe-only fake `ServerPlayer`), `boot-check --loader forge`
+     + the server installer row, gate 3 + probe PASS on 26.1 (62.0.9), 26.1.1 (63.0.2), 26.1.2, 26.2 and 26.3, and the
+     brew-smoke / gameplay-smoke `fabric_installer_version` row. Ruling 7's MixinExtras question gets answered here.
+   - **M22b:** ruling 8's persistence phase.
+2. **Persistence = two boots on the same world.** Boot 1 stamps `mcmmo:bred_by` + `mcmmo:mob_origin` on an entity and
+   stops. `boot-check` boots the same world again without clearing it (`-Dmcmmo.forwardProbe.phase=verify`, `--probe`
+   runs only), and the probe finds the entity by UUID and reads both markers back. Rejected: one boot with a chunk
+   unload / reload (it involves no restart).
+3. **The persistence phase runs on NeoForge too**, because the probe is shared. NeoForge's attachments have never been
+   proven across a restart. Its count rises from 37, and the new total gets recorded. Rejected: Forge only.
+
+### 85.H milestone 22a (H.2, first half) — RESULT (session 49, 2026-10-31)
+
+The BUILT Forge jar boots a real Forge server on all five versions, and the shared forward probe passes on each.
+Nothing pushed.
+
+**What changed:**
+- **The probe is shared (ruling 9).** `ProbeRun` and the three probe mixins that target common classes (Archery,
+  BlockUtils, HusbandryListener) moved to `common/src/clientSmoke` (`com.gmail.nossr50.clientsmoke.probe`). Their
+  config `mcmmo_probe.mixins.json` comes from common through a new `commonClientSmokeResources` configuration. A
+  loader hands `ProbeRun` a fake player (`ProbeRun.Loader`) and asks `cancelInteract` / `cancelArrow` from its own
+  HIGHEST listeners. NeoForge keeps only the adapter (`FakePlayerFactory::get`) and its recorder mixin.
+- **The Forge probe** (`forge/src/gametest`, `:forge:<node>:probeJar`, never in mcMMO's jar): `McMMOForgeForwardProbe`,
+  `ProbePlayer` (a `ServerPlayer` on a channel-less `Connection` whose `send` overloads drop everything; Forge 26.x has
+  no FakePlayer), and `McMMOForgeProbeMixin`. Both mixin configs are in the probe jar's manifest `MixinConfigs`.
+  ⚠️ In a `ServerPlayer` subclass a bare `Connection` resolves to the inherited `WaypointTransmitter.Connection`
+  (javac: "Connection is abstract"), so it is written qualified.
+- **`boot-check --loader forge --loader-version <build> [--probe <jar>] <jar> <mc>`.** The Minecraft version is
+  required and must be declared by a node. `server-jars.sh` gets a Forge row: the installer named by `<mc>-<build>` from
+  `maven.minecraftforge.net` (SHA-1 checked), `--installServer`, launched by its `win_args.txt`. `forge_ran` reads
+  Forge's own `Forge mod loading, version <b>, for MC <mc>` line (another build = exit 2). `mixinextras_loaded` prints
+  the MixinExtras that initialised, on every loader.
+- 🔴 **A real Forge defect, found by the probe:** `ForgeLoaderEvents.onAfterDeath` was an EventBus 7 **monitor**. A
+  cancellable bus whose normal-listener list is empty installs a NO-OP invoker (`invalidateInvoker`, read in 7.0.1
+  bytecode and 7.0.5 / 7.0.6 source), so a monitor that is the bus's only listener never runs. mcMMO's afterDeath
+  (Hunter counters, Archery arrow returns) **never fired on Forge** unless another mod listened to `LivingDeathEvent`.
+  First run on 66.1.0: 36 checks passed, `death: afterDeath fired` FAILED. Two diagnostic listeners made it pass, which
+  pointed at the cause. Fixed to `Priority.LOWEST` returning `false`, NeoForge's shape (a cancelled death still never
+  reaches it). The probe step is the test: red on the monitor, green on LOWEST (gotchas.md 2026-10-31).
+- **brew-smoke / gameplay-smoke** read `fabric_installer_version` (the F.3b row), validated as a release. Each
+  self-test fails on a literal comeback (both halves: no literal AND the one read is there; seen red by restoring
+  `"1.1.2"`).
+- 🔑 **Ruling 7, answered: Forge picks the nested MixinExtras 0.5.5** on every pin, 62 / 63 (which bundle 0.5.3)
+  included. `FishingWaitTimeMixin`'s `@Redirect` applies (0 mixin failures, the probe's run is clean), so no forge-only
+  copy is needed.
+
+| proof (built jar + probe jar of the node) | 26.1 (62.0.9) | 26.1.1 (63.0.2) | 26.1.2 (64.1.5) | 26.2 (65.1.5) | 26.3 (66.1.0) |
+|---|---|---|---|---|---|
+| `boot-check --loader forge --probe` | ✅ exit 0 | ✅ exit 0 | ✅ exit 0 | ✅ exit 0 | ✅ exit 0 |
+| Forge's own line / MixinExtras loaded | ✅ / 0.5.5 | ✅ / 0.5.5 | ✅ / 0.5.5 | ✅ / 0.5.5 | ✅ / 0.5.5 |
+| ERROR lines / mixin failures | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| forward probe | PASS 37 | PASS 37 | PASS 37 | PASS 37 | PASS 37 |
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:fabric` / `:neoforge` / `:forge:<n>:build` (one invocation each) | ✅ | ✅ | ✅ |
+| common `test` + `tagBoundTest` (`--rerun`) | ✅ 1931 + 13 = **1944** | ✅ 1932 + 8 = **1940** | ✅ **1940** |
+| fabric / neoforge / forge `test` (`--rerun`) | ✅ 51 / 15 / 19 | ✅ 51 / 15 / 19 | ✅ 51 / 15 / 19 |
+| NeoForge gate 3 + probe after the move (26.3.0.99) | ✅ exit 0, **PASS 37** (unchanged) | — | — |
+| `dev-server-smoke --loader forge boot.txt` (ForgeLoaderEvents changed) | ✅ exit 0 | ✅ exit 0 | ✅ exit 0 |
+| `dev-server-smoke --loader fabric boot.txt` (common/build.gradle changed) | ✅ exit 0 | — | — |
+| `dev-server-smoke --self-test` | ✅ 58/0 | | |
+
+Suites equal M21 everywhere: the move changed no test count, and LoaderFreeTest passes with `ProbeRun` and the
+three mixins in common. Self-tests: `boot-check` **100/0** (85 + 15 Forge rows; the `forge_ran` rows seen red by
+swapping its output order), `brew-smoke` 28/0, `gameplay-smoke` 23/0.
+
+**Not proven by M22a, stated:** marker persistence across a restart (M22b), the real Forge client (H.3), and
+join / disconnect / respawn on Forge (a fake player never logs in; H.3's client covers join).
 
 ### What I am NOT doing
 

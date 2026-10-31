@@ -1,6 +1,5 @@
-package com.gmail.nossr50.neoforge.probe;
+package com.gmail.nossr50.clientsmoke.probe;
 
-import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import com.mojang.authlib.GameProfile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -33,20 +33,24 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.entity.player.ArrowLooseEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * The probe's sequence: one step per server tick at most, each read against the {@link ProbeRecorder} counts taken
- * just before it acted, so a step passes only on what it caused. A step waits until every count it expects has
- * risen or its timeout runs out, then is graded. Everything here runs on the server thread.
+ * The forward probe's sequence, gate 6's stand-in on the loaders with no carpet (TODO.md 85.G M13; shared by 85.H
+ * ruling 9): one step per server tick at most, each read against the {@link ProbeRecorder} counts taken just before
+ * it acted, so a step passes only on what it caused. A step waits until every count it expects has risen or its
+ * timeout runs out, then is graded. Everything here runs on the server thread. Loader-free: each loader's probe mod
+ * feeds it the server's lifecycle, hands it a fake player through {@link Loader}, and asks it whether to cancel the
+ * two events the cancel steps need ({@link #cancelInteract}, {@link #cancelArrow}).
  *
  * <p>NOT covered, stated rather than hidden: {@code playerJoin}, {@code playerDisconnect} and {@code afterRespawn}
- * (a FakePlayer never logs in; G.3's real client covers join), and every client-side fire.
+ * (a fake player never logs in; the real client check covers join), and every client-side fire.
  */
-final class ProbeRun {
+public final class ProbeRun {
+
+    /** The probe mods' logger: boot-check reads its lines. */
+    public static final Logger LOGGER = LoggerFactory.getLogger("mcmmo_gametest");
 
     /** The probe's site: high above a superflat spawn, in chunks it forceloads. */
     private static final BlockPos ORIGIN = new BlockPos(0, 100, 0);
@@ -66,6 +70,7 @@ final class ProbeRun {
     private static final int SETTLE_TICKS = 40;
 
     private final Path verdictFile;
+    private final Loader loader;
     private final List<Step> steps = new ArrayList<>();
     private final List<String> passed = new ArrayList<>();
     private final List<String> failed = new ArrayList<>();
@@ -79,15 +84,16 @@ final class ProbeRun {
     private int waited;
     private boolean cancelNextArrow;
 
-    ProbeRun(Path verdictFile) {
+    public ProbeRun(Path verdictFile, Loader loader) {
         this.verdictFile = verdictFile;
+        this.loader = loader;
         defineSteps();
     }
 
     // --- the steps -----------------------------------------------------------------------------------------------
 
     private void defineSteps() {
-        // The break mixin (NeoForgeBlockBreakMixin): BEFORE at playerWillDestroy, AFTER inside the patched removeBlock.
+        // The loader's break mixin (NeoForge's or Forge's): BEFORE before anything changes, AFTER at the removal.
         steps.add(new Step("blockBreak", 5, List.of("beforeBlockBreak", "afterBlockBreak"), List.of(), c -> {
             final BlockPos pos = ORIGIN.offset(2, 0, 0);
             c.level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
@@ -96,7 +102,7 @@ final class ProbeRun {
                 new Extra("destroyBlock returned true", c -> Boolean.TRUE.equals(c.last)),
                 new Extra("the block is gone", c -> c.level.getBlockState(ORIGIN.offset(2, 0, 0)).isAir()))));
 
-        // LeftClickBlock, Action.START, fired at the head of handleBlockBreakAction.
+        // The attack-block forward (LeftClickBlock, Action.START), fired at the head of handleBlockBreakAction.
         steps.add(new Step("attackBlock", 5, List.of("attackBlock"), List.of(), c -> {
             final BlockPos pos = ORIGIN.offset(3, 0, 0);
             c.level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
@@ -104,7 +110,7 @@ final class ProbeRun {
                     Direction.UP, c.level.getMaxY(), 0);
         }, List.of()));
 
-        // RightClickBlock, fired in useItemOn.
+        // The use-block forward (RightClickBlock), fired in useItemOn.
         steps.add(new Step("useBlock", 5, List.of("useBlock"), List.of(), c -> {
             final BlockPos pos = ORIGIN.offset(4, 0, 0);
             c.level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
@@ -113,13 +119,14 @@ final class ProbeRun {
                     new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
         }, List.of()));
 
-        // RightClickItem, fired in useItem.
+        // The use-item forward (RightClickItem), fired in useItem.
         steps.add(new Step("useItem", 5, List.of("useItem"), List.of(), c -> {
             final ItemStack stick = hold(c, new ItemStack(Items.STICK));
             c.player.gameMode.useItem(c.player, c.level, stick, InteractionHand.MAIN_HAND);
         }, List.of()));
 
-        // EntityInteract in Player.interactOn, and NeoForgePlayerEntityInteractMixin's HEAD / RETURN.
+        // The use-entity forward, fired in Player.interactOn, and the loader's PlayerEntityInteract copy's HEAD and
+        // RETURN.
         steps.add(new Step("useEntity", 5,
                 List.of("useEntity", "husbandry.beginPlayerInteraction", "husbandry.endPlayerInteraction"), List.of(),
                 c -> {
@@ -128,7 +135,8 @@ final class ProbeRun {
                     c.player.interactOn(pig, InteractionHand.MAIN_HAND, pig.position());
                 }, List.of()));
 
-        // 🔑 The copy's reason to exist: NeoForge's fifth exit, the EntityInteract cancel, must clear too (allow = 5).
+        // 🔑 The copy's reason to exist: the loader's fifth exit, its interact event's cancel, must clear too
+        // (allow = 5).
         // The cancel is taken at HIGHEST, so mcMMO's own forward must NOT fire here: that proves the path was taken.
         steps.add(new Step("useEntityCancelled", 5,
                 List.of("probe.cancelInteract", "husbandry.beginPlayerInteraction", "husbandry.endPlayerInteraction"),
@@ -139,7 +147,8 @@ final class ProbeRun {
                     c.player.interactOn(pig, InteractionHand.MAIN_HAND, pig.position());
                 }, List.of()));
 
-        // NeoForgeShearsItemShearMixin: a sheep is sheared by ShearsItem.interactLivingEntity on NeoForge.
+        // A sheep is sheared by ShearsItem.interactLivingEntity on NeoForge and Forge 62 - 64, and by its own
+        // mobInteract on Forge 65 / 66.
         steps.add(new Step("shearSheep", 5, List.of("husbandry.onShearToolDamaged.sheep"), List.of(), c -> {
             hold(c, new ItemStack(Items.SHEARS));
             final Entity sheep = spawn(c, SHEEP, ORIGIN.offset(10, 0, 0));
@@ -147,25 +156,25 @@ final class ProbeRun {
             c.player.interactOn(sheep, InteractionHand.MAIN_HAND, sheep.position());
         }, List.of(new Extra("the sheep is sheared", c -> ((Sheep) c.entities.get("sheep")).isSheared()))));
 
-        // NeoForgeMushroomCowShearMixin: a mooshroom still shears in its own mobInteract.
+        // A mooshroom shears in its own mobInteract on NeoForge and Forge 65 / 66, by ShearsItem on Forge 62 - 64.
         steps.add(new Step("shearMooshroom", 5, List.of("husbandry.onShearToolDamaged.mooshroom"), List.of(), c -> {
             hold(c, new ItemStack(Items.SHEARS));
             final Entity mooshroom = spawn(c, MOOSHROOM, ORIGIN.offset(12, 0, 0));
             c.player.interactOn(mooshroom, InteractionHand.MAIN_HAND, mooshroom.position());
         }, List.of()));
 
-        // NeoForgeBowShootMixin: HEAD captures the force, RETURN clears it.
+        // The loader's bow copy: HEAD captures the force, RETURN clears it.
         steps.add(new Step("bow", 5, List.of("archery.beginBowShot", "archery.endBowShot"), List.of(),
                 c -> c.last = releaseBow(c), List.of(new Extra("the bow fired", c -> Boolean.TRUE.equals(c.last)))));
 
-        // 🔑 NeoForge's fifth exit, the ArrowLooseEvent cancel (`if (timeHeld < 0) return false;`), must clear too.
+        // 🔑 The loader's fifth exit, the ArrowLooseEvent cancel (`if (timeHeld < 0) return false;`), must clear too.
         steps.add(new Step("bowCancelled", 5,
                 List.of("probe.cancelArrow", "archery.beginBowShot", "archery.endBowShot"), List.of(), c -> {
                     cancelNextArrow = true;
                     c.last = releaseBow(c);
                 }, List.of(new Extra("the cancelled bow did not fire", c -> Boolean.FALSE.equals(c.last)))));
 
-        // LivingIncomingDamageEvent, in hurtServer.
+        // The damage veto, in hurtServer (NeoForge: LivingIncomingDamageEvent; Forge: its allow-damage mixin).
         steps.add(new Step("damage", 5, List.of("allowDamage"), List.of(), c -> {
             final LivingEntity victim = (LivingEntity) spawn(c, PIG, ORIGIN.offset(14, 0, 0));
             c.entities.put("victim", victim);
@@ -177,8 +186,8 @@ final class ProbeRun {
                 c -> c.entities.get("victim").kill(c.level),
                 List.of(new Extra("the victim is dead", c -> !c.entities.get("victim").isAlive()))));
 
-        // NeoForgeLavaFluidStoneFormationMixin: lava above a water source flows down into it and makes stone, through
-        // NeoForge's setBlock(pos, fireFluidPlaceBlockEvent(...), 3). Lava ticks every 30 game ticks in the overworld.
+        // The Lava mixin (common's, or the loader's copy): lava above a water source flows down into it and makes
+        // stone, through the loader's spreadTo. Lava ticks every 30 game ticks in the overworld.
         steps.add(new Step("lavaStone", 200, List.of("blockUtils.markLavaFormed"), List.of(), c -> {
             c.level.setBlock(LAVA_SITE, Blocks.WATER.defaultBlockState(), 3);
             c.level.setBlock(LAVA_SITE.above(), Blocks.LAVA.defaultBlockState(), 3);
@@ -227,45 +236,49 @@ final class ProbeRun {
         return entity;
     }
 
-    // --- the two cancel listeners (HIGHEST, see McMMOForwardProbe) --------------------------------------------------
+    // --- the two cancel decisions (each loader's listener asks at HIGHEST, before mcMMO's) -------------------------
 
-    void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getTarget().entityTags().contains(CANCEL_TAG)) {
+    /** Whether the loader's entity-interact listener cancels: only the cancel step's tagged pig. */
+    public boolean cancelInteract(Entity target) {
+        if (target.entityTags().contains(CANCEL_TAG)) {
             ProbeRecorder.record("probe.cancelInteract");
-            event.setCanceled(true);
+            return true;
         }
+        return false;
     }
 
-    void onArrowLoose(ArrowLooseEvent event) {
+    /** Whether the loader's ArrowLooseEvent listener cancels: only the release the cancel step asked for. */
+    public boolean cancelArrow() {
         if (cancelNextArrow) {
             cancelNextArrow = false;
             ProbeRecorder.record("probe.cancelArrow");
-            event.setCanceled(true);
+            return true;
         }
+        return false;
     }
 
     // --- the driver -------------------------------------------------------------------------------------------------
 
-    void start(MinecraftServer server) {
+    public void start(MinecraftServer server) {
         try {
             final ServerLevel level = server.overworld();
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "forceload add 0 0 31 15");
             level.getChunk(ORIGIN.getX() >> 4, ORIGIN.getZ() >> 4);
             level.getChunk(LAVA_SITE.getX() >> 4, LAVA_SITE.getZ() >> 4);
-            final FakePlayer player = FakePlayerFactory.get(level,
+            final ServerPlayer player = loader.fakePlayer(level,
                     new GameProfile(UUID.fromString("6d636d6d-6f00-4000-8000-70726f626521"), "mcmmo_probe"));
             player.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 1, ORIGIN.getZ() + 0.5);
             ctx = new Ctx(server, level, player);
-            McMMOForwardProbe.LOGGER.info("mcMMO forward probe: started, {} steps, game mode {}", steps.size(),
+            LOGGER.info("mcMMO forward probe: started, {} steps, game mode {}", steps.size(),
                     player.gameMode.getGameModeForPlayer());
         } catch (RuntimeException e) {
-            McMMOForwardProbe.LOGGER.error("mcMMO forward probe: ABORTED, the setup threw", e);
+            LOGGER.error("mcMMO forward probe: ABORTED, the setup threw", e);
             failed.add("setup: threw " + e);
             finished = true;
         }
     }
 
-    void tick() {
+    public void tick() {
         if (ctx == null || finished) {
             return;
         }
@@ -281,7 +294,7 @@ final class ProbeRun {
             try {
                 current.act().run(ctx);
             } catch (RuntimeException e) {
-                McMMOForwardProbe.LOGGER.error("mcMMO forward probe: step {} threw", current.name(), e);
+                LOGGER.error("mcMMO forward probe: step {} threw", current.name(), e);
                 failed.add(current.name() + ": threw " + e);
                 advance();
             }
@@ -300,7 +313,7 @@ final class ProbeRun {
         index++;
         if (index >= steps.size()) {
             finished = true;
-            McMMOForwardProbe.LOGGER.info("mcMMO forward probe: all steps ran ({} checks passed, {} failed)",
+            LOGGER.info("mcMMO forward probe: all steps ran ({} checks passed, {} failed)",
                     passed.size(), failed.size());
         }
     }
@@ -337,7 +350,7 @@ final class ProbeRun {
             try {
                 ok = extra.check().test(ctx);
             } catch (RuntimeException e) {
-                McMMOForwardProbe.LOGGER.error("mcMMO forward probe: check '{}' threw", extra.name(), e);
+                LOGGER.error("mcMMO forward probe: check '{}' threw", extra.name(), e);
                 ok = false;
             }
             check(step.name() + ": " + extra.name(), ok);
@@ -347,12 +360,12 @@ final class ProbeRun {
     private void check(String name, boolean ok) {
         (ok ? passed : failed).add(name);
         if (!ok) {
-            McMMOForwardProbe.LOGGER.warn("mcMMO forward probe: FAILED {}", name);
+            LOGGER.warn("mcMMO forward probe: FAILED {}", name);
         }
     }
 
     /** At ServerStopped, so serverStopping has fired. Written to a temp file, then moved into place. */
-    void writeVerdict() {
+    public void writeVerdict() {
         if (ctx == null && failed.isEmpty()) {
             failed.add("never started: no ServerStarted");
         } else if (!finished) {
@@ -371,24 +384,31 @@ final class ProbeRun {
             final Path tmp = verdictFile.resolveSibling(verdictFile.getFileName() + ".tmp");
             Files.write(tmp, lines, StandardCharsets.UTF_8);
             Files.move(tmp, verdictFile, StandardCopyOption.REPLACE_EXISTING);
-            McMMOForwardProbe.LOGGER.info("mcMMO forward probe: verdict {} written to {}", lines.get(0),
+            LOGGER.info("mcMMO forward probe: verdict {} written to {}", lines.get(0),
                     verdictFile.toAbsolutePath());
         } catch (IOException e) {
-            McMMOForwardProbe.LOGGER.error("mcMMO forward probe: could not write the verdict to {}", verdictFile, e);
+            LOGGER.error("mcMMO forward probe: could not write the verdict to {}", verdictFile, e);
         }
     }
 
     // --- types ------------------------------------------------------------------------------------------------------
 
+    /** What a loader's probe mod gives the run. */
+    @FunctionalInterface
+    public interface Loader {
+        /** A server player in no player list whose connection drops every packet: the loader's FakePlayer. */
+        ServerPlayer fakePlayer(ServerLevel level, GameProfile profile);
+    }
+
     /** What the steps act on. {@code last} carries an act's return value to its extras. */
     static final class Ctx {
         final MinecraftServer server;
         final ServerLevel level;
-        final FakePlayer player;
+        final ServerPlayer player;
         final Map<String, Entity> entities = new HashMap<>();
         Object last;
 
-        Ctx(MinecraftServer server, ServerLevel level, FakePlayer player) {
+        Ctx(MinecraftServer server, ServerLevel level, ServerPlayer player) {
             this.server = server;
             this.level = level;
             this.player = player;

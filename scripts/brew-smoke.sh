@@ -73,7 +73,11 @@ resolve_version_triple() {
         "${BREW_SMOKE_FAPI:-$(prop fabric_version)}"
 }
 IFS='|' read -r MC LOADER FAPI <<< "$(resolve_version_triple)"
-INSTALLER="1.1.2"
+# The Fabric installer of the server launcher, gradle.properties' as gate 3 reads it (TODO.md 85.H M22a: this was a
+# literal "1.1.2", so a pin bump would have left this script on the old one).
+INSTALLER="$(prop fabric_installer_version)"
+[[ "$INSTALLER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+    || { echo "error: gradle.properties fabric_installer_version is not a release version: '$INSTALLER'" >&2; exit 2; }
 # An env var for the same reason the triple above are: slots 1-3 are MODE/INGREDIENT/BASE.
 PORT="${BREW_SMOKE_PORT:-25565}"
 
@@ -281,6 +285,15 @@ if [[ "$MODE" == "--self-test" ]]; then
     vchk "no env            -> gradle.properties (the old behaviour still holds)" "" "$dflt"
     vchk "all three set     -> env wins"  "BREW_SMOKE_MC=1.21.6 BREW_SMOKE_LOADER=9.9.9 BREW_SMOKE_FAPI=0.1+1.21.6" "1.21.6|9.9.9|0.1+1.21.6"
     vchk "only MC set       -> the OTHER two still fall back" "BREW_SMOKE_MC=1.21.7" "1.21.7|$(prop loader_version)|$(prop fabric_version)"
+    # The installer pin is gradle.properties', never a literal (TODO.md 85.H M22a). Both halves: no literal, AND the
+    # one read is there, so a deleted assignment can't pass as "no literal".
+    if [[ "$(grep -cE '^INSTALLER="[0-9]' "$0")" == 0 \
+            && "$(grep -cE '^INSTALLER="\$\(prop fabric_installer_version\)"$' "$0")" == 1 \
+            && "$INSTALLER" == "$(prop fabric_installer_version)" ]]; then
+        echo "  PASS  the Fabric installer is gradle.properties' fabric_installer_version ($INSTALLER), no literal"; pass=$((pass+1))
+    else
+        echo "  FAIL  the Fabric installer is not read from gradle.properties (INSTALLER='$INSTALLER')"; fail=$((fail+1))
+    fi
 
     # --- fabric-api staging ----------------------------------------------------------------
     # ⚠️ The cache-hit case is the converse and is not decoration: a stager that refused

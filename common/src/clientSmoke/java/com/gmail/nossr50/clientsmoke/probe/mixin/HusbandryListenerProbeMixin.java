@@ -1,7 +1,7 @@
-package com.gmail.nossr50.neoforge.probe.mixin;
+package com.gmail.nossr50.clientsmoke.probe.mixin;
 
-import com.gmail.nossr50.mc.listeners.HusbandryListener;
 import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
+import com.gmail.nossr50.mc.listeners.HusbandryListener;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Counts the handlers {@code NeoForgePlayerEntityInteractMixin} (begin / end), {@code NeoForgeShearsItemShearMixin}
- * and {@code NeoForgeMushroomCowShearMixin} (the shear, by the sheared entity's species) call.
+ * Counts the handlers the loader's PlayerEntityInteract mixin (begin / end) and its shear mixins (the shear, by the
+ * sheared entity's species) call. Shared by every loader's probe (TODO.md 85.H ruling 9).
  */
 @Mixin(value = HusbandryListener.class, remap = false)
 abstract class HusbandryListenerProbeMixin {

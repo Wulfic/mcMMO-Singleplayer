@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gmail.nossr50.clientsmoke.probe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ArcheryProbeMixin",
+    "BlockUtilsProbeMixin",
+    "HusbandryListenerProbeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -99,6 +99,10 @@ configurations {
         canBeResolved = true
         canBeConsumed = false
     }
+    commonClientSmokeResources {
+        canBeResolved = true
+        canBeConsumed = false
+    }
 }
 tasks.named('compileGametestJava', JavaCompile) {
     dependsOn configurations.commonClientSmokeJava
@@ -134,6 +138,7 @@ dependencies {
     commonJava project(path: common, configuration: 'commonJava')
     commonResources project(path: common, configuration: 'commonResources')
     commonClientSmokeJava project(path: common, configuration: 'commonClientSmokeJava')
+    commonClientSmokeResources project(path: common, configuration: 'commonClientSmokeResources')
 
     // YAML config backend, nested in the jar (NeoForge's Jar-in-Jar), as fabric `include`s it. No NeoForge
     // build bundles snakeyaml (TODO.md 85.G point 5). The range lets JarJar pick one copy if another mod
@@ -250,8 +255,10 @@ tasks.named('sourcesJar', Jar) {
     from configurations.commonResources
 }
 
-// The probe's metadata takes the same NeoForge and Minecraft ranges as mcMMO's, so it loads wherever mcMMO does.
+// The probe's metadata takes the same NeoForge and Minecraft ranges as mcMMO's, so it loads wherever mcMMO does. The
+// shared probe mixins' config comes from common (TODO.md 85.H ruling 9).
 tasks.named('processGametestResources', ProcessResources) {
+    from configurations.commonClientSmokeResources
     def properties = [
             version       : project.version.toString(),
             minecraftRange: minecraftRange,

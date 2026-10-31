@@ -1,4 +1,4 @@
-package com.gmail.nossr50.neoforge.probe.mixin;
+package com.gmail.nossr50.clientsmoke.probe.mixin;
 
 import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import com.gmail.nossr50.skills.archery.Archery;
@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Counts the two handlers {@code NeoForgeBowShootMixin} calls, at HEAD and at every RETURN of the bow's release. */
+/** Counts the two handlers the loader's bow mixin calls, at HEAD and at every RETURN of the bow's release. */
 @Mixin(value = Archery.class, remap = false)
 abstract class ArcheryProbeMixin {
 

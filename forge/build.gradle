@@ -60,6 +60,24 @@ configurations {
         canBeResolved = true
         canBeConsumed = false
     }
+    commonClientSmokeJava {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+    commonClientSmokeResources {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+// The forward probe (TODO.md 85.H H.2): a separate mod, `mcmmo_gametest`, in its own jar (probeJar, below), that
+// scripts/boot-check.sh --loader forge --probe drops beside mcMMO's BUILT jar on a real Forge server. It is gate 6's
+// stand-in here, which has no carpet. Its steps are common's (ProbeRun, compiled from common's clientSmoke source, as
+// neoforge's probe does); this branch adds the adapter, a fake player and the recorder mixin. Never in mcMMO's jar.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
 }
 
 def forgeVersion = nodeProp('forge_version')
@@ -148,6 +166,8 @@ dependencies {
 
     commonJava project(path: common, configuration: 'commonJava')
     commonResources project(path: common, configuration: 'commonResources')
+    commonClientSmokeJava project(path: common, configuration: 'commonClientSmokeJava')
+    commonClientSmokeResources project(path: common, configuration: 'commonClientSmokeResources')
 
     // YAML config backend, nested in the jar, as fabric `include`s it and neoforge jarJars it. No Forge build bundles
     // snakeyaml (TODO.md 85.H). The range lets JarJar pick one copy if another mod nests a newer one.
@@ -172,6 +192,40 @@ dependencies {
 tasks.named('compileJava', JavaCompile) {
     dependsOn configurations.commonJava
     source configurations.commonJava
+}
+tasks.named('compileGametestJava', JavaCompile) {
+    dependsOn configurations.commonClientSmokeJava
+    source configurations.commonClientSmokeJava
+}
+
+// The probe's metadata takes the same Forge and Minecraft ranges as mcMMO's, so it loads wherever mcMMO does. The
+// shared probe mixins' config comes from common (ruling 9).
+tasks.named('processGametestResources', ProcessResources) {
+    from configurations.commonClientSmokeResources
+    def properties = [
+            version       : project.version.toString(),
+            minecraftRange: minecraftRange,
+            forgeRange    : forgeRange,
+            loaderMajor   : loaderMajor,
+    ]
+    inputs.properties properties
+    filesMatching('META-INF/mods.toml') {
+        expand properties
+    }
+}
+
+// mcmmo-forge-probe-<version>+mc<band>.jar. Built with `assemble`, so `:forge:<node>:build` proves it compiles. Forge
+// reads mixin configs from the manifest only, so the probe's two are named there.
+def probeJar = tasks.register('probeJar', Jar) {
+    description = 'The forward probe mod (mcmmo_gametest), for scripts/boot-check.sh --probe. Never shipped.'
+    archiveBaseName = "${project.archives_base_name}-forge-probe"
+    from sourceSets.gametest.output
+    manifest {
+        attributes('MixinConfigs': 'mcmmo_gametest.mixins.json,mcmmo_probe.mixins.json')
+    }
+}
+tasks.named('assemble') {
+    dependsOn probeJar
 }
 
 processResources {

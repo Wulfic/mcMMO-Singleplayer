@@ -16,6 +16,10 @@ Drives each of mcMMO's NeoForge forwards and mixin copies through vanilla's own 
 [[mixins]]
 config = "mcmmo_gametest.mixins.json"
 
+# common's probe mixins (mcmmo_probe.mixins.json, shared by every loader's probe: TODO.md 85.H ruling 9).
+[[mixins]]
+config = "mcmmo_probe.mixins.json"
+
 # AFTER mcmmo, so mcMMO's listeners are on the bus first, as on a player's server. Any version: the probe is built
 # from the same node, beside the jar it drives, and the NeoForge and Minecraft ranges are mcMMO's own.
 [[dependencies.mcmmo_gametest]]
