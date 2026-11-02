@@ -4174,10 +4174,20 @@ Commits in order, each green before the next (build + the suites it touches). �
   it: NeoForge synthesises a mod's pack metadata, Forge does not. A probe-only file would guard a failure NeoForge does
   not have, and a wrong `pack_format` in it would be a new way to break the probe.
 
-**⬜ C2 — Quilt 0.30.2.** `quilt_loader_version=0.30.2`, `loader_floor.26.3=0.19.4`; `QuiltFloorTest` re-pinned to
+**✅ C2 — Quilt 0.30.2.** `quilt_loader_version=0.30.2`, `loader_floor.26.3=0.19.4`; `QuiltFloorTest` re-pinned to
 0.30.2's `provides`. Proof: fabric suite x3; `boot-check --loader quilt` x5 on 0.30.2; `boot-check --loader fabric
 --loader-version 0.19.4` on 26.3. Dev mode: `quilt_dev_loader_version=0.30.2` measured with `dev-server-smoke --loader
 quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it stays with the date.
+- **RESULT (C2):** `quilt_loader_version=0.30.2` (SHA-1 checked; its `quilt.mod.json` provides fabricloader `0.19.5`;
+  `meta.quiltmc.org` lists it as the newest non-beta, 2026-11-02), `loader_floor.26.3=0.19.4`. `QuiltFloorTest` reads
+  the provided version from the resolved jar, so it needed no re-pin: +1 planted case for R-am's shape. Fabric 26.3
+  suite re-run: 51/0; fabric 26.2 + 26.1.2 `build` exit 0. Built 26.3 jar declares `fabricloader >=0.19.4`.
+  `boot-check --loader quilt --loader-version 0.30.2`: **exit 0 on 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3** ("Quilt
+  Loader 0.30.2" in each log). `boot-check` Fabric Loader **0.19.4** on 26.3: **exit 0**. 🔴 **Dev mode on 0.30.2:
+  `dev-server-smoke --loader quilt --node 26.3` exit 1**, "Loading Minecraft 26.3 with Quilt Loader 0.30.2" and no
+  mcMMO init line: the same silent non-run as 0.30.1, so `quilt_dev_loader_version` stays `0.31.0-beta.4` (comment
+  dated). ⚠️ Stated: these runs were built from a working tree that also held C3's first lines (common's `compileOnly`
+  FCAP dep + Fuzs' repo, referenced by no source yet), which ship nothing; the C2 commit leaves them out.
 
 **⬜ C3 — the model, in `common`, no loader wiring yet.**
 - First, the measurement the addendum's risk asks for: a throwaway test builds a 2-key `ModConfigSpec`, loads it from

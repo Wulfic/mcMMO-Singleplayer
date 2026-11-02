@@ -82,7 +82,8 @@ class QuiltFloorTest {
     @Test
     void theCheckPassesAFloorAtOrBelowBothLoaders() {
         assertEquals(List.of(), problems("0.19.3", "0.19.3", "0.19.3"), "equal to both");
-        assertEquals(List.of(), problems("0.19.3", "0.19.5", "0.19.3"), "the 26.3 shape: below the pin, equal to Quilt");
+        assertEquals(List.of(), problems("0.19.3", "0.19.5", "0.19.3"), "85.F's 26.3 shape: below the pin, equal to Quilt");
+        assertEquals(List.of(), problems("0.19.4", "0.19.5", "0.19.5"), "R-am's 26.3 shape: below the pin and Quilt");
         assertEquals(List.of(), problems("0.18.4", "0.19.5", "0.19.3"), "below both");
     }
 
