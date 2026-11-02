@@ -10,6 +10,11 @@ import org.jetbrains.annotations.Nullable;
  * unit-tested without a game bootstrap. The Cloth Config UI ({@code ClothConfigScreenBuilder})
  * turns each of these into a widget.
  *
+ * @param id       the option's key in {@code settings.toml} and its translation keys
+ *                 ({@code mcmmo.configuration.<id>}): {@code [a-z0-9_]+}, unique in the catalogue, and NEVER
+ *                 renamed once shipped, because a player's saved value lives under it
+ *                 ({@code SettingsIdStabilityTest} holds the committed list). Not derived from the label or
+ *                 the YAML path at run time, so renaming either orphans nothing (TODO.md 85.R-am)
  * @param category the tab this option is grouped under in the config screen
  * @param file     the config file that owns the key, e.g. {@code "config.yml"}
  * @param path     the dotted key address within that file, e.g. {@code "Abilities.Enabled"}
@@ -25,14 +30,20 @@ import org.jetbrains.annotations.Nullable;
  *                 Reads still come from {@code path} alone, so it is the one that decides what the
  *                 widget shows.
  */
-public record ConfigSetting(@NotNull String category, @NotNull String file, @NotNull String path,
+public record ConfigSetting(@NotNull String id, @NotNull String category, @NotNull String file, @NotNull String path,
         @NotNull Kind kind, @NotNull Object def, @NotNull String label, @Nullable String tooltip,
         @Nullable Double min, @Nullable Double max, @NotNull List<String> mirrors) {
 
     /** The supported value types. */
     public enum Kind { BOOLEAN, INT, DOUBLE }
 
+    private static final java.util.regex.Pattern ID = java.util.regex.Pattern.compile("[a-z0-9_]+");
+
     public ConfigSetting {
+        if (!ID.matcher(id).matches()) {
+            throw new IllegalArgumentException("Setting id '" + id + "' for " + file + ":" + path
+                    + " is not [a-z0-9_]+ (it is a TOML key and part of a translation key)");
+        }
         // Fail fast if a catalogue entry's declared kind and default value disagree — a mistake
         // that would otherwise surface only as a mis-typed widget or a silent wrong write.
         final boolean typeOk = switch (kind) {
@@ -52,9 +63,9 @@ public record ConfigSetting(@NotNull String category, @NotNull String file, @Not
         }
     }
 
-    static @NotNull ConfigSetting bool(@NotNull String category, @NotNull String file,
+    static @NotNull ConfigSetting bool(@NotNull String id, @NotNull String category, @NotNull String file,
             @NotNull String path, boolean def, @NotNull String label, @Nullable String tooltip) {
-        return new ConfigSetting(category, file, path, Kind.BOOLEAN, def, label, tooltip, null, null,
+        return new ConfigSetting(id, category, file, path, Kind.BOOLEAN, def, label, tooltip, null, null,
                 List.of());
     }
 
@@ -66,24 +77,24 @@ public record ConfigSetting(@NotNull String category, @NotNull String file, @Not
      * to a player. The keys stay separate in {@code config.yml} -- a hand-editor keeps the finer
      * grain -- but the screen offers a single control.
      */
-    static @NotNull ConfigSetting boolMirrored(@NotNull String category, @NotNull String file,
+    static @NotNull ConfigSetting boolMirrored(@NotNull String id, @NotNull String category, @NotNull String file,
             @NotNull String path, boolean def, @NotNull String label, @Nullable String tooltip,
             @NotNull List<String> mirrors) {
-        return new ConfigSetting(category, file, path, Kind.BOOLEAN, def, label, tooltip, null, null,
+        return new ConfigSetting(id, category, file, path, Kind.BOOLEAN, def, label, tooltip, null, null,
                 mirrors);
     }
 
-    static @NotNull ConfigSetting integer(@NotNull String category, @NotNull String file,
+    static @NotNull ConfigSetting integer(@NotNull String id, @NotNull String category, @NotNull String file,
             @NotNull String path, int def, int min, int max, @NotNull String label,
             @Nullable String tooltip) {
-        return new ConfigSetting(category, file, path, Kind.INT, def, label, tooltip,
+        return new ConfigSetting(id, category, file, path, Kind.INT, def, label, tooltip,
                 (double) min, (double) max, List.of());
     }
 
-    static @NotNull ConfigSetting decimal(@NotNull String category, @NotNull String file,
+    static @NotNull ConfigSetting decimal(@NotNull String id, @NotNull String category, @NotNull String file,
             @NotNull String path, double def, double min, double max, @NotNull String label,
             @Nullable String tooltip) {
-        return new ConfigSetting(category, file, path, Kind.DOUBLE, def, label, tooltip, min, max,
+        return new ConfigSetting(id, category, file, path, Kind.DOUBLE, def, label, tooltip, min, max,
                 List.of());
     }
 

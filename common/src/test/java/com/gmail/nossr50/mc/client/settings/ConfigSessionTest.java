@@ -78,7 +78,7 @@ class ConfigSessionTest {
     @Test
     void aSettingCannotMirrorItself() {
         assertThrows(IllegalArgumentException.class,
-                () -> ConfigSetting.boolMirrored("Effects", McMMOSettings.CONFIG_YML,
+                () -> ConfigSetting.boolMirrored("self_mirror", "Effects", McMMOSettings.CONFIG_YML,
                         "Particles.Ability_Activation", false, "x", null,
                         List.of("Particles.Ability_Activation")));
     }

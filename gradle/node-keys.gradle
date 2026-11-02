@@ -13,6 +13,22 @@
 // 🔴 REFUSES a missing per-node key. Falling back to another node's value, or to an unsuffixed key,
 // would compile one line against another line's Fabric API and still build green.
 // -----------------------------------------------------------------------------
+// Forge Config API Port (TODO.md 85.R-am): FCAP's author's own maven, here because every branch applies this file
+// (forge does not apply node-shared.gradle). Only FCAP's group resolves from it.
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Fuzs'
+                url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven'
+            }
+        }
+        filter {
+            includeGroup 'fuzs.forgeconfigapiport'
+        }
+    }
+}
+
 def node = stonecutter.current.version
 def nodeProp = { String name ->
     def key = "${name}.${node}"

@@ -6,6 +6,8 @@ import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.config.SoundConfig;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
+import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
+import com.gmail.nossr50.config.settings.SettingsOverlay;
 import com.gmail.nossr50.config.skills.alchemy.PotionConfig;
 import com.gmail.nossr50.config.skills.repair.RepairConfig;
 import com.gmail.nossr50.config.skills.salvage.SalvageConfig;
@@ -20,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Loads the concrete config files off disk and wires them into the {@link McMMOMod} service
@@ -48,7 +51,43 @@ public final class ConfigBootstrap {
      * @throws IOException if the config directory cannot be created
      */
     public static void loadAll(@NotNull Path dataFolder) throws IOException {
+        loadAll(dataFolder, McMMOSettingsSpec.get());
+    }
+
+    /**
+     * {@link #loadAll(Path)} with the settings spec named, for tests.
+     *
+     * <p>settings.toml first (TODO.md 85.R-am): seeded from the YAML if it is new and nothing has seeded it yet, then
+     * snapshotted and installed for every config built below, and uninstalled afterwards whatever happens.
+     */
+    static void loadAll(@NotNull Path dataFolder, @NotNull McMMOSettingsSpec settings) throws IOException {
         Files.createDirectories(dataFolder);
+        settings.ensureSeeded(dataFolder);
+        final SettingsOverlay overlay = settingsOverlay(settings);
+        if (overlay != null) {
+            SettingsOverlay.install(overlay);
+        }
+        try {
+            loadConfigs(dataFolder);
+        } finally {
+            SettingsOverlay.clear();
+        }
+    }
+
+    /**
+     * The spec's values, or {@code null} with an ERROR when it never loaded: then the game runs on the player's YAML
+     * values, never on defaults (M4 design point 2).
+     */
+    static @Nullable SettingsOverlay settingsOverlay(@NotNull McMMOSettingsSpec settings) {
+        final SettingsOverlay overlay = settings.snapshot();
+        if (overlay == null) {
+            McMMOMod.LOGGER.error("config/{} did not load, so this world uses the menu settings' values from the YAML "
+                    + "files instead. Is Forge Config API Port installed (Fabric, Quilt, Forge)?", McMMOSettingsSpec.FILE_NAME);
+        }
+        return overlay;
+    }
+
+    private static void loadConfigs(@NotNull Path dataFolder) {
 
         // GeneralConfig first — it backs McMMOMod.isRetroModeEnabled(), which later configs read.
         final GeneralConfig general = new GeneralConfig(dataFolder);

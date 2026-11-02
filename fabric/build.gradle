@@ -102,6 +102,13 @@ dependencies {
     implementation "io.github.llamalad7:mixinextras-fabric:${project.mixinextras_version}"
     include "io.github.llamalad7:mixinextras-fabric:${project.mixinextras_version}"
 
+    // Forge Config API Port (TODO.md 85.R-am): settings.toml's ModConfigSpec and its registries. Not transitive: its
+    // POM names a Fabric API and a Fabric Loader of its own. Its jar nests NightConfig, which compiles from Maven
+    // Central at the version that pin's .module names.
+    compileOnly("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${nodeProp('fcap_version')}") { transitive = false }
+    compileOnly "com.electronwill.night-config:core:${nodeProp('nightconfig_version')}"
+    compileOnly "com.electronwill.night-config:toml:${nodeProp('nightconfig_version')}"
+
     // Optional client integrations: ModMenu (in-game config screen entry) + Cloth Config (the
     // editable options UI). Compile-only so the mod builds against their APIs, plus localRuntime so
     // `./gradlew runClient` loads them for in-game verification. NEVER bundled (no `include`): they

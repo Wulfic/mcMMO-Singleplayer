@@ -115,6 +115,15 @@ dependencies {
     // and BlockUtilsTest needs an unbound tag to throw. LoaderFreeTest allows a loader API here, on
     // testRuntimeOnly, and on no other configuration.
     testRuntimeOnly "net.fabricmc.fabric-api:fabric-api:${mcmmoNodeProp('fabric_version')}"
+
+    // settings.toml (TODO.md 85.R-am): NeoForge's ModConfigSpec API, as FCAP's loader-free jar carries it, plus the
+    // NightConfig its POM names. compileOnly: every loader supplies it at run time (NeoForge natively, FCAP elsewhere).
+    // LoaderFreeTest allows exactly this artifact, and only its two API packages in the sources.
+    compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${mcmmoNodeProp('fcap_version')}"
+    testImplementation "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${mcmmoNodeProp('fcap_version')}"
+    // FCAP's .module gives its runtime variant no dependencies, so the test JVM names NightConfig itself.
+    testRuntimeOnly "com.electronwill.night-config:core:${mcmmoNodeProp('nightconfig_version')}"
+    testRuntimeOnly "com.electronwill.night-config:toml:${mcmmoNodeProp('nightconfig_version')}"
 }
 
 // LoaderFreeTest scans this node's main and clientSmoke sources and this file. All are inputs, or a

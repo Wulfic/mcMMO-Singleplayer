@@ -1,5 +1,6 @@
 package com.gmail.nossr50.config;
 
+import com.gmail.nossr50.config.settings.SettingsOverlay;
 import com.gmail.nossr50.util.skills.SkillRenames;
 import java.io.IOException;
 import java.io.InputStream;
@@ -75,6 +76,17 @@ public abstract class ConfigLoader {
         copyMissingDefaults();
         warnOnRenamedSections();
         warnOnRenamedPaths();
+        // ⚠️ LAST, after every save above (TODO.md 85.R-am): settings.toml's values go into the in-memory config only.
+        // Moved earlier, a save would write the TOML's values into the player's YAML.
+        applySettingsOverlay();
+    }
+
+    /** The menu settings {@code settings.toml} owns, when {@code ConfigBootstrap.loadAll} installed them. */
+    private void applySettingsOverlay() {
+        final SettingsOverlay overlay = SettingsOverlay.installed();
+        if (overlay != null) {
+            overlay.applyTo(fileName, config);
+        }
     }
 
     /** The bundled default config shipped inside the jar at the classpath root. */

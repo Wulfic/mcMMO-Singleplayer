@@ -58,9 +58,24 @@ class LoaderFreeTest {
     private static final Path COMMON_BUILD = NodePaths.repo("common", "build.gradle");
     private static final Path FABRIC_BUILD = NodePaths.repo("fabric", "build.gradle");
 
-    /** Every loader's API root, and the two Fabric-only client mods (ModMenu, Cloth Config). */
-    private static final String LOADER_ROOTS =
-            "(?:net\\.fabricmc|net\\.neoforged|net\\.minecraftforge|org\\.quiltmc|com\\.terraformersmc|me\\.shedaniel)";
+    /**
+     * Every loader's API root, the two Fabric-only client mods (ModMenu, Cloth Config), and Forge Config API Port's own
+     * packages ({@code fuzs.}): FCAP's per-loader registries are loader code (TODO.md 85.R-am).
+     */
+    private static final String LOADER_ROOTS = "(?:net\\.fabricmc|net\\.neoforged|net\\.minecraftforge|org\\.quiltmc"
+            + "|com\\.terraformersmc|me\\.shedaniel|fuzs)";
+
+    /**
+     * The config API common may name, and nothing else (AGENTS.md, Configs; TODO.md 85.R-am): the three classes Forge
+     * Config API Port's loader-free jar carries in NeoForge's two config packages, which every loader supplies at run
+     * time (NeoForge natively, FCAP elsewhere). By CLASS, not package: {@code net.neoforged.neoforge.common} also holds
+     * NeoForge's event bus, and that stays a violation.
+     */
+    private static final Pattern CONFIG_API = Pattern.compile(
+            "\\bnet\\.neoforged\\.(?:neoforge\\.common\\.(?:ModConfigSpec|TranslatableEnum)|fml\\.config\\.IConfigSpec)\\b");
+
+    /** The one config-API artifact common's build may compile against: FCAP's loader-free jar. */
+    private static final String CONFIG_API_ARTIFACT = "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:";
 
     private static final Pattern LOADER_IMPORT = Pattern.compile(
             "(?m)^\\s*import\\s+(?:static\\s+)?" + LOADER_ROOTS + "\\.");
@@ -74,7 +89,7 @@ class LoaderFreeTest {
      */
     private static final Pattern LOADER_API_DEPENDENCY = Pattern.compile(
             "(?m)^\\s*(\\w+)\\s*\\(?\\s*[\"'](?:net\\.fabricmc\\.fabric-api|net\\.neoforged|net\\.minecraftforge"
-                    + "|org\\.quiltmc|com\\.terraformersmc|me\\.shedaniel)[:.]");
+                    + "|org\\.quiltmc|com\\.terraformersmc|me\\.shedaniel|fuzs\\.forgeconfigapiport)[:.]");
 
     /** The one configuration a loader API may sit on in common: on the test JVM, compiled against by nothing. */
     private static final String RUNTIME_ONLY_FOR_TESTS = "testRuntimeOnly";
@@ -112,7 +127,7 @@ class LoaderFreeTest {
     private static List<String> violations(Path root) {
         final List<String> violations = new ArrayList<>();
         for (Path file : sources(root)) {
-            final String code = PlatformBoundaryGuardTest.strip(read(file));
+            final String code = withoutConfigApi(PlatformBoundaryGuardTest.strip(read(file)));
             if (LOADER_IMPORT.matcher(code).find()
                     || LOADER_QUALIFIED.matcher(PlatformBoundaryGuardTest.withoutImports(code)).find()) {
                 violations.add(root.relativize(file).toString());
@@ -189,6 +204,38 @@ class LoaderFreeTest {
                 "the testRuntimeOnly Fabric API line must still match as a loader API dependency");
     }
 
+    /** The config allowlist is exactly three classes and one artifact (TODO.md 85.R-am); everything beside them fails. */
+    @Test
+    void theConfigApiIsAllowedAndNothingBesideIt() {
+        for (String allowed : List.of("net.neoforged.neoforge.common.ModConfigSpec",
+                "net.neoforged.neoforge.common.ModConfigSpec.BooleanValue", "net.neoforged.fml.config.IConfigSpec")) {
+            final String code = withoutConfigApi(PlatformBoundaryGuardTest.strip(
+                    "package a;\nimport " + allowed + ";\nclass A { " + allowed + " held; }\n"));
+            assertFalse(LOADER_IMPORT.matcher(code).find(), allowed + " is the allowlisted config API");
+            assertFalse(LOADER_QUALIFIED.matcher(PlatformBoundaryGuardTest.withoutImports(code)).find(), allowed);
+        }
+        for (String banned : List.of("net.neoforged.neoforge.common.NeoForge", "net.neoforged.fml.config.ModConfig",
+                "net.neoforged.neoforge.common.ModConfigSpecs", "fuzs.forgeconfigapiport.impl.ForgeConfigAPIPort",
+                "fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry")) {
+            final String code = withoutConfigApi(PlatformBoundaryGuardTest.strip("package a;\nimport " + banned + ";\n"));
+            assertTrue(LOADER_IMPORT.matcher(code).find(), "a planted import of " + banned + " must be caught");
+        }
+        assertEquals(List.of(), compiledLoaderApiDependencies(
+                "    compileOnly \"fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${v}\"\n"),
+                "FCAP's loader-free API jar is the one config dependency common may compile against");
+        // As it sits in the real build: after a blank line and a comment (the match starts on the blank line).
+        assertEquals(List.of(), compiledLoaderApiDependencies("    testRuntimeOnly \"x:y:1\"\n\n    // why\n"
+                + "    compileOnly \"fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${v}\"\n"),
+                "the allowed artifact after a blank line was reported");
+        for (String dependency : List.of(
+                "    compileOnly \"fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${v}\"",
+                "    implementation \"fuzs.forgeconfigapiport:forgeconfigapiport-forge:${v}\"",
+                "    compileOnly \"net.neoforged:neoforge:26.3.0.99\"")) {
+            assertEquals(1, compiledLoaderApiDependencies(dependency + "\n").size(),
+                    "a planted loader config dependency must be caught: " + dependency);
+        }
+    }
+
     @Test
     void theBuildDetectorFindsFabricApiInTheFabricBuild() {
         // The real converse: the same detector over the build that MUST compile against Fabric API.
@@ -226,6 +273,11 @@ class LoaderFreeTest {
         }
     }
 
+    /** The allowlisted config API blanked out, so only what is left can be a violation. */
+    static String withoutConfigApi(String code) {
+        return CONFIG_API.matcher(code).replaceAll("CONFIG_API");
+    }
+
     private static String withoutBuildComments(String build) {
         return LINE_COMMENT.matcher(BLOCK_COMMENT.matcher(build).replaceAll("")).replaceAll("");
     }
@@ -236,9 +288,12 @@ class LoaderFreeTest {
         final List<String> found = new ArrayList<>();
         final var m = LOADER_API_DEPENDENCY.matcher(code);
         while (m.find()) {
-            if (!m.group(1).equals(RUNTIME_ONLY_FOR_TESTS)) {
-                final int end = code.indexOf('\n', m.start());
-                found.add(code.substring(m.start(), end < 0 ? code.length() : end).strip());
+            // From the configuration word: the pattern's leading \s* can start the match on an earlier blank line, and a
+            // line cut from there is empty, which no allowlist check can recognise (measured, M25 C3).
+            final int end = code.indexOf('\n', m.start(1));
+            final String line = code.substring(m.start(1), end < 0 ? code.length() : end).strip();
+            if (!m.group(1).equals(RUNTIME_ONLY_FOR_TESTS) && !line.contains(CONFIG_API_ARTIFACT)) {
+                found.add(line);
             }
         }
         return found;
