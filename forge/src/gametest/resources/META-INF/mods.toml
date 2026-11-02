@@ -2,8 +2,9 @@ modLoader = "javafml"
 loaderVersion = "[${loaderMajor},)"
 license = "GPL-3.0-only"
 
-# The forward probe (TODO.md 85.H H.2): scripts/boot-check.sh --loader forge --probe only. Never shipped, never on a
-# player's install. It does nothing unless the JVM has -Dmcmmo.forwardProbe=<verdict file>.
+# The forward probe (TODO.md 85.H H.2) and gate 14's client driver (H.3): scripts/boot-check.sh --loader forge --probe
+# and scripts/client-world-check.sh --loader forge only. Never shipped, never on a player's install. It does nothing
+# unless the JVM has -Dmcmmo.forwardProbe=<verdict file> or -Dmcmmo.clientSmoke=<result file>.
 [[mods]]
 modId = "mcmmo_gametest"
 version = "${version}"

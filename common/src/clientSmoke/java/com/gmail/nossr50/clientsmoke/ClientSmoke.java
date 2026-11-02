@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -27,7 +28,8 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 /**
  * <b>Ship gate 14 on a loader with no client game-test API</b> (NeoForge now, Forge in 85.H; TODO.md 85.G M14).
  * The real game client creates a NEW singleplayer world with mcMMO loaded, joins it, and mcMMO is running in it,
- * which is what Fabric's {@code WorldLoadClientGameTest} asserts. Then it leaves the world through the pause menu's
+ * which is what Fabric's {@code WorldLoadClientGameTest} asserts, and every one of mcMMO's advancements loaded into
+ * that world's server (TODO.md 85.H M23). Then it leaves the world through the pause menu's
  * own "Save and Quit" call, and the disconnect forward ran and the player's data reached the disk.
  *
  * <p>Active only with {@code -Dmcmmo.clientSmoke=<result file>}; the loader's adapter calls {@link #tick} at the end
@@ -52,6 +54,9 @@ public final class ClientSmoke {
     private static final int PROFILE_TIMEOUT_TICKS = 600;
     /** Added to Mining in the world; read back from disk after leaving it. */
     private static final int LEVELS_ADDED = 7;
+    /** The resource directory advancements load from, and the root every mcMMO milestone hangs off. */
+    private static final String ADVANCEMENT_DIR = "advancement";
+    private static final Identifier MILESTONE_ROOT = Identifier.fromNamespaceAndPath(McMMOMod.MOD_ID, "milestone/root");
 
     private enum Step { MENU, WORLD, SESSION, PROFILE, LEAVE, TITLE, DONE }
 
@@ -73,6 +78,7 @@ public final class ClientSmoke {
     private volatile ProfileStore store;
     private volatile ServerPlayer serverPlayer;
     private volatile int expectedMining = -1;
+    private volatile int advancementsLoaded;
 
     private ClientSmoke(Path result, ToIntFunction<String> forwardCount) {
         this.result = result;
@@ -179,6 +185,7 @@ public final class ClientSmoke {
                     check(saved == expectedMining, "Mining was " + expectedMining + " in the world and "
                             + saved + " on disk after leaving it, so the profile was not saved");
                     finish(minecraft, "PASS: a new world was created and joined, mcMMO's session was its server, "
+                            + "all " + advancementsLoaded + " of mcMMO's advancements loaded, "
                             + "the player had a profile; " + (vanillaLoggedOut
                             ? "leaving it ran the disconnect forward and saved Mining " + saved + " to disk"
                             : "vanilla skipped the logout on this quit (its shutdown race), so the disconnect forward "
@@ -201,9 +208,31 @@ public final class ClientSmoke {
         } else if (McMMOMod.getProfileStore() == null) {
             sessionProblem = "mcMMO bound no profile store for the new world, so no player's skills would load";
         } else {
+            sessionProblem = dataPackProblem(server);
             store = McMMOMod.getProfileStore();
         }
         sessionChecked = true;
+    }
+
+    /**
+     * Server thread: null when mcMMO's data pack loaded whole (TODO.md 85.H M23 ruling 2). A loader that skips the
+     * pack loses the root; one advancement refused at parse (the #20 shape, when it isn't fatal) loses the count.
+     */
+    private String dataPackProblem(IntegratedServer server) {
+        final int listed = server.getResourceManager().listResources(ADVANCEMENT_DIR,
+                id -> id.getNamespace().equals(McMMOMod.MOD_ID) && id.getPath().endsWith(".json")).size();
+        final long loaded = server.getAdvancements().getAllAdvancements().stream()
+                .filter(holder -> holder.id().getNamespace().equals(McMMOMod.MOD_ID)).count();
+        if (server.getAdvancements().get(MILESTONE_ROOT) == null) {
+            return "mcMMO's data pack did not load: no " + MILESTONE_ROOT + " (" + listed + " mcmmo advancement files "
+                    + "listed, " + loaded + " loaded)";
+        }
+        if (listed == 0 || loaded != listed) {
+            return "mcMMO's data pack loaded " + loaded + " of the " + listed + " mcmmo advancement files the server "
+                    + "lists, so some were refused";
+        }
+        advancementsLoaded = listed;
+        return null;
     }
 
     /** Server thread: once the player is tracked, add Mining levels that only a save can put on disk. */

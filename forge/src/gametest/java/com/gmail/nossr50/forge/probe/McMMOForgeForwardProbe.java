@@ -2,6 +2,7 @@ package com.gmail.nossr50.forge.probe;
 
 import com.gmail.nossr50.clientsmoke.probe.ProbeRun;
 import java.nio.file.Path;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.ArrowLooseEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -10,6 +11,7 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.listener.Priority;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 /**
  * The forward probe on Forge (TODO.md 85.H H.2), gate 6's stand-in here, which has no carpet: on a real server it
@@ -22,6 +24,10 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 public final class McMMOForgeForwardProbe {
 
     public McMMOForgeForwardProbe(FMLJavaModLoadingContext context) {
+        // Gate 14's driver (H.3): Forge's @Mod has no dist, so the client half is started from here.
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            McMMOForgeClientSmoke.init();
+        }
         final String out = System.getProperty("mcmmo.forwardProbe");
         if (out == null || out.isBlank()) {
             ProbeRun.LOGGER.info("mcMMO forward probe: inactive (no -Dmcmmo.forwardProbe)");

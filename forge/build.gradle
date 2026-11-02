@@ -207,9 +207,16 @@ tasks.named('processGametestResources', ProcessResources) {
             minecraftRange: minecraftRange,
             forgeRange    : forgeRange,
             loaderMajor   : loaderMajor,
+            packFormat    : packFormat,
     ]
     inputs.properties properties
-    filesMatching('META-INF/mods.toml') {
+    // 🔴 A mod jar with no pack.mcmeta is a mod-loading WARNING on Forge, and a real client stops on Forge's warnings
+    // screen before the title screen, so gate 14 never started (TODO.md 85.H M23). A server only logs it.
+    // filesMatching is not a task input, so the list is declared: un-listing a file must re-run this task (measured,
+    // M23: without it the unexpanded output survived the edit that restored the list).
+    def expanded = ['META-INF/mods.toml', 'pack.mcmeta']
+    inputs.property 'expandedFiles', expanded.join(',')
+    filesMatching(expanded) {
         expand properties
     }
 }
@@ -278,6 +285,11 @@ tasks.withType(Test).configureEach {
     def resourcesOut = tasks.named('processResources', ProcessResources).get().destinationDir
     def builtModsToml = new File(resourcesOut, 'META-INF/mods.toml').absolutePath
     def builtPackMcmeta = new File(resourcesOut, 'pack.mcmeta').absolutePath
+    def probeResourcesOut = tasks.named('processGametestResources', ProcessResources).get().destinationDir
+    def builtProbePackMcmeta = new File(probeResourcesOut, 'pack.mcmeta').absolutePath
+    dependsOn 'processGametestResources'
+    // The directory, not the file: a missing pack.mcmeta must reach the test and fail it, not fail Gradle's validation.
+    inputs.dir(probeResourcesOut).withPropertyName('probeResources')
     def builtMixins = new File(resourcesOut, 'mcmmo.mixins.json').absolutePath
     def repoRoot = rootDir.absolutePath
     systemProperty 'mcmmo.build.node', node
@@ -300,6 +312,7 @@ tasks.withType(Test).configureEach {
     doFirst {
         systemProperty 'mcmmo.builtModsToml', builtModsToml
         systemProperty 'mcmmo.builtPackMcmeta', builtPackMcmeta
+        systemProperty 'mcmmo.builtProbePackMcmeta', builtProbePackMcmeta
         systemProperty 'mcmmo.builtMixins', builtMixins
         systemProperty 'mcmmo.shippedJar', shippedJarPath.get()
         systemProperty 'mcmmo.repoRoot', repoRoot

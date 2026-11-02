@@ -24,6 +24,8 @@
 #       --probe <mcmmo-fabric-probe.jar> <mcmmo.jar> 26.1 [fabricapi]  # Quilt (TODO.md 85.F F.3b), the BUILT jar
 #   scripts/client-world-check.sh --loader fabric --loader-version 0.19.3 \
 #       --probe <mcmmo-fabric-probe.jar> <mcmmo.jar> 26.3 [fabricapi]  # a REAL Fabric install, the BUILT jar
+#   scripts/client-world-check.sh --loader forge --loader-version 62.0.9 \
+#       --probe <mcmmo-forge-probe.jar> <mcmmo-forge.jar> 26.1         # Forge (TODO.md 85.H H.3), the BUILT jar
 #
 # A game window OPENS. That is the point, not a side effect: this is the game, launched.
 #
@@ -46,6 +48,12 @@
 # <mc>, and the Fabric probe (`:fabric:<node>:probeJar`, common's ClientSmoke + its recorder). The game's own
 # "Loading Minecraft <mc> with <Fabric|Quilt> Loader <v>" line must name exactly that loader and version, or nothing
 # was proven (exit 2). `--loader fabric` with no --loader-version is the dev-tree run above, unchanged.
+#
+# Forge takes the NeoForge route (TODO.md 85.H H.3): the installer of <mc>-<build> puts a client in
+# run/real/forge/<mc>/<build>/client, and mods/ holds the BUILT jar and the Forge probe (`:forge:<node>:probeJar`,
+# common's ClientSmoke + McMMOForgeClientSmoke). A Forge build implies no Minecraft version, so <mc> is required and
+# must be declared by a node. Forge's own "Forge mod loading, version <build>, for MC <mc>" line must name exactly that
+# build and Minecraft, or nothing was proven (exit 2).
 #
 # EXIT CODES -- the same contract as boot-check.sh; 1 and 2 are not interchangeable:
 #   0  the client created and joined a new world, mcMMO's session was that world's server, the
@@ -96,8 +104,9 @@ CLIENT_TIMEOUT="${CLIENT_CHECK_TIMEOUT:-900}"
 MCLAUNCH_ASSETS="${MCLAUNCH_ASSETS:-$HOME/.gradle/caches/mcmmo-mclaunch/assets}"
 
 # 0 when the console shows the game started on the loader asked for: FML's line for NeoForge; for Fabric and Quilt
-# the game's own "Loading Minecraft <mc> with <Fabric|Quilt> Loader <v>" naming exactly <mc> and <v>, so a run that
-# fell back to another loader or version proves nothing.
+# the game's own "Loading Minecraft <mc> with <Fabric|Quilt> Loader <v>" naming exactly <mc> and <v>, and for Forge
+# its "Forge mod loading, version <build>, for MC <mc>" naming exactly both, so a run that fell back to another
+# loader or version proves nothing.
 launched_as_asked() {  # loader, mc, build, console
     local loader="$1" mc="$2" build="$3" console="$4"
     [[ -f "$console" ]] || return 1
@@ -105,6 +114,7 @@ launched_as_asked() {  # loader, mc, build, console
         neoforge) grep -qF "$NF_LAUNCH_MARKER" "$console" ;;
         fabric) [[ "$(loader_ran "$console" Fabric)" == "$mc $build" ]] ;;
         quilt) [[ "$(loader_ran "$console" Quilt)" == "$mc $build" ]] ;;
+        forge) [[ "$(forge_ran "$console")" == "$mc $build" ]] ;;
         *) return 1 ;;
     esac
 }
@@ -133,10 +143,10 @@ client_dir_ok() {  # dir
         echo "❌ ENVIRONMENT: refusing client directory '$d': not an absolute path free of '..'." >&2
         return 2
     fi
-    for root in "$REPO/run/real/neoforge/" "$REPO/run/real/fabric/" "$REPO/run/real/quilt/" "/tmp/" "${TMPDIR:+${TMPDIR%/}/}"; do
+    for root in "$REPO/run/real/neoforge/" "$REPO/run/real/fabric/" "$REPO/run/real/quilt/" "$REPO/run/real/forge/" "/tmp/" "${TMPDIR:+${TMPDIR%/}/}"; do
         [[ -n "$root" && "$d/" == "$root"?* ]] && return 0
     done
-    echo "❌ ENVIRONMENT: refusing client directory '$d': this script deletes inside it, and it is not under $REPO/run/real/{neoforge,fabric,quilt}/ or a temp dir." >&2
+    echo "❌ ENVIRONMENT: refusing client directory '$d': this script deletes inside it, and it is not under $REPO/run/real/{neoforge,fabric,quilt,forge}/ or a temp dir." >&2
     return 2
 }
 
@@ -156,10 +166,17 @@ kill_ours() {  # pid
     fi
 }
 
-# The whole installed-client run (NeoForge, Fabric, Quilt). Exit codes as the header says.
-run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordinate (fabric/quilt; '' for neoforge)
-    local loader="$1" build="$2" mc="$3" probe="$4" jar="$5" fapi="$6" name root game result console rc pid verdict waited py java cmd=()
-    case "$loader" in neoforge) name=NeoForge ;; fabric) name="Fabric Loader" ;; quilt) name="Quilt Loader" ;; esac
+# What server-jars.sh installs for a loader build: Forge's maven version names its Minecraft (<mc>-<build>, ../CTCL's
+# coordinate); every other loader's build alone. A function so --self-test asserts it.
+install_id() {  # loader, build, mc
+    if [[ "$1" == forge ]]; then echo "$3-$2"; else echo "$2"; fi
+}
+
+# The whole installed-client run (NeoForge, Fabric, Quilt, Forge). Exit codes as the header says.
+run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordinate (fabric/quilt; '' otherwise)
+    local loader="$1" build="$2" mc="$3" probe="$4" jar="$5" fapi="$6" name inst root game result console rc pid verdict waited py java cmd=()
+    case "$loader" in neoforge) name=NeoForge ;; fabric) name="Fabric Loader" ;; quilt) name="Quilt Loader" ;; forge) name=Forge ;; esac
+    inst="$(install_id "$loader" "$build" "$mc")"
     root="${CLIENT_CHECK_DIR:-$REPO/run/real/$loader/$mc/$build/client}"
     client_dir_ok "$root" || return 2
     game="$root/game"
@@ -174,19 +191,19 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
         return 2
     fi
     cp -- "$jar" "$probe" "$game/mods/" || { echo "❌ ENVIRONMENT: could not stage the jars in $game/mods" >&2; return 2; }
-    if [[ "$loader" != neoforge ]]; then
+    if [[ "$loader" == fabric || "$loader" == quilt ]]; then
         stage_fabric_api "$fapi" "$game/mods" "$mc" \
             "${CLIENT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}" || return 2
     fi
     echo "=== staged: $(cd "$game/mods" && ls | paste -sd' ')"
     [[ -n "${CLIENT_CHECK_STAGE_ONLY:-}" ]] && return 0
 
-    loader_client "$loader" "$build" "$root" "$mc" \
+    loader_client "$loader" "$inst" "$root" "$mc" \
         || { echo "❌ ENVIRONMENT: could not install a $name $build client into $root. Nothing was proven." >&2; return 2; }
     py="$(command -v python || command -v python3)" || { echo "❌ ENVIRONMENT: no python for mclaunch.py" >&2; return 2; }
     java="$(command -v java)" || { echo "❌ ENVIRONMENT: no java on PATH" >&2; return 2; }
     "$py" "$(native "$REPO/scripts/mclaunch.py")" --root "$(native "$root")" \
-        --version "$(loader_client_version "$loader" "$build" "$mc")" --game-dir "$(native "$game")" \
+        --version "$(loader_client_version "$loader" "$inst" "$mc")" --game-dir "$(native "$game")" \
         --assets "$(native "$MCLAUNCH_ASSETS")" --java "$(native "$java")" --username McMMOSmoke \
         --out "$(native "$game/command.json")" "--jvm-arg=-Xmx3G" \
         "--jvm-arg=-D$CLIENT_SMOKE_PROPERTY=$(native "$result")" \
@@ -211,7 +228,7 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     echo "=== client exit: $rc"
 
     verdict="$(installed_client_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result")"
-    grep -E "mcMMO client smoke|Loading Minecraft|Incompatible mod|requires version|Registry loading errors|Failed to load registries|Mixin apply failed|MixinTransformerError|Exception in thread" "$console" \
+    grep -E "mcMMO client smoke|Loading Minecraft|Forge mod loading|Incompatible mod|requires version|Registry loading errors|Failed to load registries|Mixin apply failed|MixinTransformerError|Exception in thread" "$console" \
         | head -20 | sed 's/^/      | /'
     [[ -f "$result" ]] && echo "=== result: $(head -1 "$result" | tr -d '\r')"
     case "$verdict" in
@@ -335,6 +352,18 @@ if [[ "${1:-}" == "--self-test" ]]; then
     ivchk "quilt: a FABRIC line only (fell back)            -> env" quilt 26.3 0.19.3 0 "$fab" "PASS: x" env
     ivchk "fabric: no console at all                        -> env" fabric 26.3 0.19.3 0 "" "PASS: x" env
 
+    # --- Forge (TODO.md 85.H H.3): Forge's own line must name exactly the build AND the Minecraft asked for ---
+    fvchk() { ivchk "$1" forge 26.3 66.1.0 "${@:2}"; }
+    fml_forge='[31Oct2026 12:00:00.000] [modloading-worker-0/INFO] [net.minecraftforge.common.ForgeMod/FORGEMOD]: Forge mod loading, version 66.1.0, for MC 26.3 with MCP 20260918.230105'
+    fvchk "forge: its line + exit 0 + PASS result          -> pass" 0 "$fml_forge" "PASS: x" pass
+    fvchk "forge: its line (CRLF) + exit 0 + PASS result   -> pass" 0 "$(printf '%s\r' "$fml_forge")" "PASS: x" pass
+    fvchk "forge: its line + exit 0 + NO result (crash)    -> fail" 0 "$fml_forge" "" fail
+    fvchk "forge: its line + exit 0 + FAIL result          -> fail" 0 "$fml_forge" "FAIL: SESSION: no root" fail
+    ivchk "forge: ANOTHER build ran (66.1.2 asked)         -> env" forge 26.3 66.1.2 0 "$fml_forge" "PASS: x" env
+    ivchk "forge: another Minecraft ran (26.2 asked)       -> env" forge 26.2 66.1.0 0 "$fml_forge" "PASS: x" env
+    fvchk "forge: NeoForge's FML line only                 -> env" 0 "$fml" "PASS: x" env
+    fvchk "forge: no console at all                        -> env" 0 "" "PASS: x" env
+
     # The property and the PASS prefix are a CONTRACT with ClientSmoke.java.
     if grep -qF "PROPERTY = \"$CLIENT_SMOKE_PROPERTY\"" "$CLIENT_SMOKE_SRC" 2>/dev/null \
             && grep -qF '"PASS: ' "$CLIENT_SMOKE_SRC"; then
@@ -363,7 +392,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     argchk "two jars -> exit 2"                           2 --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" "$tmp/fake-mcmmo.jar"
     argchk "--probe on fabric -> exit 2"                  2 --probe "$tmp/fake-probe.jar"
     argchk "a jar on fabric -> exit 2"                    2 "$tmp/fake-mcmmo.jar"
-    argchk "an unknown loader -> exit 2"                  2 --loader forge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
+    argchk "an unknown loader -> exit 2"                  2 --loader forgee --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
     argchk "a flag with no value -> exit 2, no hang"      2 --loader
     argchk "quilt with no --loader-version -> exit 2"     2 --loader quilt --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
     argchk "a garbage Quilt version -> exit 2"            2 --loader quilt --loader-version 26.3 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
@@ -371,6 +400,12 @@ if [[ "${1:-}" == "--self-test" ]]; then
     argchk "quilt on an undeclared Minecraft -> exit 2"   2 --loader quilt --loader-version 0.30.1 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 25.9
     argchk "a Fabric install with no --probe -> exit 2"   2 --loader fabric --loader-version 0.19.3 "$tmp/fake-mcmmo.jar" 26.3
     argchk "a Fabric install, 4 positionals -> exit 2"    2 --loader fabric --loader-version 0.19.3 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3 x y
+    argchk "forge with no --loader-version -> exit 2"     2 --loader forge --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
+    argchk "a Forge maven version as the build -> exit 2" 2 --loader forge --loader-version 26.3-66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
+    argchk "forge with no --probe -> exit 2"              2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar" 26.3
+    argchk "forge with no Minecraft version -> exit 2"    2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
+    argchk "forge on a Minecraft no node ships -> exit 2" 2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.4
+    argchk "forge with a 3rd positional -> exit 2"        2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3 x
 
     # The converse: valid arguments stage EXACTLY the two jars, and a stale jar and a stale result go.
     nfdir="$tmp/nfclient"
@@ -402,6 +437,20 @@ if [[ "${1:-}" == "--self-test" ]]; then
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
     fi
 
+    # The converse on Forge: mods/ = EXACTLY mcMMO + probe (no fabric-api), the stale jar and result gone.
+    fdir="$tmp/fclient"
+    mkdir -p "$fdir/game/mods"; : > "$fdir/game/mods/stale.jar"; echo "PASS: old run" > "$fdir/game/mcmmo-client-smoke.txt"
+    CLIENT_CHECK_STAGE_ONLY=1 CLIENT_CHECK_DIR="$fdir" bash "${BASH_SOURCE[0]}" --loader forge --loader-version 62.0.9 \
+        --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
+    rc=$?
+    staged="$(cd "$fdir/game/mods" && ls | tr '\n' ' ')"
+    if [[ "$rc" == 0 && "$staged" == "fake-mcmmo.jar fake-probe.jar " && ! -e "$fdir/game/mcmmo-client-smoke.txt" ]]; then
+        echo "  PASS  valid Forge arguments stage mcMMO + probe only and drop the stale result (exit 0)"; pass=$((pass+1))
+    else
+        echo "  FAIL  Forge staging: exit $rc, mods/ = '$staged', stale result $([[ -e "$fdir/game/mcmmo-client-smoke.txt" ]] && echo KEPT || echo gone)"
+        sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
     # The client dir guard, both ways. The sibling case is why each root ends in `/`.
     if ! client_dir_ok "$REPO/run/real/neoforge-other/x" 2>/dev/null && ! client_dir_ok "$REPO/build" 2>/dev/null \
             && ! client_dir_ok "$REPO/run/real/neoforge/../x" 2>/dev/null && ! client_dir_ok "relative/x" 2>/dev/null \
@@ -415,6 +464,12 @@ if [[ "${1:-}" == "--self-test" ]]; then
         echo "  PASS  the client dir guard takes run/real/fabric/ and run/real/quilt/, and refuses a sibling and the root itself"; pass=$((pass+1))
     else
         echo "  FAIL  the client dir guard on the fabric / quilt roots"; fail=$((fail+1))
+    fi
+    if client_dir_ok "$REPO/run/real/forge/26.1/62.0.9/client" 2>/dev/null \
+            && ! client_dir_ok "$REPO/run/real/forgex/26.1/client" 2>/dev/null && ! client_dir_ok "$REPO/run/real/forge" 2>/dev/null; then
+        echo "  PASS  the client dir guard takes run/real/forge/, and refuses a sibling and the root itself"; pass=$((pass+1))
+    else
+        echo "  FAIL  the client dir guard on the forge root"; fail=$((fail+1))
     fi
     # A guard refusal must create and write NOTHING.
     if CLIENT_CHECK_STAGE_ONLY=1 CLIENT_CHECK_DIR="$REPO/build/client-world-check-guard-$$" bash "${BASH_SOURCE[0]}" \
@@ -440,6 +495,17 @@ if [[ "${1:-}" == "--self-test" ]]; then
     else
         echo "  FAIL  loader_client_version fabric / quilt"; fail=$((fail+1))
     fi
+    # Forge installs by <mc>-<build> and launches <mc>-forge-<build>; a bare build names no Minecraft and is refused.
+    if [[ "$(install_id forge 62.0.9 26.1)" == "26.1-62.0.9" && "$(install_id neoforge 26.3.0.99 26.3)" == "26.3.0.99" \
+            && "$(install_id quilt 0.30.1 26.1)" == "0.30.1" ]] \
+            && [[ "$(loader_client_version forge 26.1-62.0.9)" == "26.1-forge-62.0.9" \
+                && "$(loader_client_version forge 26.1.2-64.1.5)" == "26.1.2-forge-64.1.5" ]] \
+            && ! loader_client_version forge 66.1.0 >/dev/null 2>&1 && ! loader_client forge 66.1.0 "$tmp/fc" 2>/dev/null \
+            && [[ ! -e "$tmp/fc" ]]; then
+        echo "  PASS  install_id + loader_client_version name Forge's <mc>-<build> and <mc>-forge-<build>; a bare build is refused"; pass=$((pass+1))
+    else
+        echo "  FAIL  install_id / loader_client_version forge"; fail=$((fail+1))
+    fi
 
     # mclaunch.py's own tests (rules, inheritance, SHA-1-checked downloads): it is half of this gate.
     if (cd "$REPO/scripts" && python -m unittest discover -s . -p "test_mclaunch.py") >"$tmp/out.txt" 2>&1 \
@@ -451,15 +517,16 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
     echo
     echo "  $pass passed, $fail failed"
-    # A self-test that ran nothing proves nothing: 51 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
-    # the Fabric and Quilt installs: 7 verdicts, 6 refusals, staging, the dir guard, the client ids).
-    [[ "$fail" -eq 0 && "$pass" -eq 51 ]]; exit $?
+    # A self-test that ran nothing proves nothing: 68 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
+    # the Fabric and Quilt installs: 7 verdicts, 6 refusals, staging, the dir guard, the client ids; 17 for Forge: 8
+    # verdicts, 6 refusals, staging, the dir guard, the ids).
+    [[ "$fail" -eq 0 && "$pass" -eq 68 ]]; exit $?
 fi
 
 # --- arguments ---------------------------------------------------------------------------------
 # Fabric (the default) takes --node only, as before. NeoForge takes its build, the probe jar and the built jar.
 # Quilt, and Fabric with --loader-version, take the loader, the Fabric probe jar, the built jar, the Minecraft version
-# and optionally a fabric-api coordinate.
+# and optionally a fabric-api coordinate. Forge takes its build, the probe jar, the built jar and the Minecraft version.
 LOADER_KIND=fabric
 LOADER_BUILD=""
 PROBE_JAR=""
@@ -519,7 +586,17 @@ case "$LOADER_KIND" in
         echo "=== $kind $LOADER_BUILD, Minecraft $mc (node $mc_node), fabric-api $fapi, installer $([[ $kind == fabric ]] && echo "$FABRIC_INSTALLER_VERSION" || echo "$QUILT_INSTALLER_VERSION")"
         run_installed "$kind" "$LOADER_BUILD" "$mc" "$(abs "$PROBE_JAR")" "$(abs "${positional[0]}")" "$fapi"
         exit $? ;;
-    *) echo "error: --loader is fabric, quilt or neoforge, got '$LOADER_KIND'" >&2; exit 2 ;;
+    forge)
+        # A bare build, as boot-check's forge row: the Minecraft version is the second positional.
+        [[ "$LOADER_BUILD" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]             || { echo "error: --loader forge needs --loader-version <Forge build> (e.g. 66.1.0), got '$LOADER_BUILD'" >&2; exit 2; }
+        [[ -n "$PROBE_JAR" && -f "$PROBE_JAR" ]]             || { echo "error: --loader forge needs --probe <the node's mcmmo-forge-probe jar>, got '$PROBE_JAR'" >&2; exit 2; }
+        [[ ${#positional[@]} -eq 2 && -f "${positional[0]}" ]]             || { echo "error: --loader forge takes <the built mcmmo-forge jar> <mcversion>; a Forge build implies no Minecraft" >&2; exit 2; }
+        mc="${positional[1]}"
+        mc_node="$(node_for_minecraft "$mc")"             || { echo "error: no node declares Minecraft $mc in supported_minecraft_versions (nodes: $(declared_nodes | paste -sd' '))" >&2; exit 2; }
+        echo "=== forge $LOADER_BUILD, Minecraft $mc (node $mc_node)"
+        run_installed forge "$LOADER_BUILD" "$mc" "$(abs "$PROBE_JAR")" "$(abs "${positional[0]}")" ""
+        exit $? ;;
+    *) echo "error: --loader is fabric, quilt, neoforge or forge, got '$LOADER_KIND'" >&2; exit 2 ;;
 esac
 require_node || exit 2
 [[ -f "$GAMETEST_SRC" ]] || { echo "❌ ENVIRONMENT: $GAMETEST_SRC is missing -- this branch has no gate 14 game test" >&2; exit 2; }

@@ -177,7 +177,20 @@ class ForgeMetadataTest {
     /** Without a pack.mcmeta for its own data format, Forge skips the mod's data (../Commitment). */
     @Test
     void packFormatIsTheNodesDataFormat() throws IOException {
-        final String mcmeta = Files.readString(Path.of(prop("mcmmo.builtPackMcmeta")), StandardCharsets.UTF_8);
+        assertPackFormat("mcmmo.builtPackMcmeta");
+    }
+
+    /**
+     * The probe jar too: without one, Forge's client stops on its mod-loading warnings screen and gate 14 never
+     * reaches the title screen (TODO.md 85.H M23).
+     */
+    @Test
+    void probePackFormatIsTheNodesDataFormat() throws IOException {
+        assertPackFormat("mcmmo.builtProbePackMcmeta");
+    }
+
+    private static void assertPackFormat(String builtFileProperty) throws IOException {
+        final String mcmeta = Files.readString(Path.of(prop(builtFileProperty)), StandardCharsets.UTF_8);
         final Map<String, String> formats = new LinkedHashMap<>();
         final Matcher m = PACK_FORMAT.matcher(mcmeta);
         while (m.find()) {

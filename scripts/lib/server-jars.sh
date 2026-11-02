@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # Installing a real loader server outside Gradle, each download checked against the SHA-1 its maven
 # lists before it's used. SOURCE this. Ported from ../Commitment d7581d7 scripts/server-jars.sh (TODO.md
-# 85.G M13): NeoForge, and Quilt (85.F F.3a). Fabric and Quilt clients (85.F F.3b). Forge's server (85.H H.2); its
-# client row is H.3's, so no untested branch ships here first.
+# 85.G M13): NeoForge, and Quilt (85.F F.3a). Fabric and Quilt clients (85.F F.3b). Forge's server (85.H H.2) and
+# client (H.3).
 #
 #   loader_server neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/server"
 #   loader_server forge 26.3-66.1.0 "$REPO/run/real/forge/26.3/66.1.0/server"   # Forge's maven version, <mc>-<build>
@@ -10,6 +10,7 @@
 #   loader_args neoforge 26.1.0.19-beta   # the argument file to hand java, relative to that dir
 #   loader_client neoforge 26.1.0.19-beta "$REPO/run/real/neoforge/26.1/26.1.0.19-beta/client"   # a client (M14)
 #   FABRIC_INSTALLER_VERSION=1.1.2 loader_client fabric 0.19.3 "$REPO/run/real/fabric/26.3/0.19.3/client" 26.3
+#   loader_client forge 26.3-66.1.0 "$REPO/run/real/forge/26.3/66.1.0/client"   # a Forge client (H.3)
 #
 # Every function prints what it did to stderr and returns non-zero on failure, leaving no half-written
 # file behind. Paths are absolute (the caller passes them), never relative to the shell's cwd.
@@ -140,12 +141,14 @@ loader_server() {
 }
 
 # loader_client_version <loader> <build> [<mc>]: the version id the installer writes under <dir>/versions/, which
-# scripts/mclaunch.py launches. Fabric's and Quilt's name the Minecraft version too, so they need <mc>.
+# scripts/mclaunch.py launches. Fabric's and Quilt's name the Minecraft version too, so they need <mc>. Forge's is
+# <mc>-forge-<build>, from its maven version (the id ../CTCL 10765e8 launches).
 loader_client_version() {
     local loader="$1" build="$2" mc="${3:-}" artifact
     artifact="$(loader_artifact "$loader" "$build")" || return 1
     case "$loader" in
         neoforge) echo "neoforge-${artifact%% *}" ;;
+        forge) artifact="${artifact%% *}"; echo "${artifact%%-*}-forge-${artifact#*-}" ;;
         fabric | quilt)
             [[ -n "$mc" ]] || { echo "server-jars: a $loader client id needs its Minecraft version" >&2; return 1; }
             echo "$loader-loader-${artifact%% *}-$mc" ;;
@@ -174,6 +177,12 @@ loader_client() {
             stamp="loader=$loader version=$maven side=client"
             # --install-client: the spelling ../CTCL ran on every NeoForge build in the band (2026-10-01).
             cmd=(--install-client "$dir") ;;
+        forge)
+            url="${artifact#* }-installer.jar"
+            jar="$INSTALLERS_DIR/$loader-$maven-installer.jar"
+            stamp="loader=$loader version=$maven side=client"
+            # --installClient: the server row's spelling, and the one ../CTCL ran on every Forge build (2026-09-30).
+            cmd=(--installClient "$dir") ;;
         fabric)
             url="${artifact#* }.jar"
             jar="$INSTALLERS_DIR/fabric-installer-$FABRIC_INSTALLER_VERSION.jar"

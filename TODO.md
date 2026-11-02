@@ -3880,6 +3880,126 @@ was re-run: the mod jars' code is M22a's.
 - The markers through mcMMO's real stamping paths (breeding, a spawner) on NeoForge / Forge: the seam is called
   directly; those paths are other gates'. A world moved between loaders still loses both markers (85.G ruling 4).
 
+### 85.H milestone 23 (H.3) — rulings (session 51, 2026-10-31)
+
+1. **M22b accepted.** M23 = H.3 as planned (a real Forge client on all five versions), with ruling 2's change. Pause
+   after it.
+2. **The plan's "mcMMO's lang keys resolved" proof is replaced**, because it cannot be checked: measured, mcMMO ships
+   no client assets except `assets/mcmmo/icon.png`, `mcmmo.client.mixins.json` lists no mixin, and the locale is read
+   server-side from mcMMO's own files. The real risk is a loader silently skipping mcMMO's **data** pack (its 336
+   milestone advancements, the #20 shape), which no gate asserts today. **The check goes in common's `ClientSmoke`**,
+   so all four loaders get it. Proof: Forge ×5, plus Fabric, Quilt and NeoForge real clients on 26.3 (the shared
+   driver changed). Rejected: a Forge-only check; dropping it with a stated gap.
+3. **Forge's early-window timeout** (../CTCL, CI on Xvfb: `glfwCreateWindow` gets 10 s, then a non-daemon `y/n:`
+   prompt keeps the dead JVM alive until the 15-minute kill): **no handling now.** If it shows here, stop and ask.
+   The worst case is one timed-out run, which is exit 1 or 2, never a pass. Rejected: fail-fast exit 2; CTCL's one retry.
+
+### 85.H milestone 23 (H.3) — plan (session 51), written before any code
+
+```
+~ common/src/clientSmoke/…/ClientSmoke.java
+    checkSession (server thread) also checks mcMMO's data pack loaded: the advancement mcmmo:milestone/root exists,
+    AND the number of mcmmo-namespace advancements loaded == the number of data/mcmmo/advancement/**.json files the
+    server's resource manager lists (> 0). A skipped pack fails on root; one advancement refused at parse fails on the
+    count. The PASS line names the count. Seen red by a mutation (a planted unparsable advancement in the built jar,
+    or the expected count off by one), then reverted.
++ forge/src/gametest/…/probe/McMMOForgeClientSmoke.java
+    common's ClientSmoke fed by ScreenEvent.Init.Post / ScreenEvent.Closing / TickEvent.ClientTickEvent.Post (../CTCL
+    10765e8's shape, EventBus 7 `.BUS.addListener`), forward counts from ProbeRecorder. Called from
+    McMMOForgeForwardProbe only when FMLEnvironment.dist == CLIENT (Forge's @Mod has no dist). Inactive without
+    -Dmcmmo.clientSmoke, and says so in the log.
+~ scripts/lib/server-jars.sh
+    forge client row: loader_client_version forge <mc>-<build> = "<mc>-forge-<build>" (the id ../CTCL launches);
+    loader_client forge runs the installer with --installClient <dir> (its spelling), SHA-1 checked like the server
+    row. mclaunch.py already fetches the vanilla version JSON Forge's installer leaves out (CTCL trap 1); no change.
+~ scripts/client-world-check.sh
+    --loader forge --loader-version <build> --probe <probe jar> <jar> <mc>: <mc> required and declared by a node (as
+    boot-check's forge row); run_installed forge; client_dir_ok gains run/real/forge/; launched_as_asked forge = Forge's
+    own "Forge mod loading, version <build>, for MC <mc>" line (forge_ran, server-log.sh), naming exactly the build
+    and Minecraft asked for, else exit 2. Self-test rows: verdicts (env on another build / another MC / no line, pass,
+    fail), argument refusals, staging into a temp dir, the client id; the "unknown loader" row moves to another name.
+Proof: :common / :fabric / :neoforge / :forge:<n>:build on every node (one task per invocation); suites equal M22b
+       (1944 / 1940 / 1940, fabric 51, neoforge 15, forge 19 ×3); client-world-check --self-test; then real clients:
+       --loader forge exit 0 on 26.1 (62.0.9), 26.1.1 (63.0.2), 26.1.2 (64.1.5), 26.2 (65.1.5), 26.3 (66.1.0), each
+       with Forge's own line, 0 mixin failures, MixinExtras 0.5.5, and the advancement count in PASS; NeoForge
+       (26.3.0.99), Quilt (0.30.1) and Fabric (0.19.3) real clients on 26.3 exit 0 (the shared ClientSmoke changed).
+       Before every launch: the port and the running java processes are looked at; none I didn't start is touched.
+```
+
+**What I am NOT doing in M23:** no R-am / settings screen, no release, CI or push, no change to mcMMO's shipped code on
+any loader (`ClientSmoke` and the Forge adapter are in the probe jars only), no early-window handling (ruling 3), no
+re-run of Fabric / Quilt / NeoForge clients on the other four versions (ruling 2 names 26.3).
+
+**Blast radius + rollback:** one local commit on `mc/26.x`, `git revert` undoes it. Client installs are new paths
+under `run/real/forge/<mc>/<build>/client` (gitignored); the only deletes are `run_installed`'s existing `mods/*.jar`
+and stale result file, inside `client_dir_ok`'s roots. The mutation is a temporary edit of one named file, reverted and
+shown by `git diff` before the commit.
+
+### 85.H milestone 23 (H.3) — RESULT (sessions 51–52, 2026-10-31 / 2026-11-02)
+
+Gate 14 runs on a **real Forge client** on all five versions, proven on the BUILT jars, and common's `ClientSmoke` now
+also asserts mcMMO's data pack loaded whole, on every loader. Nothing pushed.
+
+**What changed:** the plan's files, plus:
+- 🔴 **The Forge probe jar had no `pack.mcmeta`.** Forge calls that a mod-loading WARNING ("failed to load a valid
+  ResourcePackInfo"); a server only logs it (M22a/b booted the same jar), but a client parks on Forge's warnings screen
+  until someone clicks Proceed, and client ticks stop there, so the smoke cannot even time out. Session 51 read the
+  stall as "ClientTickEvent.Post never fires"; first-call log lines showed both tick events DO arrive, a 100-tick
+  heartbeat showed they stop after load, and a capture of the game window showed the screen (gotchas.md 2026-11-02).
+  Fix: `forge/src/gametest/resources/pack.mcmeta` (`min/max_format` = `forge_pack_format`), expanded in
+  `processGametestResources`, guarded by `ForgeMetadataTest.probePackFormatIsTheNodesDataFormat` (forge 19 → 20 tests).
+  The probe only: mcMMO's jar already had one.
+- 🔑 **`filesMatching` is not a task input.** The guard's mutation (pack.mcmeta un-listed) went red, but restoring the
+  line left the stale unexpanded output in place. `processGametestResources` now declares the list (`expandedFiles`);
+  measured: un-listed red, restored green. The other five resource tasks share the shape: open row below.
+- The Forge adapter keeps its diagnostics (listeners registered, first Pre/Post tick, a 100-tick heartbeat naming the
+  last screen opened and closed): a stalled run now says where it is.
+- `client-world-check.sh`'s Forge usage line had lost its `\` + newline (the heredoc trap); restored.
+
+| `client-world-check --loader forge` (built jar + probe jar of the node) | 26.1 | 26.1.1 | 26.1.2 | 26.2 | 26.3 |
+|---|---|---|---|---|---|
+| Forge build / node | 62.0.9 / 26.1.2 | 63.0.2 / 26.1.2 | 64.1.5 / 26.1.2 | 65.1.5 / 26.2 | 66.1.0 / 26.3 |
+| exit / result | ✅ 0 / PASS | ✅ 0 / PASS | ✅ 0 / PASS | ✅ 0 / PASS | ✅ 0 / PASS |
+| Forge's own line names the build + MC asked for | ✅ | ✅ | ✅ | ✅ | ✅ |
+| advancements loaded / mixin failures / MixinExtras | 336 / 0 / 0.5.5 | 336 / 0 / 0.5.5 | 336 / 0 / 0.5.5 | 336 / 0 / 0.5.5 | 336 / 0 / 0.5.5 |
+
+| the shared `ClientSmoke` changed, so (ruling 2), on 26.3 | exit / result | advancements / mixin failures / MixinExtras |
+|---|---|---|
+| NeoForge 26.3.0.99 (`--loader neoforge`) | ✅ 0 / PASS | 336 / 0 / 0.5.5 |
+| Quilt Loader 0.30.1 (`--loader quilt`) | ✅ 0 / PASS | 336 / 0 / 0.5.5 |
+| Fabric Loader 0.19.3 (`--loader fabric`) | ✅ 0 / PASS | 336 / 0 / 0.5.5 |
+
+| proof | 26.3 | 26.2 | 26.1.2 |
+|---|---|---|---|
+| `:common` / `:fabric` / `:neoforge` / `:forge:<n>:build` (one invocation each, all 12 exit 0) | ✅ | ✅ | ✅ |
+| common `test` + `tagBoundTest` (`--rerun`) | ✅ 1931 + 13 = **1944** | ✅ 1932 + 8 = **1940** | ✅ **1940** |
+| fabric / neoforge / forge `test` (`--rerun`) | ✅ 51 / 15 / **20** | ✅ 51 / 15 / **20** | ✅ 51 / 15 / **20** |
+| `client-world-check --self-test` | ✅ **68/0** | | |
+
+**Mutations, each seen red, then reverted (`ClientSmoke.java` byte-identical to its backup; the planted jar was a copy
+in the scratchpad):**
+- The probe's `pack.mcmeta` removed: `probePackFormatIsTheNodesDataFormat` red (`NoSuchFileException`); not expanded:
+  red on the assertion. (A declared single-file input failed Gradle's validation before the test ran: it is declared
+  as the directory, so the TEST is what fails.)
+- `ClientSmoke`, the expected count off by one: Forge 26.3 exit 1, `FAIL: SESSION: … loaded 336 of the 336 …`.
+- `ClientSmoke`, a root id that does not exist (a skipped pack): exit 1, `FAIL: SESSION: mcMMO's data pack did not
+  load: no mcmmo:milestone/root_m23_mutant (336 … listed, 336 loaded)`.
+- 🔑 A copy of the built jar with one advancement that has no `criteria`: exit 1, but at **WORLD**, not SESSION. On
+  26.x advancements load as a registry (`RegistryLoadTask`), so one parse error is fatal: "Failed to load datapacks,
+  can't proceed with server load", which is #20's shape, and gate 14 catches it there. The data-pack check's count half
+  therefore guards a loader that silently drops or filters files, not a refused parse.
+
+⚠️ Three stalled runs (two before the fix, the planted-jar run) ended with a clean `Stopping!` after 1–3 minutes, before
+any timeout: the window was closed from outside the harness. Each is exit 1, never a pass; noted in case it was not a
+person.
+
+**Open rows:**
+- `filesMatching` lists undeclared as inputs in forge `processResources`, neoforge `processResources` +
+  `processGametestResources`, fabric `processResources` + `processProbeResources`: un-listing a file keeps stale output
+  until the task re-runs for another reason; a fresh checkout or `clean` build is unaffected. Fix = the `expandedFiles`
+  line.
+- NeoForge's probe jar has no `pack.mcmeta` either; its client showed no warnings screen (M14, and 26.3 here).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

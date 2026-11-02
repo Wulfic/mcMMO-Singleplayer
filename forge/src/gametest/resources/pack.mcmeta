@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "mcMMO forward probe",
+    "min_format": ${packFormat},
+    "max_format": ${packFormat}
+  }
+}
