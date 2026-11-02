@@ -249,7 +249,11 @@ processResources {
     ]
     inputs.properties properties
     // Without pack.mcmeta Forge skips the mod's data and resources (../Commitment, ../the-continent).
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+    // filesMatching is not a task input, so the list is declared: un-listing a file must re-run this task (measured,
+    // M23: without it the unexpanded output survived the edit that restored the list).
+    def expanded = ['META-INF/mods.toml', 'pack.mcmeta']
+    inputs.property 'expandedFiles', expanded.join(',')
+    filesMatching(expanded) {
         expand properties
     }
     // mixins_dropped is removed in gradle/node-keys.gradle, whose doLast runs before this one. Then the common mixins

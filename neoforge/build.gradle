@@ -185,7 +185,11 @@ processResources {
             iconKey       : iconKey,
     ]
     inputs.properties properties
-    filesMatching('META-INF/neoforge.mods.toml') {
+    // filesMatching is not a task input, so the list is declared: un-listing a file must re-run this task (measured,
+    // M23: without it the unexpanded output survived the edit that restored the list).
+    def expanded = ['META-INF/neoforge.mods.toml']
+    inputs.property 'expandedFiles', expanded.join(',')
+    filesMatching(expanded) {
         expand properties
     }
     // mixins_dropped is removed in gradle/node-keys.gradle, whose doLast runs before this one. These are the
@@ -265,7 +269,11 @@ tasks.named('processGametestResources', ProcessResources) {
             neoforgeRange : neoforgeRange,
     ]
     inputs.properties properties
-    filesMatching('META-INF/neoforge.mods.toml') {
+    // filesMatching is not a task input, so the list is declared: un-listing a file must re-run this task (measured,
+    // M23: without it the unexpanded output survived the edit that restored the list).
+    def expanded = ['META-INF/neoforge.mods.toml']
+    inputs.property 'expandedFiles', expanded.join(',')
+    filesMatching(expanded) {
         expand properties
     }
 }

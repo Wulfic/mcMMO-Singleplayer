@@ -4141,6 +4141,115 @@ M27, and no change to the 12 YAML files.
 the player's undo is deleting `settings.toml`). New: the Quilt pin move is one `gradle.properties` commit, reverted by
 `git revert`. FCAP jars are staged only under gitignored `run/` dirs, each SHA-1 checked first.
 
+### 85.R-am milestone 25 — rulings (session 54, 2026-11-02)
+
+1. **M24 accepted**, design points **B** (loader-free `ensureSeeded`) and **D** (registration on all four loaders in
+   R-am.1) included.
+2. **M25 stays ONE milestone** as the addendum lists it (prep + Quilt + R-am.1), one pause at its end. Checkpoints go to
+   `state.md` per commit.
+3. The three stalled game windows of session 52 were closed **by the owner**. Not a harness defect.
+4. **`ConfigSessionTest` is deleted by name** once its successors exist and were seen red (session 53 ruling 3 stands).
+5. **`McMMOSettings.isLockedByVersion`, `unsupportedNotice` and `masterSwitchSkill` are deleted** with Cloth, and so
+   are **two `CoreSkillsCatalogueTest` methods, by name**: `onlyAnUnfurnishableSkillRowIsLocked` and
+   `aLockedRowDoesNotWriteAnything` (corrected count: two methods, not "three cases"; the second overrides session 53
+   ruling 3's "rewritten", since no locked row exists to rewrite it against). `togglingARowOffActuallyDisablesTheSkill`
+   is rewritten through the spec + overlay. `SkillAvailability`'s force-disable and its tests stay.
+
+### 85.R-am milestone 25 — plan (session 54), written before the first edit
+
+Commits in order, each green before the next (build + the suites it touches). ✅/⬜ per commit as it lands.
+
+**✅ C1 — prep, the open rows (no R-am code).** RESULT below the list.
+- `inputs.property 'expandedFiles', …` + `filesMatching(expanded)` on fabric `processResources` +
+  `processProbeResources`, neoforge `processResources` + `processGametestResources`, forge `processResources` (forge
+  `processGametestResources` has it since M23). Proof per task, as M23: un-list a file → its built copy is unexpanded
+  (red), restore → expanded (green), with no `clean` between.
+- NeoForge probe `pack.mcmeta` (gametest resources, expanded `packFormat`) + a guard in neoforge's metadata test of
+  Forge's shape (`ForgeMetadataTest`), seen red with the file removed.
+- **RESULT (C1):** the five tasks declare `expandedFiles`; mutation per task on 26.3 (list → `['no-such-file']`, no
+  `clean`): built file unexpanded, restored → expanded, Gradle exit 0 on all 15 runs. (An empty list is not a usable
+  mutation: Gradle refuses `filesMatching([])` at configuration.) `build` x3 nodes exit 0: fabric 51 / neoforge 15 /
+  forge 20 per node, = M23. 🔑 **NeoForge `pack.mcmeta`: CLOSED BY MEASUREMENT, no file added.** NeoForge's **main**
+  jar has never shipped one either, and M23's real NeoForge 26.3 client loaded "all 336 of mcMMO's advancements" from
+  it: NeoForge synthesises a mod's pack metadata, Forge does not. A probe-only file would guard a failure NeoForge does
+  not have, and a wrong `pack_format` in it would be a new way to break the probe.
+
+**⬜ C2 — Quilt 0.30.2.** `quilt_loader_version=0.30.2`, `loader_floor.26.3=0.19.4`; `QuiltFloorTest` re-pinned to
+0.30.2's `provides`. Proof: fabric suite x3; `boot-check --loader quilt` x5 on 0.30.2; `boot-check --loader fabric
+--loader-version 0.19.4` on 26.3. Dev mode: `quilt_dev_loader_version=0.30.2` measured with `dev-server-smoke --loader
+quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it stays with the date.
+
+**⬜ C3 — the model, in `common`, no loader wiring yet.**
+- First, the measurement the addendum's risk asks for: a throwaway test builds a 2-key `ModConfigSpec`, loads it from
+  a NightConfig `CommentedFileConfig` (`spec.acceptConfig`) with no FCAP `impl` on the classpath, reads, sets, saves.
+  Its answer decides how the tests below load a spec; recorded in `gotchas.md` either way. Then the throwaway goes.
+- `ConfigSetting` gains `id` (`[a-z0-9_]+`, unique). Hand rows get literal ids; generated rows derive from the enum
+  (`<skill>_enabled`, `<skill>_xp_bar`, `xp_multiplier_<skill>`, `level_cap_<skill>`, `cooldown_<ability>`), all
+  lower-case. Each category gets a stable section id (`general`, `skills`, `experience`, `xp_multipliers`, `abilities`,
+  `level_caps`, `anti_cheat`, `effects`). Committed list: `common/src/test/resources/settings-ids.txt`
+  (`<section>.<id>` per line).
+- `McMMOSettingsSpec` (`mc.client.settings`… → **`com.gmail.nossr50.config.settings`**, because the server reads it):
+  builds the spec (push section → `comment(tooltip)` → `translation("mcmmo.configuration.<id>")` → `worldRestart()` →
+  `define` / `defineInRange`), `fileName()` = `mcmmo/settings.toml`, `snapshot()` → `SettingsOverlay`,
+  `ensureSeeded(Path dataFolder)`, `markFresh(boolean)`.
+- `SettingsOverlay` (immutable `Map<file, Map<path, Object>>`, mirrors expanded). ⚠️ **Deviation from M4 point 2**,
+  stated: it reaches `ConfigLoader` through a static installed by `ConfigBootstrap.loadAll` in `try/finally`, not a
+  constructor parameter, so 12 subclass constructors keep their signatures. `ConfigLoader`'s constructor applies
+  `SettingsOverlay.forFile(fileName)` as its **last** statement (comment says why); not installed (unit tests, any
+  caller outside `loadAll`) = no overlay and no log; installed but empty = ERROR once + YAML values.
+- Logging as M4 point 2 (INFO once per session per moved key; WARN per load where YAML ≠ TOML).
+- `en_us.json` (new, `assets/mcmmo/lang/`): `mcmmo.configuration.<id>`, `.tooltip`, and one key per section.
+- Tests, each seen red first: `SettingsSpecMatchesCatalogueTest`, `SettingsIdStabilityTest`, `SettingsOverlayTest`
+  (incl. YAML bytes unchanged, empty snapshot → ERROR + nothing changed), `SettingsSeedTest` (incl. non-fresh TOML
+  bytes unchanged, out-of-range / mistyped YAML → default + WARN, **title-menu case**: a seed before any world, then
+  an edit, then `loadAll` → the edit survives), `NoRetuneTargetsMovedKeyTest`, `SettingsTranslationsTest`.
+  `LoaderFreeTest`: allowlist exactly `net.neoforged.neoforge.common` + `net.neoforged.fml.config`; a planted
+  `fuzs.` import fails it.
+- Build: `fcap_version.<node>` (26.1.5 / 26.2.1 / 26.3.1) in `gradle.properties`; common `compileOnly` +
+  `testImplementation` on `fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi` from Fuzs' maven
+  (`includeGroup 'fuzs.forgeconfigapiport'`), NightConfig per its POM.
+
+**⬜ C4 — registration + metadata, all four loaders.**
+- `LoaderServices.registerCommonConfig(ModConfigSpec, String fileName)`; `McMMOMod.init` records `fresh` (file absent)
+  then registers, once, before any listener. Fabric/Quilt: FCAP `ConfigRegistry`; NeoForge: the `ModContainer` the
+  mod constructor receives; Forge: FCAP `NeoForgeConfigRegistry`.
+- Dev classpaths get FCAP for their loader (`localRuntime` / `runtimeOnly`, Fuzs' maven); Forge's jar for Forge, the
+  Fabric jar for Fabric + `runQuiltServer`.
+- Metadata: `fabric.mod.json` depends `forgeconfigapiport >=${fcapVersion}`, Cloth's `suggests` goes, ModMenu's stays;
+  Forge `mods.toml` mandatory dependency `[<pin>,)`; NeoForge none. Metadata tests per loader assert it.
+- `RegistrationOrderTest` (or its loader-side peer) pins: registration happens once, after `fresh`, before listeners.
+
+**⬜ C5 — the Fabric/Quilt screen + the removals.**
+- Client entrypoint: `ConfigScreenFactoryRegistry.INSTANCE.register("mcmmo", (id, parent) -> { ensureSeeded; return
+  new ConfigurationScreen(id, parent); })`.
+- Removed: `ClothConfigScreenBuilder`, `McMMOModMenuIntegration`, `McMMOInfoScreen` (+ its open-path seam if it has
+  one), `ConfigDocument`, `ConfigSession`, the `modmenu` entrypoint, `cloth_config_version.*`, ModMenu `compileOnly`,
+  the lock helpers (ruling 5). Successors seen red, then **`ConfigSessionTest` deleted by name**; the two
+  `CoreSkillsCatalogueTest` write cases rewritten through the spec. `ReleaseOnlyPinsTest` / `BandLoomRemapPostureTest`
+  follow the keys.
+- Caveat-expiry pass: grep README + `wiki/` for Cloth / ModMenu / "config screen" / hand-edit wording.
+
+**⬜ C6 — gate plumbing (addendum G) + the proof run.**
+- `scripts/lib/fcap.sh` (or the existing staging lib): one table loader x pin → Modrinth URL + SHA-1, staged into the
+  run's `mods/` by `boot-check`, `client-world-check`, `brew-smoke`, `gameplay-smoke`; `--self-test` rows for a SHA
+  mismatch and a missing row. Control flag (`--no-fcap`) runs the same boot without it.
+- `scripts/checks/settings*.txt`: a commands file whose `@expect` flips with the TOML (a skill master switch off →
+  its `/mcstats` line absent), run with the TOML set both ways.
+- Gate 14 (Fabric + Quilt probe): `ClientSmoke` opens `ConfigurationScreen` for `mcmmo` and asserts one section per
+  catalogue category; NeoForge/Forge clients assert only that the spec is loaded (screens are M26 / M27).
+
+**Proof for M25 (recorded in a RESULT block here, exit codes + totals):** build + suites, every loader x 3 nodes;
+dev-server-smoke fabric / quilt / neoforge / forge x3 with the settings check both polarities; gate 3 x5 per loader
+with FCAP; the no-FCAP control red at load on Fabric, Quilt, Forge; gate 14 Fabric + Quilt x5 opening the screen,
+NeoForge + Forge on 26.3; YAML sha256 identical before and after every run.
+
+**NOT doing in M25:** NeoForge / Forge screens (M26 / M27), the Fabric marker persistence and Lava audit rows (M26),
+any YAML key or default change, a push.
+
+**Rollback:** each commit is `git revert`-able on its own; C5's removed classes come back from `C4`'s tree. Nothing
+in M25 touches a player's YAML (tests compare bytes). Destructive steps: only C5's deletions (tracked files, in git)
+and `run/` staging dirs (gitignored, re-downloadable, SHA-checked).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

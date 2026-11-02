@@ -365,7 +365,11 @@ tasks.named('processProbeResources', ProcessResources) {
             minecraftVersions: bandVersions.join('", "'),
     ]
     inputs.properties properties
-    filesMatching('fabric.mod.json') {
+    // filesMatching is not a task input, so the list is declared: un-listing a file must re-run this task (measured,
+    // M23: without it the unexpanded output survived the edit that restored the list).
+    def expanded = ['fabric.mod.json']
+    inputs.property 'expandedFiles', expanded.join(',')
+    filesMatching(expanded) {
         expand properties
     }
 }
@@ -401,7 +405,11 @@ processResources {
     inputs.property 'loaderFloor', nodeLoaderFloor
     inputs.property 'minecraftVersions', nodeMinecraftVersions
     inputs.property 'mixinExtrasVersion', mixinExtrasVersion
-    filesMatching('fabric.mod.json') {
+    // filesMatching is not a task input, so the list is declared: un-listing a file must re-run this task (measured,
+    // M23: without it the unexpanded output survived the edit that restored the list).
+    def expanded = ['fabric.mod.json']
+    inputs.property 'expandedFiles', expanded.join(',')
+    filesMatching(expanded) {
         expand version: modVersion, loaderFloor: nodeLoaderFloor, minecraftVersions: nodeMinecraftVersions,
                 mixinExtrasVersion: mixinExtrasVersion
     }
