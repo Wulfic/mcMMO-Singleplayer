@@ -4000,6 +4000,147 @@ person.
   line.
 - NeoForge's probe jar has no `pack.mcmeta` either; its client showed no warnings screen (M14, and 26.3 here).
 
+### 85.R-am milestone 24 — rulings (session 53, 2026-11-02)
+
+1. **M23 accepted** ("continue"). **85.H is done.** Next section: **R-am** (M20 ruling 2: it lands once, on all four
+   loaders).
+2. **Quilt → `0.30.2`** on all five versions (full release; it provides `fabricloader 0.19.5`). `loader_floor.26.3` →
+   `0.19.4`, FCAP 26.3.1's own floor. Re-prove Quilt x5 and Fabric at the new floor on 26.3, and re-measure whether
+   0.30.2's dev mode runs mcMMO (if so, the `quilt_dev_loader_version` beta row closes). Rejected: pin FCAP `26.3.0`.
+3. **`ConfigSessionTest` may be deleted, by name**, once its successor tests are written and seen red. The two
+   `CoreSkillsCatalogueTest` cases that write through `ConfigSession` are rewritten through the spec, not deleted.
+4. **Milestones:** M24 = this addendum (no code) · M25 = R-am.1 · M26 = R-am.2 · M27 = R-am.3. Pause after each.
+5. **All four open rows fold into R-am:** the `filesMatching` inputs, NeoForge's probe `pack.mcmeta`, Fabric/Quilt
+   marker persistence, the audit's Lava parser defect. Placement below.
+
+### 85.R-am — plan addendum (session 53, milestone 24), measured, no code
+
+M4's plan (above, `85.R-am — plan`) stands except where this says otherwise. Everything here was read today from
+SHA-1-checked jars (Modrinth `sha1`, the Fuzs and Quilt mavens' `.sha1`) or the installed loaders under `run/real/`,
+never recalled. Scratchpad of session 53: `fcap-dl/`, `fcap-maven/`, `quilt-dl/`, `apidiff/`.
+
+#### What was measured (2026-11-02)
+
+| FCAP (Modrinth, all `release`) | 26.1 / 26.1.1 / 26.1.2 | 26.2 | 26.3 |
+|---|---|---|---|
+| pin = newest release on the line | `26.1.5` | `26.2.1` | `26.3.1` |
+| Fabric jar: `fabricloader` / `fabric-api` floor | `>=0.19.0` / `>=0.149.0` | `>=0.19.0` / `>=0.152.0` | 🔴 **`>=0.19.4`** / `>=0.160.6` |
+| Forge jar: `forge` range | `[62.0.0,)` | `[65.0.0,)` | `[66.0.0,)` |
+| NightConfig | Fabric nests core + toml 3.8.3 | 3.8.4 | 3.8.4. **The Forge jars nest nothing**: they use Forge's own |
+| mod id / version | `forgeconfigapiport`, version = the pin, on every jar | | |
+
+- 🔴 **The 26.3 conflict (ruling 2):** Quilt 0.30.1 `provides fabricloader 0.19.3` (its `quilt.mod.json`), so FCAP
+  26.3.1 cannot load on it. **Quilt 0.30.2** (newest release on `meta.quiltmc.org`, after 85.F) provides `0.19.5`.
+  FCAP `26.3.0` (`>=0.19.0`) was the rejected alternative. Our FAPI pins (0.155.2 / 0.158.0 / 0.161.0) clear every
+  FCAP floor.
+- **`common` compiles against `fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:<pin>`** (Fuzs' maven,
+  `raw.githubusercontent.com/Fuzss/modresources/main/maven`, POM: NightConfig core + toml). Its classes are exactly
+  `net.neoforged.neoforge.common.ModConfigSpec*` (14 + `TranslatableEnum`) and `net.neoforged.fml.config.IConfigSpec*`,
+  the two packages the *Configs* rule allowlists, plus `fuzs.forgeconfigapiport.impl` (never imported by common).
+  `ModConfig.Type` is **not** in it, so registration cannot live in common. That was already the plan.
+- **One API everywhere.** `javap -public` of `ModConfigSpec`, its `Builder`, `ConfigValue`, `BooleanValue`,
+  `IntValue`, `DoubleValue`, `RestartType`, `Range` and `IConfigSpec`: **byte-identical** across FCAP's common, Fabric
+  and Forge jars on all three pins, and across native NeoForge on all five builds (26.1.0.19-beta, 26.1.1.15-beta,
+  26.1.2.124, 26.2.0.93, 26.3.0.99). FCAP vs native differs in **one** method, `IConfigSpec.validateSpec(ModConfig)`,
+  which mcMMO never calls. Every builder call the plan needs exists: `push`/`pop`, `comment`, `translation`,
+  `worldRestart`, `define(String, boolean)`, both `defineInRange`, `build`, `isLoaded`, `set`, `save`.
+- **Registration, per loader** (identical on every build of each loader that was read):
+
+| loader | config | screen |
+|---|---|---|
+| Fabric / Quilt (FCAP 26.1.5 / 26.2.1 / 26.3.1) | `fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry.INSTANCE.register(String, ModConfig.Type, IConfigSpec, String)` | `…fabric.api.v5.client.ConfigScreenFactoryRegistry.INSTANCE.register(String, BiFunction<String, Screen, Screen>)` + `ConfigurationScreen(String, Screen)`; FCAP's own `modmenu` entrypoint hands it to ModMenu |
+| NeoForge (5 builds) | `ModContainer.registerConfig(ModConfig.Type, IConfigSpec, String)` | `registerExtensionPoint(IConfigScreenFactory.class, …)`, `createScreen(ModContainer, Screen)` + `ConfigurationScreen(ModContainer, Screen)` |
+| Forge (62.0.9 / 63.0.2 / 64.1.5 / 65.1.5 / 66.1.0) | `fuzs.forgeconfigapiport.forge.api.v5.NeoForgeConfigRegistry.INSTANCE.register(String, net.minecraftforge.fml.config.ModConfig.Type, IConfigSpec, String)` | `ModContainer.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class, Supplier)`, factory `BiFunction<Minecraft, Screen, Screen>`. Public API **identical on all five builds**: session 30's "different blob on 26.1 and 26.3" is source text only |
+
+- **Config Loading events:** FCAP Fabric has `ModConfigEvents.loading(modId)`; NeoForge has `ModConfigEvent.Loading`;
+  **FCAP's Forge jar has no event class at all**, and whether a NeoForge-API spec on Forge fires Forge's
+  `ModConfigEvent.Loading` is unknown. That decides design point B below.
+- `ConfigurationScreen`'s own strings are `neoforge.configuration.uitext.*`, the same on native and FCAP. Per-value keys
+  are built at run time, so mcMMO sets every key itself with `Builder.translation(...)` rather than relying on a
+  derived default.
+- mcMMO's code, re-read after 85.E's move: `ConfigLoader`'s only saves are still the four in its constructor (lines
+  101 / 127 / 176 / 260); the catalogue is `com.gmail.nossr50.mc.client.settings.McMMOSettings.all()`; the Skills tab is
+  built from the catalogue's categories (no separate row source). Fabric's wiring to remove: `fabric/…/client/modmenu/`
+  (`ClothConfigScreenBuilder`, `McMMOModMenuIntegration`), the `modmenu` entrypoint and `cloth-config` in
+  `fabric.mod.json`, `cloth_config_version.<node>`, ModMenu's `compileOnly`.
+
+#### What changes in M4's plan
+
+- **A. Compile source.** `common`: `compileOnly` (and `testImplementation`) on `forgeconfigapiport-common-neoforgeapi`
+  at `fcap_version.<node>`, + NightConfig from its POM. `LoaderFreeTest`: allowlist exactly the two packages; a planted
+  `fuzs.` import must fail it.
+- **B. The seed runs loader-free, not in a Loading event.** `McMMOSettingsSpec.ensureSeeded()`: once per game session,
+  only if `fresh` (recorded before registration) and `spec.isLoaded()`. It is called (1) by every loader's screen
+  factory before the screen is built and (2) by `ConfigBootstrap.loadAll` before the overlay snapshot. Why: no seam
+  method, and Forge's unknown event (above) stops mattering. 🔑 It also closes an edge M4 did not cover: a player who
+  opens the screen at the title menu before any world sees their **YAML** values, not defaults. And their edits are not
+  overwritten by a seed at world load, because the seed has already run. `SettingsSeedTest` gains exactly that case.
+  Rejected: three Loading events (Forge's may not exist); seeding at world load only (the edge above).
+- **C. Registration goes through the seam, in order, once.** `LoaderServices.registerCommonConfig(ModConfigSpec spec,
+  String fileName)`, called by `McMMOMod.init` right after `fresh` is recorded. Each loader implements it with its row
+  in the table. **Screens stay in each loader's client entrypoint.**
+- **D. Sequence reordered (for review).** Registration lands on **all four loaders in R-am.1**, not one loader per
+  milestone. Otherwise NeoForge and Forge would run between milestones with an overlay that never loaded (the plan's
+  fail-safe path: ERROR + YAML values), and their 0-ERROR smokes would go red. The Fabric/Quilt screen and the
+  removals also stay in R-am.1, because the Cloth screen writes YAML that the overlay now overrides. Its edits would
+  silently do nothing. NeoForge and Forge have no in-game screen today, and they still have none until M26 / M27.
+- **E. One file name on every loader.** `config/mcmmo/settings.toml` is proven on FCAP-Fabric in M25, on native
+  NeoForge and FCAP-Forge as they register (also M25). If **any** refuses the sub-directory, **all** move to
+  `config/mcmmo-common.toml` (one config, every loader). Nothing ships before 85.J, so no player sees a rename.
+- **F. Pins + metadata.** `fcap_version.<node>` = `26.1.5` / `26.2.1` / `26.3.1`. `fabric.mod.json`: `depends
+  forgeconfigapiport >=<pin>`, `fabricloader >=<loader_floor>` (26.3 → 0.19.4). Forge `mods.toml`: `forgeconfigapiport`
+  mandatory, `[<pin>,)`. NeoForge declares nothing (native). Metadata tests assert each, and `QuiltFloorTest` re-pins
+  the floor against 0.30.2's `provides`. `ReleaseOnlyPinsTest` already covers the new keys. Cloth goes; ModMenu stays
+  `localRuntime` for dev clicks and as a `suggests`.
+- **G. Every gate installs FCAP.** Dev runs (`runServer`, `runQuiltServer`, `runClientGameTest`, Forge's runs): Fuzs'
+  maven, `localRuntime` / `runtimeOnly`. Real installs (`boot-check`, `client-world-check`, `brew-smoke`,
+  `gameplay-smoke`): the Modrinth file for loader x pin, SHA-1 checked, staged into `mods/` from one table in
+  `scripts/lib/`. **Control per loader:** the same run with FCAP left out must fail at load on mcMMO's own declared
+  dependency, not later.
+
+#### Milestones, file by file in outline (each one's detailed plan goes into TODO.md before its first edit)
+
+```
+M25 — R-am.1: the TOML on all four loaders + the Fabric/Quilt screen + the removals
+  commit 1 (prep, open rows):  `expandedFiles` declared on fabric processResources + processProbeResources, neoforge
+          processResources + processGametestResources, forge processResources (each: un-list red, restore green, as M23);
+          NeoForge probe pack.mcmeta + its guard (Forge's shape).
+  commit 2 (Quilt):  quilt_loader_version 0.30.2, loader_floor.26.3 0.19.4, QuiltFloorTest; gate 3 Quilt x5 + Fabric
+          0.19.4 on 26.3; dev mode re-measured on 0.30.2.
+  commits 3+ (R-am.1):  common McMMOSettingsSpec (+ ConfigSetting `id`, committed id list, translations), overlay,
+          ensureSeeded; LoaderServices.registerCommonConfig on fabric / neoforge / forge; metadata + pins; gate plumbing
+          (G); Fabric/Quilt screen via FCAP; the removals; successor tests seen red, then ConfigSessionTest deleted.
+  Proof: build + suites, all loaders x 3 nodes; dev-server-smoke --loader fabric / quilt / neoforge / forge x3 with a
+         settings commands file whose @expect flips with the TOML (both polarities); gate 3 x5 per loader with FCAP;
+         the no-FCAP control red on Fabric, Quilt, Forge; gate 14 Fabric + Quilt x5 opening the FCAP screen (one section
+         per category); YAML bytes unchanged across every run.
+M26 — R-am.2: NeoForge's native screen + two tooling rows
+  IConfigScreenFactory -> ConfigurationScreen (ensureSeeded first); gate 14 NeoForge x5 opens it.
+  Fabric server forward probe (the shared ProbeRun behind a Fabric adapter, as H.2) -> boot-check --probe on Fabric x5
+  and Quilt x5: the two-boot marker persistence (closes the M22b row).
+  mixin-allow-audit: an injector `target` inside a `//? if` / `/* */` switch keeps its `allow` (closes the H.1 Lava row);
+  self-test row planted from the Lava shape.
+M27 — R-am.3: Forge's own McMMOSettingsScreen
+  M4 point 5 (common client package, vanilla widgets, category list -> per-category screen, Done saves / Cancel
+  discards); registered through ConfigScreenHandler.ConfigScreenFactory; gate 14 Forge x5 opens it, flips a boolean,
+  saves, and asserts the TOML changed on disk and the YAML did not.
+```
+
+**Risks (new or changed):**
+- ⚠️ `ModConfigSpec` outside a loader. The unit tests build and load a spec with no FCAP or NeoForge runtime. Whether
+  it needs FCAP's `impl` services to load a config is measured in M25's first R-am commit, before the tests are written
+  around it.
+- ⚠️ FCAP-Forge runs on **Forge's** NightConfig. Gate 3 x5 on Forge proves it, or names the build that refuses.
+- ⚠️ FCAP-Fabric on Quilt 0.30.2 is unproven anywhere; gate 3 + 14 Quilt x5.
+- ⚠️ The `26.1.2` node's jar declares FCAP 26.1.5 for 26.1 / 26.1.1 too: proven on all three, as every gate does.
+
+**NOT doing:** M4's list stands; plus no FCAP bundling on any loader, no NeoForge or Forge in-game screen before M26 /
+M27, and no change to the 12 YAML files.
+
+**Blast radius + rollback:** M4's stands (the TOML is a new file and the YAML is never written; `git revert` per commit;
+the player's undo is deleting `settings.toml`). New: the Quilt pin move is one `gradle.properties` commit, reverted by
+`git revert`. FCAP jars are staged only under gitignored `run/` dirs, each SHA-1 checked first.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
