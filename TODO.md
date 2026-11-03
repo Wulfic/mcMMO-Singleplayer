@@ -4488,6 +4488,37 @@ then the stop (ruling 8).
   run, **2/2 red at the right step**: screen registered under another id (MENU: "mcMMO registered no screen with
   FCAP"); the overlay never setting a value (STATS world 2: the screen rendered with the switch off).
 
+- **RESULT (M25 proof, session 57, 2026-11-03, `mc/26.x` at `d3b270fae`): every step exit 0. Stop 3 of 3 (ruling
+  8). NOT PUSHED.** Each step ran alone, in order; exit code per step, logs kept in the session scratchpad.
+  - Build + suites, every branch x 3 nodes, exit 0, 0 failed / 0 skipped: common 1967 (26.3) / 1963 (26.2, 26.1.2);
+    fabric 54, neoforge 15, forge 21 on each node.
+  - Self-tests: boot-check 124/0, client-world-check 68/0, dev-server-smoke 88/0, brew-smoke 29/0, gameplay-smoke 24/0.
+  - dev-server-smoke `settings-off` + `settings-on`, fabric / quilt / neoforge / forge x 26.3 / 26.2 / 26.1.2:
+    **24/24 exit 0** (`PROVEN`); the overlay WARN present with the switch off and absent with it on, on every one;
+    exactly one server JVM picked per run (24); settings.toml put back byte-equal (24); 11 YAML files byte-identical (24).
+    No JVM leaked, so the stop branch ran in none of them (the gap stated under C6a stands).
+  - Gate 3 (`boot-check.sh`, FCAP staged) x 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3 x fabric / quilt / neoforge / forge:
+    **20/20 exit 0**; NeoForge + Forge forward probe `PASS 41` and persistence probe `PASS 11` on all 10; YAML
+    byte-identical on all 20.
+  - The no-FCAP control (`MCMMO_NO_FCAP=1`), fabric / quilt / forge x each node's jar: **9/9 exit 0** (`CONTROL held`:
+    no `Done (`, the loader's missing-dependency line naming forgeconfigapiport + mcmmo). No YAML comparison there:
+    the server stops at load, before mcMMO writes any.
+  - Gate 14 (`client-world-check.sh`, real install + probe, game windows) Fabric x5 (0.19.3; 0.19.5 on 26.3), Quilt
+    0.30.2 x5, NeoForge 26.3.0.99 and Forge 66.1.0 on 26.3: **12/12 exit 0**: two new worlds each, 336 advancements,
+    profile, `/mcstats mining` renders with the switch on and answers "MINING is disabled. … 'skills.mining_enabled' in
+    config/mcmmo/settings.toml" in world 2, switch restored. FCAP screen opened on all 10 Fabric/Quilt runs: the 8
+    section labels once each. 🔴 **The 5 Quilt runs' YAML guard compared NOTHING**: their game dirs were new (no YAML
+    before the run), so the guard printed a note, not a pass. **Re-ran the 5 Quilt clients on the now-seeded dirs: 5/5
+    exit 0, YAML byte-identical on each.** So: YAML compared on 12/12 clients (7 first run + 5 rerun).
+  - Gates 5 + 6 on Fabric 26.3 (ruling 21): brew-smoke exit 0 (vanilla control left the ingredient, mcMMO consumed it,
+    the configured effect on the bottle); gameplay-smoke exit 0, 36 passed / 0 failed / 0 inconclusive, 0 ERROR lines.
+  - Java processes listed before the server phases and before gate 14: only the Gradle daemon (6444, not stopped).
+    After: only 6444.
+  - ⚠️ Stated gaps: the leaked-JVM stop branch is proven on synthetic lists only; gate 14 on NeoForge / Forge runs 26.3
+    only (ruling 20's plan; their screens are M26 / M27); the control is the env var, not a flag (deviation, C6a).
+  - Open rows carried: M26 / M27 update the docs line "On NeoForge and Forge there is no in-game screen yet"; the
+    FCAP-on-Forge `writeCorrected` mitigation row (ruling 12) stays open.
+
 *Proof (M25), recorded in a RESULT block:* build per branch x 3 nodes; dev-server-smoke `settings-off` + `settings-on`
 on fabric / quilt / neoforge / forge x 3 nodes (24); gate 3 x5 per loader with FCAP (20); the control x3 on Fabric,
 Quilt, Forge (9); gate 14 Fabric + Quilt x5 (real install + probe), NeoForge + Forge on 26.3; gates 5 + 6 on Fabric
