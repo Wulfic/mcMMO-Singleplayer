@@ -4212,6 +4212,11 @@ mcMMO command whose output shows a TOML key's effect needs a player, and the dev
 20. **The no-FCAP control: one per jar**, each node's jar on its own version (26.1.2 / 26.2 / 26.3) on Fabric, Quilt,
     Forge: 9 boots.
 21. **Gates 5 + 6 run once each on Fabric 26.3** in the M25 proof, after their `--self-test`.
+22. **(asked mid-C6b) The `/mcstats <skill>` "is disabled" hint is fixed in C6b.** It told the player to re-enable the
+    skill under `<Skill>.Enabled` in `coreskills.yml`, a key the TOML overrides since C3, so a dead key. It now names
+    `skills.<skill>_enabled` in `config/mcmmo/settings.toml`, looked up from the catalogue, with a test that the key
+    is one the spec defines. The version-gated branch is unchanged. Missed by C5's caveat pass: that pass grepped
+    docs, and this text is in-game.
 
 ### 85.R-am milestone 25 — plan (session 54), written before the first edit
 
@@ -4465,6 +4470,23 @@ then the stop (ruling 8).
   then returns to the title screen. Widget names are read from the node's Minecraft jar, never recalled.
 - NeoForge / Forge adapters pass no hook (their screens are M26 / M27); their run proves the spec loaded + both rounds.
 - `client-world-check.sh`: YAML guard around the launch; the self-test's PASS-marker contract cases stay.
+
+- **STATUS (C6b, session 57).** `ClientSmoke`: spec loaded + `skills.mining_enabled` on before any world; world 1
+  (`/mcstats mining` renders, Mining level saved to disk); FLIP on the real `TitleScreen`: `set` + `save`, the file
+  read back says `false`; world 2 (`/mcstats mining` answers "<localized name> is disabled." and names
+  `skills.mining_enabled` in settings.toml); `finish()` switches it back on, PASS or FAIL (seen on a real FAIL). Fabric
+  probe `McMMOFabricScreenCheck`: FCAP impl map → `mcmmo` factory → `ConfigurationScreen` → its one config button
+  pressed → the section list holds each of the 8 section labels once (all translated). Ruling 22: `reEnableHint`
+  from `McMMOSettings.tomlKey`, `McMMOCommandsTest` +1 (red with the old YAML hint put back).
+  🔴 **Measured on the way:** `Minecraft.setScreen` exists on 26.1.2 only; 26.2 / 26.3 open screens through
+  `minecraft.gui.setScreen` (what FCAP's own buttons call on those pins, javap): a Stonecutter switch in the probe.
+  `I18n.exists` is 26.1.2-only too (the check compares `I18n.get(key)` with the key). The localized skill name is
+  `MINING`: my first literal "Mining is disabled." failed a correct run, so the line is built from the locale.
+  Gate 14 Fabric 0.19.5 / 26.3 real client: **exit 0**, 336 advancements each world, screen list `[mcMMO Common
+  Configuration, General..., Skills..., Effects..., Experience..., XP Multipliers..., Abilities..., Anti-Cheat...,
+  Skill Level Caps..., Done]` (+ `Edit...` per section), YAML 11 files byte-identical. Mutations, each a real client
+  run, **2/2 red at the right step**: screen registered under another id (MENU: "mcMMO registered no screen with
+  FCAP"); the overlay never setting a value (STATS world 2: the screen rendered with the switch off).
 
 *Proof (M25), recorded in a RESULT block:* build per branch x 3 nodes; dev-server-smoke `settings-off` + `settings-on`
 on fabric / quilt / neoforge / forge x 3 nodes (24); gate 3 x5 per loader with FCAP (20); the control x3 on Fabric,

@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 
@@ -123,6 +124,20 @@ public final class McMMOSettings {
             throw new IllegalArgumentException("Category '" + category + "' has no settings.toml section");
         }
         return section;
+    }
+
+    /**
+     * The {@code settings.toml} key, {@code <section>.<id>}, that owns {@code path} in {@code file} (as the row's own
+     * path or one of its mirrors), or empty when the TOML does not own it and the YAML key is still the one read.
+     * For text that tells a player which key to change: since the TOML took a key over, its YAML key is ignored.
+     */
+    public static @NotNull Optional<String> tomlKey(@NotNull String file, @NotNull String path) {
+        for (ConfigSetting setting : ALL) {
+            if (setting.file().equals(file) && (setting.path().equals(path) || setting.mirrors().contains(path))) {
+                return Optional.of(sectionId(setting.category()) + "." + setting.id());
+            }
+        }
+        return Optional.empty();
     }
 
     /** A skill's part of a generated setting id: the enum name, lower-case, never a display name. */

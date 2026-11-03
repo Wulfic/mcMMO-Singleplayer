@@ -11,13 +11,14 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
  * Runs common's {@link ClientSmoke} (gate 14 on a real Fabric or Quilt install, TODO.md 85.F F.3b) when the harness
  * asks for it with {@code -Dmcmmo.clientSmoke}. Fabric's client game test runs only from the source tree, so this
  * feeds the smoke its ticks and screens beside the BUILT jar. The forward counts are {@link ProbeRecorder}:
- * {@code McMMOFabricProbeMixin} wraps every forward mcMMO registers.
+ * {@code McMMOFabricProbeMixin} wraps every forward mcMMO registers. {@link McMMOFabricScreenCheck} is this loader's
+ * screen check: mcMMO's FCAP settings screen (TODO.md 85.R-am, ruling 19).
  */
 public final class McMMOFabricClientSmoke implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ClientSmoke.fromSystemProperty(ProbeRecorder::count).ifPresentOrElse(smoke -> {
+        ClientSmoke.fromSystemProperty(ProbeRecorder::count, new McMMOFabricScreenCheck()).ifPresentOrElse(smoke -> {
             ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
                 smoke.onScreenOpened(screen);
                 ScreenEvents.remove(screen).register(smoke::onScreenClosed);

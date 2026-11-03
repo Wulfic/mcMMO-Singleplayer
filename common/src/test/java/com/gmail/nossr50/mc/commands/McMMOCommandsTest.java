@@ -11,6 +11,9 @@ import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.util.McTestRegistries;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -125,6 +128,33 @@ class McMMOCommandsTest {
                         "the retirement message must say where the perks went; " + parent
                                 + " is missing from: " + message);
             }
+        }
+    }
+
+    /**
+     * TODO.md 85.R-am ruling 22: a disabled skill's hint named its {@code coreskills.yml} key, which settings.toml
+     * overrides, so the player was sent to a key that does nothing. The key is spelled out here, not looked up, and
+     * must be one that has shipped ({@code settings-ids.txt}).
+     */
+    @Test
+    void aDisabledSkillsHintNamesItsSettingsTomlKeyNotTheIgnoredYamlKey() throws IOException {
+        final Set<String> shipped = new TreeSet<>();
+        try (InputStream in = McMMOCommandsTest.class.getResourceAsStream("/settings-ids.txt")) {
+            assertNotNull(in, "settings-ids.txt is missing from the test resources");
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                if (!line.isBlank() && !line.startsWith("#")) {
+                    shipped.add(line.strip());
+                }
+            }
+        }
+        for (PrimarySkillType skill : PrimarySkillType.values()) {
+            final String key = "skills." + skill.name().toLowerCase(Locale.ROOT) + "_enabled";
+            assertTrue(shipped.contains(key), key + " is not a settings.toml key that has shipped");
+            final String hint = McMMOCommands.reEnableHint(skill, 12);
+            assertTrue(hint.contains("'" + key + "' in config/mcmmo/settings.toml"),
+                    skill + "'s hint does not name " + key + " in settings.toml: " + hint);
+            assertFalse(hint.contains(".yml"), skill + "'s hint names a YAML file the TOML overrides: " + hint);
+            assertTrue(hint.contains("(12)"), skill + "'s hint lost the player's level: " + hint);
         }
     }
 }

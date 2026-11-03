@@ -1,22 +1,30 @@
 package com.gmail.nossr50.clientsmoke;
 
+import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.database.ProfileStore;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.mc.client.settings.ConfigSetting;
 import com.gmail.nossr50.util.player.UserManager;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -24,13 +32,22 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>Ship gate 14 on a loader with no client game-test API</b> (NeoForge now, Forge in 85.H; TODO.md 85.G M14).
- * The real game client creates a NEW singleplayer world with mcMMO loaded, joins it, and mcMMO is running in it,
- * which is what Fabric's {@code WorldLoadClientGameTest} asserts, and every one of mcMMO's advancements loaded into
- * that world's server (TODO.md 85.H M23). Then it leaves the world through the pause menu's
- * own "Save and Quit" call, and the disconnect forward ran and the player's data reached the disk.
+ * <b>Ship gate 14 on a real client install</b> (NeoForge and Forge, and Fabric / Quilt beside the built jar; TODO.md
+ * 85.G M14, 85.F F.3b, 85.H M23). The real game client creates a NEW singleplayer world with mcMMO loaded, joins it,
+ * and mcMMO is running in it, which is what Fabric's {@code WorldLoadClientGameTest} asserts, and every one of mcMMO's
+ * advancements loaded into that world's server (85.H M23). Then it leaves the world through the pause menu's own
+ * "Save and Quit" call, and the disconnect forward ran and the player's data reached the disk.
+ *
+ * <p><b>settings.toml, both polarities, in one launch</b> (TODO.md 85.R-am, ruling 18). Before any world the spec must
+ * be loaded and {@code skills.mining_enabled} on. In world 1 the joined player's {@code /mcstats mining} renders
+ * Mining's screen. Back at the title screen the smoke switches Mining off through the spec and saves, which is what
+ * the settings screen does, then creates a SECOND new world, where the same command answers "Mining is disabled.".
+ * Whatever the outcome, the switch it turned off is turned back on and saved before the client quits. A loader
+ * adapter may also hand in a {@link ScreenCheck}, run on the title screen before world 1 (Fabric / Quilt: mcMMO's
+ * registered FCAP screen, ruling 19).
  *
  * <p>Active only with {@code -Dmcmmo.clientSmoke=<result file>}; the loader's adapter calls {@link #tick} at the end
  * of every client tick and reports screens through {@link #onScreenOpened} / {@link #onScreenClosed}, because the
@@ -40,30 +57,48 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
  * <p>The result file gets {@code PASS: ...} or {@code FAIL: <step>: <why>}, then the client quits.
  * {@code scripts/client-world-check.sh} fails on anything but a fresh PASS, so a crash or a hang fails too.
  *
- * <p>⚠️ Stated rather than hidden: the Mining level read back from disk proves the data survived leaving the world,
+ * <p>⚠️ Stated rather than hidden: the Mining level read back from disk proves the data survived leaving world 1,
  * by either save path (mcMMO saves on quit AND on server stop). The disconnect FORWARD is proven by its count, on
- * the runs where vanilla logged the player out at all (see the TITLE step).
+ * the runs where vanilla logged the player out at all (see the TITLE step). World 2 does not repeat the Mining
+ * read-back: world 1 proves it, and a disabled skill is the thing world 2 is there to show.
  */
 public final class ClientSmoke {
 
     public static final String PROPERTY = "mcmmo.clientSmoke";
 
+    /**
+     * A loader's own check, run on the client thread on the title screen before any world. It may open screens; it
+     * must leave the client on {@code title} again. Returns null when it holds, else why it does not.
+     */
+    @FunctionalInterface
+    public interface ScreenCheck {
+        @Nullable String check(Minecraft minecraft, Screen title, Supplier<Screen> shown);
+    }
+
     /** Per step. World creation is the slow one. */
     private static final int STEP_TIMEOUT_TICKS = 20 * 180;
     /** How long the joined player may take to get an mcMMO profile, as Fabric's gate 14. */
     private static final int PROFILE_TIMEOUT_TICKS = 600;
-    /** Added to Mining in the world; read back from disk after leaving it. */
+    /** Added to Mining in world 1; read back from disk after leaving it. */
     private static final int LEVELS_ADDED = 7;
     /** The resource directory advancements load from, and the root every mcMMO milestone hangs off. */
     private static final String ADVANCEMENT_DIR = "advancement";
     private static final Identifier MILESTONE_ROOT = Identifier.fromNamespaceAndPath(McMMOMod.MOD_ID, "milestone/root");
+    /** The settings.toml row world 2 turns off: Mining's master switch. */
+    private static final String MINING_SWITCH = "mining_enabled";
+    private static final String STATS_COMMAND = "mcstats mining";
+    /** After the skill's LOCALIZED name, which is the locale's spelling ("MINING" in en_US, measured), not the enum's. */
+    private static final String DISABLED_SUFFIX = " is disabled.";
 
-    private enum Step { MENU, WORLD, SESSION, PROFILE, LEAVE, TITLE, DONE }
+    private enum Step { MENU, WORLD, SESSION, PROFILE, STATS, LEAVE, TITLE, FLIP, DONE }
 
     private final Path result;
     private final ToIntFunction<String> forwardCount;
+    private final @Nullable ScreenCheck screenCheck;
     private Step step = Step.MENU;
     private int ticksInStep;
+    /** 1, then 2 once Mining has been switched off. */
+    private int round = 1;
     /** The screen the client shows, from the loader's screen events. Client thread only. */
     private Screen shown;
 
@@ -71,6 +106,10 @@ public final class ClientSmoke {
     private int disconnectsBefore;
     private UUID player;
     private String playerName;
+    private ConfigSetting miningSwitch;
+    /** This run turned Mining off, so finish() must turn it back on. */
+    private boolean flipped;
+    private boolean statsRequested;
 
     // Written on the server thread, read on the client thread.
     private volatile String sessionProblem;
@@ -79,25 +118,34 @@ public final class ClientSmoke {
     private volatile ServerPlayer serverPlayer;
     private volatile int expectedMining = -1;
     private volatile int advancementsLoaded;
+    private volatile List<String> statsOutput;
 
-    private ClientSmoke(Path result, ToIntFunction<String> forwardCount) {
+    private ClientSmoke(Path result, ToIntFunction<String> forwardCount, @Nullable ScreenCheck screenCheck) {
         this.result = result;
         this.forwardCount = forwardCount;
+        this.screenCheck = screenCheck;
     }
 
     /**
-     * The smoke test, when the harness asked for it.
+     * The smoke test, when the harness asked for it, with no loader screen check.
      *
      * @param forwardCount how many times a named forward has reached mcMMO in this JVM ({@code playerJoin},
      *                     {@code playerDisconnect})
      */
     public static Optional<ClientSmoke> fromSystemProperty(ToIntFunction<String> forwardCount) {
+        return fromSystemProperty(forwardCount, null);
+    }
+
+    /** As {@link #fromSystemProperty(ToIntFunction)}, plus a loader's own check on the title screen. */
+    public static Optional<ClientSmoke> fromSystemProperty(ToIntFunction<String> forwardCount,
+            @Nullable ScreenCheck screenCheck) {
         final String path = System.getProperty(PROPERTY);
         if (path == null || path.isBlank()) {
             return Optional.empty();
         }
-        McMMOMod.LOGGER.info("mcMMO client smoke: result goes to {}", path);
-        return Optional.of(new ClientSmoke(Path.of(path), forwardCount));
+        McMMOMod.LOGGER.info("mcMMO client smoke: result goes to {}{}", path,
+                screenCheck == null ? "" : " (with the loader's screen check)");
+        return Optional.of(new ClientSmoke(Path.of(path), forwardCount, screenCheck));
     }
 
     /** Client thread: a screen finished its init. */
@@ -129,9 +177,15 @@ public final class ClientSmoke {
                     // game dir. isGameLoadFinished, not the loading overlay, whose API changed after 26.1.2.
                     if (minecraft.isGameLoadFinished() && shown != null) {
                         minecraft.options.menuBackgroundBlurriness().set(0);
-                        joinsBefore = forwardCount.applyAsInt("playerJoin");
-                        createWorld(minecraft, shown);
-                        next(Step.WORLD);
+                        checkSettingsBeforeAnyWorld();
+                        if (screenCheck != null) {
+                            final Screen title = shown;
+                            final String problem = screenCheck.check(minecraft, title, () -> shown);
+                            check(problem == null, "the loader's screen check: " + problem);
+                            check(shown == title, "the loader's screen check left the client on "
+                                    + (shown == null ? "no screen" : shown.getClass().getName()));
+                        }
+                        startWorld(minecraft);
                     }
                 }
                 case WORLD -> {
@@ -152,15 +206,26 @@ public final class ClientSmoke {
                 case PROFILE -> {
                     final IntegratedServer server = minecraft.getSingleplayerServer();
                     check(server != null, "the world's server went away before the player had a profile");
-                    if (expectedMining >= 0) {
+                    if (serverPlayer != null) {
                         check(forwardCount.applyAsInt("playerJoin") > joinsBefore,
                                 "the player has a profile, but the join forward never reached mcMMO");
+                        next(Step.STATS);
+                    } else {
+                        server.execute(() -> trackIfReady(server));
+                    }
+                }
+                case STATS -> {
+                    final IntegratedServer server = minecraft.getSingleplayerServer();
+                    check(server != null, "the world's server went away before /" + STATS_COMMAND + " ran");
+                    if (!statsRequested) {
+                        statsRequested = true;
+                        server.execute(() -> runStats(server));
+                    } else if (statsOutput != null) {
+                        checkStats(statsOutput);
                         disconnectsBefore = forwardCount.applyAsInt("playerDisconnect");
                         // The pause menu's "Save and Quit to Title" (PauseScreen), the way a player leaves.
                         minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
                         next(Step.LEAVE);
-                    } else {
-                        server.execute(() -> addLevelsIfTracked(server));
                     }
                 }
                 case LEAVE -> {
@@ -180,25 +245,83 @@ public final class ClientSmoke {
                             "vanilla logged the player out, but the disconnect forward never reached mcMMO "
                                     + "(playerDisconnect " + disconnectsBefore + " -> " + disconnects + ")");
                     check(UserManager.getPlayer(player) == null,
-                            "mcMMO still tracks the player after they left the world");
+                            "mcMMO still tracks the player after they left world " + round);
+                    if (round == 2) {
+                        finish(minecraft, "PASS: two new worlds were created and joined, mcMMO's session was each "
+                                + "one's server, all " + advancementsLoaded + " of mcMMO's advancements loaded, the "
+                                + "player had a profile; /" + STATS_COMMAND + " rendered Mining with "
+                                + "skills.mining_enabled on and answered that it is disabled, naming that key, once "
+                                + "the smoke switched it off in settings.toml; " + (screenCheck == null
+                                ? "no loader screen check on this loader" : "the loader's screen check held")
+                                + "; " + (vanillaLoggedOut
+                                ? "leaving world 2 ran the disconnect forward"
+                                : "vanilla skipped the logout on world 2's quit (its shutdown race)"));
+                        return;
+                    }
                     final int saved = store.loadProfile(player, playerName, 0).getSkillLevel(PrimarySkillType.MINING);
-                    check(saved == expectedMining, "Mining was " + expectedMining + " in the world and "
+                    check(saved == expectedMining, "Mining was " + expectedMining + " in world 1 and "
                             + saved + " on disk after leaving it, so the profile was not saved");
-                    finish(minecraft, "PASS: a new world was created and joined, mcMMO's session was its server, "
-                            + "all " + advancementsLoaded + " of mcMMO's advancements loaded, "
-                            + "the player had a profile; " + (vanillaLoggedOut
-                            ? "leaving it ran the disconnect forward and saved Mining " + saved + " to disk"
-                            : "vanilla skipped the logout on this quit (its shutdown race), so the disconnect forward "
-                                    + "is unproven on this run, and the server-stop save put Mining " + saved
-                                    + " on disk"));
+                    McMMOMod.LOGGER.info("mcMMO client smoke: world 1 left; {}, Mining {} on disk", vanillaLoggedOut
+                            ? "the disconnect forward ran" : "vanilla skipped the logout (its shutdown race)", saved);
+                    next(Step.FLIP);
+                }
+                case FLIP -> {
+                    // The title screen itself: a quit can pass through a "Saving world" screen first.
+                    if (shown instanceof TitleScreen) {
+                        switchMiningOff(minecraft);
+                        round = 2;
+                        startWorld(minecraft);
+                    }
                 }
                 case DONE -> {
                 }
             }
         } catch (RuntimeException | AssertionError e) {
-            McMMOMod.LOGGER.error("mcMMO client smoke failed in {}", step, e);
+            McMMOMod.LOGGER.error("mcMMO client smoke failed in {} (world {})", step, round, e);
             fail(minecraft, e.toString());
         }
+    }
+
+    /** Before any world: the loader loaded settings.toml, and the switch this smoke turns off is on. */
+    private void checkSettingsBeforeAnyWorld() {
+        final McMMOSettingsSpec settings = McMMOSettingsSpec.get();
+        check(settings.spec().isLoaded(), "config/" + McMMOSettingsSpec.FILE_NAME + " is not loaded at the title "
+                + "screen, so no loader registered mcMMO's settings");
+        miningSwitch = settings.catalogue().stream().filter(row -> row.id().equals(MINING_SWITCH)).findFirst()
+                .orElseThrow(() -> new AssertionError("the settings catalogue has no " + MINING_SWITCH + " row"));
+        check(Boolean.TRUE.equals(settings.value(miningSwitch)), "skills." + MINING_SWITCH + " is already false in "
+                + "config/" + McMMOSettingsSpec.FILE_NAME + " (an earlier run that stopped mid-way leaves it so): set it "
+                + "back to true; this run changes nothing it did not set");
+    }
+
+    /** Title screen, between the worlds: what the settings screen does on Done. Read back from disk. */
+    private void switchMiningOff(Minecraft minecraft) {
+        final McMMOSettingsSpec settings = McMMOSettingsSpec.get();
+        settings.set(miningSwitch, false);
+        settings.spec().save();
+        flipped = true;
+        final Path toml = minecraft.gameDirectory.toPath().resolve("config").resolve(McMMOSettingsSpec.FILE_NAME);
+        final String text;
+        try {
+            text = Files.readString(toml, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new AssertionError("could not read " + toml + " back after saving it: " + e);
+        }
+        check(text.matches("(?s).*\\b" + MINING_SWITCH + "\\s*=\\s*false\\b.*"),
+                toml + " does not say " + MINING_SWITCH + " = false after the save");
+        McMMOMod.LOGGER.info("mcMMO client smoke: skills.{} switched off in {}; creating world 2", MINING_SWITCH, toml);
+    }
+
+    private void startWorld(Minecraft minecraft) {
+        sessionChecked = false;
+        sessionProblem = null;
+        store = null;
+        serverPlayer = null;
+        statsRequested = false;
+        statsOutput = null;
+        joinsBefore = forwardCount.applyAsInt("playerJoin");
+        createWorld(minecraft, shown);
+        next(Step.WORLD);
     }
 
     /** Server thread: the session mcMMO opened must be THIS world's, with a profile store bound. */
@@ -235,21 +358,78 @@ public final class ClientSmoke {
         return null;
     }
 
-    /** Server thread: once the player is tracked, add Mining levels that only a save can put on disk. */
-    private void addLevelsIfTracked(IntegratedServer server) {
+    /**
+     * Server thread: once the player is tracked, keep the vanilla player (for hasDisconnected() after the quit) and,
+     * in world 1, add Mining levels that only a save can put on disk.
+     */
+    private void trackIfReady(IntegratedServer server) {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(player);
-        if (mmoPlayer == null || expectedMining >= 0) {
+        if (mmoPlayer == null || serverPlayer != null) {
             return;
         }
-        // Kept to read hasDisconnected() after the quit. Not there yet: try again next tick (PROFILE's timeout reports it).
+        // Not there yet: try again next tick (PROFILE's timeout reports it).
         final ServerPlayer vanilla = server.getPlayerList().getPlayer(player);
         if (vanilla == null) {
             return;
         }
+        if (round == 1) {
+            mmoPlayer.getProfile().addLevels(PrimarySkillType.MINING, LEVELS_ADDED);
+            expectedMining = mmoPlayer.getProfile().getSkillLevel(PrimarySkillType.MINING);
+        }
+        McMMOMod.LOGGER.info("mcMMO client smoke: {} has a profile in world {}; Mining is {}", playerName, round,
+                mmoPlayer.getProfile().getSkillLevel(PrimarySkillType.MINING));
         serverPlayer = vanilla;
-        mmoPlayer.getProfile().addLevels(PrimarySkillType.MINING, LEVELS_ADDED);
-        expectedMining = mmoPlayer.getProfile().getSkillLevel(PrimarySkillType.MINING);
-        McMMOMod.LOGGER.info("mcMMO client smoke: {} has a profile; Mining is now {}", playerName, expectedMining);
+    }
+
+    /**
+     * Server thread: {@code /mcstats mining} dispatched the way the player typing it is, through the server's command
+     * dispatcher on the player's own command stack, with its output recorded instead of sent to chat.
+     */
+    private void runStats(IntegratedServer server) {
+        final List<String> lines = new ArrayList<>();
+        final CommandSource recorder = new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                lines.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
+        server.getCommands().performPrefixedCommand(serverPlayer.createCommandSourceStack().withSource(recorder), STATS_COMMAND);
+        McMMOMod.LOGGER.info("mcMMO client smoke: /{} in world {} answered {} line(s): {}", STATS_COMMAND, round,
+                lines.size(), lines);
+        statsOutput = List.copyOf(lines);
+    }
+
+    private void checkStats(List<String> lines) {
+        final String name = McMMOMod.getSkillTools().getLocalizedSkillName(PrimarySkillType.MINING);
+        final String disabledLine = name + DISABLED_SUFFIX;
+        final boolean disabled = lines.stream().anyMatch(line -> line.startsWith(disabledLine));
+        if (round == 1) {
+            check(!disabled, "/" + STATS_COMMAND + " says '" + disabledLine + "' with skills." + MINING_SWITCH
+                    + " on: " + lines);
+            // The screen's header names the skill; a refusal ("has not loaded yet", "Unknown skill") does not.
+            check(lines.size() > 1 && lines.get(0).contains(name), "/" + STATS_COMMAND + " did not render "
+                    + name + "'s screen: " + lines);
+        } else {
+            check(disabled, "skills." + MINING_SWITCH + " is false in settings.toml, but /" + STATS_COMMAND
+                    + " did not answer '" + disabledLine + "': " + lines);
+            check(lines.get(0).contains("'skills." + MINING_SWITCH + "' in config/" + McMMOSettingsSpec.FILE_NAME),
+                    "the disabled line does not say where to switch it back on (ruling 22): " + lines.get(0));
+        }
     }
 
     private static void createWorld(Minecraft minecraft, Screen parent) {
@@ -264,7 +444,8 @@ public final class ClientSmoke {
     }
 
     private void next(Step nextStep) {
-        McMMOMod.LOGGER.info("mcMMO client smoke: {} done after {} ticks, now {}", step, ticksInStep, nextStep);
+        McMMOMod.LOGGER.info("mcMMO client smoke: {} done after {} ticks (world {}), now {}", step, ticksInStep, round,
+                nextStep);
         step = nextStep;
         ticksInStep = 0;
     }
@@ -276,20 +457,33 @@ public final class ClientSmoke {
     }
 
     private String detail(Minecraft minecraft) {
-        return " (screen " + (shown == null ? "none" : shown.getClass().getName())
+        return " (world " + round + ", screen " + (shown == null ? "none" : shown.getClass().getName())
                 + ", level " + (minecraft.level != null) + ", server " + (minecraft.getSingleplayerServer() != null)
                 + ", joins " + forwardCount.applyAsInt("playerJoin") + ")";
     }
 
     private void fail(Minecraft minecraft, String why) {
-        finish(minecraft, "FAIL: " + step + ": " + why);
+        finish(minecraft, "FAIL: " + step + " (world " + round + "): " + why);
     }
 
     private void finish(Minecraft minecraft, String outcome) {
         step = Step.DONE;
-        McMMOMod.LOGGER.info("mcMMO client smoke: {}", outcome);
+        String written = outcome;
+        if (flipped) {
+            // The switch goes back on, PASS or FAIL: the game dir outlives the run, and the next one checks it is on.
+            try {
+                McMMOSettingsSpec.get().set(miningSwitch, true);
+                McMMOSettingsSpec.get().spec().save();
+                McMMOMod.LOGGER.info("mcMMO client smoke: skills.{} switched back on", MINING_SWITCH);
+            } catch (RuntimeException e) {
+                McMMOMod.LOGGER.error("mcMMO client smoke: could not switch skills.{} back on", MINING_SWITCH, e);
+                written = "FAIL: could not switch skills." + MINING_SWITCH + " back on (" + e + "); the run was: "
+                        + outcome;
+            }
+        }
+        McMMOMod.LOGGER.info("mcMMO client smoke: {}", written);
         try {
-            Files.writeString(result, outcome + "\n", StandardCharsets.UTF_8);
+            Files.writeString(result, written + "\n", StandardCharsets.UTF_8);
         } catch (IOException e) {
             // Without the file the harness fails anyway; say why.
             McMMOMod.LOGGER.error("mcMMO client smoke: could not write the result to {}", result, e);

@@ -5,11 +5,13 @@ import static net.minecraft.commands.Commands.literal;
 
 import com.gmail.nossr50.commands.skills.SkillStatsRenderer;
 import com.gmail.nossr50.config.CoreSkillsConfig;
+import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.datatypes.experience.XPGainReason;
 import com.gmail.nossr50.datatypes.experience.XPGainSource;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.mc.client.settings.McMMOSettings;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.platform.text.TextUtils;
 import com.gmail.nossr50.util.player.UserManager;
@@ -274,6 +276,20 @@ public final class McMMOCommands {
         return 1;
     }
 
+    /**
+     * Where a player switches a disabled skill back on. The skill master switches live in {@code settings.toml}
+     * (TODO.md 85.R-am), which overrides their {@code coreskills.yml} keys, so naming the YAML key would send the
+     * player to a key that is ignored (ruling 22). The key comes from the settings catalogue, never spelled here.
+     */
+    @VisibleForTesting
+    static String reEnableHint(PrimarySkillType skill, int level) {
+        final String yamlPath = CoreSkillsConfig.enabledPath(skill);
+        final String where = McMMOSettings.tomlKey(McMMOSettings.CORESKILLS_YML, yamlPath)
+                .map(key -> "'" + key + "' in config/" + McMMOSettingsSpec.FILE_NAME)
+                .orElse("'" + yamlPath + "' in " + McMMOSettings.CORESKILLS_YML);
+        return " Your level (" + level + ") is saved and will come back untouched — re-enable it with " + where + ".";
+    }
+
     private static int statsForSkill(CommandSourceStack source, String token)
             throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
@@ -307,8 +323,7 @@ public final class McMMOCommands {
             // (no spear items, or no mace, exists here) stays off however that file is set. The set
             // of gated skills lives in SkillAvailability.GATED -- do not re-list it here.
             final String why = SkillAvailability.isSkillSupported(skill)
-                    ? " Your level (" + level + ") is saved and will come back untouched — re-enable "
-                            + "it under '" + CoreSkillsConfig.enabledPath(skill) + "' in coreskills.yml."
+                    ? reEnableHint(skill, level)
                     : " This version of Minecraft does not have the items this skill works on, so it "
                             + "cannot be switched on here. Your level (" + level + ") is saved.";
             source.sendSuccess(() -> Component.literal(name + " is disabled.").withStyle(ChatFormatting.RED)
