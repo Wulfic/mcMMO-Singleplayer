@@ -4157,6 +4157,8 @@ the player's undo is deleting `settings.toml`). New: the Quilt pin move is one `
 6. **Docs (C5): version-qualified now.** Each README / wiki passage about Mod Menu + Cloth says which jars it is for:
    from the 26.x release, Forge Config API Port + `config/mcmmo/settings.toml`; v1.5.2 and older, Mod Menu + Cloth.
    One wiki serves every band, and nothing is pushed before 85.J.
+7. **Forge keeps a mitigation** for an FCAP-on-Forge Windows race (C4 below): mcMMO writes a correct settings.toml
+   before registering on Forge. Open row: drop it once FCAP fixes the race. No upstream report unless the owner asks.
 
 ### 85.R-am milestone 25 — plan (session 54), written before the first edit
 
@@ -4242,7 +4244,7 @@ quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it
   `build` per node, one invocation each, exit 0: common **1967 / 1963 / 1963** (26.3 / 26.2 / 26.1.2; M23 1944 / 1940 /
   1940, +22 settings tests, +1 LoaderFreeTest), fabric 51, neoforge 15, forge 20 on each node, 0 failed / 0 skipped.
 
-**⬜ C4 — registration + metadata, all four loaders.**
+**⏳ C4 — registration + metadata, all four loaders.** IN PROGRESS, UNCOMMITTED at session 54's end (status below).
 - `LoaderServices.registerCommonConfig(ModConfigSpec, String fileName)`; `McMMOMod.init` records `fresh` (file absent)
   then registers, once, before any listener. Fabric/Quilt: FCAP `ConfigRegistry`; NeoForge: the `ModContainer` the
   mod constructor receives; Forge: FCAP `NeoForgeConfigRegistry`.
@@ -4251,6 +4253,29 @@ quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it
 - Metadata: `fabric.mod.json` depends `forgeconfigapiport >=${fcapVersion}`, Cloth's `suggests` goes, ModMenu's stays;
   Forge `mods.toml` mandatory dependency `[<pin>,)`; NeoForge none. Metadata tests per loader assert it.
 - `RegistrationOrderTest` (or its loader-side peer) pins: registration happens once, after `fresh`, before listeners.
+- **STATUS (C4, session 54 end): code written, NOT committed, full proof NOT run.** Written: `LoaderServices.
+  registerCommonConfig`; `McMMOSettingsSpec.register` (reads `fresh` BEFORE the loader creates the file) +
+  `writeCorrected`; `McMMOMod.init` registers first; Fabric (FCAP `ConfigRegistry`), NeoForge (`ModContainer`,
+  constructor-injected), Forge (FCAP `NeoForgeConfigRegistry` after `writeCorrected`); FCAP `localRuntime` +
+  `testRuntimeOnly` (fabric), `runtimeOnly` (forge); `forgeconfigapiport` required in fabric.mod.json + mods.toml;
+  `FcapDependencyTest`, `ForgeMetadataTest` +1, `SettingsRegistrationTest` (3), `RegistrationOrderTest` pins one
+  registration; `TestLoader.useConfigDir/clearConfigDir`. Mutations red: fresh read after register; init skips
+  register; fabric depends dropped; forge not mandatory; writeCorrected never/always writes (the "never" mutation first
+  SURVIVED: the test read back through a fixture that corrects files; now reads raw).
+  Measured so far: loader suites x3 green (fabric 52, neoforge 15, forge 21) BEFORE writeCorrected; dev-server-smoke
+  26.3 fabric / quilt / neoforge exit 0 with `config/mcmmo/settings.toml` created (design point E holds: no loader
+  refused the sub-directory); forge 26.3 with writeCorrected (experiment form) 3/3 fresh boots exit 0, seed 183/183.
+  **Findings:** 🔴 (1) FML 12 (NeoForge 26.3) renamed `ModConfig.Type.COMMON` → `LOCAL` (same semantics per its
+  javadoc); FML 11 (26.1.x, 26.2) keeps `COMMON` → Stonecutter switch in NeoForgeLoaderServices. M24 compared
+  `ModConfigSpec` but never `ModConfig.Type`. 🔴 (2) FCAP 26.3.1 + Forge 66.1.0 on Windows: a new or incomplete
+  settings.toml crashes the first server start (atomic replace → AccessDeniedException), 2/2 clean, any file name;
+  the crashed JVM HANGS. Mitigation = ruling 7. (3) `dev-server-smoke.sh` returns after a crashed boot but leaves the
+  server JVM alive (it confounded one experiment): open row. (4) fabric 26.2 suite: one test fork failed to start once
+  (Fabric Loader init), 43/52 ran; not reproduced in 2 re-runs (52/52). Hypothesis only: parallel forks booting FCAP.
+  **NEXT (session 55):** run `/tmp/c4proof.sh`'s steps (scratchpad `c4-wip.patch` holds the whole uncommitted diff):
+  build every branch x3, then fresh-TOML dev smokes forge x3 + neoforge 26.2 / 26.1.2 (+ fabric/quilt x3); record
+  RESULT; commit C4. Then C5 (screen: scratchpad `McMMOClient.c5.java`; removals; docs ruling 6), C6 (`scripts/lib/
+  fcap.sh` is written + self-test 13/13 + 6 SHA-1s verified by real download, untracked; wire into the gates).
 
 **⬜ C5 — the Fabric/Quilt screen + the removals.**
 - Client entrypoint: `ConfigScreenFactoryRegistry.INSTANCE.register("mcmmo", (id, parent) -> { ensureSeeded; return
