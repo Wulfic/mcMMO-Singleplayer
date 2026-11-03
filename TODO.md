@@ -4160,6 +4160,31 @@ the player's undo is deleting `settings.toml`). New: the Quilt pin move is one `
 7. **Forge keeps a mitigation** for an FCAP-on-Forge Windows race (C4 below): mcMMO writes a correct settings.toml
    before registering on Forge. Open row: drop it once FCAP fixes the race. No upstream report unless the owner asks.
 
+**Rulings 8-11 (owner, session 55, 2026-11-03), asked before the first edit:**
+
+8. **Three stops, not one** (supersedes ruling 2's single pause): after C4, after C5, after C6 + the M25 proof.
+9. **`writeCorrected` on a malformed or unwritable TOML: log + defer, then measure.** Found in session 55's review of
+   the C4 diff: NightConfig's `load()` / `save()` throw unchecked (`ParsingException` / `WritingException`), so a bad
+   settings.toml crashed Forge at mod construction with no mcMMO line, before FCAP's own recovery (its `ConfigTracker`
+   backs the file up and recreates it) could run. Fix: catch, log ERROR with the path, return false, let the loader
+   recover. C4's proof boots Forge 26.3 on a malformed file; if the Windows race crashes that boot, writeCorrected does
+   the back-up + rewrite itself instead.
+10. **`dev-server-smoke.sh`'s leaked JVM after a crashed boot is fixed in C6** (stop only the JVM the script started,
+    log it, a self-test case). Until then: list java processes after every run, stop only my own.
+11. **The fabric 26.2 fork-start failure (session 54 finding 4): a second sighting stops the proof** and is diagnosed
+    (3-attempt budget) before C4 commits. Never commit red.
+
+**Rulings 12-13 (owner, session 55), after ruling 9's measurement FALSIFIED its premise.** A malformed settings.toml
+(`[general` + `= = 30`), dev server, 26.3: Fabric and NeoForge WARN "Failed to load config … Attempting to recreate",
+rename it to `settings-1.toml.bak`, write defaults, boot (exit 0); **Forge refuses to start**: FCAP-on-Forge hands the
+file to Forge's own `ConfigFileTypeHandler` → `ConfigLoadingException`, no backup, file untouched. Not the Windows race:
+Forge has no recovery path at all. (FCAP's Fabric jar carries NeoForge's `ConfigTracker`; its Forge jar does not.)
+
+12. **Forge: `writeCorrected` backs up + rewrites itself**, as the other three loaders do: rename to the next free
+    `settings-N.toml.bak` (never over an existing file), verify, then write defaults; WARN with the backup path. A failed
+    backup writes nothing (fail closed: Forge then refuses to start, naming the file).
+13. **No re-seed of a recovered file**: it gets defaults, on every loader. The YAML may be stale; the WARN names the .bak.
+
 ### 85.R-am milestone 25 — plan (session 54), written before the first edit
 
 Commits in order, each green before the next (build + the suites it touches). ✅/⬜ per commit as it lands.
@@ -4244,7 +4269,7 @@ quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it
   `build` per node, one invocation each, exit 0: common **1967 / 1963 / 1963** (26.3 / 26.2 / 26.1.2; M23 1944 / 1940 /
   1940, +22 settings tests, +1 LoaderFreeTest), fabric 51, neoforge 15, forge 20 on each node, 0 failed / 0 skipped.
 
-**⏳ C4 — registration + metadata, all four loaders.** IN PROGRESS, UNCOMMITTED at session 54's end (status below).
+**✅ C4 — registration + metadata, all four loaders.** RESULT (session 55) below the session-54 STATUS.
 - `LoaderServices.registerCommonConfig(ModConfigSpec, String fileName)`; `McMMOMod.init` records `fresh` (file absent)
   then registers, once, before any listener. Fabric/Quilt: FCAP `ConfigRegistry`; NeoForge: the `ModContainer` the
   mod constructor receives; Forge: FCAP `NeoForgeConfigRegistry`.
@@ -4276,6 +4301,27 @@ quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it
   build every branch x3, then fresh-TOML dev smokes forge x3 + neoforge 26.2 / 26.1.2 (+ fabric/quilt x3); record
   RESULT; commit C4. Then C5 (screen: scratchpad `McMMOClient.c5.java`; removals; docs ruling 6), C6 (`scripts/lib/
   fcap.sh` is written + self-test 13/13 + 6 SHA-1s verified by real download, untracked; wire into the gates).
+- **RESULT (C4, session 55, 2026-11-03).** The tree was first checked byte-equal to session 54's saved `c4-wip.patch`.
+  Session 55's review found `writeCorrected` threw NightConfig's unchecked `ParsingException` / `WritingException`, so a
+  malformed settings.toml crashed Forge at mod construction with no mcMMO line (rulings 9, 12, 13 above). Fixed:
+  `writeCorrected` copies a malformed file to the next free `settings-N.toml.bak` (no `REPLACE_EXISTING`, deletes
+  nothing, unlike the loaders' rotation), checks the copy with `Files.mismatch`, then writes defaults; a failed or
+  unequal copy writes nothing (a `BackupCopier` seam lets the test fail it). `config.clear()` after the failed load was
+  tried and REMOVED: a failed load keeps nothing on NightConfig 3.7.4 (Forge's), 3.8.3 and 3.8.4, measured with jshell,
+  and the mutation that dropped it survived, so it guarded nothing. `SettingsRegistrationTest` 3 → 5 cases.
+  Mutations on 26.3 (runner refuses a non-green baseline and deletes stale XML first), **4/4 red on the right test**:
+  backup always `-1` with replace; backup never verified; failed backup still overwrites; old leave-to-the-loader.
+  `build` per node, one invocation each, exit 0: common **1972 / 1968 / 1968** (26.3 / 26.2 / 26.1.2; C3 1967 / 1963 /
+  1963: +5 registration), fabric **52**, neoforge **15**, forge **21** on every node, 0 failed / 0 skipped; finding (4)
+  did not recur (fabric 52/52 x6 runs this session). Dev smokes, `scripts/checks/boot.txt`, settings.toml deleted first,
+  **exit 0 on all 12**: forge / neoforge / fabric / quilt x 26.3 / 26.2 / 26.1.2, each `Done (`, "seeded 183 of 183",
+  0 AccessDenied, YAML sha256 unchanged, no java process left alive (forge x3 re-run on the final code, exit 0 x3).
+  **Malformed TOML** (`[general` + `= = 30`): Forge x3 exit 0 on the final code, WARN naming `settings-1.toml.bak`,
+  the backup = the planted bytes, new file 240 keyed lines (= the Fabric / NeoForge recreations); before the fix Forge
+  26.3 exit 1 "Failed to start the minecraft server". Fabric 26.3 + NeoForge 26.3: the loader's own recovery, exit 0.
+  🔑 A recovered file gets defaults ("seeded" absent), per ruling 13.
+  Deviation, stated: Cloth's `suggests` entry stays in C4 and goes in C5 with the Cloth screen it suggests for (C4's
+  tree still ships that screen through the `modmenu` entrypoint).
 
 **⬜ C5 — the Fabric/Quilt screen + the removals.**
 - Client entrypoint: `ConfigScreenFactoryRegistry.INSTANCE.register("mcmmo", (id, parent) -> { ensureSeeded; return

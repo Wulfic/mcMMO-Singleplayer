@@ -106,6 +106,11 @@ dependencies {
     // POM names a Fabric API and a Fabric Loader of its own. Its jar nests NightConfig, which compiles from Maven
     // Central at the version that pin's .module names.
     compileOnly("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${nodeProp('fcap_version')}") { transitive = false }
+    // The dev runs (runServer, runClient, the client game test, runQuiltServer) load it as the mod a player installs.
+    localRuntime("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${nodeProp('fcap_version')}") { transitive = false }
+    // The test JVM boots a real Fabric Loader (fabric-loader-junit), which refuses mcMMO without it (measured, M25 C4:
+    // "requires version 26.3.1 or later of forgeconfigapiport, which is missing").
+    testRuntimeOnly("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${nodeProp('fcap_version')}") { transitive = false }
     compileOnly "com.electronwill.night-config:core:${nodeProp('nightconfig_version')}"
     compileOnly "com.electronwill.night-config:toml:${nodeProp('nightconfig_version')}"
 
@@ -146,6 +151,9 @@ tasks.named('test', Test) {
     inputs.file(builtJar).withPropertyName('builtJar')
     inputs.property 'mcmmo.build.mixinExtras', pinnedMixinExtras
     systemProperty 'mcmmo.build.mixinExtras', pinnedMixinExtras
+    def pinnedFcap = nodeProp('fcap_version')
+    inputs.property 'mcmmo.build.fcapVersion', pinnedFcap
+    systemProperty 'mcmmo.build.fcapVersion', pinnedFcap
     doFirst {
         systemProperty 'mcmmo.quiltLoaderJar', quiltJar.absolutePath
         systemProperty 'mcmmo.builtJar', builtJar.get().asFile.absolutePath
@@ -409,6 +417,9 @@ processResources {
     def nodeLoaderFloor = loaderFloor
     def nodeMinecraftVersions = bandVersions.join('", "')
     def mixinExtrasVersion = project.mixinextras_version.toString()
+    // Forge Config API Port, required (TODO.md 85.R-am): the node's pin is the floor, as fabricloader's is.
+    def fcapVersion = nodeProp('fcap_version')
+    inputs.property 'fcapVersion', fcapVersion
     inputs.property 'loaderFloor', nodeLoaderFloor
     inputs.property 'minecraftVersions', nodeMinecraftVersions
     inputs.property 'mixinExtrasVersion', mixinExtrasVersion
@@ -418,7 +429,7 @@ processResources {
     inputs.property 'expandedFiles', expanded.join(',')
     filesMatching(expanded) {
         expand version: modVersion, loaderFloor: nodeLoaderFloor, minecraftVersions: nodeMinecraftVersions,
-                mixinExtrasVersion: mixinExtrasVersion
+                mixinExtrasVersion: mixinExtrasVersion, fcapVersion: fcapVersion
     }
     // The mixins this node drops are removed in gradle/node-shared.gradle.
 }

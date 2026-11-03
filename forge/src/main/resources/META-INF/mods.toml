@@ -26,6 +26,15 @@ versionRange = "${forgeRange}"
 ordering = "NONE"
 side = "BOTH"
 
+# settings.toml is a NeoForge ModConfigSpec, which Forge Config API Port provides on Forge (TODO.md 85.R-am): a required,
+# separate install. Open-ended from the node's pin, as FCAP's own Forge jars declare forge.
+[[dependencies.mcmmo]]
+modId = "forgeconfigapiport"
+mandatory = true
+versionRange = "[${fcapVersion},)"
+ordering = "NONE"
+side = "BOTH"
+
 [[dependencies.mcmmo]]
 modId = "minecraft"
 mandatory = true

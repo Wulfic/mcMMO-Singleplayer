@@ -2,13 +2,17 @@ package com.gmail.nossr50.mc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.loader.LoaderEvents;
 import com.gmail.nossr50.loader.TestLoader;
 import com.gmail.nossr50.util.McTestRegistries;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Pins the order {@link McMMOMod#init} registers every handler in, and which class registers each.
@@ -56,20 +60,31 @@ class RegistrationOrderTest {
     static void bootstrapRegistries() {
         // Listener classes hold item and block constants, which need the registries to initialize.
         McTestRegistries.bootstrap();
-        // init's boot line names the installed loader.
-        TestLoader.install();
+        // init's boot line names the installed loader, and init registers settings.toml under its config dir.
+        TestLoader.useConfigDir(configDir);
     }
+
+    @AfterAll
+    static void failClosedAgain() {
+        TestLoader.clearConfigDir();
+    }
+
+    @TempDir
+    static Path configDir;
 
     @Test
     void initRegistersEveryHandlerInTheShippedOrder() {
         final RecordingEvents events = new RecordingEvents();
 
+        TestLoader.REGISTERED_CONFIGS.clear();
         McMMOMod.init(events);
 
         assertEquals(SHIPPED_ORDER, events.registered,
                 "McMMOMod.init's registration order changed. Handlers of one event run in this order"
                         + " on every loader, so this is a gameplay change: update SHIPPED_ORDER only"
                         + " if the new order is intended.");
+        assertEquals(List.of(McMMOSettingsSpec.FILE_NAME), TestLoader.REGISTERED_CONFIGS,
+                "init must register settings.toml with the loader exactly once (TODO.md 85.R-am)");
     }
 
     /** Records each registration as "event RegisteringClass", in call order. */

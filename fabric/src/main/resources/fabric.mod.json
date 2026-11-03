@@ -39,7 +39,8 @@
     "mixinextras": ">=${mixinExtrasVersion}",
     "minecraft": ["${minecraftVersions}"],
     "java": ">=25",
-    "fabric-api": "*"
+    "fabric-api": "*",
+    "forgeconfigapiport": ">=${fcapVersion}"
   },
   "suggests": {
     "modmenu": "*",

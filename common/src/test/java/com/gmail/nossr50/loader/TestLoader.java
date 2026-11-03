@@ -1,8 +1,11 @@
 package com.gmail.nossr50.loader;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -26,10 +29,35 @@ public final class TestLoader {
 
         @Override
         public Path configDir() {
-            throw new UnsupportedOperationException(
-                    "unit tests have no loader config dir; pass the test's own folder instead");
+            final Path dir = configDir;
+            if (dir == null) {
+                throw new UnsupportedOperationException("unit tests have no loader config dir; pass the test's own "
+                        + "folder instead, or call TestLoader.useConfigDir first");
+            }
+            return dir;
+        }
+
+        @Override
+        public void registerCommonConfig(ModConfigSpec spec, String fileName) {
+            REGISTERED_CONFIGS.add(fileName);
         }
     };
+
+    private static volatile @Nullable Path configDir;
+
+    /** Every config file name registered through this loader, in order (TODO.md 85.R-am). */
+    public static final List<String> REGISTERED_CONFIGS = new CopyOnWriteArrayList<>();
+
+    /** Install, with {@link LoaderServices#configDir()} answering {@code dir}. */
+    public static void useConfigDir(Path dir) {
+        install();
+        configDir = dir;
+    }
+
+    /** Back to failing closed, so a later test class in the same fork cannot reach a folder it never chose. */
+    public static void clearConfigDir() {
+        configDir = null;
+    }
 
     private TestLoader() {
     }

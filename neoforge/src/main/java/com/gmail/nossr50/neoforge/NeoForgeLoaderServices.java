@@ -2,14 +2,19 @@ package com.gmail.nossr50.neoforge;
 
 import com.gmail.nossr50.loader.LoaderServices;
 import java.nio.file.Path;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** {@link LoaderServices} on NeoForge's FML. */
 final class NeoForgeLoaderServices implements LoaderServices {
 
-    static final NeoForgeLoaderServices INSTANCE = new NeoForgeLoaderServices();
+    /** mcMMO's own container: NeoForge registers a config against the mod that owns it. */
+    private final ModContainer container;
 
-    private NeoForgeLoaderServices() {
+    NeoForgeLoaderServices(ModContainer container) {
+        this.container = container;
     }
 
     @Override
@@ -20,5 +25,21 @@ final class NeoForgeLoaderServices implements LoaderServices {
     @Override
     public Path configDir() {
         return FMLPaths.CONFIGDIR.get();
+    }
+
+    /**
+     * settings.toml (TODO.md 85.R-am): NeoForge's own config system, the API common compiles against.
+     *
+     * <p>FML 12 renamed the config types (measured from each pin's FML, M25 C4): FML 11 (NeoForge 26.1.x, 26.2) calls
+     * a both-sides, unsynced, global-directory config {@code COMMON}; FML 12 (NeoForge 26.3) calls the same thing
+     * {@code LOCAL}, and its javadoc defines it so. The Fabric and Forge ports keep {@code COMMON}.
+     */
+    @Override
+    public void registerCommonConfig(ModConfigSpec spec, String fileName) {
+        //? if >=26.3 {
+        container.registerConfig(ModConfig.Type.LOCAL, spec, fileName);
+        //?} else {
+        /*container.registerConfig(ModConfig.Type.COMMON, spec, fileName);
+        *///?}
     }
 }

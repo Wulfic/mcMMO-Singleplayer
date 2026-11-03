@@ -174,6 +174,19 @@ class ForgeMetadataTest {
         }
     }
 
+    /**
+     * Forge Config API Port is REQUIRED from the node's pin (TODO.md 85.R-am): settings.toml is a NeoForge ModConfigSpec,
+     * and without FCAP Forge must refuse mcMMO at load with a message, not run it with a config that never loaded.
+     */
+    @Test
+    void forgeConfigApiPortIsAMandatoryDependencyFromThePin() throws IOException {
+        final String toml = builtToml();
+        assertEquals("[" + prop("mcmmo.build.fcapVersion") + ",)", dependencyRanges(toml).get("forgeconfigapiport"),
+                "the built mods.toml must declare forgeconfigapiport from fcap_version");
+        assertTrue(Pattern.compile("modId\\s*=\\s*\"forgeconfigapiport\"\\s*mandatory\\s*=\\s*true").matcher(toml).find(),
+                "forgeconfigapiport must be mandatory: " + toml);
+    }
+
     /** Without a pack.mcmeta for its own data format, Forge skips the mod's data (../Commitment). */
     @Test
     void packFormatIsTheNodesDataFormat() throws IOException {

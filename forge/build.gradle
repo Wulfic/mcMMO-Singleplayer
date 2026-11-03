@@ -187,6 +187,8 @@ dependencies {
     // Forge Config API Port (TODO.md 85.R-am): settings.toml's ModConfigSpec (NeoForge's API) on Forge, and its
     // registry. Not transitive: its POM names a Forge build of its own. Forge ships the NightConfig it uses.
     compileOnly("fuzs.forgeconfigapiport:forgeconfigapiport-forge:${nodeProp('fcap_version')}") { transitive = false }
+    // The dev runs load it as the mod a player installs.
+    runtimeOnly("fuzs.forgeconfigapiport:forgeconfigapiport-forge:${nodeProp('fcap_version')}") { transitive = false }
 
     testImplementation platform("org.junit:junit-bom:${project.junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -250,6 +252,7 @@ processResources {
             forgeRange    : forgeRange,
             loaderMajor   : loaderMajor,
             packFormat    : packFormat,
+            fcapVersion   : nodeProp('fcap_version'),
     ]
     inputs.properties properties
     // Without pack.mcmeta Forge skips the mod's data and resources (../Commitment, ../the-continent).
@@ -309,6 +312,8 @@ tasks.withType(Test).configureEach {
     systemProperty 'mcmmo.build.forgeVariantsDropped', (project.findProperty("forge_variants_dropped.${node}") ?: '').toString()
     systemProperty 'mcmmo.build.forgeMixinExtras', project.mixinextras_version
     systemProperty 'mcmmo.build.snakeyaml', project.snakeyaml_version
+    systemProperty 'mcmmo.build.fcapVersion', nodeProp('fcap_version')
+    inputs.property 'mcmmo.build.fcapVersion', nodeProp('fcap_version')
     inputs.property 'mcmmo.build.node', node
     inputs.property 'mcmmo.build.forgeVersion', forgeVersion
     inputs.property 'mcmmo.build.forgeMixinExtras', project.mixinextras_version

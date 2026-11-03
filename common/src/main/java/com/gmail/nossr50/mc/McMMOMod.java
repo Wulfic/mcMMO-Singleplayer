@@ -1,6 +1,7 @@
 package com.gmail.nossr50.mc;
 
 import com.gmail.nossr50.config.AdvancedConfig;
+import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.config.skills.alchemy.PotionConfig;
 import com.gmail.nossr50.config.treasure.FishingTreasureConfig;
 import com.gmail.nossr50.config.treasure.TreasureConfig;
@@ -195,6 +196,10 @@ public class McMMOMod {
      */
     public static void init(LoaderEvents events) {
         LOGGER.info("mcMMO ({}) initializing.", Loader.services().name());
+
+        // settings.toml (TODO.md 85.R-am) before any listener: the loader must know the config while mods are still
+        // being constructed, which is when it loads COMMON configs.
+        McMMOSettingsSpec.get().register(Loader.services());
 
         // Register lifecycle hooks once at mod load. The handlers run every time the
         // (integrated) server starts/stops, which in singleplayer is per world session.

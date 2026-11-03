@@ -1,7 +1,11 @@
 package com.gmail.nossr50.config.settings;
 
+import com.electronwill.nightconfig.core.file.CommentedFileConfig;
+import com.electronwill.nightconfig.core.io.ParsingException;
+import com.electronwill.nightconfig.core.io.WritingException;
 import com.gmail.nossr50.config.ConfigRetunes;
 import com.gmail.nossr50.config.YamlConfiguration;
+import com.gmail.nossr50.loader.LoaderServices;
 import com.gmail.nossr50.mc.client.settings.ConfigSetting;
 import com.gmail.nossr50.mc.client.settings.McMMOSettings;
 import java.io.IOException;
@@ -155,6 +159,103 @@ public final class McMMOSettingsSpec {
             setting.mirrors().forEach(mirror -> paths.put(mirror, value));
         }
         return new SettingsOverlay(byFile);
+    }
+
+    /**
+     * Hand the spec to the loader, once, at mod init (TODO.md 85.R-am, M24 point C). Whether settings.toml exists is
+     * read FIRST: the loader creates the file with defaults as it registers it, and after that a new install could no
+     * longer be told from an existing one, so the seed would never run.
+     */
+    public void register(@NotNull LoaderServices services) {
+        markFresh(!Files.exists(services.configDir().resolve(FILE_NAME)));
+        services.registerCommonConfig(spec, FILE_NAME);
+        LOGGER.info("config/{} registered with {} ({})", FILE_NAME, services.name(),
+                isFresh() ? "new: it will be seeded once from the YAML" : "existing: left as it is");
+    }
+
+    /**
+     * Make {@code file} a correct TOML for {@code spec} before a loader opens it: create it with the defaults, or add
+     * missing keys and fix wrong values, keeping every valid value. A correct file is not written at all.
+     *
+     * <p>Forge only (ForgeLoaderServices says why: FCAP's first-load correction races itself on Windows). It runs
+     * after {@link #register} has read {@code fresh}, so a file written here is still seeded from the YAML.
+     *
+     * <p>A file that is not valid TOML is copied to the next free {@code settings-N.toml.bak} and then rewritten with
+     * the defaults, which is what Fabric, Quilt and NeoForge do themselves; Forge refuses to start on it instead
+     * (measured, TODO.md 85.R-am ruling 12). Unlike those loaders, which rotate their backups and delete the oldest,
+     * this never replaces or deletes a file. If the copy fails or does not match, nothing is written.
+     *
+     * @return whether the file was written
+     */
+    public static boolean writeCorrected(@NotNull ModConfigSpec spec, @NotNull Path file) {
+        return writeCorrected(spec, file, Files::copy);
+    }
+
+    /** How a malformed file is copied to its backup: {@link Files#copy}, or a failing one in a test. */
+    @FunctionalInterface
+    interface BackupCopier {
+        void copy(Path from, Path to) throws IOException;
+    }
+
+    static boolean writeCorrected(@NotNull ModConfigSpec spec, @NotNull Path file, @NotNull BackupCopier copier) {
+        try {
+            Files.createDirectories(file.getParent());
+        } catch (IOException e) {
+            LOGGER.error("config/{}: could not create {}; the loader will create the file itself", FILE_NAME,
+                    file.getParent(), e);
+            return false;
+        }
+        try (CommentedFileConfig config = CommentedFileConfig.builder(file).sync().build()) {
+            try {
+                config.load();
+            } catch (ParsingException e) {
+                if (!backUpMalformed(file, copier, e)) {
+                    return false;
+                }
+                // The config is empty here: a failed load keeps nothing it read (measured on NightConfig 3.7.4, which
+                // Forge ships, and 3.8.3 / 3.8.4), so every key below gets its default (ruling 13).
+            }
+            if (spec.isCorrect(config)) {
+                return false;
+            }
+            spec.correct(config);
+            config.save();
+            LOGGER.info("config/{}: written with every key before the loader opens it", FILE_NAME);
+            return true;
+        } catch (WritingException e) {
+            LOGGER.error("config/{}: could not write {}; the loader will open it as it is", FILE_NAME, file, e);
+            return false;
+        }
+    }
+
+    /** Copy a malformed {@code file} to the next free backup and check the copy. False = it must not be overwritten. */
+    private static boolean backUpMalformed(Path file, BackupCopier copier, ParsingException cause) {
+        final String stem = file.getFileName().toString().replaceFirst("\\.toml$", "");
+        Path backup;
+        int n = 1;
+        do {
+            backup = file.resolveSibling(stem + "-" + n++ + ".toml.bak");
+        } while (Files.exists(backup));
+        try {
+            // Files.copy without REPLACE_EXISTING: a backup that appeared since the check above is never replaced.
+            copier.copy(file, backup);
+            if (Files.mismatch(file, backup) != -1L) {
+                LOGGER.error("config/{}: {} is not valid TOML, and its backup {} does not match it; left as it is, so "
+                        + "Forge will refuse to start until it is fixed or removed", FILE_NAME, file, backup);
+                return false;
+            }
+        } catch (IOException e) {
+            LOGGER.error("config/{}: {} is not valid TOML and could not be backed up to {}; left as it is, so Forge "
+                    + "will refuse to start until it is fixed or removed", FILE_NAME, file, backup, e);
+            return false;
+        }
+        LOGGER.warn("config/{}: {} is not valid TOML ({}); backed up to {}, now rewritten with the defaults",
+                FILE_NAME, file, cause.getMessage(), backup);
+        return true;
+    }
+
+    synchronized boolean isFresh() {
+        return fresh;
     }
 
     /** Whether the TOML was absent when mcMMO initialised. Recorded BEFORE the loader registers (and creates) it. */
