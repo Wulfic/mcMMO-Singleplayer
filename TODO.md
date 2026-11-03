@@ -4197,6 +4197,22 @@ Forge has no recovery path at all. (FCAP's Fabric jar carries NeoForge's `Config
     tables stay v1.5.2 tables, labelled as such, and 85.J rebuilds them with the four-loader jars.
 17. **`wiki/Configuration.md`: one `settings.toml` section + a line per YAML-file heading**, no per-key table.
 
+**Rulings 18-21 (owner, session 57, 2026-11-03), asked before C6's first edit.** C5 accepted. Measured first: every
+mcMMO command whose output shows a TOML key's effect needs a player, and the dev server has none; FCAP's
+`ConfigScreenFactoryRegistryImpl` has a public `getConfigScreenFactories(Function)` (javap, identical on 26.1.5 / 26.2.1 /
+26.3.1), the map FCAP's own `ModMenuApiImpl` hands ModMenu.
+
+18. **The settings check is split by what can see it.** `dev-server-smoke`, 4 loaders x 3 nodes, both polarities: a
+    pre-boot `@settings` line writes the TOML (the old file backed up and put back), and the overlay's "the TOML value
+    is used" WARN is `@expect`ed in one polarity and `@reject`ed in the other. The behaviour is gate 14's: the real
+    player's `/mcstats mining` in world 1 (enabled), the smoke sets the key through the spec and saves, and world 2
+    answers "Mining is disabled.". One launch, both polarities.
+19. **The screen is reached through FCAP's impl factory map** (`getConfigScreenFactories(identity)`), probe-only code; a
+    failed cast or a missing `mcmmo` entry FAILS the run, never skips it.
+20. **The no-FCAP control: one per jar**, each node's jar on its own version (26.1.2 / 26.2 / 26.3) on Fabric, Quilt,
+    Forge: 9 boots.
+21. **Gates 5 + 6 run once each on Fabric 26.3** in the M25 proof, after their `--self-test`.
+
 ### 85.R-am milestone 25 — plan (session 54), written before the first edit
 
 Commits in order, each green before the next (build + the suites it touches). ✅/⬜ per commit as it lands.
@@ -4383,6 +4399,80 @@ quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it
   its `/mcstats` line absent), run with the TOML set both ways.
 - Gate 14 (Fabric + Quilt probe): `ClientSmoke` opens `ConfigurationScreen` for `mcmmo` and asserts one section per
   catalogue category; NeoForge/Forge clients assert only that the spec is loaded (screens are M26 / M27).
+
+**C6 — the detail (session 57), written before the first edit; rulings 18-21 above.** Two commits, then the proof,
+then the stop (ruling 8).
+
+*C6a — scripts (no Java).*
+- `scripts/lib/fcap.sh` (written in session 54, untracked): committed. The control stays the env var it was written
+  with, `MCMMO_NO_FCAP=1`, not a `--no-fcap` flag (deviation, stated): every gate sources the lib, so one name covers
+  all four without four argument parsers. Pin = `fcap_version` of the node that ships the run's Minecraft
+  (`node_for_minecraft`), the same lookup fabric-api uses.
+- `boot-check.sh`: `stage_fcap` after fabric-api, for fabric / quilt / forge. **Control verdict:** with
+  `MCMMO_NO_FCAP=1`, exit 0 only if the server never reached `Done (` AND the log has the loader's missing-dependency
+  line naming both `forgeconfigapiport` and `mcmmo`; a boot, or a failure for any other reason, is exit 1. The three
+  loaders' line shapes are measured on the first control boot of each, then written into a function with self-test
+  cases (a planted line per loader, a `Done (` log, an unrelated crash).
+- `client-world-check.sh` (`run_installed`), `brew-smoke.sh`, `gameplay-smoke.sh`: `stage_fcap` beside fabric-api;
+  the two smokes are Fabric-only, so fabric's row. Each `--self-test` gains a staged-FCAP case (a fake cache holding a
+  planted file with the table's SHA-1 is not possible, so the case uses the STAGE_ONLY path against the real cache
+  under `run/real/fcap/`, and a mismatch case with a planted wrong file, which must leave `mods/` without it).
+- `scripts/lib/yaml-guard.sh` (new): `yaml_snapshot <config dir> <file>` / `yaml_unchanged <config dir> <file>`, the
+  sha256 of every `*.yml` that existed before a run, compared after it; a changed or vanished file is a FAIL naming it.
+  Used by dev-server-smoke (when a commands file has `@settings`), boot-check and client-world-check.
+- `dev-server-smoke.sh`:
+  - `@settings <section>.<key> = <value>`: before boot, the run dir's `config/mcmmo/settings.toml` is copied to
+    `$WORK/settings.toml.before` (sha256 checked), then replaced by a file holding just those keys in their sections
+    (the loader adds the rest with defaults); after the run the original is put back byte-equal, or removed if there
+    was none. Path asserted under `$REPO/run/<loader>/<node>/server/`; a failed backup writes nothing (exit 2).
+  - `@reject <regex>`: no log line may match.
+  - **The leaked JVM (ruling 10):** before launch, record the java processes whose command line holds `$REPO`
+    (PowerShell `Get-CimInstance Win32_Process`); after the run, the candidates are the NEW ones holding `$REPO`, minus
+    Gradle's daemon and wrapper. Exactly one alive → stopped by PID, logged with its command line; more than one →
+    none stopped, all listed, exit 2 (another session may share this working copy). The selection is a function the
+    self-test drives with synthetic process lists (pre-existing, Gradle daemon, wrapper, another repo, two new = refuse).
+  - Self-test floor raised to what then runs.
+- `scripts/checks/settings-off.txt` / `settings-on.txt`: `@settings skills.mining_enabled = false` / `= true`, the boot
+  fingerprint, and the overlay WARN (`Mining.Enabled is true here but false in config/mcmmo/settings.toml; the TOML
+  value is used`, exact text read from `SettingsOverlay`) `@expect`ed / `@reject`ed.
+
+- **STATUS (C6a, session 57): committed.** Self-tests: boot-check 124/0 (new floor 124), client-world-check 68/0,
+  dev-server-smoke 88/0 (floor 55 → 88), brew-smoke 29/0, gameplay-smoke 24/0, lib/fcap 21 ok, lib/yaml-guard 10 ok.
+  Mutations red: a cached FCAP file not re-checked (2 cases); the brew / gameplay call site swallowing a refusal.
+  🔑 **The control lines, measured on real boots (26.3, before any regex was written):** Fabric 0.19.5 `- Mod 'mcMMO'
+  (mcmmo) … requires version 26.3.1 or later of forgeconfigapiport, which is missing!`; Quilt 0.30.2 `mcMMO requires
+  version [26.3.1, ∞) of forgeconfigapiport, which is missing!` (display name, not id); Forge 66.1.0 `Mod ID:
+  'forgeconfigapiport', Requested by: 'mcmmo', … Actual version: '[MISSING]'`. Each control exit 0 on its own loader.
+  A crashed boot no longer waits out the 420 s loop (it stops at `java.exit`). Dev smoke on fabric 26.3: settings-off
+  and settings-on exit 0, one server JVM picked while it ran, settings.toml back at the same sha256, 11 YAML files
+  byte-identical. 🔴 `ShellCrStripHazardTest` caught a bare `$'\r'` in my own new boot-check case (fixed: a variable).
+  ⚠️ Stated gap: the leaked-JVM STOP branch ran on synthetic process lists only; no live run hung.
+
+*C6b — gate 14 (Java).*
+- `ClientSmoke` (common, every loader): at MENU, before any world, FAIL unless `McMMOSettingsSpec.get().spec()
+  .isLoaded()` and `skills.mining_enabled` reads `true` (a run that crashed mid-way left it false: the FAIL names the
+  file, nothing is deleted). Round 1 = today's flow + `/mcstats mining` dispatched on the server as the joined player
+  (`createCommandSourceStack().withSource(recorder)`): its output must NOT contain "Mining is disabled.". After round
+  1's TITLE checks: `set(mining_enabled, false)` + `spec().save()`, create a second new world; round 2: profile, then
+  `/mcstats mining` must contain "Mining is disabled."; leave. `finish()` (PASS or FAIL) puts `mining_enabled` back to
+  `true` and saves. Round 2 skips the Mining add / disk read-back (round 1 proves it; a disabled skill may refuse it).
+- An optional `screenCheck` hook (`Function<Screen, String>`, null = ok) that the loader adapter passes in, run at
+  MENU on the title screen, before world 1. That is also the title-menu edge of M24 point B (the factory seeds first).
+- Fabric probe (`McMMOFabricClientSmoke`): the hook casts `ConfigScreenFactoryRegistry.INSTANCE` to
+  `ConfigScreenFactoryRegistryImpl`, takes `getConfigScreenFactories(identity).get("mcmmo")` (absent / cast fails =
+  FAIL), opens it over the title screen, reaches mcMMO's section list through the screen's own buttons, and asserts
+  each of the 8 section labels (`I18n` of `mcmmo.configuration.<section>`, which must exist) appears exactly once,
+  then returns to the title screen. Widget names are read from the node's Minecraft jar, never recalled.
+- NeoForge / Forge adapters pass no hook (their screens are M26 / M27); their run proves the spec loaded + both rounds.
+- `client-world-check.sh`: YAML guard around the launch; the self-test's PASS-marker contract cases stay.
+
+*Proof (M25), recorded in a RESULT block:* build per branch x 3 nodes; dev-server-smoke `settings-off` + `settings-on`
+on fabric / quilt / neoforge / forge x 3 nodes (24); gate 3 x5 per loader with FCAP (20); the control x3 on Fabric,
+Quilt, Forge (9); gate 14 Fabric + Quilt x5 (real install + probe), NeoForge + Forge on 26.3; gates 5 + 6 on Fabric
+26.3; every self-test touched; YAML guard on every run. Java processes listed before each game window; only mine stopped.
+
+*NOT doing in C6:* the dev-tree gate 14 (`WorldLoadClientGameTest`) gets no screen or settings check (the real-install
+route is the x5 one); no screen on NeoForge / Forge; no ModMenu in any real install.
 
 **Proof for M25 (recorded in a RESULT block here, exit codes + totals):** build + suites, every loader x 3 nodes;
 dev-server-smoke fabric / quilt / neoforge / forge x3 with the settings check both polarities; gate 3 x5 per loader

@@ -1,0 +1,15 @@
+# settings.toml, polarity ON (TODO.md 85.R-am, ruling 18). Pair: settings-off.txt.
+#   scripts/dev-server-smoke.sh --loader <loader> --node <node> scripts/checks/settings-on.txt
+#
+# The TOML agrees with coreskills.yml (Mining on), so the overlay still owns the key and logs that it does, but no
+# key differs: the WARN settings-off.txt expects must be absent. A run where the WARN shows up here is reading a
+# TOML other than the one this check wrote.
+@settings skills.mining_enabled = true
+mcmmo
+mcstats
+@expect mcMMO configs loaded from
+@expect coreskills\.yml: [0-9]+ keys are set in config/mcmmo/settings\.toml
+@reject Mining\.Enabled is .* here but .* in config/mcmmo/settings\.toml
+@expect Use /mcstats to view your skills
+@expect A player is required to run this command here
+@expect mcMMO server session stopping

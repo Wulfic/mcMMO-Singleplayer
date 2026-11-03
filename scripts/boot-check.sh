@@ -54,6 +54,12 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # stage_fabric_api: fabric-api into mods/ -- the Gradle cache, then maven.fabricmc.net, then REFUSE.
 # shellcheck source=lib/fabric-api.sh
 . "$REPO/scripts/lib/fabric-api.sh"
+# stage_fcap: Forge Config API Port into mods/ for Fabric, Quilt and Forge (TODO.md 85.R-am); MCMMO_NO_FCAP=1 = control.
+# shellcheck source=lib/fcap.sh
+. "$REPO/scripts/lib/fcap.sh"
+# yaml_snapshot / yaml_unchanged: the player's YAML is byte-identical after the run (TODO.md 85.R-am, M25).
+# shellcheck source=lib/yaml-guard.sh
+. "$REPO/scripts/lib/yaml-guard.sh"
 
 # --- server.properties, with the port ------------------------------------------------------------
 # A function rather than an inline printf so --self-test can assert the port actually REACHES the
@@ -148,6 +154,27 @@ work_dir_ok() {  # dir
 probe_verdict() {  # file
     [[ -f "$1" ]] || return 1
     head -1 "$1" | tr -d '\r' | grep -qE '^PASS [0-9]+$'
+}
+
+# The no-FCAP control's verdict (TODO.md 85.R-am, rulings 18-20): 0 only if the loader refused mcMMO for the ONE reason
+# the control exists to show, its declared forgeconfigapiport dependency missing, on one line naming both mods. A boot
+# that failed for anything else is 1: it would also "fail at load" with FCAP present, so it proves nothing about the
+# declaration. 2 for a loader that has no control (NeoForge: ModConfigSpec is native).
+# Each loader's line was read from a real control boot (session 57), never written from memory.
+fcap_control_verdict() {  # loader, files...
+    local loader="$1" re
+    shift
+    case "$loader" in
+        # "- Mod 'mcMMO' (mcmmo) <v> requires version 26.3.1 or later of forgeconfigapiport, which is missing!"
+        fabric) re="\(mcmmo\) .*requires .*forgeconfigapiport, which is missing" ;;
+        # Quilt names the mod by its display name, on a line of its own: "mcMMO requires version [26.3.1, ∞) of
+        # forgeconfigapiport, which is missing!"
+        quilt) re="^mcMMO requires version .* of forgeconfigapiport, which is missing!$" ;;
+        # "	Mod ID: 'forgeconfigapiport', Requested by: 'mcmmo', Expected range: '[26.3.1,)', Actual version: '[MISSING]'"
+        forge) re="Mod ID: 'forgeconfigapiport', Requested by: 'mcmmo', .*Actual version: '\[MISSING\]'" ;;
+        *) return 2 ;;
+    esac
+    cat -- "$@" 2>/dev/null | tr -d '\r' | grep -qE -- "$re"
 }
 
 # The paths each boot clears, one per line (TODO.md 85.H M22b). With --probe the world is booted TWICE: boot 1
@@ -412,8 +439,8 @@ STUB
         --loader-version 26.1.0.19-beta --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" >"$tmp/out.txt" 2>&1
     rc=$?
     if [[ "$rc" == 0 && -f "$nfwork/mods/fake-mcmmo.jar" && -f "$nfwork/mods/fake-probe.jar" \
-            && ! -e "$nfwork/mods/stale-other-mod.jar" && -z "$(find "$nfwork/mods" -name 'fabric-api-*')" ]]; then
-        echo "  PASS  valid NeoForge arguments stage mcMMO + the probe only (exit 0)"; pass=$((pass+1))
+            && ! -e "$nfwork/mods/stale-other-mod.jar" && "$(ls "$nfwork/mods" | wc -l)" == 2 ]]; then
+        echo "  PASS  valid NeoForge arguments stage mcMMO + the probe only, no fabric-api, no FCAP (exit 0)"; pass=$((pass+1))
     else
         echo "  FAIL  valid NeoForge arguments: exit=$rc, mods/ = $(ls "$nfwork/mods" | paste -sd' ')"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
@@ -434,8 +461,9 @@ STUB
         --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
     rc=$?
     if [[ "$rc" == 0 && -f "$fwork/mods/fake-mcmmo.jar" && -f "$fwork/mods/fake-probe.jar" \
-            && ! -e "$fwork/mods/stale-other-mod.jar" && "$(ls "$fwork/mods" | wc -l)" == 2 ]]; then
-        echo "  PASS  valid Forge arguments stage mcMMO + the probe only (exit 0)"; pass=$((pass+1))
+            && -f "$fwork/mods/ForgeConfigAPIPort-v26.1.5-mc26.1.x-Forge.jar" \
+            && ! -e "$fwork/mods/stale-other-mod.jar" && "$(ls "$fwork/mods" | wc -l)" == 3 ]]; then
+        echo "  PASS  valid Forge arguments stage mcMMO + the probe + node 26.1.2's Forge FCAP 26.1.5 only (exit 0)"; pass=$((pass+1))
     else
         echo "  FAIL  valid Forge arguments: exit=$rc, mods/ = $(ls "$fwork/mods" | paste -sd' ')"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
@@ -458,8 +486,9 @@ STUB
         --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
     rc=$?
     if [[ "$rc" == 0 && -n "$q_fapi" && -f "$qwork/mods/fake-mcmmo.jar" && -f "$qwork/mods/fabric-api-$q_fapi.jar" \
-            && ! -e "$qwork/mods/stale-other-mod.jar" && "$(ls "$qwork/mods" | wc -l)" == 2 ]]; then
-        echo "  PASS  valid Quilt arguments stage mcMMO + node $q_node's fabric-api $q_fapi only (exit 0)"; pass=$((pass+1))
+            && -f "$qwork/mods/ForgeConfigAPIPort-v26.1.5-mc26.1.x-Fabric.jar" \
+            && ! -e "$qwork/mods/stale-other-mod.jar" && "$(ls "$qwork/mods" | wc -l)" == 3 ]]; then
+        echo "  PASS  valid Quilt arguments stage mcMMO + node $q_node's fabric-api $q_fapi + its Fabric FCAP 26.1.5 only (exit 0)"; pass=$((pass+1))
     else
         echo "  FAIL  valid Quilt arguments: exit=$rc, fapi='$q_fapi', mods/ = $(ls "$qwork/mods" | paste -sd' ')"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
@@ -700,7 +729,53 @@ STUB
     rm -f "$outside/mods/must-survive.jar" "$outside/mods/fake-mcmmo.jar"; rmdir "$outside/mods" "$outside"
 
     echo
+    echo "boot-check self-test: Forge Config API Port (TODO.md 85.R-am, M25 C6)"
+    # The control's verdict, on each loader's REAL line (measured session 57) and on what must not pass for it.
+    ctlchk() {  # name, loader, want-rc, log-content
+        local rc
+        printf '%s\n' "$4" > "$tmp/control.log"
+        fcap_control_verdict "$2" "$tmp/control.log"; rc=$?
+        if [[ "$rc" == "$3" ]]; then echo "  PASS  $1 (rc $rc)"; pass=$((pass+1))
+        else echo "  FAIL  $1: rc $rc, want $3"; fail=$((fail+1)); fi
+    }
+    fab_line="	 - Mod 'mcMMO' (mcmmo) 1.5.2-SNAPSHOT+mc26.3 requires version 26.3.1 or later of forgeconfigapiport, which is missing!"
+    qui_line='mcMMO requires version [26.3.1, ∞) of forgeconfigapiport, which is missing!'
+    frg_line="	Mod ID: 'forgeconfigapiport', Requested by: 'mcmmo', Expected range: '[26.3.1,)', Actual version: '[MISSING]'"
+    ctlchk "control: Fabric's missing-FCAP line holds it"          fabric 0 "$fab_line"
+    ctlchk "control: Quilt's missing-FCAP line holds it"           quilt 0 "$qui_line"
+    ctlchk "control: Forge's missing-FCAP line holds it"           forge 0 "$frg_line"
+    # The CR held in a variable, never a bare ANSI-C one (ShellCrStripHazardTest says why).
+    cr="$(printf '\r')"
+    ctlchk "control: a CRLF log still holds it"                    forge 0 "$frg_line$cr"
+    ctlchk "control: a booted log does not"                        fabric 1 '[15:00:00] [Server thread/INFO]: Done (12.345s)! For help, type "help"'
+    ctlchk "control: an unrelated load failure does not"           fabric 1 "	 - Mod 'mcMMO' (mcmmo) 1.5.2 requires version 0.161.0 or later of fabric-api, which is missing!"
+    ctlchk "control: ANOTHER mod's missing FCAP does not"          forge 1 "	Mod ID: 'forgeconfigapiport', Requested by: 'othermod', Expected range: '[26.3.1,)', Actual version: '[MISSING]'"
+    ctlchk "control: an FCAP of the wrong version does not"        forge 1 "	Mod ID: 'forgeconfigapiport', Requested by: 'mcmmo', Expected range: '[26.3.1,)', Actual version: '26.2.1'"
+    ctlchk "control: one loader's line does not hold another's"    quilt 1 "$fab_line"
+    ctlchk "control: NeoForge has no control"                      neoforge 2 "$frg_line"
+    # Staging: each non-NeoForge run stages the FCAP jar of the node that ships its Minecraft; the control stages none.
+    fwork="$tmp/ff$RANDOM"
+    MCMMO_NO_FCAP=1 BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$fwork" bash "${BASH_SOURCE[0]}" --loader forge \
+        --loader-version 62.0.9 "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
+    rc=$?
+    if [[ "$rc" == 0 && "$(ls "$fwork/mods")" == fake-mcmmo.jar ]] && grep -q 'CONTROL (MCMMO_NO_FCAP=1)' "$tmp/out.txt"; then
+        echo "  PASS  the control stages mcMMO alone and says it is the control (exit 0)"; pass=$((pass+1))
+    else
+        echo "  FAIL  the control: exit=$rc, mods/ = $(ls "$fwork/mods" | paste -sd' ')"; sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+    yaml_guard_self_test > "$tmp/lib.txt"; rc=$?
+    if [[ "$rc" == 0 ]] && (( $(grep -c '^  ok ' "$tmp/lib.txt") >= 10 )); then
+        echo "  PASS  lib/yaml-guard.sh self-test ($(grep -c '^  ok ' "$tmp/lib.txt") ok)"; pass=$((pass+1))
+    else echo "  FAIL  lib/yaml-guard.sh self-test:"; sed 's/^/        | /' "$tmp/lib.txt"; fail=$((fail+1)); fi
+    fcap_self_test > "$tmp/lib.txt"; rc=$?
+    if [[ "$rc" == 0 ]] && (( $(grep -c '^  ok ' "$tmp/lib.txt") >= 21 )); then
+        echo "  PASS  lib/fcap.sh self-test ($(grep -c '^  ok ' "$tmp/lib.txt") ok)"; pass=$((pass+1))
+    else echo "  FAIL  lib/fcap.sh self-test:"; sed 's/^/        | /' "$tmp/lib.txt"; fail=$((fail+1)); fi
+
+    echo
     echo "  $pass passed, $fail failed"
+    # FLOOR on what RAN (§75): a block that silently stopped running would otherwise read as "0 failed".
+    if (( pass + fail < 124 )); then echo "  FAIL  only $((pass + fail)) cases ran; expected at least 124"; exit 1; fi
     [[ "$fail" -eq 0 ]]; exit $?
 fi
 
@@ -841,6 +916,14 @@ if [[ "$LOADER_KIND" == fabric || "$LOADER_KIND" == quilt ]]; then
     stage_fabric_api "$FAPI" "$WORK/mods" "$MC" \
         "${BOOT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}" || exit 2
 fi
+# Forge Config API Port: mcMMO's settings.toml needs it everywhere but NeoForge, and mcMMO declares it required. The pin
+# is the fcap_version of the node that SHIPS this Minecraft, as fabric-api's default is.
+if [[ "$LOADER_KIND" != neoforge ]]; then
+    FCAP_NODE="$(node_for_minecraft "$MC")" \
+        || { echo "error: no node declares Minecraft $MC in supported_minecraft_versions, so no fcap_version applies" >&2; exit 2; }
+    stage_fcap "$LOADER_KIND" "$(MCMMO_NODE="$FCAP_NODE" prop fcap_version)" "$WORK/mods" \
+        "${BOOT_CHECK_FCAP_CACHE:-$REPO/run/real/fcap}" || exit 2
+fi
 if [[ -n "$PROBE_JAR" ]]; then
     cp "$PROBE_JAR" "$WORK/mods/" || { echo "error: could not stage $PROBE_JAR into $WORK/mods" >&2; exit 2; }
     echo "=== probe staged: $(basename "$PROBE_JAR")"
@@ -965,6 +1048,8 @@ boot_server() {  # phase (1|2)
         [[ "$verdict" == "up" ]] && { booted=1; break; }
         # Break immediately rather than waiting out the remaining ~400s: the server has already gone.
         [[ "$verdict" == "portbusy" ]] && break
+        # The JVM itself has exited (a load failure, the no-FCAP control): no "Done (" can follow.
+        [[ -s "$WORK/java.exit" ]] && break
         sleep 1
     done
     if [[ "$verdict" == "portbusy" ]]; then
@@ -1021,7 +1106,31 @@ await_probe_end() {
     return 1
 }
 
+YAML_SNAP="$WORK/yaml-before.sha256"
+yaml_snapshot "$WORK/config/mcmmo" "$YAML_SNAP" || exit 2
+
 boot_server 1; rc=$?
+(( rc == 2 )) && exit 2
+# The control (MCMMO_NO_FCAP=1): the server must NOT boot, and the loader must say why.
+if [[ "${MCMMO_NO_FCAP:-}" == "1" && "$LOADER_KIND" != neoforge ]]; then
+    echo "=== results ($MC): the no-FCAP control on $LOADER_KIND ==="
+    if (( rc == 0 )); then
+        echo "stop" >> "$WORK/commands.txt"
+        await_server_stop "$LOG" 90 || echo "warn: no 'Stopping server' followed by a quiet log within 90 s" >&2
+        reap
+        echo "=== ❌ CONTROL FAILED: the server BOOTED without Forge Config API Port, so mcMMO's dependency on it is not"
+        echo "    declared, or the loader does not enforce it (log: $LOG)"
+        exit 1
+    fi
+    if fcap_control_verdict "$LOADER_KIND" "$LOG" "$WORK/server-console.out"; then
+        echo "=== ✅ CONTROL held: $LOADER_KIND refused mcMMO for its missing forgeconfigapiport dependency, at load"
+        exit 0
+    fi
+    echo "=== ❌ CONTROL FAILED: the server did not boot, but not on mcMMO's forgeconfigapiport dependency. Read:"
+    echo "    $LOG"
+    echo "    $WORK/server-console.out"
+    exit 1
+fi
 (( rc == 0 )) || exit "$rc"
 
 # 🔑 Canary FIRST. Until an invalid command is provably rejected in the log, nothing below proves
@@ -1129,6 +1238,10 @@ if [[ -n "$PROBE_JAR" ]]; then
         grade_probe "persistence probe" "$VERIFY_FILE"
     fi
 fi
+
+echo "=== the player's YAML ($WORK/config/mcmmo) ==="
+yaml_unchanged "$WORK/config/mcmmo" "$YAML_SNAP" | sed 's/^/  /'
+[[ "${PIPESTATUS[0]}" == 0 ]] || fail=1
 
 if [[ "$fail" -eq 0 ]]; then echo "=== ✅ boot-check PASSED for $MC"; else echo "=== ❌ boot-check FAILED for $MC (log: $LOG)"; fi
 exit $fail

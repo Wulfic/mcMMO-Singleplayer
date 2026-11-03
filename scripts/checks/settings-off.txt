@@ -1,0 +1,16 @@
+# settings.toml, polarity OFF (TODO.md 85.R-am, ruling 18). Pair: settings-on.txt.
+#   scripts/dev-server-smoke.sh --loader <loader> --node <node> scripts/checks/settings-off.txt
+#
+# The TOML switches Mining off while coreskills.yml keeps it on, so the overlay must apply the TOML value over the YAML
+# and say so. The dev console has no player, so this proves the TOML was read and applied, not what a player sees:
+# that is gate 14's (ClientSmoke runs /mcstats mining in a world with the switch on, then off). The YAML is checked
+# byte-identical after the run, because @settings is present.
+@settings skills.mining_enabled = false
+mcmmo
+mcstats
+@expect mcMMO configs loaded from
+@expect coreskills\.yml: [0-9]+ keys are set in config/mcmmo/settings\.toml
+@expect coreskills\.yml: Mining\.Enabled is true here but false in config/mcmmo/settings\.toml; the TOML value is used
+@expect Use /mcstats to view your skills
+@expect A player is required to run this command here
+@expect mcMMO server session stopping

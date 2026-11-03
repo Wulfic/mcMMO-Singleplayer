@@ -115,6 +115,9 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # --self-test so the self-test drives the real ones.
 # shellcheck source=lib/server-log.sh
 . "$REPO/scripts/lib/server-log.sh"
+# stage_fcap: Forge Config API Port, which mcMMO requires on Fabric (TODO.md 85.R-am).
+# shellcheck source=lib/fcap.sh
+. "$REPO/scripts/lib/fcap.sh"
 
 # --- server.properties, with the port ------------------------------------------------------------
 # A function rather than an inline printf so --self-test can assert the port actually REACHES the
@@ -382,6 +385,14 @@ STUB
     else
         echo "  FAIL  the verdict does not count with log_errors, or a bare [ERROR] grep remains"; fail=$((fail+1))
     fi
+    # FCAP (TODO.md 85.R-am): the run stages it and exits 2 on a refusal. The staging itself is lib/fcap.sh's, self-tested
+    # there; this is the call site, read from this script's own source.
+    if grep -qE '^stage_fcap fabric "\$\(MCMMO_NODE="\$FCAP_NODE" prop fcap_version\)" "\$WORK/mods"' "$0" \
+            && grep -qE '^ *"\$\{GAMEPLAY_SMOKE_FCAP_CACHE:-\$REPO/run/real/fcap\}" \|\| exit 2$' "$0"; then
+        echo "  PASS  the run stages Forge Config API Port and exits 2 on a refusal"; pass=$((pass+1))
+    else
+        echo "  FAIL  the run does not stage Forge Config API Port, or swallows its refusal"; fail=$((fail+1))
+    fi
 
     echo
     echo "  $pass passed, $fail failed"
@@ -471,6 +482,12 @@ cp "$CARPET" "$WORK/mods/"
 # second copy of the reasoning: this file's comments are load-bearing, and two near-identical
 # explanations drift apart the first time someone edits one of them.
 stage_fapi "$WORK/mods" || exit 2
+# Forge Config API Port: mcMMO requires it (TODO.md 85.R-am). Staged for the control run too, so the two runs differ by
+# mcMMO alone. The pin is that of the node that ships $MC.
+FCAP_NODE="$(node_for_minecraft "$MC")" \
+    || { echo "❌ ENVIRONMENT: no node declares Minecraft $MC, so no fcap_version applies" >&2; exit 2; }
+stage_fcap fabric "$(MCMMO_NODE="$FCAP_NODE" prop fcap_version)" "$WORK/mods" \
+    "${GAMEPLAY_SMOKE_FCAP_CACHE:-$REPO/run/real/fcap}" || exit 2
 echo "=== mods: $(ls "$WORK/mods" | tr '\n' ' ')"
 
 echo "eula=true" > "$WORK/eula.txt"

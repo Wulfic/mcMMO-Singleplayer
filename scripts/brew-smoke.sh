@@ -56,6 +56,9 @@ BASE="${3:-minecraft:awkward}"
 # await_server_stop, shared with boot-check.sh (TODO.md 85.E M10).
 # shellcheck source=lib/server-log.sh
 . "$REPO/scripts/lib/server-log.sh"
+# stage_fcap: Forge Config API Port, which mcMMO requires on Fabric (TODO.md 85.R-am).
+# shellcheck source=lib/fcap.sh
+. "$REPO/scripts/lib/fcap.sh"
 
 # A band ships a RANGE and gradle.properties pins ONE version of it, so reading these three
 # straight off the file meant this gate could only ever test a band's PRIMARY. Its two siblings
@@ -446,6 +449,15 @@ STUB
     # laundering it into "environment" would silence the defect this gate exists to find.
     echk "a genuine failure  -> NOT laundered into environment" 1 1 no
 
+    # FCAP (TODO.md 85.R-am): the run path stages it and a refusal there is exit 2, never a brewing failure. The staging
+    # itself is lib/fcap.sh's, self-tested there; this is the call site, read from this script's own source.
+    if grep -qE '^ *stage_fcap fabric "\$\(MCMMO_NODE="\$fcap_node" prop fcap_version\)" "\$work/mods"' "$0" \
+            && grep -qE '^ *"\$\{BREW_SMOKE_FCAP_CACHE:-\$REPO/run/real/fcap\}" >&2 \|\| return 2$' "$0"; then
+        echo "  PASS  run_one stages Forge Config API Port and returns 2 on a refusal"; pass=$((pass+1))
+    else
+        echo "  FAIL  run_one does not stage Forge Config API Port, or swallows its refusal"; fail=$((fail+1))
+    fi
+
     echo
     echo "  $pass passed, $fail failed"
     [[ "$fail" -eq 0 ]]; exit $?
@@ -475,6 +487,13 @@ run_one() {
 
     rm -f "$work"/mods/*.jar
     stage_fapi "$work/mods" || return 2
+    # Forge Config API Port: mcMMO requires it (TODO.md 85.R-am). The vanilla side gets it too, so the two runs still
+    # differ by mcMMO alone. The pin is that of the node that ships $MC.
+    local fcap_node
+    fcap_node="$(node_for_minecraft "$MC")" \
+        || { echo "❌ ENVIRONMENT: no node declares Minecraft $MC, so no fcap_version applies" >&2; return 2; }
+    stage_fcap fabric "$(MCMMO_NODE="$fcap_node" prop fcap_version)" "$work/mods" \
+        "${BREW_SMOKE_FCAP_CACHE:-$REPO/run/real/fcap}" >&2 || return 2
     if [[ "$mode" == "mcmmo" ]]; then
         # Already resolved (and proven unambiguous) at startup; this is the belt to that braces.
         [[ -n "$MOD_JAR" && -f "$MOD_JAR" ]]\

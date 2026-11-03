@@ -90,6 +90,12 @@ INSTALLERS_DIR="${INSTALLERS_DIR:-$REPO/run/real/installers}"
 # stage_fabric_api: the jar gate 3 stages, the same way (cache, maven, refuse).
 # shellcheck source=lib/fabric-api.sh
 . "$REPO/scripts/lib/fabric-api.sh"
+# stage_fcap: Forge Config API Port beside mcMMO on Fabric, Quilt and Forge (TODO.md 85.R-am); MCMMO_NO_FCAP=1 = control.
+# shellcheck source=lib/fcap.sh
+. "$REPO/scripts/lib/fcap.sh"
+# yaml_snapshot / yaml_unchanged: the game dir's mcMMO YAML is byte-identical after the run (TODO.md 85.R-am, M25).
+# shellcheck source=lib/yaml-guard.sh
+. "$REPO/scripts/lib/yaml-guard.sh"
 # loader_ran: the loader the game itself reports, gate 3's parser.
 # shellcheck source=lib/server-log.sh
 . "$REPO/scripts/lib/server-log.sh"
@@ -195,6 +201,14 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
         stage_fabric_api "$fapi" "$game/mods" "$mc" \
             "${CLIENT_CHECK_FAPI_CACHE:-$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api}" || return 2
     fi
+    # The pin is the fcap_version of the node that ships this Minecraft, as gate 3 stages it.
+    if [[ "$loader" != neoforge ]]; then
+        local fcap_node
+        fcap_node="$(node_for_minecraft "$mc")" \
+            || { echo "❌ ENVIRONMENT: no node declares Minecraft $mc, so no fcap_version applies" >&2; return 2; }
+        stage_fcap "$loader" "$(MCMMO_NODE="$fcap_node" prop fcap_version)" "$game/mods" \
+            "${CLIENT_CHECK_FCAP_CACHE:-$REPO/run/real/fcap}" || return 2
+    fi
     echo "=== staged: $(cd "$game/mods" && ls | paste -sd' ')"
     [[ -n "${CLIENT_CHECK_STAGE_ONLY:-}" ]] && return 0
 
@@ -213,6 +227,7 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     # The java mclaunch was given, as this shell spells it.
     cmd[0]="$java"
 
+    yaml_snapshot "$game/config/mcmmo" "$root/yaml-before.sha256" || return 2
     echo "=== client-world-check (ship gate 14): $name $build, Minecraft $mc -- a game window will open"
     echo "=== console: $console"
     # Every argument is already a Windows path: MSYS must not rewrite any of them.
@@ -231,6 +246,10 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     grep -E "mcMMO client smoke|Loading Minecraft|Forge mod loading|Incompatible mod|requires version|Registry loading errors|Failed to load registries|Mixin apply failed|MixinTransformerError|Exception in thread" "$console" \
         | head -20 | sed 's/^/      | /'
     [[ -f "$result" ]] && echo "=== result: $(head -1 "$result" | tr -d '\r')"
+    # The smoke writes settings.toml (rulings 18-19); the YAML it must never touch.
+    if ! yaml_unchanged "$game/config/mcmmo" "$root/yaml-before.sha256"; then
+        [[ "$verdict" == pass ]] && verdict=fail
+    fi
     case "$verdict" in
         pass) echo "=== ✅ client-world-check PASSED on $name $build (Minecraft $mc)"; return 0 ;;
         env)
@@ -430,8 +449,9 @@ if [[ "${1:-}" == "--self-test" ]]; then
         --loader quilt --loader-version 0.30.1 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3 9.9.9+test >"$tmp/out.txt" 2>&1
     rc=$?
     staged="$(cd "$qdir/game/mods" && ls | tr '\n' ' ')"
-    if [[ "$rc" == 0 && "$staged" == "fabric-api-9.9.9+test.jar fake-mcmmo.jar fake-probe.jar " && ! -e "$qdir/game/mcmmo-client-smoke.txt" ]]; then
-        echo "  PASS  valid Quilt arguments stage mcMMO + fabric-api + probe only and drop the stale result (exit 0)"; pass=$((pass+1))
+    if [[ "$rc" == 0 && "$staged" == "ForgeConfigAPIPort-v26.3.1-mc26.3.x-Fabric.jar fabric-api-9.9.9+test.jar fake-mcmmo.jar fake-probe.jar " \
+            && ! -e "$qdir/game/mcmmo-client-smoke.txt" ]]; then
+        echo "  PASS  valid Quilt arguments stage mcMMO + fabric-api + node 26.3's Fabric FCAP + probe only and drop the stale result (exit 0)"; pass=$((pass+1))
     else
         echo "  FAIL  Quilt staging: exit $rc, mods/ = '$staged', stale result $([[ -e "$qdir/game/mcmmo-client-smoke.txt" ]] && echo KEPT || echo gone)"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
@@ -444,8 +464,9 @@ if [[ "${1:-}" == "--self-test" ]]; then
         --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
     rc=$?
     staged="$(cd "$fdir/game/mods" && ls | tr '\n' ' ')"
-    if [[ "$rc" == 0 && "$staged" == "fake-mcmmo.jar fake-probe.jar " && ! -e "$fdir/game/mcmmo-client-smoke.txt" ]]; then
-        echo "  PASS  valid Forge arguments stage mcMMO + probe only and drop the stale result (exit 0)"; pass=$((pass+1))
+    if [[ "$rc" == 0 && "$staged" == "ForgeConfigAPIPort-v26.1.5-mc26.1.x-Forge.jar fake-mcmmo.jar fake-probe.jar " \
+            && ! -e "$fdir/game/mcmmo-client-smoke.txt" ]]; then
+        echo "  PASS  valid Forge arguments stage mcMMO + node 26.1.2's Forge FCAP + probe only and drop the stale result (exit 0)"; pass=$((pass+1))
     else
         echo "  FAIL  Forge staging: exit $rc, mods/ = '$staged', stale result $([[ -e "$fdir/game/mcmmo-client-smoke.txt" ]] && echo KEPT || echo gone)"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
