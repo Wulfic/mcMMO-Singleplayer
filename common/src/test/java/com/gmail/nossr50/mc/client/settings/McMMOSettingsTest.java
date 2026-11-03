@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -14,11 +15,13 @@ import com.gmail.nossr50.util.skills.SkillTools;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Guards the curated ModMenu option catalogue against the failure mode that would otherwise be
+ * Guards the curated option catalogue against the failure mode that would otherwise be
  * invisible: an option whose dotted key does not actually exist in the shipped config (a typo, or a
  * key renamed upstream). Such an entry would render a widget that silently writes to nothing.
  */
@@ -303,5 +306,53 @@ class McMMOSettingsTest {
             assertTrue(McMMOSettings.byCategory(setting.category()).contains(setting),
                     "byCategory did not return " + setting.path());
         }
+    }
+
+    // ---- GitHub #17.8: one super-ability firework control (moved from ConfigSessionTest, TODO.md 85.R-am ruling 14)
+
+    private static final String ABILITY_FIREWORK_ON = "Particles.Ability_Activation";
+    private static final String ABILITY_FIREWORK_OFF = "Particles.Ability_Deactivation";
+
+    private static ConfigSetting byPath(String path) {
+        return McMMOSettings.all().stream()
+                .filter(s -> s.path().equals(path))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no catalogue entry for " + path));
+    }
+
+    /**
+     * GitHub #17.8 — the Effects tab must front both firework keys with a single control. That the one control
+     * reaches both keys in the game is {@code SettingsOverlayTest#oneRowSetsEveryKeyItMirrors}.
+     */
+    @Test
+    void oneControlFrontsBothSuperAbilityFireworkKeys() {
+        assertEquals(List.of(ABILITY_FIREWORK_OFF), byPath(ABILITY_FIREWORK_ON).mirrors(),
+                "the firework row must mirror the deactivation key");
+    }
+
+    /**
+     * The other half of #17.8, and the reason the case above is not enough on its own: the two rows
+     * must be GONE, not merely joined by a mirror. A catalogue that still carried a separate "(off)"
+     * switch would satisfy every assertion above and still show the player two buttons.
+     */
+    @Test
+    void theSeparateFireworkOffRowIsGone() {
+        assertTrue(McMMOSettings.all().stream()
+                        .noneMatch(s -> s.path().equals(ABILITY_FIREWORK_OFF)),
+                "GitHub #17.8: no row of its own for the deactivation key");
+        assertEquals(1, McMMOSettings.all().stream()
+                        .filter(s -> s.label().toLowerCase(Locale.ROOT).contains("firework"))
+                        .filter(s -> s.label().toLowerCase(Locale.ROOT).contains("super ability"))
+                        .count(),
+                "exactly one super-ability firework control on the Effects tab");
+    }
+
+    /** A mirror list naming its own primary key is a catalogue bug, and fails closed. */
+    @Test
+    void aSettingCannotMirrorItself() {
+        assertThrows(IllegalArgumentException.class,
+                () -> ConfigSetting.boolMirrored("self_mirror", "Effects", McMMOSettings.CONFIG_YML,
+                        "Particles.Ability_Activation", false, "x", null,
+                        List.of("Particles.Ability_Activation")));
     }
 }

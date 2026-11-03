@@ -68,7 +68,8 @@ import com.gmail.nossr50.util.NodePaths;
  * <p>🔑 That protection is <b>borrowed from an optional third-party dependency</b>. It fires only
  * because {@code cloth-config} happens to carry an access widener and happens to be on
  * {@code localRuntime}; drop or replace that dependency and the conversion has nothing left to trip
- * over. The error also names {@code cloth-config}, which is not the defect — three sessions could
+ * over. (It was dropped on 2026-11-03, TODO.md 85.R-am C5: Cloth Config left the build with its
+ * screen, so this test is now the only catch.) The error also names {@code cloth-config}, which is not the defect — three sessions could
  * reasonably chase the wrong dependency. <b>So the value here is not "nothing else catches it" —
  * it is that this names the cause immediately, and it keeps holding when the incidental catch goes
  * away.</b>

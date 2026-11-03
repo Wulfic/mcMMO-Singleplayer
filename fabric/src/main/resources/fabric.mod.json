@@ -22,9 +22,6 @@
     ],
     "client": [
       "com.gmail.nossr50.fabric.client.McMMOClient"
-    ],
-    "modmenu": [
-      "com.gmail.nossr50.fabric.client.modmenu.McMMOModMenuIntegration"
     ]
   },
   "mixins": [
@@ -43,7 +40,6 @@
     "forgeconfigapiport": ">=${fcapVersion}"
   },
   "suggests": {
-    "modmenu": "*",
-    "cloth-config": "*"
+    "modmenu": "*"
   }
 }

@@ -6,7 +6,9 @@ Configs are plain YAML, written on first world load to:
 .minecraft/config/mcmmo/
 ```
 
-You can edit them by hand, or install **[Mod Menu + Cloth Config](Optional-Integrations)** for an in-game editor.
+You can edit them by hand, or use the [in-game settings screen](Optional-Integrations#the-in-game-settings-screen).
+
+> **From the 26.x release**, the settings that screen shows are kept in `settings.toml` in the same folder, and that file decides them — see [settings.toml](#settingstoml-26x-jars). Each recipe below that changes one of them says where it lives on those jars.
 
 ---
 
@@ -32,15 +34,26 @@ Only files that have actually been retuned carry a `Config_Version`. Today that 
 
 ---
 
+## settings.toml (26.x jars)
+
+From the 26.x release, every setting on the [in-game settings screen](Optional-Integrations#the-in-game-settings-screen) lives in **`.minecraft/config/mcmmo/settings.toml`**, in eight sections named after the screen's: `[general]`, `[skills]`, `[experience]`, `[xp_multipliers]`, `[abilities]`, `[level_caps]`, `[anti_cheat]` and `[effects]`. Each entry carries a comment saying what it does. The v1.5.2 and older jars have no such file, and the rest of this page applies to them as written.
+
+- **The TOML decides.** For a setting in `settings.toml`, mcMMO uses the TOML value. The same key in its YAML file stays on disk, untouched, and is ignored: the log lists those keys, and warns about each one whose YAML value differs. Every other YAML key works exactly as before.
+- **Your YAML values carry over, once.** The first time a 26.x jar finds no `settings.toml`, it writes one holding your current YAML values, so upgrading changes nothing you had set. A YAML value outside the setting's range, or of the wrong type, gets the default instead, with a warning in the log. After that the file is never seeded again: change these settings in `settings.toml` or on the screen, not in the YAML.
+- **Out-of-range values are corrected.** A number outside a setting's range is set to the nearest end of the range; a value of the wrong type goes back to the default.
+- **A broken file is set aside, not lost.** If `settings.toml` is not valid TOML, it is renamed to `settings-1.toml.bak` (or the next free number) and a new file is written with the **defaults**, not your YAML values. The log names the backup; copy what you need from it.
+- Changes take effect on the **next world load**, like the YAML files.
+
 ## The files
 
 | File | Controls |
 |---|---|
-| `config.yml` | Master switches: RetroMode, milestone advancements, ability cooldowns and durations, bonus-drop lists, anti-exploit toggles, per-command enables, per-skill level caps. |
-| `advanced.yml` | **The numbers behind every sub-skill** — activation chances, damage bonuses, max levels, caps. |
-| `experience.yml` | XP curve, per-skill XP tables, XP bars, diminishing returns, exploit fixes. |
+| `settings.toml` | **26.x jars only.** Every setting on the in-game screen — see [above](#settingstoml-26x-jars). It decides them over the same keys in the YAML files below. |
+| `config.yml` | Master switches: RetroMode, milestone advancements, ability cooldowns and durations, bonus-drop lists, anti-exploit toggles, per-command enables, per-skill level caps. **26.x jars:** its screen settings are in `settings.toml`. |
+| `advanced.yml` | **The numbers behind every sub-skill** — activation chances, damage bonuses, max levels, caps. **26.x jars:** its one screen setting is in `settings.toml`. |
+| `experience.yml` | XP curve, per-skill XP tables, XP bars, diminishing returns, exploit fixes. **26.x jars:** its screen settings are in `settings.toml`. |
 | `skillranks.yml` | The level at which each sub-skill rank unlocks (**Standard and RetroMode ladders**). |
-| `coreskills.yml` | The per-skill master switch — turn a whole skill off. |
+| `coreskills.yml` | The per-skill master switch — turn a whole skill off. **26.x jars:** every switch is in `settings.toml` → `[skills]`, so this file is not read for them. |
 | `treasures.yml` | Excavation loot tables, Hylian Luck treasure. |
 | `fishing_treasures.yml` | Fishing loot, enchantment tables, shake drops. |
 | `repair.vanilla.yml` | Repairable items and their materials. |
@@ -55,7 +68,7 @@ Only files that have actually been retuned carry a `Config_Version`. Today that 
 
 ### Turn a whole skill off
 
-With **Mod Menu + Cloth Config** installed, the settings screen's **Skills** tab lists every skill with a switch — that is the same file, edited for you. Otherwise, `coreskills.yml` — one switch per skill:
+The in-game settings screen's **Skills** section lists every skill with a switch. By hand: on **26.x jars**, `settings.toml` → `[skills]`, for example `mining_enabled = false`. On **v1.5.2 and older**, `coreskills.yml` — one switch per skill (the screen edits this same file):
 
 ```yaml
 Mining:
@@ -89,6 +102,8 @@ Experience_Formula:
         Global: 1.0     # 2.0 = twice as fast
 ```
 
+> **26.x jars:** `settings.toml` → `[experience]` `experience_formula_multiplier_global`.
+
 Per-skill XP tables live under `Experience_Values`. See [XP and Levelling](XP-and-Levelling).
 
 ### Switch from 1–1000 back to 1–100
@@ -98,6 +113,8 @@ General:
     RetroMode:
         Enabled: false
 ```
+
+> **26.x jars:** `settings.toml` → `[general]` `general_retro_mode_enabled`.
 
 Both ladders ship in every config, so nothing else needs changing.
 
@@ -111,6 +128,8 @@ Abilities:
         Only_Activate_When_Sneaking: true
 ```
 
+> **26.x jars:** `settings.toml` → `[abilities]` `abilities_activation_only_activate_when_sneaking`.
+
 ### Restore upstream's off-hand rule
 
 Upstream mcMMO won't ready a tool while your off hand is occupied (unless you're sneaking or riding
@@ -122,6 +141,8 @@ Abilities:
     Activation:
         Offhand_Blocks_Readying: true   # false by default
 ```
+
+> **26.x jars:** `settings.toml` → `[abilities]` `abilities_activation_offhand_blocks_readying`.
 
 With it on you get a throttled reminder whenever your off hand swallows a ready, so it never fails
 silently. Note this is only about which *right-click* arms a tool — mcMMO reads your **main hand**
@@ -176,6 +197,8 @@ Skills:
             Sweep_Interval_Ticks: 20
 ```
 
+> **26.x jars:** all but `Toggle_Item` are in `settings.toml` → `[abilities]`, as `skills_taming_pet_combat_mode_enabled`, `skills_taming_pet_combat_mode_aggressive_radius`, `skills_taming_pet_combat_mode_engage_range` and `skills_taming_pet_combat_mode_sweep_interval_ticks`. `Toggle_Item` stays in `config.yml`.
+
 Your pets have a **combat stance** — *passive* (they fight only what you fight) or *aggressive* (idle pets pick the nearest hostile to you). It's player-wide, not per-pet, and you switch it by sneaking and right-clicking any pet you own while holding `Toggle_Item`. The full player-facing description is on the [Taming section of Skills](Skills#taming).
 
 `Enabled: false` turns off the gesture, the aggressive sweep **and** the chase-range fix below, restoring vanilla pet pathing exactly.
@@ -218,16 +241,18 @@ Skills:
         Level_Cap: 0     # 0 = no limit
 ```
 
+> **26.x jars:** `settings.toml` → `[level_caps]`, one per skill, for example `level_cap_mining`.
+
 ### Quieten it down
 
-`sounds.yml` has a per-event enable plus volume and pitch. `config.yml` has `Abilities.Messages` and per-skill `Anvil_Messages` / `Anvil_*_Sounds`.
+`sounds.yml` has a per-event enable plus volume and pitch. `config.yml` has `Abilities.Messages` and per-skill `Anvil_Messages` / `Anvil_*_Sounds`. On **26.x jars**, the ones on the settings screen (the master volume, `Abilities.Messages`, the anvil messages) are in `settings.toml` instead.
 
 ---
 
 ## Anti-cheat: the exploit gates
 
 Every automated XP farm mcMMO knows how to refuse has a switch, all of them under `ExploitFix` in
-`experience.yml`. With **Mod Menu + Cloth Config** installed they are the **Anti-Cheat** tab.
+`experience.yml`. They are also the **Anti-Cheat** section of the [in-game settings screen](Optional-Integrations#the-in-game-settings-screen), which on **26.x jars** means they live in `settings.toml` → `[anti_cheat]`, not in `experience.yml`.
 
 They are on by default. Turning one off is not "cheating" in a singleplayer world — it is your
 world — but each one exists because the thing it blocks is otherwise unbounded and usually
@@ -278,7 +303,8 @@ Experience_Formula:
 Most values are read **once at load time**, so:
 
 - **Hand-edited YAML** — takes effect on the **next world load**.
-- **Mod Menu / Cloth Config edits** — written straight back to the YAML on disk, and likewise take effect on the **next world load**, not instantly.
+- **`settings.toml`** (26.x jars), edited by hand or from the in-game screen — **next world load**.
+- **Mod Menu + Cloth Config edits** (v1.5.2 and older) — written straight back to the YAML on disk, and likewise take effect on the **next world load**, not instantly.
 
 A few things (`/mcability`, `/mcrefresh`) are runtime toggles and apply immediately.
 

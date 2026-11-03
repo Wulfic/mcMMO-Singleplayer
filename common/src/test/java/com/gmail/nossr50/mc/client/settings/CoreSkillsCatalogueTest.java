@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.config.CoreSkillsConfig;
 import com.gmail.nossr50.config.YamlConfiguration;
+import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
+import com.gmail.nossr50.config.settings.SettingsFixture;
+import com.gmail.nossr50.config.settings.SettingsOverlay;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,15 +21,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Guards the Skills tab — the per-skill master switches in {@code coreskills.yml}, reachable from the
- * ModMenu config screen since 2026-08-18.
+ * config screen since 2026-08-18, and {@code settings.toml} entries since TODO.md 85.R-am.
  *
  * <h2>Why this is a separate class from {@link McMMOSettingsTest}</h2>
  *
@@ -44,8 +45,8 @@ import org.junit.jupiter.api.io.TempDir;
  * </ul>
  *
  * <p>⚠️ The end-to-end test below is the one that matters. Everything else here compares a list to an
- * enum; only {@link #togglingARowOffActuallyDisablesTheSkill} proves the widget → yml → config chain
- * carries a value from one end to the other.
+ * enum; only {@link #togglingARowOffActuallyDisablesTheSkill} proves the widget → settings.toml → overlay →
+ * config chain carries a value from one end to the other.
  */
 class CoreSkillsCatalogueTest {
 
@@ -136,10 +137,11 @@ class CoreSkillsCatalogueTest {
     /**
      * <b>The end-to-end guard, and the only proof the tab does anything at all.</b>
      *
-     * <p>Writes {@code false} through a real {@link ConfigSession} exactly as the screen's save
-     * consumer does, flushes it, then constructs a {@link CoreSkillsConfig} over the same directory
-     * and asks the question gameplay asks. Every link in the chain is the production one — the
-     * catalogue row, the YAML write, the config load, the getter {@code SkillGating} calls.
+     * <p>Sets {@code false} on the row's {@code settings.toml} entry and saves the spec, as the config screen does,
+     * then loads a NEW spec from that file (the next session), installs its snapshot as
+     * {@code ConfigBootstrap.loadAll} does, constructs a {@link CoreSkillsConfig} and asks the question gameplay asks.
+     * Every link in the chain is the production one: the catalogue row, the spec entry, the TOML file, the overlay,
+     * the config load, the getter {@code SkillGating} calls.
      *
      * <p>⚠️ The second assertion is not decoration. Asserting only that Mining came back disabled
      * passes just as happily if the load path returns {@code false} for everything, or if the file
@@ -147,73 +149,27 @@ class CoreSkillsCatalogueTest {
      * untouched skill is what separates "the toggle worked" from "nothing is enabled any more".
      */
     @Test
-    void togglingARowOffActuallyDisablesTheSkill(@TempDir Path dataFolder) throws IOException {
+    void togglingARowOffActuallyDisablesTheSkill(@TempDir Path dir) {
         final ConfigSetting mining = rowFor(PrimarySkillType.MINING);
+        final Path toml = dir.resolve("config/mcmmo/settings.toml");
+        final Path dataFolder = dir.resolve("mcmmo");
 
-        final ConfigSession session = new ConfigSession(dataFolder);
-        assertTrue(session.readBoolean(mining), "Mining should start enabled, from the bundled file");
+        final McMMOSettingsSpec screen = SettingsFixture.loaded(toml);
+        assertEquals(true, screen.value(mining), "Mining should start enabled, from the spec's default");
+        screen.set(mining, false);
+        screen.spec().save();
 
-        session.booleanSaveConsumer(mining, false).accept(false);
-        assertEquals(1, session.saveAll(), "the edit should have written exactly coreskills.yml");
-
-        final CoreSkillsConfig config = new CoreSkillsConfig(dataFolder);
-        assertFalse(config.isPrimarySkillEnabled(PrimarySkillType.MINING),
-                "the Skills tab wrote Mining.Enabled: false and CoreSkillsConfig still reads it as "
-                        + "enabled — the tab is a control over nothing");
-        assertTrue(config.isPrimarySkillEnabled(PrimarySkillType.WOODCUTTING),
-                "Woodcutting was never touched but came back disabled — the write did not land on "
-                        + "one key, it broke the whole file");
-    }
-
-    /**
-     * A locked row writes nothing (ruling S-3).
-     *
-     * <p>Cloth calls every entry's save consumer on save, editable or not, so "the widget is greyed
-     * out" is not by itself a guarantee that the file is left alone. The player's on-disk value for a
-     * skill this version cannot furnish must survive the screen being opened and saved untouched.
-     */
-    @Test
-    void aLockedRowDoesNotWriteAnything(@TempDir Path dataFolder) throws IOException {
-        final ConfigSetting spears = rowFor(PrimarySkillType.SPEARS);
-
-        final ConfigSession session = new ConfigSession(dataFolder);
-        final Consumer<Boolean> locked = session.booleanSaveConsumer(spears, true);
-        locked.accept(false);
-
-        assertFalse(session.hasPendingChanges(),
-                "a locked row staged an edit — the screen would rewrite a value the player never "
-                        + "touched, in a file they may have hand-edited");
-        assertEquals(0, session.saveAll(), "a locked row caused a file to be written");
-    }
-
-    /**
-     * The lock applies to exactly the rows whose skill this Minecraft version cannot furnish, and to
-     * nothing else on the screen.
-     *
-     * <p>Fed a stub predicate rather than {@code SkillAvailability}: the real one answers from a
-     * registry probe that needs a running server, and the decision under test is which rows the
-     * answer applies to. ⚠️ The single line in {@code ClothConfigScreenBuilder} that hands the real
-     * predicate to this method is not covered by any test — stated rather than hidden.
-     */
-    @Test
-    void onlyAnUnfurnishableSkillRowIsLocked() {
-        final Predicate<PrimarySkillType> allButSpears = skill -> skill != PrimarySkillType.SPEARS;
-
-        assertTrue(McMMOSettings.isLockedByVersion(rowFor(PrimarySkillType.SPEARS), allButSpears),
-                "a skill this version cannot furnish must be rendered read-only — its toggle cannot "
-                        + "do anything, and an editable one tells the player otherwise");
-        assertFalse(McMMOSettings.isLockedByVersion(rowFor(PrimarySkillType.MINING), allButSpears),
-                "a supported skill's switch was locked — the player cannot turn Mining off");
-
-        for (ConfigSetting setting : McMMOSettings.all()) {
-            if (!McMMOSettings.CORESKILLS_YML.equals(setting.file())) {
-                assertFalse(McMMOSettings.isLockedByVersion(setting, skill -> false),
-                        setting.path() + " is not a skill master switch but the version lock claimed "
-                                + "it — every other tab would go read-only on a band missing one "
-                                + "skill");
-                assertNull(McMMOSettings.masterSwitchSkill(setting),
-                        setting.path() + " resolved to a skill master switch and is not one");
-            }
+        try {
+            SettingsOverlay.install(SettingsFixture.loaded(toml).snapshot());
+            final CoreSkillsConfig config = new CoreSkillsConfig(dataFolder);
+            assertFalse(config.isPrimarySkillEnabled(PrimarySkillType.MINING),
+                    "the Skills tab saved Mining off and CoreSkillsConfig still reads it as "
+                            + "enabled — the tab is a control over nothing");
+            assertTrue(config.isPrimarySkillEnabled(PrimarySkillType.WOODCUTTING),
+                    "Woodcutting was never touched but came back disabled — the write did not land on "
+                            + "one key, it broke the whole file");
+        } finally {
+            SettingsOverlay.clear();
         }
     }
 

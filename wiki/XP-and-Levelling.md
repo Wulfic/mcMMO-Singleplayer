@@ -138,7 +138,8 @@ There is also a **diminishing-returns** system, and `Skills.Herbalism.Prevent_AF
 A fading, per-skill XP boss bar appears at the top of the screen as you train, where Minecraft draws
 boss bars.
 
-> **You can hide any skill's bar from the config screen.** Mod Menu → mcMMO → **Skills** lists every
+> **You can hide any skill's bar from the config screen** (on 26.x jars, `<skill>_xp_bar` in
+> `settings.toml` → `[skills]`). Mod Menu → mcMMO → **Skills** lists every
 > skill with its master switch and, under it, an **XP Bar** show/hide. Hiding a bar does not stop the
 > skill earning XP. Child skills (Salvage, Smelting) have no row because they never show a bar at
 > all — their level is the average of their parents'.

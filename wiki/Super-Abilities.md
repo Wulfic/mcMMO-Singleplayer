@@ -28,8 +28,9 @@ The three **combat** abilities (Serrated Strikes, Skull Splitter, Berserk) also 
 > you're sneaking or riding something. Because readying is step 1 of 2, that one rule switches off
 > **every** super ability at once — and a torch in the off hand is simply how people mine, so the
 > feature silently vanishes for the players most likely to want it. This port ships that rule
-> **disabled**. Set `Abilities.Activation.Offhand_Blocks_Readying: true` in `config.yml` (or the
-> Abilities tab in the settings screen) if you want upstream's behaviour; with it on, mcMMO tells you
+> **disabled**. Set `Abilities.Activation.Offhand_Blocks_Readying: true` in `config.yml` (on 26.x
+> jars, `abilities_activation_offhand_blocks_readying` in `settings.toml`; or the Abilities section of
+> the settings screen) if you want upstream's behaviour; with it on, mcMMO tells you
 > once every five minutes when your off hand eats a ready, so it can't be silent.
 >
 > Either way the off-hand slot is **never** a tool slot: a pickaxe there readies nothing. mcMMO only

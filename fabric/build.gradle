@@ -26,14 +26,10 @@ base {
 }
 
 repositories {
-    // Optional client-integration mods (ModMenu, Cloth Config). Dev classpath only — see below.
+    // ModMenu, an optional client mod. Dev classpath only — see below.
     maven {
         name = 'Terraformers'
         url = 'https://maven.terraformersmc.com/releases/'
-    }
-    maven {
-        name = 'shedaniel'
-        url = 'https://maven.shedaniel.me/'
     }
     // Quilt Loader (TODO.md 85.F), for QuiltFloorTest only. exclusiveContent: nothing else resolves from here,
     // and org.quiltmc resolves from nowhere else.
@@ -71,7 +67,6 @@ configurations {
 
 def fabricApiVersion = nodeProp('fabric_version')
 def modmenuVersion = nodeProp('modmenu_version')
-def clothConfigVersion = nodeProp('cloth_config_version')
 
 dependencies {
     minecraft "com.mojang:minecraft:${node}"
@@ -114,19 +109,10 @@ dependencies {
     compileOnly "com.electronwill.night-config:core:${nodeProp('nightconfig_version')}"
     compileOnly "com.electronwill.night-config:toml:${nodeProp('nightconfig_version')}"
 
-    // Optional client integrations: ModMenu (in-game config screen entry) + Cloth Config (the
-    // editable options UI). Compile-only so the mod builds against their APIs, plus localRuntime so
-    // `./gradlew runClient` loads them for in-game verification. NEVER bundled (no `include`): they
-    // are the player's own choice to install. The `modmenu` entrypoint class is lazily loaded only
-    // by ModMenu, and Cloth classes are referenced only behind a FabricLoader.isModLoaded("cloth-
-    // config") guard, so the mod runs cleanly when either/both are absent.
-    compileOnly "com.terraformersmc:modmenu:${modmenuVersion}"
+    // ModMenu, the optional mod-list button for the settings screen. mcMMO has no ModMenu code: it registers the
+    // screen with FCAP, whose own `modmenu` entrypoint hands it to ModMenu (TODO.md 85.R-am C5). localRuntime only, so
+    // `./gradlew runClient` shows the button. NEVER bundled: it is the player's own choice to install.
     localRuntime "com.terraformersmc:modmenu:${modmenuVersion}"
-    compileOnly "me.shedaniel.cloth:cloth-config-fabric:${clothConfigVersion}"
-    localRuntime("me.shedaniel.cloth:cloth-config-fabric:${clothConfigVersion}") {
-        // cloth-config-fabric declares ModMenu as an optional dep; avoid pulling a second copy.
-        exclude(group: 'net.fabricmc.fabric-api')
-    }
 
     quiltLoaderJar "org.quiltmc:quilt-loader:${project.quilt_loader_version}"
 }

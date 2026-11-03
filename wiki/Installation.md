@@ -13,6 +13,8 @@
 
 mcMMO-SP ships **one build per version band**. A band is a run of Minecraft versions across which the mod's Minecraft-facing surface is identical, so a single jar covers all of them.
 
+> These are the **v1.5.2** jars. The 26.x release changes this table — four loaders (Fabric, Quilt, NeoForge, Forge), and Forge Config API Port in place of Cloth Config — and it is rebuilt with that release.
+
 | Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
 |---|---|---|---|---|
 | **26.3** | `mcmmo-<version>+mc26.3.jar` | `0.161.0+26.3` | `21.0.0` | `26.3.158` |
@@ -59,7 +61,9 @@ Nothing else is version-gated. mcMMO asks the game's own registries what exists 
 
 That's it. mcMMO has no other hard dependencies, and nothing needs configuring before you play.
 
-Optionally add **Mod Menu + Cloth Config** for an in-game settings screen, and **Advancement Plaques** for fancier milestone popups — see [Optional Integrations](Optional-Integrations). None of them are bundled and none are required.
+> **From the 26.x release**, mcMMO also needs **[Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)** in `mods/` on Fabric, Quilt and Forge (NeoForge has it built in). Without it the game stops at startup with a message naming it. It reads mcMMO's [`settings.toml`](Configuration#settingstoml-26x-jars).
+
+Optionally add **Mod Menu** (plus **Cloth Config** on v1.5.2 and older) for an in-game settings screen, and **Advancement Plaques** for fancier milestone popups — see [Optional Integrations](Optional-Integrations). None of them are bundled and none are required.
 
 ---
 

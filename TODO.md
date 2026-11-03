@@ -4185,6 +4185,18 @@ Forge has no recovery path at all. (FCAP's Fabric jar carries NeoForge's `Config
     backup writes nothing (fail closed: Forge then refuses to start, naming the file).
 13. **No re-seed of a recovered file**: it gets defaults, on every loader. The YAML may be stale; the WARN names the .bak.
 
+**Rulings 14-17 (owner, session 56, 2026-11-03), asked before C5's first edit.** C4 accepted.
+
+14. **`ConfigSessionTest`'s three catalogue cases move** into `McMMOSettingsTest` unchanged before the file is deleted
+    (the firework row mirrors the deactivation key; no separate "off" row, #17.8; a row cannot mirror itself). Its four
+    `ConfigSession` I/O cases go with the file: C3's settings tests are their successors.
+15. **The screen is proven by gate 14 in C6**, not in C5. FCAP's `ConfigScreenFactoryRegistry` is write-only (`register`
+    only, measured with `javap` on all three pins), so a C5 unit test would have to read FCAP's impl class. C5's commit
+    and RESULT state that the screen has no test until C6.
+16. **Install tables: prose now, tables in 85.J.** C5 version-qualifies the prose; the README / `wiki/Installation.md`
+    tables stay v1.5.2 tables, labelled as such, and 85.J rebuilds them with the four-loader jars.
+17. **`wiki/Configuration.md`: one `settings.toml` section + a line per YAML-file heading**, no per-key table.
+
 ### 85.R-am milestone 25 — plan (session 54), written before the first edit
 
 Commits in order, each green before the next (build + the suites it touches). ✅/⬜ per commit as it lands.
@@ -4323,7 +4335,7 @@ quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it
   Deviation, stated: Cloth's `suggests` entry stays in C4 and goes in C5 with the Cloth screen it suggests for (C4's
   tree still ships that screen through the `modmenu` entrypoint).
 
-**⬜ C5 — the Fabric/Quilt screen + the removals.**
+**✅ C5 — the Fabric/Quilt screen + the removals.** RESULT below C5's list.
 - Client entrypoint: `ConfigScreenFactoryRegistry.INSTANCE.register("mcmmo", (id, parent) -> { ensureSeeded; return
   new ConfigurationScreen(id, parent); })`.
 - Removed: `ClothConfigScreenBuilder`, `McMMOModMenuIntegration`, `McMMOInfoScreen` (+ its open-path seam if it has
@@ -4332,6 +4344,36 @@ quilt` on 26.3; if it runs mcMMO, the beta row closes and the key moves, else it
   `CoreSkillsCatalogueTest` write cases rewritten through the spec. `ReleaseOnlyPinsTest` / `BandLoomRemapPostureTest`
   follow the keys.
 - Caveat-expiry pass: grep README + `wiki/` for Cloth / ModMenu / "config screen" / hand-edit wording.
+- **RESULT (C5, session 56, 2026-11-03).** `McMMOClient` registers `ConfigurationScreen` for `mcmmo` with FCAP's
+  `ConfigScreenFactoryRegistry`, seeding first (session 54's saved edit, unchanged). FCAP's own `modmenu` entrypoint
+  (`ModMenuApiImpl`, present in all three Fabric pins) is the ModMenu button, so mcMMO has no ModMenu code. Removed, by
+  name (`git rm`, HEAD 80a63ea44 held every byte): `ClothConfigScreenBuilder`, `McMMOModMenuIntegration`,
+  `McMMOInfoScreen` (no separate seam: its folder-open was inline), `ConfigDocument`, `ConfigSession`,
+  `ConfigSessionTest`; the `modmenu` entrypoint; Cloth's `suggests`; Cloth's maven, deps and `cloth_config_version.*`;
+  ModMenu `compileOnly` (its `localRuntime` stays, so a dev client shows the button); the lock helpers + the two
+  `CoreSkillsCatalogueTest` methods (ruling 5). `togglingARowOffActuallyDisablesTheSkill` rewritten: spec set + save →
+  a NEW spec loaded from the file → overlay → `CoreSkillsConfig`. Ruling 14's three cases moved to `McMMOSettingsTest`.
+  New `FabricEntrypointsTest` (2): every entrypoint class named in the built fabric.mod.json exists (floor: >= 2 read),
+  no `modmenu` entrypoint, no `cloth-config` anywhere, ModMenu still suggested. `ReleaseOnlyPinsTest` needed no change
+  (`modmenu_version` stays; its Cloth line is a planted comment); `BandLoomRemapPostureTest`'s javadoc dated (Cloth was
+  its incidental catch).
+  Mutations on 26.3, **4/4 red on the named test**, files restored byte-equal, both classes green after: the toggle
+  test with no TOML save; the overlay never setting a value (production); fabric.mod.json naming the deleted ModMenu
+  class; Cloth's `suggests` back. 🔴 The first run scored two as SURVIVED with Gradle exit 1: JUnit names a `@TempDir`
+  test `togglingARowOffActuallyDisablesTheSkill(Path)` and the scorer's regex allowed only `()`, so the testcase was
+  never found and "absent" scored as "passed". Fixed: any parameter list, and a missing testcase now stops the run.
+  `build` per node, one invocation each, exit 0: common **1966 / 1962 / 1962** (26.3 / 26.2 / 26.1.2; C4 1972 / 1968 /
+  1968: −7 ConfigSessionTest, −2 lock cases, +3 moved), fabric **54** (+2), neoforge **15**, forge **21** on every
+  node, 0 failed / 0 skipped. 26.2 and 26.1.2 ran after the docs edit, so their doc guards read the new pages.
+  Docs (rulings 6, 16, 17): README, wiki Optional-Integrations / Configuration / Installation / Home / Super-Abilities /
+  XP-and-Levelling. A `settings.toml (26.x jars)` section in Configuration.md; a 26.x line on every config-file row and
+  every recipe whose key moved (skill switch, global multiplier, RetroMode, sneak-to-arm, off-hand rule, the four pet
+  combat knobs, level caps, milestones, XP bars, the anti-cheat gates); FCAP named as required from the 26.x release;
+  both install tables labelled as the v1.5.2 jars (85.J rebuilds them). Every remaining Cloth mention is inside a
+  v1.5.2-qualified passage.
+  🔴 **Stated gap (ruling 15): the screen itself has no test until C6's gate 14**; FCAP's registry is write-only.
+  ⚠️ **M26 / M27 must update** the docs line "On NeoForge and Forge there is no in-game screen yet" (README +
+  Optional-Integrations) when their screens land.
 
 **⬜ C6 — gate plumbing (addendum G) + the proof run.**
 - `scripts/lib/fcap.sh` (or the existing staging lib): one table loader x pin → Modrinth URL + SHA-1, staged into the

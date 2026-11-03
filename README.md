@@ -22,6 +22,10 @@ the complete config reference and a troubleshooting guide. This README is the sh
 mcMMO‑SP ships **one build per version band**. A band is a run of Minecraft versions across which
 the mod's Minecraft‑facing surface is identical, so a single jar covers all of them.
 
+> These are the **v1.5.2** jars. The 26.x release changes this table — four loaders (Fabric, Quilt,
+> NeoForge, Forge), and Forge Config API Port in place of Cloth Config — and it is rebuilt with that
+> release.
+
 | Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
 |---|---|---|---|---|
 | **26.3** | `mcmmo-<version>+mc26.3.jar` | `0.161.0+26.3` | `21.0.0` | `26.3.158` |
@@ -87,7 +91,11 @@ than carrying a table of version numbers, so a band never has to be told what it
    [Supported versions](#supported-versions) for the exact filename.
 4. Launch. Configs are generated on first world load.
 
-Optionally add **Mod Menu + Cloth Config** (in‑game settings screen) and **Advancement Plaques**
+From the 26.x release, mcMMO also needs **[Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)**
+on Fabric, Quilt and Forge (NeoForge has it built in); without it the game stops at startup with a
+message naming it.
+
+Optionally add **Mod Menu** (plus **Cloth Config** on v1.5.2 and older) for an in‑game settings screen, and **Advancement Plaques**
 (fancy milestone popups) — see [Optional mod integrations](#optional-mod-integrations).
 
 The mod runs on both sides (`"environment": "*"`) and is built and tested for **single‑player**. The
@@ -270,10 +278,18 @@ declared as dependencies, and mcMMO detects each at runtime and degrades gracefu
 
 | Mod | Side | What you get without it | What you get with it |
 |---|---|---|---|
-| **[Mod Menu](https://modrinth.com/mod/modmenu)** + **[Cloth Config](https://modrinth.com/mod/cloth-config)** | Client | Edit the YAML files by hand. | An in‑game **settings screen** for mcMMO, reachable from the mod list. |
+| **[Mod Menu](https://modrinth.com/mod/modmenu)** | Client | Edit the config files by hand. | An in‑game **settings screen** for mcMMO, reachable from the mod list. **26.x jars** (Fabric and Quilt): Mod Menu alone. **v1.5.2 and older**: Mod Menu + Cloth Config. |
+| **[Cloth Config](https://modrinth.com/mod/cloth-config)** | Client | — | **v1.5.2 and older only**: draws the settings screen. The 26.x jars do not use it. |
 | **[Advancement Plaques](https://modrinth.com/mod/advancement-plaques)** | Client | Milestones show as normal vanilla advancement toasts. | Milestones show as large animated **plaques**. |
 
-### Mod Menu + Cloth Config — in‑game config editor
+### The in‑game settings screen
+
+**From the 26.x release** the screen's settings live in `config/mcmmo/settings.toml`, which decides
+them over the same keys in the YAML files (see the wiki's
+[Configuration → settings.toml](../../wiki/Configuration#settingstoml-26x-jars)). On Fabric and Quilt the
+screen is Forge Config API Port's, opened from **Mod Menu**'s mod list; Cloth Config is not used. On
+NeoForge and Forge there is no in‑game screen yet: edit `settings.toml` by hand. The rest of this
+section is about the **v1.5.2 and older** jars.
 
 Install **both** (Cloth Config builds the widgets, Mod Menu provides the entry point) and mcMMO gains
 a config screen from the mod list. Both mods are versioned per Minecraft release — the pair that
@@ -282,7 +298,7 @@ matches each band is in the [Supported versions](#supported-versions) table.
 The screen carries a tab per area — including a **Skills** tab with a master switch for every skill,
 so turning one off no longer means finding and hand‑editing a YAML file.
 
-Edits are written straight back to the YAML on disk and take effect on the **next world load** — not
+Edits are written straight back to the YAML on disk (26.x jars: to `settings.toml`) and take effect on the **next world load** — not
 instantly, since most values are read once at load time. That includes the skill switches: one turned
 off from the pause menu keeps paying XP until you reload the world.
 
@@ -333,7 +349,8 @@ Configs are plain YAML, written on first load to:
 | `advanced.yml` | The numbers behind every sub‑skill — activation chances, damage bonuses, max levels, caps. |
 | `experience.yml` | XP curve, per‑skill XP tables, XP bars, diminishing returns, exploit fixes. |
 | `skillranks.yml` | The level at which each sub‑skill rank unlocks (standard **and** RetroMode ladders). |
-| `coreskills.yml` | The per‑skill master switch — turn a whole skill off (no XP, no procs, no super, no XP bar, no `/mcstats`, no plaques). Also the **Skills** tab of the in‑game settings screen (Mod Menu + Cloth Config). |
+| `coreskills.yml` | The per‑skill master switch — turn a whole skill off (no XP, no procs, no super, no XP bar, no `/mcstats`, no plaques). Also the **Skills** tab of the in‑game settings screen. **26.x jars:** every switch is in `settings.toml` instead. |
+| `settings.toml` | **26.x jars only:** every setting on the in‑game settings screen, deciding them over the same keys in the YAML files — see the wiki's [Configuration → settings.toml](../../wiki/Configuration#settingstoml-26x-jars). |
 | `treasures.yml` / `fishing_treasures.yml` | Excavation & Fishing loot tables, Hylian Luck, shake drops. |
 | `repair.vanilla.yml` / `salvage.vanilla.yml` | Repairable/salvageable items and their materials. |
 | `potions.yml` | Alchemy brewing tree and custom potion concoctions. |

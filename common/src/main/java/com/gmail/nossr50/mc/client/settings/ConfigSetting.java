@@ -6,9 +6,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A single editable mcMMO config option, described in a Minecraft-free way so the curated option
- * catalogue ({@link McMMOSettings}) and its read/write plumbing ({@link ConfigSession}) can be
- * unit-tested without a game bootstrap. The Cloth Config UI ({@code ClothConfigScreenBuilder})
- * turns each of these into a widget.
+ * catalogue ({@link McMMOSettings}) and the {@code settings.toml} spec built from it
+ * ({@code McMMOSettingsSpec}) can be unit-tested without a game bootstrap. Each one is a
+ * {@code settings.toml} entry, and the config screen shows each entry as a widget.
  *
  * @param id       the option's key in {@code settings.toml} and its translation keys
  *                 ({@code mcmmo.configuration.<id>}): {@code [a-z0-9_]+}, unique in the catalogue, and NEVER

@@ -8,18 +8,16 @@ import com.gmail.nossr50.skills.stealth.StealthXpSettings;
 import com.gmail.nossr50.util.skills.SkillTools;
 import com.gmail.nossr50.util.text.StringUtils;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * The curated catalogue of mcMMO config options exposed by the ModMenu config screen.
+ * The curated catalogue of mcMMO config options in {@code settings.toml} and its config screen
+ * (TODO.md 85.R-am).
  *
  * <p>This is intentionally a hand-picked subset of the ~hundreds of keys across mcMMO's dozen YAML
  * files — the settings a singleplayer player is most likely to want to change (XP rates, ability
@@ -32,8 +30,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code PrimarySkillType.values()}, so a skill added later cannot ship without its master switch.
  * See the comment on that block for why the curated approach was not repeated there.
  *
- * <p>Minecraft-free by design — the Cloth Config UI reads this list, but the list itself needs no
- * game classes and is fully unit-testable.
+ * <p>Minecraft-free by design — {@code McMMOSettingsSpec} builds the TOML spec from this list, but the
+ * list itself needs no game classes and is fully unit-testable.
  */
 public final class McMMOSettings {
 
@@ -42,7 +40,7 @@ public final class McMMOSettings {
     public static final String ADVANCED_YML = "advanced.yml";
     public static final String CORESKILLS_YML = "coreskills.yml";
 
-    // Category (Cloth tab) display names.
+    // Category (screen section) display names.
     private static final String CAT_GENERAL = "General";
     private static final String CAT_SKILLS = "Skills";
     private static final String CAT_XP = "Experience";
@@ -115,66 +113,7 @@ public final class McMMOSettings {
 
     private static final List<ConfigSetting> ALL = buildCatalogue();
 
-    /**
-     * {@code coreskills.yml} path → the skill whose master switch lives there, for the Skills tab.
-     *
-     * <p>Built from the same loop that builds the rows, so the two cannot disagree — the screen asks
-     * this to decide whether a row needs the version lock, and a hand-kept second copy of the mapping
-     * is precisely the shape that has already shipped wrong twice here (see {@code XP_MULTIPLIER_SKILLS}).
-     */
-    private static final Map<String, PrimarySkillType> MASTER_SWITCH_BY_PATH = buildMasterSwitchMap();
-
     private McMMOSettings() {
-    }
-
-    /**
-     * The skill whose master switch {@code setting} toggles, or {@code null} when the setting is not
-     * a Skills-tab row at all.
-     *
-     * <p>Minecraft-free on purpose: the screen needs it to ask {@code SkillAvailability} about the
-     * row, but the mapping itself is testable with no game bootstrap.
-     */
-    public static @Nullable PrimarySkillType masterSwitchSkill(@NotNull ConfigSetting setting) {
-        return CORESKILLS_YML.equals(setting.file())
-                ? MASTER_SWITCH_BY_PATH.get(setting.path())
-                : null;
-    }
-
-    /**
-     * Whether {@code setting}'s row must be rendered read-only because this Minecraft version cannot
-     * furnish the skill (owner ruling S-3, 2026-08-18).
-     *
-     * <p>{@code SkillAvailability} force-disables such a skill whatever {@code coreskills.yml} says,
-     * so an editable toggle would be a control that cannot do anything — the "lying switch" shape the
-     * catalogue guards exist to catch. The caller passes the availability predicate rather than this
-     * class reaching for it, which keeps the decision unit-testable and this class Minecraft-free.
-     *
-     * <p>⚠️ A locked row must also not be <em>written</em>. Rewriting a value the player never
-     * touched, in a file they may have hand-edited, is worse than the missing control; the screen
-     * gives a locked row a no-op save consumer.
-     *
-     * @param setting   the catalogue row being rendered
-     * @param supported answers whether this Minecraft version can furnish a given skill
-     * @return {@code true} only for a Skills-tab row whose skill this version cannot furnish
-     */
-    public static boolean isLockedByVersion(@NotNull ConfigSetting setting,
-            @NotNull Predicate<PrimarySkillType> supported) {
-        final PrimarySkillType skill = masterSwitchSkill(setting);
-        return skill != null && !supported.test(skill);
-    }
-
-    /** The sentence appended to a locked row's tooltip, saying why it cannot be changed. */
-    public static @NotNull String unsupportedNotice(@NotNull PrimarySkillType skill) {
-        return "⚠ This version of Minecraft does not have the items " + displayName(skill)
-                + " works on, so it stays off however this file is set. Your level is saved.";
-    }
-
-    private static @NotNull Map<String, PrimarySkillType> buildMasterSwitchMap() {
-        final Map<String, PrimarySkillType> map = new LinkedHashMap<>();
-        for (PrimarySkillType skill : PrimarySkillType.values()) {
-            map.put(CoreSkillsConfig.enabledPath(skill), skill);
-        }
-        return Map.copyOf(map);
     }
 
     /** The {@code settings.toml} section a category's settings live in. */
@@ -207,7 +146,7 @@ public final class McMMOSettings {
      *   <li><b>The level is kept.</b> Without this a player reasonably fears they are deleting
      *       hundreds of levels, which is the opposite of what happens.</li>
      *   <li><b>⚠️ It applies on the next world load</b> (owner ruling S-1, 2026-08-18). This screen
-     *       edits the yml on disk; nothing re-reads it mid-session. A player toggling from the pause
+     *       edits settings.toml; mcMMO reads it when a world loads, never mid-session. A player toggling from the pause
      *       menu and seeing XP keep arriving would otherwise file it as a bug — the same "silent
      *       no-op" that makes a dead switch worse than a missing one.</li>
      * </ol>
