@@ -4539,6 +4539,119 @@ any YAML key or default change, a push.
 in M25 touches a player's YAML (tests compare bytes). Destructive steps: only C5's deletions (tracked files, in git)
 and `run/` staging dirs (gitignored, re-downloadable, SHA-checked).
 
+### 85.R-am milestone 26 (R-am.2) — rulings (session 58, 2026-11-03), asked before the first edit
+
+1. **M25 accepted** ("continue with the project").
+2. **Three stops:** after **A** (NeoForge settings screen + gate 14 NeoForge x5 + docs), after **B** (the Fabric /
+   Quilt server probe: marker persistence), after **C** (the audit's Lava row).
+3. **B is persistence only.** The Fabric adapter runs `persistStamp` (boot 1) and `persistVerify` + the lifecycle
+   checks (boot 2), and closes exactly the M22b row. ProbeRun's 37 forward steps stay NeoForge / Forge's: they drive
+   `Player.interactOn` (Fabric fires `UseEntityCallback` from the packet handler) and two cancel exits Fabric does not
+   have. Fabric's forward paths stay gate 6's (carpet, a real player). The verdict names the scope that ran.
+4. **Proof = what each part touches.** A: build + suites on every branch x3, dev-server-smoke neoforge x3, gate 3
+   neoforge x5, gate 14 neoforge x5 (the screen). B: boot-check `--probe` fabric x5 + quilt x5, gate 14 Fabric + Quilt
+   on 26.3 once (the probe jar changes). C: audit `--self-test` + `--check` on all three nodes, with a mutation.
+
+### 85.R-am M26 part A — plan (session 58), written before the first edit
+
+**Measured first (2026-11-03, javap + NeoForge's own sources jar, never recalled):**
+- `IConfigScreenFactory` (`createScreen(ModContainer, Screen)`, `static getForMod(IModInfo)`), `ConfigurationScreen`
+  and `ConfigurationScreen$ConfigurationSectionScreen`: public API **byte-identical** (`javap -public`, md5) on all five
+  builds, 26.1.0.19-beta / 26.1.1.15-beta / 26.1.2.124 / 26.2.0.93 / 26.3.0.99.
+- `ConfigurationScreen.addOptions` (sources, 26.1.2.124 and 26.3.0.99) iterates **every** `ModConfig.Type`, so 26.3's
+  `LOCAL` registration is listed. 🔑 **When the mod has exactly one config, NeoForge presses its button itself**
+  (`count == 1 → autoClose`, `btn.onPress(...)`): the screen opens straight onto the section list. So the NeoForge check
+  expects the auto-open, and a top screen that stays put FAILS naming what it saw. ~~FCAP's Fabric copy did not do that
+  in M25's runs~~ 🔴 **corrected during A: an inference, and false.** FCAP's port has the same branch (javap of
+  `addOptions` on 26.1.5 / 26.2.1 / 26.3.1: `putfield autoClose` + the press). M25's Fabric check passed on a STALE
+  screen (see A's RESULT), and A rewrites it to the same shape as NeoForge's. The two sources differ only in `setScreen` /
+  `gui.setScreen`, `I18n.exists` / `Language.has` and `SERVER` / `SYNCED` (no bearing on a LOCAL / COMMON file).
+
+**Files:**
+```
+~ neoforge/src/main/.../client/McMMONeoForgeClient.java
+    ctor takes the ModContainer; registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> {
+    McMMOSettingsSpec.get().ensureSeeded(<config dir>/mcmmo); return new ConfigurationScreen(mod, parent); }), the
+    same factory body as Fabric's McMMOClient (M24 point B: seed before the screen is built). Javadoc: no longer a stub.
++ common/src/clientSmoke/.../clientsmoke/SettingsScreenWalk.java
+    the loader-free half of McMMOFabricScreenCheck, moved: open a screen the loader's way, collect widgets (nested
+    lists included), press a button, and the section-label check (each catalogue category's
+    `neoforge.configuration.uitext.section` label once, each section key translated). LoaderFreeTest scans clientSmoke,
+    so it imports Minecraft + mcMMO only; the `instanceof ConfigurationScreen` checks stay in each adapter.
+~ fabric/src/probe/.../McMMOFabricScreenCheck.java
+    keeps FCAP's impl-map lookup + its instanceof checks + the press of the one config button; calls the walk.
++ neoforge/src/gametest/.../probe/McMMONeoForgeScreenCheck.java
+    factory = ModList.get().getModContainerById("mcmmo") + IConfigScreenFactory.getForMod(info) (absent = FAIL); the
+    screen it builds must be a ConfigurationScreen; opened over the title screen, the shown screen must then be a
+    ConfigurationSectionScreen (the auto-open); then the walk's section check; back to the title screen.
+~ neoforge/src/gametest/.../probe/McMMONeoForgeClientSmoke.java
+    fromSystemProperty(ProbeRecorder::count, new McMMONeoForgeScreenCheck()).
+~ README.md:291, wiki/Optional-Integrations.md:19 (+ any other page the caveat pass finds by the symptom)
+    NeoForge: its own built-in config screen (Mods list → mcMMO → Config); Forge: no in-game screen yet.
+```
+
+**Tests:** the screen has no unit test, as on Fabric (ruling 15: it needs a running client). Its test is gate 14's
+screen check, watched red first: one real NeoForge 26.3 client with the registration removed must FAIL at MENU on
+"no screen factory"; restored, exit 0. The Fabric refactor is proven by gate 14 Fabric 26.3 (exit 0, the same 8
+labels) and one mutation there (the walk's section check made to look for a wrong key → FAIL).
+
+**Proof (ruling 4):** `:common` / `:fabric` / `:neoforge` / `:forge` build on every node, one invocation each, totals
+equal M25's (common 1967 / 1963 / 1963, fabric 54, neoforge 15, forge 21); dev-server-smoke `--loader neoforge`
+settings-off + settings-on x3 nodes; gate 3 `--loader neoforge --probe` x5; gate 14 `--loader neoforge` x5 (both betas)
+opening the screen; gate 14 Fabric 26.3 once (the walk moved). Java processes listed before every game window.
+
+**NOT doing in A:** Forge's screen (M27), any change to the spec, the TOML, its keys or translations, a NeoForge
+`*.configuration.title` key (the screen's fallback title is fine), B and C.
+
+**Rollback:** one commit, `git revert`. Nothing destructive: no file is deleted (McMMOFabricScreenCheck shrinks; the
+moved code lives in git), the gates write only gitignored `run/` dirs, and the YAML guard runs on every gate.
+
+- **RESULT (M26 part A, session 58, 2026-11-03): every step exit 0. Stop 1 of 3 (ruling 2). NOT PUSHED.**
+  - **What landed:** `McMMONeoForgeClient` registers `IConfigScreenFactory` → `ConfigurationScreen`, seeding first.
+    `SettingsScreenWalk` (common `clientSmoke`) holds the loader-free half of the screen check, plus `current()`: the
+    client's real current screen (`minecraft.gui.screen()` on >=26.2, the `minecraft.screen` field on 26.1.2, javap).
+    `McMMONeoForgeScreenCheck`: `IConfigScreenFactory.getForMod` → `ConfigurationScreen` → the auto-opened section list
+    → the 8 labels. Docs: README + Optional-Integrations name NeoForge's own screen (Mods → mcMMO → Config); Forge
+    still has none. The caveat pass also fixed Optional-Integrations' "FCAP draws the settings screen", which is false
+    on Forge (FCAP's Forge jar has no screen).
+  - 🔴 **First gate 14 NeoForge x5: exit 1 on all five.** The screen check held, but ClientSmoke's own "left the
+    client on the title screen" said `ConfigurationScreen`. Cause, read in 26.3.0.99's patched sources:
+    `ScreenEvent.Init.Post` fires on a screen's **first** init only (the title screen shown again gets
+    `repositionElements()` and no event), and a screen opened inside another's `init` posts its `Init.Post` **before**
+    its parent's. Fix (one attempt): the NeoForge adapter reports screens on `ScreenEvent.Opening` (LOWEST,
+    `getNewScreen()`), which `setScreen` posts for every screen it shows, before init (present on all five builds,
+    javap; the same order in 26.1.2's `Minecraft.setScreen`). gotchas.md 2026-11-03.
+  - 🔴 **Found in review: M25's Fabric check passed on a STALE screen.** FCAP's port auto-opens a single config as
+    NeoForge does (javap of `addOptions`, all three pins). Fabric's `AFTER_INIT` posts out of order the same way, so
+    the check's "the ConfigurationScreen was set but never shown" read the parent while the section list was showing.
+    It then pressed the stale parent's button, which opened the section list a second time. The 8-label check was
+    real; that assertion was not. Rewritten to NeoForge's shape (open, then `current()` must be the section list).
+  - Build + suites, every branch x 3 nodes, one invocation each, exit 0, 0 failed / 0 skipped, **equal to M25**:
+    common 1967 / 1963 / 1963 (26.3 / 26.2 / 26.1.2), fabric 54, neoforge 15, forge 21 on each node; `probeJar`
+    fabric + neoforge x3. Common 26.3 re-run after the docs edit (its doc guards are declared inputs: both test tasks
+    re-ran), exit 0. fabric + neoforge `build` x3 re-run after the adapter / Fabric-check edits: 6/6 exit 0, fabric 54, neoforge 15.
+  - dev-server-smoke `--loader neoforge` settings-off + settings-on x 26.3 / 26.2 / 26.1.2: **6/6 exit 0**, settings.toml
+    put back byte-equal, 11 YAML files byte-identical on each.
+  - Gate 3 `--loader neoforge --probe` x 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3: **5/5 exit 0**, PASS 41 + PASS 11 on
+    each, YAML compared on each. Run twice: again on the final probe jars (after the `Opening` fix), 5/5 exit 0.
+  - Gate 14 `--loader neoforge` (real client, built jar) x 26.1.0.19-beta / 26.1.1.15-beta / 26.1.2.124 / 26.2.0.93 /
+    26.3.0.99: **5/5 exit 0** after the fix. Each: "the loader's screen check held", section list `[mcMMO Common
+    Configuration, , General..., Edit..., …, Skill Level Caps..., Edit..., Done]` (26.3: `mcMMO Local
+    Configuration`, the LOCAL type), two worlds, 336 advancements, the settings.toml flip, YAML compared.
+  - Gate 14 Fabric 0.19.5 / 26.3: exit 0 on the moved walk, and exit 0 again on the rewritten check, after mutation
+    A3 was restored.
+  - **Mutations, each a real client run, red at the named step, then restored (sha256 / `git diff` empty, no
+    `MUTATION` marker left):** A1, NeoForge registration skipped → MENU "mcMMO registered no IConfigScreenFactory";
+    A2, the walk's section key wrong (Fabric 26.3) → MENU "'…sectionX' is on the section list 0 time(s)"; A3, a second
+    config registered on Fabric → MENU "did not open the section list itself … the client shows ConfigurationScreen
+    [mcMMO Settings, , Common Options, …, Client Options, …]". A3 left `m26-mutation.toml` (21 bytes, mine) in the
+    gitignored Fabric 26.3 client dir; that one file was removed.
+  - Java processes listed before each server and game-window phase: only the Gradle daemon (6444, not stopped).
+  - ⚠️ **Stated gaps:** the rewritten Fabric check ran on 26.3 only (ruling 4). Its shared code (`current()`'s 26.1.2
+    and 26.2 branches, the walk) ran on NeoForge 26.1.x / 26.2; FCAP's 26.1.5 / 26.2.1 adapter path did not. Gate 14
+    Fabric + Quilt x5 is the open row (B runs Fabric + Quilt on 26.3 once). Forge's client smoke still reports screens
+    on its own events; check them for the same first-init-only shape before M27 trusts them.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

@@ -2,7 +2,7 @@
 
 mcMMO works **fully standalone**. These mods are purely optional — none are bundled, none are declared as dependencies, and mcMMO detects each at runtime and degrades gracefully if it's absent.
 
-> **From the 26.x release, one more mod is required**, so it is on [Installation](Installation) rather than here: **[Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)** on Fabric, Quilt and Forge (NeoForge has it built in). It reads mcMMO's [`settings.toml`](Configuration#settingstoml-26x-jars) and draws the settings screen. The v1.5.2 and older jars do not use it.
+> **From the 26.x release, one more mod is required**, so it is on [Installation](Installation) rather than here: **[Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)** on Fabric, Quilt and Forge (NeoForge has it built in). It reads mcMMO's [`settings.toml`](Configuration#settingstoml-26x-jars), and on Fabric and Quilt it also draws the settings screen. The v1.5.2 and older jars do not use it.
 
 | Mod | Side | Without it | With it |
 |---|---|---|---|
@@ -14,9 +14,9 @@ mcMMO works **fully standalone**. These mods are purely optional — none are bu
 
 ## The in-game settings screen
 
-### 26.x jars: Forge Config API Port, opened from Mod Menu
+### 26.x jars: one screen over settings.toml
 
-From the 26.x release, the settings on the screen live in one file, `config/mcmmo/settings.toml` — see [Configuration → settings.toml](Configuration#settingstoml-26x-jars). On **Fabric and Quilt** the screen is Forge Config API Port's, and **Mod Menu** is the way in: mcMMO's entry in its mod list opens it. Cloth Config is not used. On **NeoForge and Forge** there is no in-game screen yet; edit `settings.toml` by hand.
+From the 26.x release, the settings on the screen live in one file, `config/mcmmo/settings.toml` — see [Configuration → settings.toml](Configuration#settingstoml-26x-jars). On **Fabric and Quilt** the screen is Forge Config API Port's, and **Mod Menu** is the way in: mcMMO's entry in its mod list opens it. Cloth Config is not used. On **NeoForge** it is NeoForge's own config screen, with no other mod: **Mods** → mcMMO → **Config**. On **Forge** there is no in-game screen yet; edit `settings.toml` by hand.
 
 The screen has the same eight sections the old tabs had ([below](#the-tabs)), and it saves to `settings.toml`, never to the YAML files.
 

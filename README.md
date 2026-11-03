@@ -288,8 +288,9 @@ declared as dependencies, and mcMMO detects each at runtime and degrades gracefu
 them over the same keys in the YAML files (see the wiki's
 [Configuration → settings.toml](../../wiki/Configuration#settingstoml-26x-jars)). On Fabric and Quilt the
 screen is Forge Config API Port's, opened from **Mod Menu**'s mod list; Cloth Config is not used. On
-NeoForge and Forge there is no in‑game screen yet: edit `settings.toml` by hand. The rest of this
-section is about the **v1.5.2 and older** jars.
+NeoForge it is NeoForge's own config screen: **Mods** → mcMMO → **Config**, no other mod needed. On
+Forge there is no in‑game screen yet: edit `settings.toml` by hand. The rest of this section is about
+the **v1.5.2 and older** jars.
 
 Install **both** (Cloth Config builds the widgets, Mod Menu provides the entry point) and mcMMO gains
 a config screen from the mod list. Both mods are versioned per Minecraft release — the pair that
