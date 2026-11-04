@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,8 @@ class NeoForgeMixinVariantsTest {
     private static final Pattern HANDLER = Pattern.compile("private (?:static )?[\\w<>\\[\\]]+ (mcmmo\\$\\w+)\\(");
     /** A static call on a capitalised name: {@code HusbandryListener.onShearToolDamaged(}. */
     private static final Pattern STATIC_CALL = Pattern.compile("\\b([A-Z]\\w*\\.\\w+)\\(");
+    /** {@code config = "x"}, which neoforge.mods.toml writes only under {@code [[mixins]]}. */
+    private static final Pattern MIXIN_CONFIG = Pattern.compile("(?m)^\\s*config\\s*=\\s*\"([^\"]+)\"");
 
     private static String prop(String key) {
         final String value = System.getProperty(key);
@@ -86,9 +89,10 @@ class NeoForgeMixinVariantsTest {
         final String commonJson = Files.readString(common, StandardCharsets.UTF_8);
         final String neoforgeJson = Files.readString(common.resolveSibling("mcmmo.neoforge.mixins.json"),
                 StandardCharsets.UTF_8);
+        assertTrue(commonJson.contains("\"mixins\""), "the built " + common.getFileName() + " has no mixins list");
         for (String original : originals()) {
             assertFalse(commonJson.contains('"' + original + '"'),
-                    "the built mcmmo.mixins.json still lists " + original + ", which NeoForge drops");
+                    "the built " + common.getFileName() + " still lists " + original + ", which NeoForge drops");
         }
         final Map<String, String> all = new LinkedHashMap<>(COPIES);
         all.putAll(REPLACEMENTS);
@@ -97,6 +101,23 @@ class NeoForgeMixinVariantsTest {
                     "mcmmo.neoforge.mixins.json does not list " + pair.getKey() + ", which stands in for "
                             + pair.getValue());
         }
+    }
+
+    /**
+     * The built neoforge.mods.toml names common's FILTERED config, never mcmmo.mixins.json (TODO.md 85.I M29, C2). The
+     * jar carries mcmmo.mixins.json for Fabric, with every original still in it: naming it here would inject each
+     * replaced behaviour twice, and every other test in this class would stay green.
+     */
+    @Test
+    void theModsTomlLoadsTheFilteredCommonConfig() throws IOException {
+        final String toml = Files.readString(Path.of(prop("mcmmo.builtModsToml")), StandardCharsets.UTF_8);
+        final List<String> configs = new ArrayList<>();
+        final Matcher m = MIXIN_CONFIG.matcher(toml);
+        while (m.find()) {
+            configs.add(m.group(1));
+        }
+        assertEquals(List.of("mcmmo.common.neoforge.mixins.json", "mcmmo.client.mixins.json",
+                "mcmmo.neoforge.mixins.json"), configs, "the [[mixins]] configs in the built neoforge.mods.toml");
     }
 
     @Test

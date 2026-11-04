@@ -15,9 +15,10 @@ mcMMO reborn as a singleplayer mod: RPG skills, leveling, and active abilities f
 '''
 
 # NeoForge reads mixin configs from here. The client config lists its mixins under "client", so Mixin applies
-# them on the client only.
+# them on the client only. mcmmo.common.neoforge.mixins.json is common's mcmmo.mixins.json minus the mixins
+# NeoForge replaces, written by neoforge/build.gradle; the jar's mcmmo.mixins.json is Fabric's and never loads here.
 [[mixins]]
-config = "mcmmo.mixins.json"
+config = "mcmmo.common.neoforge.mixins.json"
 
 [[mixins]]
 config = "mcmmo.client.mixins.json"

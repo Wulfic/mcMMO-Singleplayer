@@ -120,7 +120,7 @@ class ForgeMixinVariantsTest {
         final Path common = Path.of(prop("mcmmo.builtMixins"));
         final Set<String> commonNames = mixinNames(common);
         final Set<String> forgeNames = mixinNames(common.resolveSibling("mcmmo.forge.mixins.json"));
-        assertFalse(commonNames.isEmpty(), "found no mixin in the built mcmmo.mixins.json: the scan is broken");
+        assertFalse(commonNames.isEmpty(), "found no mixin in the built " + common.getFileName() + ": the scan is broken");
         for (Map.Entry<String, String> pair : variants().entrySet()) {
             final boolean variant = forgeNames.contains(pair.getKey());
             final boolean original = commonNames.contains(pair.getValue());

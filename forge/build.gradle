@@ -105,7 +105,9 @@ def nodeRunRoot = rootProject.file("run/forge/${node}")
 
 // 🔴 Forge reads a jar's mixin configs from its manifest (the jar task, below) and a dev run's from --mixin.config.
 // mods.toml has no mixins list on Forge (../enchanting-2 gotchas, "Forge's Mixin 0.8.7").
-def mixinConfigs = ['mcmmo.mixins.json', 'mcmmo.client.mixins.json', 'mcmmo.forge.mixins.json']
+// mcmmo.common.forge.mixins.json is common's config minus forge_mixins_dropped (processResources, below); the jar's
+// mcmmo.mixins.json is Fabric's, byte-equal across the loaders, and Forge never loads it (TODO.md 85.I M29, C2).
+def mixinConfigs = ['mcmmo.common.forge.mixins.json', 'mcmmo.client.mixins.json', 'mcmmo.forge.mixins.json']
 
 minecraft {
     runs {
@@ -176,13 +178,9 @@ dependencies {
         jarJar.configure(dep) { range = "[${project.snakeyaml_version},)" }
     }
 
-    // 🔴 MixinExtras, nested so a Forge build that bundles an older one gets ours (TODO.md 85.H point 2, ruling 7):
-    // every Forge build bundles 0.5.3 or 0.5.4, the versions that crashed NeoForge's 26.1 betas and Fabric 0.19.3 on
-    // mcMMO's @Redirect. On Forge it's a BOOT-layer library, so whether this copy is the one that loads is measured, not
-    // assumed (H.2). Forge itself puts MixinExtras on the compile classpath, so this is jarJar only.
-    jarJar("io.github.llamalad7:mixinextras-forge:${project.mixinextras_version}") { dep ->
-        jarJar.configure(dep) { range = "[${project.mixinextras_version},)" }
-    }
+    // 🔴 NO MixinExtras nested (TODO.md 85.I M29, D1): neoforge/build.gradle says why. Every Forge build bundles 0.5.3
+    // (62, 63) or 0.5.4 (64 - 66), and both apply mcMMO's single-shape mixins (M28, gate 3 on 62.0.9 and 66.1.0).
+    // ForgeJarJarTest holds it.
 
     // Forge Config API Port (TODO.md 85.R-am): settings.toml's ModConfigSpec (NeoForge's API) on Forge, and its
     // registry. Not transitive: its POM names a Forge build of its own. Forge ships the NightConfig it uses.
@@ -266,25 +264,28 @@ processResources {
     // mixins_dropped is removed in gradle/node-keys.gradle, whose doLast runs before this one. Then the common mixins
     // Forge's patches break, each replaced by a copy in mcmmo.forge.mixins.json, and the forge-only mixins this node's
     // Forge doesn't need (TODO.md 85.H). 🔴 Each refuses a name its manifest does not list, as node-keys does.
+    // common's goes to a NEW file, mcmmo.common.forge.mixins.json, so mcmmo.mixins.json stays byte-equal to Fabric's
+    // (TODO.md 85.I M29, C2). mcmmo.forge.mixins.json is Forge's own, so it is rewritten in place.
     def forgeDropped = nodeProp('forge_mixins_dropped').split(',')*.trim().findAll { it }
     def variantsDropped = (project.findProperty("forge_variants_dropped.${node}") ?: '').toString()
             .split(',')*.trim().findAll { it }
     inputs.property 'forgeDroppedMixins', forgeDropped.join(',')
     inputs.property 'forgeDroppedVariants', variantsDropped.join(',')
     def processedMixins = new File(destinationDir, 'mcmmo.mixins.json')
+    def forgeCommonMixins = new File(destinationDir, 'mcmmo.common.forge.mixins.json')
     def processedForgeMixins = new File(destinationDir, 'mcmmo.forge.mixins.json')
     doLast {
-        [[processedMixins, forgeDropped, 'forge_mixins_dropped'],
-         [processedForgeMixins, variantsDropped, 'forge_variants_dropped']].each { file, names, key ->
-            def manifest = new groovy.json.JsonSlurper().parse(file)
+        [[processedMixins, forgeCommonMixins, forgeDropped, 'forge_mixins_dropped'],
+         [processedForgeMixins, processedForgeMixins, variantsDropped, 'forge_variants_dropped']].each { from, to, names, key ->
+            def manifest = new groovy.json.JsonSlurper().parse(from)
             names.each { name ->
                 if (!manifest.mixins.remove(name)) {
-                    throw new GradleException("${key} names '${name}', which ${file.name} does not list. "
+                    throw new GradleException("${key} names '${name}', which ${from.name} does not list. "
                             + 'Remove it from gradle.properties, or restore the entry.')
                 }
             }
-            file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
-            logger.info("processResources: dropped ${names} from ${file} for Forge")
+            to.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
+            logger.info("processResources: wrote ${to}, ${from.name} minus ${names}, for Forge")
         }
     }
 }
@@ -301,7 +302,7 @@ tasks.withType(Test).configureEach {
     dependsOn 'processGametestResources'
     // The directory, not the file: a missing pack.mcmeta must reach the test and fail it, not fail Gradle's validation.
     inputs.dir(probeResourcesOut).withPropertyName('probeResources')
-    def builtMixins = new File(resourcesOut, 'mcmmo.mixins.json').absolutePath
+    def builtMixins = new File(resourcesOut, 'mcmmo.common.forge.mixins.json').absolutePath
     def repoRoot = rootDir.absolutePath
     systemProperty 'mcmmo.build.node', node
     systemProperty 'mcmmo.build.bandVersions', bandVersions.join(',')
@@ -310,13 +311,11 @@ tasks.withType(Test).configureEach {
     systemProperty 'mcmmo.build.forgePackFormat', packFormat
     systemProperty 'mcmmo.build.forgeMixinsDropped', nodeProp('forge_mixins_dropped')
     systemProperty 'mcmmo.build.forgeVariantsDropped', (project.findProperty("forge_variants_dropped.${node}") ?: '').toString()
-    systemProperty 'mcmmo.build.forgeMixinExtras', project.mixinextras_version
     systemProperty 'mcmmo.build.snakeyaml', project.snakeyaml_version
     systemProperty 'mcmmo.build.fcapVersion', nodeProp('fcap_version')
     inputs.property 'mcmmo.build.fcapVersion', nodeProp('fcap_version')
     inputs.property 'mcmmo.build.node', node
     inputs.property 'mcmmo.build.forgeVersion', forgeVersion
-    inputs.property 'mcmmo.build.forgeMixinExtras', project.mixinextras_version
     // ForgeJarJarTest reads the SHIPPED jar (the jarJar task's), where the nested jars and their metadata are.
     dependsOn 'jarJar'
     def shippedJar = tasks.named('jarJar', Jar).flatMap { it.archiveFile }

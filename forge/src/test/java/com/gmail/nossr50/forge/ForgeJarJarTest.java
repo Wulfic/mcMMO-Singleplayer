@@ -5,30 +5,29 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
-import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
-import org.apache.maven.artifact.versioning.InvalidVersionSpecificationException;
-import org.apache.maven.artifact.versioning.VersionRange;
 import org.junit.jupiter.api.Test;
 
 /**
- * The SHIPPED jar (the jarJar task's) nests snakeyaml and MixinExtras with metadata Forge's JarJar reads (TODO.md 85.H
- * point 4). Without snakeyaml mcMMO cannot read its config on a Forge server, which carries none. Without MixinExtras
- * 0.5.5 a Forge build's own copy is the only one: every Forge 26.x build bundles 0.5.3 (62, 63) or 0.5.4 (64, 65, 66),
- * the versions that crashed NeoForge's 26.1 betas and Fabric 0.19.3 on mcMMO's {@code @Redirect} (gotchas.md
- * 2026-10-28 / 2026-10-29). Forge's JarJar lists its own copy as a candidate (dev run, 2026-10-29), so ours wins only if
- * it is newer AND its range rejects theirs. Whether it does on a real server is H.2's measurement.
+ * The SHIPPED jar (the jarJar task's) nests snakeyaml and NOTHING else, with metadata Forge's JarJar reads (TODO.md
+ * 85.H point 4, 85.I M29 D1). Without snakeyaml mcMMO cannot read its config on a Forge server, which carries none.
+ *
+ * <p>&#128308; No MixinExtras. The one jar per line has ONE {@code META-INF/jarjar/metadata.json}, read by Forge and
+ * NeoForge alike: mixinextras-forge next to mixinextras-neoforge killed Forge 66.1.0 at module resolution (measured
+ * 2026-11-04, M28). Every Forge build bundles 0.5.3 (62, 63) or 0.5.4 (64 - 66), and those crashed only on the
+ * ARRAY-shaped {@code @At}, which no node compiles any more ({@code MixinAnnotationShapeTest}).
  */
 class ForgeJarJarTest {
-
-    private static final String[] FORGE_BUNDLED_MIXINEXTRAS = {"0.5.3", "0.5.4"};
 
     private static String prop(String key) {
         final String value = System.getProperty(key);
@@ -36,56 +35,72 @@ class ForgeJarJarTest {
         return value;
     }
 
-    private static JsonObject nested(JarFile jar, String group, String artifact) throws IOException {
+    private static JsonArray nestedJars(JarFile jar) throws IOException {
         final ZipEntry entry = jar.getEntry("META-INF/jarjar/metadata.json");
         assertNotNull(entry, jar.getName() + " has no META-INF/jarjar/metadata.json: nothing is nested");
-        final JsonObject metadata;
         try (InputStream in = jar.getInputStream(entry)) {
-            metadata = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+            return JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject()
+                    .getAsJsonArray("jars");
         }
-        for (JsonElement element : metadata.getAsJsonArray("jars")) {
-            final JsonObject nested = element.getAsJsonObject();
-            final JsonObject id = nested.getAsJsonObject("identifier");
-            if (group.equals(id.get("group").getAsString()) && artifact.equals(id.get("artifact").getAsString())) {
-                assertNotNull(jar.getEntry(nested.get("path").getAsString()),
-                        "metadata.json lists " + nested.get("path") + ", which is not in " + jar.getName());
-                return nested;
-            }
-        }
-        throw new AssertionError(group + ":" + artifact + " is not nested in " + jar.getName());
     }
 
-    private static void assertPinned(String group, String artifact, String pinned) throws IOException {
+    private static String coordinate(JsonObject nested) {
+        final JsonObject id = nested.getAsJsonObject("identifier");
+        return id.get("group").getAsString() + ":" + id.get("artifact").getAsString();
+    }
+
+    @Test
+    void snakeyamlIsTheOnlyNestedJarAtThePinnedVersion() throws IOException {
+        final String pinned = prop("mcmmo.build.snakeyaml");
         try (JarFile jar = new JarFile(prop("mcmmo.shippedJar"))) {
-            final JsonObject nested = nested(jar, group, artifact);
+            final JsonArray jars = nestedJars(jar);
+            final List<String> coordinates = new ArrayList<>();
+            for (JsonElement element : jars) {
+                coordinates.add(coordinate(element.getAsJsonObject()));
+            }
+            assertEquals(List.of("org.yaml:snakeyaml"), coordinates, "the jar must nest snakeyaml and nothing else");
+            final JsonObject nested = jars.get(0).getAsJsonObject();
+            assertNotNull(jar.getEntry(nested.get("path").getAsString()),
+                    "metadata.json lists " + nested.get("path") + ", which is not in " + jar.getName());
             assertEquals(pinned, nested.getAsJsonObject("version").get("artifactVersion").getAsString());
-            assertTrue(nested.get("path").getAsString().endsWith(artifact + "-" + pinned + ".jar"),
+            assertTrue(nested.get("path").getAsString().endsWith("snakeyaml-" + pinned + ".jar"),
                     "the nested file is not the pinned version: " + nested.get("path"));
         }
     }
 
     @Test
-    void snakeyamlIsNestedAtThePinnedVersion() throws IOException {
-        assertPinned("org.yaml", "snakeyaml", prop("mcmmo.build.snakeyaml"));
-    }
-
-    @Test
-    void mixinExtrasIsNestedAtThePinnedVersion() throws IOException {
-        assertPinned("io.github.llamalad7", "mixinextras-forge", prop("mcmmo.build.forgeMixinExtras"));
-    }
-
-    @Test
-    void theNestedRangeRejectsEveryVersionForgeBundles() throws IOException, InvalidVersionSpecificationException {
+    void noMixinExtrasOfAnyFamilyIsNested() throws IOException {
         try (JarFile jar = new JarFile(prop("mcmmo.shippedJar"))) {
-            final JsonObject version = nested(jar, "io.github.llamalad7", "mixinextras-forge")
-                    .getAsJsonObject("version");
-            final VersionRange range = VersionRange.createFromVersionSpec(version.get("range").getAsString());
-            for (String bundled : FORGE_BUNDLED_MIXINEXTRAS) {
-                assertFalse(range.containsVersion(new DefaultArtifactVersion(bundled)),
-                        "the nested range " + range + " admits " + bundled + ", so JarJar may keep Forge's copy");
+            final JsonArray jars = nestedJars(jar);
+            assertFalse(jars.isEmpty(), "metadata.json lists no nested jar: the scan below would pass on nothing");
+            for (JsonElement element : jars) {
+                final String coordinate = coordinate(element.getAsJsonObject());
+                assertFalse(coordinate.contains("mixinextras"), coordinate + " is nested. The one jar per line's "
+                        + "metadata.json is read by NeoForge too, and two MixinExtras modules crash Forge");
             }
-            assertTrue(range.containsVersion(new DefaultArtifactVersion(version.get("artifactVersion").getAsString())),
-                    "the nested range " + range + " rejects its own jar");
+            jar.stream().map(ZipEntry::getName).filter(n -> n.startsWith("META-INF/jarjar/") && n.contains("mixinextras"))
+                    .findFirst().ifPresent(n -> {
+                        throw new AssertionError(n + " is in the jar although metadata.json does not list it");
+                    });
+        }
+    }
+
+    /**
+     * Forge reads a jar's mixin configs from its manifest only. It must name common's FILTERED config, never
+     * mcmmo.mixins.json (TODO.md 85.I M29, C2): that one is Fabric's, still lists every mixin Forge replaces, and
+     * naming it would inject each replaced behaviour twice while every other test stays green.
+     */
+    @Test
+    void theManifestLoadsTheFilteredCommonConfig() throws IOException {
+        try (JarFile jar = new JarFile(prop("mcmmo.shippedJar"))) {
+            assertNotNull(jar.getManifest(), jar.getName() + " has no manifest");
+            assertEquals("mcmmo.common.forge.mixins.json,mcmmo.client.mixins.json,mcmmo.forge.mixins.json",
+                    jar.getManifest().getMainAttributes().getValue("MixinConfigs"),
+                    "the MixinConfigs attribute of " + jar.getName());
+            for (String config : List.of("mcmmo.common.forge.mixins.json", "mcmmo.client.mixins.json",
+                    "mcmmo.forge.mixins.json")) {
+                assertNotNull(jar.getEntry(config), "MixinConfigs names " + config + ", which is not in the jar");
+            }
         }
     }
 }

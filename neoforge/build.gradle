@@ -150,16 +150,11 @@ dependencies {
         }
     }
 
-    // 🔴 MixinExtras, nested so a NeoForge build that bundles an older one gets ours (gradle.properties says why:
-    // the 26.1 betas' 0.5.3 crashes the server on mcMMO's @Redirect). JarJar picks the highest version inside every
-    // declared range, so on a build that already bundles 0.5.5 this changes nothing. NeoForge itself puts
-    // MixinExtras on the compile classpath, so this is jarJar only.
-    jarJar("io.github.llamalad7:mixinextras-neoforge") {
-        version {
-            strictly "[${project.mixinextras_version},)"
-            prefer project.mixinextras_version
-        }
-    }
+    // 🔴 NO MixinExtras nested (TODO.md 85.I M29, D1). The one jar per line carries ONE META-INF/jarjar/metadata.json,
+    // which NeoForge and Forge both read, and mixinextras-neoforge next to mixinextras-forge is a split-package crash
+    // on Forge (measured, M28). The 0.5.3 crash the nest used to work around was the array-shaped @At, which no node
+    // compiles any more (gradle.properties mixin_api_version), so each build runs the MixinExtras it bundles.
+    // NeoForgeJarJarTest holds it.
 
     // NeoForge's and Minecraft's classes are on the test classpath (addModdingDependenciesTo, above), because
     // NeoForgeMetadataTest parses the built ranges with FML's own parser. No game is booted.
@@ -195,9 +190,13 @@ processResources {
     // mixins_dropped is removed in gradle/node-keys.gradle, whose doLast runs before this one. These are the
     // common mixins NeoForge's patches break, each replaced by a copy in mcmmo.neoforge.mixins.json (TODO.md
     // 85.G ruling 7). 🔴 Refuses a name the manifest does not list, as node-keys does.
+    // The result is a NEW file, mcmmo.common.neoforge.mixins.json, which neoforge.mods.toml names (TODO.md 85.I M29,
+    // C2): mcmmo.mixins.json stays common's, byte-equal to Fabric's, because the one jar per line holds one copy of
+    // it. NeoForge never loads a config its mods.toml does not name (measured, M28).
     def neoforgeDropped = nodeProp('neoforge_mixins_dropped').split(',')*.trim().findAll { it }
     inputs.property 'neoforgeDroppedMixins', neoforgeDropped.join(',')
     def processedMixins = new File(destinationDir, 'mcmmo.mixins.json')
+    def neoforgeCommonMixins = new File(destinationDir, 'mcmmo.common.neoforge.mixins.json')
     doLast {
         def manifest = new groovy.json.JsonSlurper().parse(processedMixins)
         neoforgeDropped.each { name ->
@@ -206,8 +205,8 @@ processResources {
                         + "not list. Remove it from gradle.properties, or restore the entry.")
             }
         }
-        processedMixins.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
-        logger.info("processResources: dropped ${neoforgeDropped} from ${processedMixins} for NeoForge")
+        neoforgeCommonMixins.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + '\n'
+        logger.info("processResources: wrote ${neoforgeCommonMixins}, ${processedMixins} minus ${neoforgeDropped}")
     }
 }
 
@@ -222,14 +221,14 @@ tasks.withType(Test).configureEach {
     systemProperty 'mcmmo.build.bandVersions', bandVersions.join(',')
     systemProperty 'mcmmo.build.neoforgeVersion', neoforgeVersion
     def builtMixins = new File(tasks.named('processResources', ProcessResources).get().destinationDir,
-            'mcmmo.mixins.json').absolutePath
+            'mcmmo.common.neoforge.mixins.json').absolutePath
     systemProperty 'mcmmo.build.neoforgeMixinsDropped', nodeProp('neoforge_mixins_dropped')
     // NeoForgeJarJarTest reads the metadata ModDevGradle's jarJar task writes for the jar (META-INF/jarjar/).
     dependsOn 'jarJar'
     def builtJarJarMetadata = layout.buildDirectory.file('generated/jarJar/META-INF/jarjar/metadata.json').get().asFile
     inputs.file(builtJarJarMetadata).withPropertyName('builtJarJarMetadata')
-    systemProperty 'mcmmo.build.neoforgeMixinExtras', project.mixinextras_version
-    inputs.property 'mcmmo.build.neoforgeMixinExtras', project.mixinextras_version
+    systemProperty 'mcmmo.build.snakeyaml', project.snakeyaml_version
+    inputs.property 'mcmmo.build.snakeyaml', project.snakeyaml_version
     inputs.property 'mcmmo.build.node', node
     inputs.property 'mcmmo.build.neoforgeVersion', neoforgeVersion
     doFirst {
