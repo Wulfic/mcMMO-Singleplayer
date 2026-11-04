@@ -594,6 +594,28 @@ Each is recorded with its reason in `.agent/memory/decisions.md`.
   = commit (3) `releaseJars` + its refusal self-test; part C = the full proof matrix + commit (4) docs. Gate 14's game
   windows run when part C starts (owner, session 63).
 
+- **RESULT (M29 part A, session 64, 2026-11-04): commits (1) `ba910f01e` + (2) `a7d28035b`. STOP for review. NOT PUSHED.**
+  - **Plan correction, measured:** `dependencyInsight` showed **fabric 26.3** compiling against sponge-mixin 0.17.4 as
+    well (Fabric Loader 0.19.5), not only common + neoforge. So the D2 pin lives in `gradle/node-keys.gradle`, which
+    every branch applies (`gradle.properties mixin_api_version`; forge's upstream Mixin never matches the rule). After
+    it: compileClasspath 0.17.3, runtimeClasspath still 0.17.4, on common / fabric / neoforge 26.3.
+  - **`MixinAnnotationShapeTest` seen red first:** on 26.3 before the pin, 14 array-shaped at / slice in 12 classes
+    (exactly M28's C1 set bar `PlayerMovementTracker`); green after. Its bytecode count must equal the source count.
+  - **Suites, `:<branch>:<node>:build` one invocation each, `--no-parallel`, all 12 exit 0, 0 failures:** after (1):
+    common 1973 / 1973 / 1977 (+2 each), fabric 54, neoforge 15, forge 21. After (2): the same, neoforge 16 (+1).
+  - **Mutations, each red on its target only, files restored by hash:** neoforge.mods.toml back to `mcmmo.mixins.json`;
+    a MixinExtras nest on NeoForge; the same on Forge; Forge's `MixinConfigs` back to `mcmmo.mixins.json`. ⚠️ A
+    mutation run rebuilds the jar under test, so neoforge + forge 26.3 were rebuilt clean afterwards (exit 0, 16 / 21).
+  - **The three loader jars per node, entry by entry:** every shared entry byte-identical except `MANIFEST.MF` (727 of
+    728 on 26.1.2 and 26.2, 726 of 727 on 26.3). `META-INF/jarjar/metadata.json` byte-equal NeoForge vs Forge, snakeyaml
+    2.3 only. C1, C2 and C3 are gone at the build; the manifest union is part B's.
+  - **Not done in part A:** no game launched (part C boots every loader x version on the merged jars); no doc change
+    (caveat grep of README / wiki / AGENTS.md for MixinExtras or the config name: no claim to expire). Pre-existing,
+    not this change: `wiki/Building-from-Source.md:62` still says `src/main/resources/mcmmo.mixins.json` (now under
+    `common/`), in *Open rows*.
+  - ⬜ **NEXT:** owner review → part B (`releaseJars` + `checkReleaseJarMerge`). Part B also scans the MERGED jar for the
+    array shape: the common test reads common's own classes, and only the merge check sees what ships.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
@@ -686,7 +708,8 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
     `ReleaseOnlyPinsTest.ALLOWED` entry.
 - [ ] **Comment pass (85.E M9 ruling 2):** Java comments still naming `com.gmail.nossr50.fabric` / `fabric/mixin` /
       `fabric/listeners` for classes now under `mc` (`grep -rn 'nossr50\.fabric' common/src`), and
-      `wiki/Building-from-Source.md:34`, which waits for 85.M (one wiki serves the frozen bands too).
+      `wiki/Building-from-Source.md:34`, which waits for 85.M (one wiki serves the frozen bands too). Same page, line
+      62: `src/main/resources/mcmmo.mixins.json` is under `common/` on `mc/26.x` (found by M29 A's caveat grep).
 - [ ] 🔴 **The `Latest` release badge race** (§80, §81): won by the wrong band twice. 85.J replaces the per-line
       `release.yml` with one band release, which takes away the race's subject. Verify that at 85.J rather than
       fixing the old workflow.
