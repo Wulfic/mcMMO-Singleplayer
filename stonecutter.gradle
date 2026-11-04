@@ -15,3 +15,6 @@ plugins {
 // The node the sources are checked in for. Switching it rewrites the `//? if` blocks in src/, and
 // Stonecutter edits this line itself. Reset it (`./gradlew "Reset active project"`) before every commit.
 stonecutter.active "26.3"
+
+// releaseJars + checkReleaseJarMerge: one release jar per Minecraft line, every loader in it (TODO.md 85.I M29 part B).
+apply from: rootProject.file('gradle/release.gradle')

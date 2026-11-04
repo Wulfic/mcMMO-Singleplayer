@@ -616,6 +616,64 @@ Each is recorded with its reason in `.agent/memory/decisions.md`.
   - ⬜ **NEXT:** owner review → part B (`releaseJars` + `checkReleaseJarMerge`). Part B also scans the MERGED jar for the
     array shape: the common test reads common's own classes, and only the merge check sees what ships.
 
+- **Part B — file plan (session 65, 2026-11-04), written before the first edit.** Owner: *"continue ... stop after each
+  major section, you make the major technical decisions"*. No open question: D1 – D4 and ruling 4 cover it.
+  - **Measured first (the 26.3 jars of part A, entry by entry):** every path not in all three loader jars is one of:
+    Fabric `fabric.mod.json`, `META-INF/jars/`, `com/gmail/nossr50/fabric/`, `LICENSE_mcmmo`; NeoForge
+    `META-INF/neoforge.mods.toml`, `com/gmail/nossr50/neoforge/`, `mcmmo.common.neoforge.mixins.json`,
+    `mcmmo.neoforge.mixins.json`, `LICENSE_mcmmo-neoforge`; Forge `META-INF/mods.toml`, `com/gmail/nossr50/forge/`,
+    `mcmmo.common.forge.mixins.json`, `mcmmo.forge.mixins.json`, `pack.mcmeta`, `LICENSE_mcmmo-forge`; and
+    `META-INF/jarjar/` (NeoForge + Forge, byte-equal). So `loaderOwned` is that list, and `META-INF/jarjar/` is owned by
+    both Forge-family loaders. M28's trial (DEFLATED entries, nested jars included) booted every loader: same here.
+  - `+ gradle/release.gradle`, applied by `stonecutter.gradle` (the root). CTCL is a plain multi-project build; ours is
+    branches x nodes, so the wiring is new and the merge is CTCL's. Changes from CTCL, each for a reason:
+    (a) the merge writes a temp jar, then **verifies it before the move**: the byte check against each loader jar
+    (ignoring only paths another loader owns and this one doesn't, so a path in one jar and owned by nobody is
+    refused) and an ASM scan for array-shaped `at` / `slice` on the four widened annotations over every `@Mixin` class,
+    with a floor; a failed check leaves no jar. (b) Every node needs all three loader jars (AGENTS.md: no loader
+    dropped). (c) Loaders in the name come from the metadata found in the jars (ruling 4), Quilt with `fabric.mod.json`.
+    (d) Configuration-cache safe: helpers are static methods of a script class, the doLast reads no `project`.
+  - `checkReleaseJarMerge` (synthetic jars), each refusal must throw its own message AND write nothing: a differing
+    shared class (C1), `mcmmo.mixins.json` with other contents (C2), two different `metadata.json` (C3), a manifest
+    conflict, an unowned path in one loader jar, an array-shaped mixin, a scan below its floor, a per-loader jar whose
+    name carries another version, a stranger file in the release dir. Plus the clean case: four loaders named,
+    `MixinConfigs` kept, every loader jar's entries present byte for byte.
+  - **Proof for part B:** `checkReleaseJarMerge` exit 0 with every OK line; `releaseJars` exit 0 writing exactly 3 jars;
+    an independent Python re-check of each (entries = union of its three loader jars, byte-equal, 0 array-shaped).
+    Mutations on the REAL run, each refused with nothing written: a stranger jar in `build/release/`; `pack.mcmeta`
+    dropped from Forge's owned list. The 12 node builds re-run only if a node build file changes (none planned).
+  - **NOT doing in part B:** any game launch (part C), scripts, docs beyond this file, 85.J's naming of the tag / upload.
+  - **Rollback:** one commit, reverts alone; `releaseJars` writes only `build/release/` and deletes nothing.
+
+- **RESULT (M29 part B, session 65, 2026-11-04): commit (3), `releaseJars` + `checkReleaseJarMerge`. STOP for review.
+  NOT PUSHED.** Java processes listed before the first Gradle run: only this repo's daemon (19172), not stopped.
+  - **`checkReleaseJarMerge` exit 0, 13 cases:** the clean merge (four loaders named, both manifests' attributes kept,
+    exactly the union of entries) and a loader named only when its metadata is present; refused, each with its own
+    message, no jar and no `.tmp` left: C1, C2, C3, a manifest conflict, an unowned path in one loader jar, a loader jar
+    carrying another's path, an array-shaped `@Redirect` at, a `.class` that isn't a class file, a scan below its floor,
+    a node missing NeoForge, a loader jar of another version, a stranger in the release dir (left untouched).
+  - **`releaseJars` exit 0, exactly 3 jars:** `mcmmo-1.5.2-SNAPSHOT+26.1-26.1.2-…`, `…+26.2-…`, `…+26.3-Fabric-Quilt-Forge-
+    NeoForge.jar`, each "verified, 17 widened injectors, none array-shaped". Configuration cache stored and REUSED, both
+    exit 0. **Byte-reproducible:** after mutation 4 recompiled the loader jars, the rebuilt release jars equal the first
+    run's SHA-256 exactly.
+  - **Independent re-check (scratch Python + M28's javap `shapecheck.py`, not the Groovy under test):** each release jar's
+    entries = the union of its three loader jars (770 / 770 / 769), byte-equal, manifest = the attribute union; javap:
+    18 at / slice values, all single (common 15, neoforge 2, forge 1), 0 array-shaped.
+  - **Mutations, each red, the 3 release jars unchanged by hash, every file restored by hash:** (1) a stranger jar in
+    `build/release/` → refused, stranger untouched. (2) `pack.mcmeta` out of Forge's OWNED → refused naming
+    `pack.mcmeta`. ⚠️ First run was caught by the SELF-TEST's fixture, not the real merge; re-run with
+    `-x checkReleaseJarMerge`, refused naming the real 26.1.2 jar (gotchas.md 2026-11-04). (3) the `verify` call removed
+    → `checkReleaseJarMerge` fails "accepted". (4) the D2 compile pin disabled → the loader jars rebuild and the real merge
+    refuses: `AbstractFurnaceSmeltMixin.class differs` (26.1.2, NeoForge's 0.17.4 copy vs Fabric's 0.17.3).
+  - ⚠️ **Stated limit:** on real jars a common-class shape change is refused as C1 BEFORE the shape scan (Forge compiles
+    against upstream Mixin, so its copy stays single). The scan is the backstop for loader-OWNED mixins (NeoForge 2,
+    Forge 1); its refusal is proven on synthetic jars only.
+  - **Suites, the 12 node builds, one invocation each, `--no-parallel`, test tasks forced (`--rerun`), all exit 0, 0
+    failures:** common 1973 / 1973 / 1977, fabric 54, neoforge 16, forge 21 (= part A).
+  - **Not done in part B:** no game launched; no script or doc change (the jar names reach README / wiki in part C).
+  - ⬜ **NEXT:** owner review → part C: gate 3 `--probe` + gate 14 on the three release jars, every loader x version they
+    claim, the four 0.5.3 FishingHook exports, the array-shape control once; then commit (4) docs + RESULT.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

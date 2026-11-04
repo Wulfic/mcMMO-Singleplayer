@@ -1,0 +1,509 @@
+// -----------------------------------------------------------------------------
+// One release jar per Minecraft line (TODO.md 85.I M29 part B; R-af revised; ruling 4). Applied by the root
+// (stonecutter.gradle). `./gradlew releaseJars` merges each node's Fabric, NeoForge and Forge jars into
+//     build/release/mcmmo-<mod_version>+<range>-Fabric-Quilt-Forge-NeoForge.jar
+// with <range> = the node's supported_minecraft_versions, first-last (26.1-26.1.2, 26.2, 26.3).
+//
+// The merge is ../CTCL/gradle/release.gradle's (read 2026-11-04): every path two loader jars share must have the same
+// bytes, and the manifests' main attributes must agree, or it refuses. What differs from CTCL, and why:
+//   - It verifies the merged jar BEFORE moving it into place: the byte check against every loader jar, a check that
+//     no loader jar carries another loader's paths, and the array-shape scan (MixinAnnotationShapeTest's rule, on the
+//     bytes that ship: that test reads common's classes, and only this sees the loaders' own mixins). A failed check
+//     leaves no jar behind.
+//   - Every node needs all three loader jars (AGENTS.md: no loader is dropped from a node).
+//   - The loaders in the name are read from the metadata in the jars (ruling 4), not from which tasks ran.
+//   - The helpers are static methods of a class, so the task action reads no `project` (configuration cache).
+// checkReleaseJarMerge proves each refusal on tiny synthetic jars; releaseJars runs it first.
+// -----------------------------------------------------------------------------
+
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.jar.Attributes
+import java.util.jar.JarOutputStream
+import java.util.jar.Manifest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.AnnotationNode
+import org.objectweb.asm.tree.ClassNode
+
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        // The array-shape scan. Declared here, not borrowed from a loader plugin's classpath.
+        classpath 'org.ow2.asm:asm-tree:9.8'
+    }
+}
+
+class ReleaseJarMerge {
+
+    // The order loaders take in a jar name (ruling 4): mcmmo-1.5.2+26.3-Fabric-Quilt-Forge-NeoForge.jar.
+    static final List<String> LOADER_ORDER = ['Fabric', 'Quilt', 'Forge', 'NeoForge']
+
+    // The metadata that makes a jar a loader's. Quilt runs the Fabric jar (R-ag), so fabric.mod.json names both.
+    static final Map<String, String> METADATA = [
+            Fabric: 'fabric.mod.json',
+            Quilt: 'fabric.mod.json',
+            Forge: 'META-INF/mods.toml',
+            NeoForge: 'META-INF/neoforge.mods.toml',
+    ]
+
+    // The paths only one loader's build writes: exact names, or prefixes ending in /. Measured from the 26.3 jars,
+    // 2026-11-04 (TODO.md 85.I M29 part B). Every other path is common's, and must be in all three jars, byte-equal.
+    // META-INF/jarjar/ is both Forge-family loaders' (snakeyaml + its metadata.json; byte-equal since M29 part A).
+    static final Map<String, List<String>> OWNED = [
+            Fabric: ['fabric.mod.json', 'META-INF/jars/', 'com/gmail/nossr50/fabric/', 'LICENSE_mcmmo'],
+            Forge: ['META-INF/mods.toml', 'com/gmail/nossr50/forge/', 'mcmmo.common.forge.mixins.json',
+                    'mcmmo.forge.mixins.json', 'pack.mcmeta', 'LICENSE_mcmmo-forge', 'META-INF/jarjar/'],
+            NeoForge: ['META-INF/neoforge.mods.toml', 'com/gmail/nossr50/neoforge/', 'mcmmo.common.neoforge.mixins.json',
+                       'mcmmo.neoforge.mixins.json', 'LICENSE_mcmmo-neoforge', 'META-INF/jarjar/'],
+    ]
+
+    // The loader jars a node must have, by the loader whose metadata each carries.
+    static final List<String> JAR_LOADERS = ['Fabric', 'Forge', 'NeoForge']
+
+    // The injector annotations net.fabricmc:sponge-mixin 0.17.4 widened to array-valued at() / slice()
+    // (gradle.properties mixin_api_version; MixinAnnotationShapeTest).
+    static final String INJECTION = 'Lorg/spongepowered/asm/mixin/injection/'
+    static final List<String> WIDENED = ['Redirect', 'ModifyArg', 'ModifyArgs', 'ModifyVariable'].collect { "${INJECTION}${it};".toString() }
+    static final String MIXIN = 'Lorg/spongepowered/asm/mixin/Mixin;'
+
+    static boolean ownedBy(String entry, Collection<String> owned) {
+        owned.any { it.endsWith('/') ? entry.startsWith(it) : entry == it }
+    }
+
+    static List<Map> readEntries(File jar) {
+        new ZipFile(jar).withCloseable { zip ->
+            Collections.list(zip.entries()).collect { ZipEntry entry ->
+                [entry: entry, bytes: entry.directory ? null : zip.getInputStream(entry).bytes]
+            }
+        }
+    }
+
+    // Every file entry whose bytes differ between the two jars, or that only one has, except the ignored paths. Sorted.
+    static List<String> diff(File release, File built, Collection<String> ignored) {
+        def files = { File jar ->
+            readEntries(jar).findAll { !it.entry.directory && !ownedBy(it.entry.name, ignored) }
+                    .collectEntries { [(it.entry.name): it.bytes] }
+        }
+        Map shipped = files(release)
+        Map compiled = files(built)
+        (shipped.keySet() + compiled.keySet()).findAll { !Arrays.equals(shipped[it] as byte[], compiled[it] as byte[]) }.sort()
+    }
+
+    // The loaders a jar's metadata declares, in LOADER_ORDER.
+    static List<String> loadersIn(File jar) {
+        def names = readEntries(jar)*.entry*.name as Set
+        LOADER_ORDER.findAll { names.contains(METADATA[it]) }
+    }
+
+    // The jar a loader name maps to, given jars keyed by the loader whose metadata each carries; refuses a jar that
+    // carries more than one loader's metadata or none, and a node missing one.
+    static Map<String, File> byLoader(List<File> jars) {
+        def out = [:]
+        jars.each { jar ->
+            def found = loadersIn(jar).findAll { it in JAR_LOADERS }
+            if (found.size() != 1) {
+                throw new GradleException("${jar.name} carries the metadata of ${found ?: 'no loader'}; a loader jar carries exactly one of ${JAR_LOADERS.collect { METADATA[it] }}")
+            }
+            if (out.containsKey(found.first())) {
+                throw new GradleException("${jar.name} and ${out[found.first()].name} are both ${found.first()} jars")
+            }
+            out[found.first()] = jar
+        }
+        def missing = JAR_LOADERS - out.keySet()
+        if (missing) {
+            throw new GradleException("No ${missing} jar among ${jars*.name}: every node ships every loader (AGENTS.md, Build matrix)")
+        }
+        out
+    }
+
+    // Array-shaped at / slice on a widened injector in any @Mixin class, as "class#method @Annotation member=[...]",
+    // and how many widened injectors were read. Refuses below the floor, so a scan of nothing can't pass.
+    static Map arrayShaped(File jar, int floor) {
+        def found = []
+        int injectors = 0
+        readEntries(jar).findAll { !it.entry.directory && it.entry.name.endsWith('.class') }.each { item ->
+            def node = new ClassNode()
+            try {
+                new ClassReader(item.bytes as byte[]).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG)
+            } catch (RuntimeException e) {
+                throw new GradleException("The array-shape scan can't read ${item.entry.name} in ${jar.name} as a class file: ${e}", e)
+            }
+            def classAnnotations = (node.visibleAnnotations ?: []) + (node.invisibleAnnotations ?: [])
+            if (!classAnnotations.any { it.desc == MIXIN }) {
+                return
+            }
+            node.methods.each { method ->
+                ((method.visibleAnnotations ?: []) + (method.invisibleAnnotations ?: [])).findAll { it.desc in WIDENED }.each { AnnotationNode annotation ->
+                    injectors++
+                    def values = annotation.values ?: []
+                    for (int i = 0; i + 1 < values.size(); i += 2) {
+                        if (values[i] in ['at', 'slice'] && values[i + 1] instanceof List) {
+                            found << "${node.name.replace('/', '.')}#${method.name} @${annotation.desc.tokenize('/').last().replace(';', '')} ${values[i]}=[...]".toString()
+                        }
+                    }
+                }
+            }
+        }
+        if (injectors < floor) {
+            throw new GradleException("The array-shape scan of ${jar.name} read ${injectors} widened injectors, below its floor of ${floor}: it is reading the wrong jar or the wrong classes")
+        }
+        [shaped: found, injectors: injectors]
+    }
+
+    // Refuses a merged jar that isn't exactly its loader jars: each loader jar's entries present byte for byte, nothing
+    // else except paths another loader owns, no loader jar carrying another loader's paths, and no array-shaped mixin.
+    // Returns how many widened injectors the shape scan read.
+    static int verify(File merged, Map<String, File> loaderJars, int shapeFloor) {
+        loaderJars.each { loader, jar ->
+            def mine = OWNED[loader]
+            def foreign = readEntries(jar)*.entry*.name.findAll { name ->
+                !ownedBy(name, mine) && (OWNED.keySet() - loader).any { ownedBy(name, OWNED[it]) }
+            }
+            if (foreign) {
+                throw new GradleException("${jar.name} carries ${foreign.sort()}, which another loader owns (gradle/release.gradle OWNED)")
+            }
+            def ignored = (loaderJars.keySet() - loader).collectMany { OWNED[it] }.findAll { !(it in mine) } + ['META-INF/MANIFEST.MF']
+            def differ = diff(merged, jar, ignored)
+            if (differ) {
+                throw new GradleException("The merged jar doesn't match ${jar.name} on ${differ}. A path in only some loader jars must be in OWNED for exactly those loaders")
+            }
+        }
+        def scan = arrayShaped(merged, shapeFloor)
+        if (scan.shaped) {
+            throw new GradleException("The merged jar has array-shaped at / slice, which MixinExtras 0.5.3 / 0.5.4 crash on (TODO.md 85.I M28):\n  ${scan.shaped.join('\n  ')}")
+        }
+        scan.injectors as int
+    }
+
+    // Writes one release jar from one node's loader jars. Every shared path must have the same bytes and the manifests'
+    // main attributes must agree. It writes a temp file, verifies it and only then moves it into place, so a refused
+    // merge never touches out. Returns [file: out, injectors: the widened injectors the shape scan read].
+    static Map merge(List<File> jars, File out, int shapeFloor) {
+        def loaderJars = byLoader(jars)
+        int injectors = 0
+        out.parentFile.mkdirs()
+        def temp = new File(out.parentFile, "${out.name}.tmp")
+        Files.deleteIfExists(temp.toPath())
+        try {
+            def manifest = new Manifest()
+            manifest.mainAttributes.put(Attributes.Name.MANIFEST_VERSION, '1.0')
+            def written = [:]  // name -> [bytes, the jar it came from]
+            def order = []
+            jars.each { jar ->
+                readEntries(jar).each { item ->
+                    String name = item.entry.name
+                    if (name == 'META-INF/MANIFEST.MF') {
+                        def theirs = new Manifest(new ByteArrayInputStream(item.bytes as byte[]))
+                        if (!theirs.entries.isEmpty()) {
+                            throw new GradleException("${jar.name}'s manifest has per-entry sections ${theirs.entries.keySet()}; the merge only knows main attributes")
+                        }
+                        theirs.mainAttributes.each { key, value ->
+                            def ours = manifest.mainAttributes.get(key)
+                            if (ours != null && ours != value) {
+                                throw new GradleException("Can't merge ${jars*.name} into ${out.name}: manifest attribute ${key} is '${ours}' in one and '${value}' in ${jar.name}")
+                            }
+                            manifest.mainAttributes.put(key, value)
+                        }
+                    } else if (written.containsKey(name)) {
+                        if (!Arrays.equals(written[name][0] as byte[], item.bytes as byte[])) {
+                            throw new GradleException("Can't merge ${jars*.name} into ${out.name}: ${name} differs between ${written[name][1]} and ${jar.name}")
+                        }
+                    } else {
+                        written[name] = [item.bytes, jar.name]
+                        order << item.entry
+                    }
+                }
+            }
+            // The manifest first, as java.util.jar expects; then every entry in the order the loader jars had them.
+            def manifestBytes = new ByteArrayOutputStream()
+            manifest.write(manifestBytes)
+            def time = order.first().time
+            temp.withOutputStream { stream ->
+                new ZipOutputStream(stream).withCloseable { zip ->
+                    def put = { String name, byte[] bytes ->
+                        def entry = new ZipEntry(name)
+                        entry.time = time
+                        zip.putNextEntry(entry)
+                        if (bytes != null) {
+                            zip.write(bytes)
+                        }
+                        zip.closeEntry()
+                    }
+                    put('META-INF/', null)
+                    put('META-INF/MANIFEST.MF', manifestBytes.toByteArray())
+                    order.findAll { it.name != 'META-INF/' }.each { put(it.name, written[it.name][0] as byte[]) }
+                }
+            }
+            injectors = verify(temp, loaderJars, shapeFloor)
+            Files.move(temp.toPath(), out.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temp.toPath())
+        }
+        [file: out, injectors: injectors]
+    }
+
+    // The release jar's name for one node: its loaders, read from the jars' metadata.
+    static String releaseName(String base, String version, String range, List<File> jars) {
+        def loaders = LOADER_ORDER.findAll { loader -> jars.any { loadersIn(it).contains(loader) } }
+        "${base}-${version}+${range}-${loaders.join('-')}.jar"
+    }
+
+    // Refuses a loader jar whose name isn't the one this release's version builds.
+    static void checkNames(Map<File, String> expected) {
+        expected.each { file, name ->
+            if (file.name != name) {
+                throw new GradleException("${file.name} isn't ${name}: its version isn't this release's")
+            }
+            if (!file.isFile()) {
+                throw new GradleException("${file} wasn't built")
+            }
+        }
+    }
+
+    // Never deletes: a file this run won't write (an older version's jar, say) fails the task rather than shipping
+    // beside it.
+    static void refuseForeign(File dir, Collection<String> planned) {
+        def foreign = (dir.listFiles()?.toList() ?: []).findAll { !(it.name in planned) }
+        if (foreign) {
+            throw new GradleException("${dir} holds files this release wouldn't write: ${foreign*.name.sort()}. Move or delete them, then rerun")
+        }
+    }
+
+    // --- checkReleaseJarMerge's fixtures ---------------------------------------------------------
+
+    // A class file with @Mixin and one @Redirect whose at is single or an array, for the shape scan.
+    static byte[] mixinClass(String name, boolean arrayShaped) {
+        def cw = new ClassWriter(0)
+        cw.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, name, null, 'java/lang/Object', null)
+        cw.visitAnnotation(MIXIN, false).visitEnd()
+        def mv = cw.visitMethod(Opcodes.ACC_PRIVATE | Opcodes.ACC_ABSTRACT, 'redirect', '()V', null, null)
+        def redirect = mv.visitAnnotation("${INJECTION}Redirect;", false)
+        def at = arrayShaped ? redirect.visitArray('at') : null
+        def atValue = arrayShaped ? at.visitAnnotation(null, "${INJECTION}At;") : redirect.visitAnnotation('at', "${INJECTION}At;")
+        atValue.visit('value', 'INVOKE')
+        atValue.visitEnd()
+        at?.visitEnd()
+        redirect.visitEnd()
+        mv.visitEnd()
+        cw.visitEnd()
+        cw.toByteArray()
+    }
+
+    // A class file with no annotation, whose bytes differ by marker (its SourceFile attribute).
+    static byte[] plainClass(String name, String marker) {
+        def cw = new ClassWriter(0)
+        cw.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, name, null, 'java/lang/Object', null)
+        cw.visitSource(marker, null)
+        cw.visitEnd()
+        cw.toByteArray()
+    }
+
+    static File jar(File dir, String name, Map<String, String> manifest, Map<String, Object> entries) {
+        def file = new File(dir, name)
+        def mf = new Manifest()
+        mf.mainAttributes.put(Attributes.Name.MANIFEST_VERSION, '1.0')
+        manifest.each { k, v -> mf.mainAttributes.putValue(k, v) }
+        new JarOutputStream(new FileOutputStream(file), mf).withCloseable { out ->
+            entries.each { path, content ->
+                out.putNextEntry(new ZipEntry(path))
+                out.write(content instanceof byte[] ? content : content.toString().getBytes('UTF-8'))
+                out.closeEntry()
+            }
+        }
+        file
+    }
+
+    static List<String> selfTest(File dir) {
+        def log = []
+        def expectFailure = { String what, String message, File out, Closure action ->
+            try {
+                action()
+            } catch (GradleException e) {
+                if (!e.message.contains(message)) {
+                    throw new GradleException("${what}: refused, but with '${e.message}' instead of '${message}'")
+                }
+                if (out != null && out.exists()) {
+                    throw new GradleException("${what}: refused, yet wrote ${out}")
+                }
+                if (out != null && new File(out.parentFile, "${out.name}.tmp").exists()) {
+                    throw new GradleException("${what}: refused, yet left ${out.name}.tmp")
+                }
+                log << "OK: ${what} is refused (${e.message.readLines().first()})".toString()
+                return
+            }
+            throw new GradleException("${what}: accepted")
+        }
+        def single = mixinClass('com/gmail/nossr50/mc/mixin/S', false)
+        def common = ['com/gmail/nossr50/mc/Shared.class': plainClass('com/gmail/nossr50/mc/Shared', 'shared'), 'mcmmo.mixins.json': 'all', 'com/gmail/nossr50/mc/mixin/S.class': single]
+        def jarjar = ['META-INF/jarjar/metadata.json': 'snakeyaml', 'META-INF/jarjar/snakeyaml.jar': 'y']
+        def fabricOwn = ['fabric.mod.json': 'fabric', 'META-INF/jars/x.jar': 'x', 'com/gmail/nossr50/fabric/F.class': plainClass('com/gmail/nossr50/fabric/F', 'f')]
+        def forgeOwn = jarjar + ['META-INF/mods.toml': 'forge', 'com/gmail/nossr50/forge/G.class': plainClass('com/gmail/nossr50/forge/G', 'g'), 'pack.mcmeta': 'p', 'mcmmo.common.forge.mixins.json': 'some']
+        def neoOwn = jarjar + ['META-INF/neoforge.mods.toml': 'neo', 'com/gmail/nossr50/neoforge/N.class': plainClass('com/gmail/nossr50/neoforge/N', 'n'), 'mcmmo.common.neoforge.mixins.json': 'some']
+        def fabric = jar(dir, 'mcmmo-1.0.0+mc1.0.jar', ['Fabric-Loom-Version': '1'], common + fabricOwn)
+        def forge = jar(dir, 'mcmmo-forge-1.0.0+mc1.0.jar', [MixinConfigs: 'mcmmo.common.forge.mixins.json'], common + forgeOwn)
+        def neo = jar(dir, 'mcmmo-neoforge-1.0.0+mc1.0.jar', [:], common + neoOwn)
+
+        def clean = [fabric, forge, neo]
+        def name = releaseName('mcmmo', '1.0.0', '1.0', clean)
+        if (name != 'mcmmo-1.0.0+1.0-Fabric-Quilt-Forge-NeoForge.jar') {
+            throw new GradleException("releaseName misnames a four-loader jar: ${name}")
+        }
+        def merged = merge(clean, new File(dir, name), 1).file as File
+        def attrs = new java.util.jar.JarFile(merged).withCloseable { it.manifest.mainAttributes }
+        if (attrs.getValue('MixinConfigs') != 'mcmmo.common.forge.mixins.json' || attrs.getValue('Fabric-Loom-Version') != '1') {
+            throw new GradleException("The merged manifest lost an attribute: ${attrs}")
+        }
+        def entries = readEntries(merged).findAll { !it.entry.directory }*.entry*.name as Set
+        def expected = (common + fabricOwn + forgeOwn + neoOwn).keySet() + ['META-INF/MANIFEST.MF']
+        if (entries != expected) {
+            throw new GradleException("A clean merge holds ${entries.sort()}, not ${expected.sort()}")
+        }
+        log << 'OK: a clean merge names Fabric-Quilt-Forge-NeoForge, keeps every entry and both manifests\' attributes'
+        if (releaseName('mcmmo', '1.0.0', '1.0', [forge, neo]) != 'mcmmo-1.0.0+1.0-Forge-NeoForge.jar') {
+            throw new GradleException('releaseName names a loader whose metadata is not in the jars')
+        }
+        log << 'OK: a loader is named only when its metadata is in the jars'
+
+        def out = new File(dir, 'mcmmo-1.0.0+1.0-bad.jar')
+        def variant = { String jarName, Map<String, String> manifest, Map<String, Object> contents -> jar(dir, jarName, manifest, contents) }
+        expectFailure('C1: a shared class that differs', 'com/gmail/nossr50/mc/Shared.class differs', out) {
+            merge([fabric, forge, variant('c1.jar', [:], common + neoOwn + ['com/gmail/nossr50/mc/Shared.class': plainClass('com/gmail/nossr50/mc/Shared', 'drifted')])], out, 1)
+        }
+        expectFailure('C2: one mixin config name with two contents', 'mcmmo.mixins.json differs', out) {
+            merge([fabric, forge, variant('c2.jar', [:], common + neoOwn + ['mcmmo.mixins.json': 'filtered'])], out, 1)
+        }
+        expectFailure('C3: two different jarjar metadata.json', 'META-INF/jarjar/metadata.json differs', out) {
+            merge([fabric, forge, variant('c3.jar', [:], common + neoOwn + ['META-INF/jarjar/metadata.json': 'snakeyaml+mixinextras'])], out, 1)
+        }
+        expectFailure('A conflicting manifest attribute', 'manifest attribute MixinConfigs', out) {
+            merge([fabric, forge, variant('mf.jar', [MixinConfigs: 'other.json'], common + neoOwn)], out, 1)
+        }
+        expectFailure('A path in one loader jar that no loader owns', 'com/gmail/nossr50/mc/Stray.class', out) {
+            merge([fabric, forge, variant('stray.jar', [:], common + neoOwn + ['com/gmail/nossr50/mc/Stray.class': plainClass('com/gmail/nossr50/mc/Stray', 'x')])], out, 1)
+        }
+        expectFailure('A loader jar carrying another loader\'s path', 'which another loader owns', out) {
+            merge([fabric, forge, variant('foreign.jar', [:], common + neoOwn + ['pack.mcmeta': 'p'])], out, 1)
+        }
+        def arrayCommon = common + ['com/gmail/nossr50/mc/mixin/S.class': mixinClass('com/gmail/nossr50/mc/mixin/S', true)]
+        expectFailure('An array-shaped @Redirect at', 'com.gmail.nossr50.mc.mixin.S#redirect @Redirect at=[...]', out) {
+            merge([variant('a1.jar', [:], arrayCommon + fabricOwn), variant('a2.jar', [:], arrayCommon + forgeOwn), variant('a3.jar', [:], arrayCommon + neoOwn)], out, 1)
+        }
+        expectFailure('A .class entry that is not a class file', "can't read com/gmail/nossr50/mc/Broken.class", out) {
+            def broken = ['com/gmail/nossr50/mc/Broken.class': 'not a class']
+            merge([variant('b1.jar', [:], common + broken + fabricOwn), variant('b2.jar', [:], common + broken + forgeOwn), variant('b3.jar', [:], common + broken + neoOwn)], out, 1)
+        }
+        expectFailure('A shape scan below its floor', 'below its floor of 2', out) {
+            merge(clean, out, 2)
+        }
+        expectFailure('A node missing a loader', 'No [NeoForge] jar', out) {
+            merge([fabric, forge], out, 1)
+        }
+        expectFailure('A loader jar of another version', "isn't mcmmo-forge-1.0.1+mc1.0.jar", null) {
+            checkNames([(fabric): 'mcmmo-1.0.0+mc1.0.jar', (forge): 'mcmmo-forge-1.0.1+mc1.0.jar'])
+        }
+        def releaseDir = new File(dir, 'release')
+        releaseDir.mkdirs()
+        def stranger = new File(releaseDir, 'mcmmo-0.9.0+1.0-Fabric-Quilt-Forge-NeoForge.jar')
+        stranger.text = 'old'
+        expectFailure('A stranger file in the release dir', 'mcmmo-0.9.0+1.0-Fabric-Quilt-Forge-NeoForge.jar', null) {
+            refuseForeign(releaseDir, [name])
+        }
+        if (!stranger.isFile() || stranger.text != 'old') {
+            throw new GradleException('refuseForeign touched the stranger file')
+        }
+        log << 'OK: the stranger file is still there, unchanged'
+        log
+    }
+}
+
+def releaseDir = layout.buildDirectory.dir('release')
+def selfTestDir = layout.buildDirectory.dir('tmp/checkReleaseJarMerge')
+
+def checkReleaseJarMerge = tasks.register('checkReleaseJarMerge') {
+    group = 'verification'
+    description = 'Proves the release-jar merge and its checks refuse bad input and write nothing, on tiny synthetic jars.'
+    def dirProvider = selfTestDir
+    outputs.upToDateWhen { false }
+    doLast {
+        def base = dirProvider.get().asFile
+        base.mkdirs()
+        def dir = Files.createTempDirectory(base.toPath(), 'run').toFile()
+        ReleaseJarMerge.selfTest(dir).each { logger.lifecycle(it) }
+        // Only this run's own directory, which it just created.
+        dir.deleteDir()
+    }
+}
+
+// The nodes are the loader branches' children (settings.gradle declares the same nodes on every branch).
+def branchOf = [Fabric: 'fabric', NeoForge: 'neoforge', Forge: 'forge']
+// The task that writes each loader's shipped jar: Forge's `jar` is -slim, its JarJar task's jar is the one players get.
+def jarTaskOf = [Fabric: 'jar', NeoForge: 'jar', Forge: 'jarJar']
+def nodeSets = branchOf.collectEntries { loader, branch -> [(loader): project(":${branch}").childProjects.keySet().sort()] }
+if (nodeSets.values().unique(false).size() != 1) {
+    throw new GradleException("The loader branches declare different nodes: ${nodeSets}. Every branch must declare the same nodes (settings.gradle)")
+}
+def releaseNodes = nodeSets.values().first()
+def modVersion = project.mod_version.toString()
+def baseName = project.archives_base_name.toString()
+// Each node's range, from the same key node-keys.gradle stamps into the loader jars' names.
+def ranges = releaseNodes.collectEntries { node ->
+    def versions = (project.findProperty("supported_minecraft_versions.${node}") ?: '').toString().split(',')*.trim().findAll { it }
+    if (versions.isEmpty()) {
+        throw new GradleException("gradle.properties declares no supported_minecraft_versions.${node}")
+    }
+    [(node): versions.size() == 1 ? versions.first() : "${versions.first()}-${versions.last()}".toString()]
+}
+// The loader jars, resolved once every project is configured (when the configuration cache stores this task).
+def loaderJars = providers.provider {
+    releaseNodes.collectEntries { node ->
+        [(node): branchOf.collect { loader, branch ->
+            project(":${branch}:${node}").tasks.named(jarTaskOf[loader], Jar).get().archiveFile.get().asFile
+        }]
+    }
+}
+// The names those jars must have: the loader jar's own base name (node-keys.gradle: <mod_version>+mc<range>).
+def expectedNames = releaseNodes.collectEntries { node ->
+    [(node): branchOf.collect { loader, branch -> "${loader == 'Fabric' ? baseName : "${baseName}-${branch}"}-${modVersion}+mc${ranges[node]}.jar".toString() }]
+}
+
+tasks.register('releaseJars') {
+    group = 'build'
+    description = 'Writes one release jar per Minecraft line to build/release, merging the line\'s Fabric, NeoForge and Forge jars.'
+    dependsOn checkReleaseJarMerge
+    dependsOn releaseNodes.collectMany { node -> branchOf.collect { loader, branch -> ":${branch}:${node}:${jarTaskOf[loader]}".toString() } }
+    inputs.files(loaderJars.map { it.values().flatten() })
+    def out = releaseDir
+    outputs.dir(out)
+    // Always runs: Gradle calls the task up to date even with a stranger file in build/release, and the check must see it.
+    outputs.upToDateWhen { false }
+    // Below the 17 widened injectors each merged jar carried on every node (measured 2026-11-04): a floor against
+    // scanning nothing, not a population claim.
+    def shapeFloor = 10
+    def nodes = releaseNodes
+    def names = expectedNames
+    def lineRanges = ranges
+    def version = modVersion
+    def base = baseName
+    doLast {
+        def jars = loaderJars.get()
+        def plan = nodes.collectEntries { node ->
+            ReleaseJarMerge.checkNames([jars[node], names[node]].transpose().collectEntries { [(it[0]): it[1]] })
+            [(ReleaseJarMerge.releaseName(base, version, lineRanges[node], jars[node])): jars[node]]
+        }
+        def dir = out.get().asFile
+        dir.mkdirs()
+        ReleaseJarMerge.refuseForeign(dir, plan.keySet())
+        plan.each { String name, List<File> files ->
+            def written = ReleaseJarMerge.merge(files, new File(dir, name), shapeFloor)
+            logger.lifecycle("${written.file.name}: merged from ${files*.name}; verified, ${written.injectors} widened injectors, none array-shaped")
+        }
+        logger.lifecycle("releaseJars: wrote ${plan.size()} jars to ${dir}")
+    }
+}
