@@ -13,6 +13,14 @@ in scripts/extract-mc-surface.py:
       stripped FIRST, or javadoc gets counted as code. `grep -c 'allow *='` on
       AbstractFurnaceSmeltMixin.java reports 5 for 4 injectors, because the class javadoc
       says "Every injector carries allow = 1".
+
+A third, found 2026-11-03 (TODO.md 85.R-am M26 part C):
+
+  (c) `/*/` does NOT close a block comment. Stonecutter comments a `//? if` block out as
+      `/*// ...` when the block's first line is a `//` comment, which is LavaFluidStoneFormationMixin
+      on every node but 26.3. A stripper that closed it there turned the disabled `target` into
+      code, lost `allow = 1` and read the target as empty, and mixin-allow-audit --check passed it
+      as MISSING from M12 to M26.
 """
 from __future__ import annotations
 
@@ -71,10 +79,14 @@ def strip_comments(src: str) -> str:
                 i += 1
             continue
         if c == "/" and i + 1 < n and src[i + 1] == "*":
+            # Blank the opener BEFORE searching for the closer: searched from `i`, the opener's own
+            # `*` plus a following `/` reads as `*/`, and `/*/` closes on itself (trap (c)).
+            out.append("  ")
+            i += 2
             while i < n and not (src[i] == "*" and i + 1 < n and src[i + 1] == "/"):
                 out.append("\n" if src[i] == "\n" else " ")
                 i += 1
-            out.append("  ")
+            out.append(" " * min(2, n - i))  # an unterminated comment has no `*/` to blank
             i += 2
             continue
         out.append(c)

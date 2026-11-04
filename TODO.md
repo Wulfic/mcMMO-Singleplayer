@@ -2694,7 +2694,7 @@ resolves `--loader neoforge`. `node-props.sh` refuses a neoforge branch whose no
 - [ ] **NeoForge betas (dated 2026-10-28, ruling 2):** the 26.1.2 node declares `26.1.0.19-beta` and `26.1.1.15-beta`
       as floors for 26.1 and 26.1.1, because NeoForge has no release build on those lines. Move each to a release
       if one ships (re-check `maven.neoforged.net` metadata at every band change).
-- [ ] **Carried audit blind spot:** on a non-active node, `mixin-allow-audit.py` can't parse the `//? if` form of
+- [x] ✅ **closed by M26 part C (session 60): a `/*/` lexer bug, fixed; `--check` x3 nodes + 8 `--jar` runs exit 0.** **Carried audit blind spot:** on a non-active node, `mixin-allow-audit.py` can't parse the `//? if` form of
       `LavaFluidStoneFormationMixin`'s `@At` in Stonecutter's processed tree, so it reads `MISSING` (and passes) on
       **Fabric** 26.2 / 26.1.2. On NeoForge that mixin is dropped. Fix it in the audit's parser, own milestone.
 - ⬜ **NEXT:** M13 = G.2 (the built jar on real NeoForge servers on all five versions, the MixinExtras 0.5.3
@@ -2793,7 +2793,7 @@ Minecraft versions, and the forward probe passes on every one.** Fabric is uncha
 **Open rows:**
 - [ ] **NeoForge betas (carried from M12, dated 2026-10-28):** the 26.1 / 26.1.1 floors are betas. Move each to a
       release if one ships, and re-read its bundled MixinExtras when it does.
-- [ ] **Carried audit blind spot (M12):** `mixin-allow-audit.py` reads Lava's `//? if` `@At` as `MISSING` on non-active
+- [x] ✅ **closed by M26 part C (session 60): a `/*/` lexer bug, fixed; `--check` x3 nodes + 8 `--jar` runs exit 0.** **Carried audit blind spot (M12):** `mixin-allow-audit.py` reads Lava's `//? if` `@At` as `MISSING` on non-active
       Fabric nodes.
 - ⬜ **NEXT:** M14 = G.3 (the real client, CTCL's ClientSmoke), including how it reaches the two beta versions.
 
@@ -2940,7 +2940,7 @@ script ✅ exit 0.
 
 **Open rows:**
 - [ ] **NeoForge betas (carried, dated 2026-10-28):** move the 26.1 / 26.1.1 floors to releases if they ship.
-- [ ] **Carried audit blind spot (M12):** `mixin-allow-audit.py` reads Lava's `//? if` `@At` as `MISSING` on non-active
+- [x] ✅ **closed by M26 part C (session 60): a `/*/` lexer bug, fixed; `--check` x3 nodes + 8 `--jar` runs exit 0.** **Carried audit blind spot (M12):** `mixin-allow-audit.py` reads Lava's `//? if` `@At` as `MISSING` on non-active
       Fabric nodes.
 - [ ] **Not covered, stated:** respawn on NeoForge (no gate drives a death); the disconnect forward on a run where
       vanilla skips the logout (the biconditional says so in that run's PASS line).
@@ -3694,7 +3694,7 @@ right test: `forge_range.26.3=[66.1.0,)` → `forgeIsOneMajorPerMinecraftRelease
 proven by the audit counts only until H.2's probe drives a fake player. Gates 3 and 14 on Forge are H.2 / H.3.
 
 **Open rows out of H.1:**
-- [ ] `mixin-allow-audit.py` reads `LavaFluidStoneFormationMixin` as MISSING (`allow=-`) on the 26.2 and 26.1.2 nodes,
+- [x] ✅ **closed by M26 part C (session 60): a `/*/` lexer bug, fixed; `--check` x3 nodes + 8 `--jar` runs exit 0.** `mixin-allow-audit.py` reads `LavaFluidStoneFormationMixin` as MISSING (`allow=-`) on the 26.2 and 26.1.2 nodes,
       ACTIVE or not, on vanilla too: an annotation whose `target` sits in a `//? if` / `/* … */` switch loses its
       `allow = 1`. `--check` passes (MISSING doesn't fail), so the row is blind there. Measured by javap instead (1 site).
 - [x] The F.3b row (`brew-smoke.sh` / `gameplay-smoke.sh` hard-code Fabric installer `1.1.2`) is H.2's script pass, per
@@ -4744,6 +4744,80 @@ loader's storage (the mutation is reverted), C (the Lava audit row), Forge's scr
   - ✅ **Closes the M22b row** "Fabric / Quilt marker persistence across a restart".
   - ⚠️ **Stated gaps:** the markers are stamped through the `EntityData` seam, not mcMMO's real breeding / spawner paths
     (as on NeoForge / Forge, M22b); Fabric's forward paths stay gate 6's (ruling 3), run on 26.3 only in M25.
+
+### 85.R-am M26 part C — rulings 7-9 (session 60, 2026-11-03), asked before the first edit
+
+7. **`--check` fails on `MISSING`** (an injector with no parsed `allow`), as it does on MISMATCH / ZERO / MANUAL.
+8. **An INVOKE / FIELD / NEW `@At` with no parsed `target` is MANUAL** (fails `--check`), not "every such op".
+9. **Proof widened:** ruling 4's `--self-test` + `--check` x3 nodes + mutation, **plus** `--check` against NeoForge's 3
+   patched jars (its drop list) and Forge's 5 pins' `recompiled.jar` (common + forge roots, forge drops).
+
+### 85.R-am M26 part C — plan (session 60), written before the first edit
+
+**Measured first (2026-11-03):** the Lava row is **not** a Stonecutter parser gap. `mixin_parse.strip_comments` starts
+its `*/` search AT the opening `/`, so `/*/` reads as opened-and-closed. Stonecutter comments a block out as `/*//`
+when the block starts with a `//` line, which is Lava's shape on 26.2 / 26.1.2 (active or not). The disabled
+`setBlockAndUpdate` target becomes code, its `),` closes the `@At` early, `allow = 1` lands outside the annotation,
+and the target parses as `""`, so `count_points` counts all 8 INVOKEs in `spreadTo`. Baseline `--check`: 26.3 exit 0
+(OK=60 SLICE=1), 26.2 + 26.1.2 exit 0 with `MISSING=1 SLICE=1 OK=59` (Lava). With a fixed lexer (measured
+in-process, no file changed): 0 MISSING and 0 target-less INVOKE/FIELD/NEW on all three nodes and the neoforge and
+forge roots. `extract-mc-surface.py` and `rename-to-official.py` have their own strippers and both search after `/*`
+(no defect); `mixin-target-sizer.py` and `rename-to-official.py` also import `mixin_parse.strip_comments`.
+
+**Files:**
+```
+~ scripts/mixin_parse.py        strip_comments: blank the `/*` first, THEN search for `*/` (`/*/` and `/*//` stay
+                                open; `/**/` still closes). Docstring: trap (c), the Stonecutter `/*//` shape.
+~ scripts/mixin-allow-audit.py  count_points: INVOKE / FIELD / NEW with no target -> -1 (MANUAL), a note saying so
+                                (ruling 8). CHECK_FAILS = {MISMATCH, ZERO, MANUAL, MISSING}, read by --check (ruling 7).
+                                Self-test: Q12-Q14 rewritten (they asserted the old target-less count), + target-less
+                                FIELD / NEW refused, + the fail set, + a lexer + parse section planted from the Lava
+                                shape (Stonecutter's non-active form and the active form), floor re-set.
+~ AGENTS.md                     the mixin-allow-audit row: MISSING fails --check; a target-less @At is MANUAL.
+```
+
+**Tests:** the gate's `--self-test` is its test. Seen red by **mutation** of the production code: the lexer fix
+reverted → `--self-test` FAIL on the Lava rows, and `--check` on 26.2 exit 1 (MISSING now fails); `MISSING` taken out of
+`CHECK_FAILS` → `--self-test` FAIL on the fail-set row. Both restored (sha256 equal).
+
+**Proof (rulings 4 + 9):** `--self-test`; `--check` on 26.3 / 26.2 / 26.1.2 (vanilla, exact) with Lava reading OK
+(allow 1, computed 1); NeoForge `--jar` x3 nodes (common + neoforge roots, `neoforge_mixins_dropped.<node>`); Forge
+`--jar` x5 pins (62.0.9 / 63.0.2 / 64.1.5 on the 26.1.2 node, 65.1.5 on 26.2, 66.1.0 on 26.3; common + forge roots,
+`forge_mixins_dropped` + `forge_variants_dropped`). `mixin-target-sizer.py --self-test` if it has one (shared lexer).
+
+**NOT doing in C:** no Java, mixin or build change, so no jar changes and no game launch (nothing ships; no release
+push); `extract-mc-surface.py` (suspended, own lexer, no defect); Forge's screen (M27); a push.
+
+**Rollback:** one commit, `git revert`. Nothing destructive: scripts only, no file deleted, runs write nothing tracked.
+
+- **RESULT (M26 part C, session 60, 2026-11-03): every step exit 0. Stop 3 of 3 (ruling 2). NOT PUSHED.**
+  - **What landed:** `mixin_parse.strip_comments` blanks `/*` before searching for `*/` (and an unterminated comment no
+    longer grows the output by 2: the length-preserved contract held only for terminated ones). `count_points`: a
+    target-less INVOKE / FIELD / NEW is MANUAL (ruling 8). `CHECK_FAILS` adds MISSING (ruling 7). AGENTS.md's row.
+  - `--self-test`: **51 checks** (was 40: Q12 -> F16, Q13 / Q14 given targets, + F17 F18 F19 Q23, + the lexer / Lava
+    section F20 Q24 Q25 F21 F22 Q26 Q27), 22 firing / 26 quiet / 3 detector-mutation, exit 0. `mixin-target-sizer.py
+    --self-test` (shares the lexer) 63/0 before and after.
+  - **Mutation 1**, the lexer fix reverted: `--self-test` exit 1 on exactly F20, F21, F22; `--check` 26.2 exit 1 (Lava
+    MANUAL, `allow=-`). **Mutation 2**, MISSING out of `CHECK_FAILS`: exit 1 on exactly F19. Both restored, sha256 equal
+    to the pre-mutation backup.
+  - `--check` (vanilla, exact), Lava `OK allow=1 computed=1` on every node:
+
+    | node | before | after |
+    |---|---|---|
+    | 26.3 | exit 0, SLICE=1 OK=60 | exit 0, SLICE=1 OK=60 |
+    | 26.2 | exit 0, MISSING=1 (Lava, computed 8) SLICE=1 OK=59 | exit 0, SLICE=1 OK=60 |
+    | 26.1.2 | exit 0, MISSING=1 (Lava, computed 8) SLICE=1 OK=59 | exit 0, SLICE=1 OK=60 |
+
+  - `--check --jar` (ruling 9), the node's processed trees checked current first (every source newer than its copy is
+    byte-identical and has no `//?`), each **exit 0, SLICE=1 UNDER=1 OK=62 (total 64), 0 MISSING**:
+    NeoForge 26.3.0.99 / 26.2.0.93 / 26.1.2.124 (common + neoforge roots, `neoforge_mixins_dropped`; the NeoForge Lava
+    copy OK 1/1); Forge 66.1.0 / 65.1.5 / 64.1.5 / 63.0.2 / 62.0.9 `recompiled.jar` (common + forge roots,
+    `forge_mixins_dropped` + `forge_variants_dropped`): **common's Lava OK 1/1 on all five pins**, where H.1 read
+    MISSING on 62-65. The UNDER row is `EntityTypeSpawnOriginMixin` (known, ruling 8 of 85.G); SLICE is FishingWaitTime.
+  - Runner: session-60 scratchpad `jar-audits.sh` (drop lists read from gradle.properties). No java process started.
+  - ✅ Closes the H.1 row and the three carried M12 rows (marked above).
+  - ⬜ NEXT: owner review -> M27 (Forge's own McMMOSettingsScreen; check Forge's client-smoke screen events for
+    A's first-init-only shape first).
 
 ### What I am NOT doing
 

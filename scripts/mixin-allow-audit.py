@@ -55,7 +55,7 @@ from loomjar import (  # noqa: E402
     selftest_jar_selection,
     selftest_naming,
 )
-from mixin_parse import AtSpec, Injector, all_mixins  # noqa: E402
+from mixin_parse import AtSpec, Injector, all_mixins, parse_mixin_file, strip_comments  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -236,13 +236,16 @@ def count_points(at: AtSpec, method: Method, owner_default: str) -> tuple[int, s
     else:
         return -1, f"unsupported @At value {at.value!r} -- verify by hand"
 
+    # 🔴 No target is refused, never counted as "every such op" (TODO.md 85.R-am M26 ruling 8). No
+    # injector here is written without one, so an empty target is a parse that lost it: Lava's was
+    # read as "" for months and graded every INVOKE in spreadTo.
+    if not at.target:
+        return -1, f"{at.value} with no target parsed -- verify by hand"
     refs = [
         normalise_ref(comment, owner_default)
         for op, comment in method.code
         if op in ops and comment
     ]
-    if not at.target:
-        return len(refs), f"{len(refs)} {kind}(s), no target filter"
 
     target = at.target.strip()
     exact = [r for r in refs if r == target]
@@ -297,6 +300,11 @@ class Result:
         if not self.exact and self.computed < self.declared:
             return "UNDER"
         return "OK" if self.declared == self.computed else "MISMATCH"
+
+
+# The verdicts --check fails on. MISSING joined on 2026-11-03 (TODO.md 85.R-am M26 ruling 7): every
+# injector declares an allow, so a MISSING is a parse that lost it, and passing it hid Lava from M12 to M26.
+CHECK_FAILS = frozenset({"MISMATCH", "ZERO", "MANUAL", "MISSING"})
 
 
 def audit(jar: Path, root: Path, exact: bool = True) -> list[Result]:
@@ -479,16 +487,29 @@ def selftest_counting() -> int:
         count_points(AtSpec(value="RETURN", ordinal=1), body, _OWNER)[0] == 1,
         "Q11 an explicit ordinal selects exactly one point, whatever the body holds",
     )
+    # 🔴 Ruling 8 (M26): a target-less INVOKE / FIELD / NEW is a parse that lost its target, so it is
+    # MANUAL. These three asserted the old answer, "every such op", which graded Lava's lost target 8.
     check(
-        count_points(AtSpec(value="INVOKE"), body, _OWNER)[0] == 3,
-        "Q12 INVOKE with no target counts every invoke op",
+        count_points(AtSpec(value="INVOKE"), body, _OWNER)[0] == -1,
+        "F16 INVOKE with no target is refused (-1, MANUAL), never 'every invoke op'",
     )
     check(
-        count_points(AtSpec(value="FIELD"), body, _OWNER)[0] == 2,
+        count_points(AtSpec(value="FIELD"), body, _OWNER)[0] == -1,
+        "F17 FIELD with no target is refused (-1, MANUAL)",
+    )
+    check(
+        count_points(AtSpec(value="NEW"), body, _OWNER)[0] == -1,
+        "F18 NEW with no target is refused (-1, MANUAL)",
+    )
+    # The bare owner prefix also prefixes the owner's two setTamed invokes, so a FIELD arm that let
+    # invokes in would read 4 here, not 2.
+    check(
+        count_points(AtSpec(value="FIELD", target="L" + _OWNER + ";"), body, _OWNER)[0] == 2,
         "Q13 FIELD counts field access only -- invokes must not leak in",
     )
     check(
-        count_points(AtSpec(value="NEW"), body, _OWNER)[0] == 1,
+        count_points(AtSpec(value="NEW", target="Lnet/minecraft/world/item/ItemStack;"), body, _OWNER)[0]
+        == 1,
         "Q14 NEW counts object creation only",
     )
     # The owner-elided invokestatic normalises onto the owner, so an exact target matches TWO of
@@ -581,6 +602,56 @@ def selftest_counting() -> int:
     check(_r(1, 1, per_target={"A": 1, "B": 0}) == "ZERO",
           "F15 one target class at 0 is ZERO, though the max over targets matches allow")
     check(_r(1, 1, per_target={"A": 1, "B": 1}) == "OK", "Q22 every target class at its allow is OK")
+    check("MISSING" in CHECK_FAILS, "F19 --check fails on MISSING (ruling 7), not only on a wrong count")
+    check(not CHECK_FAILS & {"OK", "SLICE", "UNDER"}, "Q23 OK, SLICE and UNDER pass --check")
+
+    # -- mixin_parse: the lexer and the Lava shape (TODO.md 85.R-am M26 part C) ---------------------
+    # 🔴 `/*/` opens a comment and does not close it. The stripper found `*/` inside the opener, so
+    # Stonecutter's `/*//` (a `//? if` block whose first line is a `//` comment) leaked its body.
+    check(strip_comments("/*/ x */y").strip() == "y", "F20 `/*/` does not close a block comment")
+    check(strip_comments("/**/y").strip() == "y", "Q24 `/**/` is still a complete, empty comment")
+    check(len(strip_comments("a /* b")) == len("a /* b"), "Q25 an unterminated comment keeps the length")
+    # The annotation exactly as Stonecutter's processed tree holds it on 26.2 / 26.1.2 (the >=26.3 block
+    # commented out, the else block live), and as the checked-in tree holds it with 26.3 active.
+    lava_head = (
+        "import net.minecraft.world.level.material.LavaFluid;\n"
+        "@Mixin(LavaFluid.class)\npublic abstract class LavaShape {\n"
+        '    @Inject(method = "spreadTo", at = @At(value = "INVOKE",\n'
+    )
+    lava_tail = "            allow = 1)\n    private void h(CallbackInfo ci) {}\n}\n"
+    set_block = "Lnet/minecraft/world/level/LevelAccessor;setBlock(Lnet/minecraft/core/BlockPos;I)Z"
+    update = "Lnet/minecraft/world/level/LevelAccessor;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;)Z"
+    non_active = (
+        "            //? if >=26.3 {\n"
+        '            /*// 26.3 swapped the call; "Scanned 0 target(s)" (quote, paren)\n'
+        f'            target = "{update}"),\n'
+        "            *///?} else {\n"
+        f'            target = "{set_block}"),\n'
+        "            //?}\n"
+    )
+    active = (
+        "            //? if >=26.3 {\n"
+        "            // 26.3 swapped the call\n"
+        f'            target = "{update}"),\n'
+        "            //?} else {\n"
+        f'            /*target = "{set_block}"),\n'
+        "            *///?}\n"
+    )
+    import tempfile
+
+    parsed: dict[str, Injector | None] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for label, mid in (("non_active", non_active), ("active", active)):
+            p = Path(tmp) / f"{label}.java"
+            p.write_text(lava_head + mid + lava_tail, encoding="utf-8")
+            mf = parse_mixin_file(p)
+            parsed[label] = mf.injectors[0] if mf and len(mf.injectors) == 1 else None
+    na, ac = parsed["non_active"], parsed["active"]
+    check(na is not None and na.allow == 1, "F21 Stonecutter's `/*//` form keeps its `allow = 1`")
+    check(na is not None and [a.target for a in na.ats] == [set_block],
+          "F22 Stonecutter's `/*//` form reads the LIVE target only, never the commented-out one")
+    check(ac is not None and ac.allow == 1, "Q26 the active-node form keeps its `allow = 1`")
+    check(ac is not None and [a.target for a in ac.ats] == [update], "Q27 the active-node form reads its target")
 
     # -- DETECTOR MUTATIONS: prove the cases above are bound to the real tables ---------------------
     # 🔴 MUTATE AT THE SCOPE THE PRODUCTION CODE READS. `count_points` resolves RETURN_OPS as a
@@ -606,7 +677,7 @@ def selftest_counting() -> int:
     # 🔴 An EXACT count of checks that EXECUTED, not `len(cases)` and not `>=`. A floor written over
     # a declared list still reads its full length when the loop body runs zero times; this one moves
     # the moment a check is deleted or an exception unwinds past one.
-    expected = 40
+    expected = 51
     if _CHECKS != expected:
         print(
             "SELF-TEST BROKEN: " + str(_CHECKS) + " checks executed, expected exactly "
@@ -628,7 +699,8 @@ def selftest_counting() -> int:
     print("=== SELF-TEST: injection-point counting ===")
     print(
         f"  PASS -- {_CHECKS} checks executed ({tally}): the counter reproduces a hand-built\n"
-        f"          body, every refusal verdict fires, and the tables are the ones it reads."
+        f"          body, every refusal verdict fires, the tables are the ones it reads, and the\n"
+        f"          parser reads both Stonecutter forms of the Lava annotation."
     )
     return 0
 
@@ -744,7 +816,7 @@ def main() -> int:
     ap.add_argument(
         "--check",
         action="store_true",
-        help="exit 1 on any MISMATCH, ZERO or MANUAL result (the control check)",
+        help="exit 1 on any MISMATCH, ZERO, MANUAL or MISSING result (the control check)",
     )
     ap.add_argument("-v", "--verbose", action="store_true", help="print per-site notes")
     ap.add_argument(
@@ -855,7 +927,7 @@ def main() -> int:
         print(f"wrote {args.json}", file=sys.stderr)
 
     if args.check:
-        bad = [r for r in results if r.status in ("MISMATCH", "ZERO", "MANUAL")]
+        bad = [r for r in results if r.status in CHECK_FAILS]
         if bad:
             print(
                 f"\nFAIL: {len(bad)} injector(s) need attention. A MISMATCH against a shipped, "
@@ -863,7 +935,7 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-        print("\nPASS: every declared allow reproduces, and no injector resolves to 0 sites.")
+        print("\nPASS: every injector declares an allow, every allow reproduces, and none resolves to 0 sites.")
     return 0
 
 
