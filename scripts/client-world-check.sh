@@ -26,6 +26,15 @@
 #       --probe <mcmmo-fabric-probe.jar> <mcmmo.jar> 26.3 [fabricapi]  # a REAL Fabric install, the BUILT jar
 #   scripts/client-world-check.sh --loader forge --loader-version 62.0.9 \
 #       --probe <mcmmo-forge-probe.jar> <mcmmo-forge.jar> 26.1         # Forge (TODO.md 85.H H.3), the BUILT jar
+#   scripts/client-world-check.sh --scenarios [--control] --loader <any installed route above> ...
+#                                    # SHIP GATE 15 (TODO.md §87): the in-game feature scenarios, same launch
+#
+# GATE 15 (--scenarios, TODO.md §87): the same installed client, probe and built jar, with -Dmcmmo.scenarios in place
+# of -Dmcmmo.clientSmoke, so common's ScenarioRunner creates a new SURVIVAL world and runs every registered scenario
+# (each action a real packet from the client). It passes only when the result file says every one of
+# ScenarioRegistry.EXPECTED_COUNT ran and PASSED. --control adds -Dmcmmo.scenarios.control=unhooked: every gameplay
+# forward is counted and never reaches mcMMO, and the run passes only when the file says the control took effect and
+# EVERY scenario FAILED (the converse proof: no scenario can pass on what the world does without mcMMO).
 #
 # A game window OPENS. That is the point, not a side effect: this is the game, launched.
 #
@@ -104,6 +113,15 @@ CLIENT_SMOKE_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmok
 CLIENT_SMOKE_PROPERTY='mcmmo.clientSmoke'
 # FML's first line in a client's console. Its presence is the difference between 1 and 2, as LAUNCH_MARKER is.
 NF_LAUNCH_MARKER='Starting FancyModLoader version'
+# Gate 15 (TODO.md §87). 🔑 ScenarioRunner.PROPERTY and RecordingLoaderEvents.CONTROL_PROPERTY: the self-test checks
+# both sources declare them.
+SCENARIO_PROPERTY='mcmmo.scenarios'
+SCENARIO_CONTROL_PROPERTY='mcmmo.scenarios.control'
+SCENARIO_RUNNER_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/scenario/ScenarioRunner.java"
+SCENARIO_REGISTRY_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/scenario/ScenarioRegistry.java"
+RECORDER_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/probe/RecordingLoaderEvents.java"
+# '' = gate 14; run | control = gate 15 (--scenarios [--control]).
+SCENARIOS_MODE=""
 # A hung client is killed after this long (../CTCL uses the same 15 minutes); only the process this script started.
 CLIENT_TIMEOUT="${CLIENT_CHECK_TIMEOUT:-900}"
 # Content-addressed and SHA-1 checked by mclaunch.py, so one store serves every version and run.
@@ -140,6 +158,52 @@ installed_client_verdict() {  # loader, mc, build, client_rc, console, result
     fi
     echo fail
 }
+
+# The registry's committed scenario count, read from its source line (ScenarioRegistryTest holds the list to it, so a
+# run that stops early fails here and a dropped scenario fails there). Echoes nothing when the line is missing.
+scenario_expected() {  # [registry source]
+    sed -nE 's/^[[:space:]]*public static final int EXPECTED_COUNT = ([0-9]+);.*/\1/p' "${1:-$SCENARIO_REGISTRY_SRC}" | head -1
+}
+
+# Echoes pass | fail | env for a gate 15 run; a fail says why on stderr. A function so --self-test drives the REAL logic.
+#   env  : not launched as asked -- nothing was proven
+#   pass : exit 0, and the result file is exactly: the header naming <expected> scenarios and the control state asked
+#          for, <expected> verdict lines that are ALL PASS (run) or ALL FAIL (control), and a SUMMARY that ran all of them
+#   fail : anything else -- a FAIL or INCONCLUSIVE in a run, a PASS or INCONCLUSIVE under the control, a control that
+#          never took effect, fewer lines than registered, an ABORT, no file, a non-zero exit
+scenario_verdict() {  # loader, mc, build, client_rc, console, result, mode (run|control), expected count
+    local loader="$1" mc="$2" build="$3" rc="$4" console="$5" result="$6" mode="$7" expected="$8"
+    local want_kind=PASS want_control=off last line n=0
+    local -a lines
+    if ! launched_as_asked "$loader" "$mc" "$build" "$console"; then
+        echo env; return 0
+    fi
+    [[ "$mode" == control ]] && { want_kind=FAIL; want_control=unhooked; }
+    if [[ ! "$expected" =~ ^[1-9][0-9]*$ ]]; then scenario_refused "no registered scenario count ('$expected')"; return 0; fi
+    if [[ "$rc" != 0 ]]; then scenario_refused "the client exited $rc"; return 0; fi
+    if [[ ! -f "$result" ]]; then scenario_refused "no result file (a crash or a kill)"; return 0; fi
+    mapfile -t lines < <(tr -d '\r' < "$result")
+    if [[ "${lines[0]:-}" != "SCENARIOS registered=$expected control=$want_control" ]]; then
+        scenario_refused "the header is '${lines[0]:-}', not 'SCENARIOS registered=$expected control=$want_control'"; return 0
+    fi
+    last="${lines[${#lines[@]}-1]}"
+    if [[ ! "$last" =~ ^SUMMARY\ ran=([0-9]+)\  || "${BASH_REMATCH[1]}" != "$expected" ]]; then
+        scenario_refused "the last line is '$last', not a SUMMARY that ran all $expected"; return 0
+    fi
+    for line in "${lines[@]:1:${#lines[@]}-2}"; do
+        if [[ ! "$line" =~ ^(PASS|FAIL|INCONCLUSIVE)\ [a-z][a-z_.]*\ [0-9]+\  ]]; then
+            scenario_refused "not a verdict line: '$line'"; return 0
+        fi
+        if [[ "${BASH_REMATCH[1]}" != "$want_kind" ]]; then
+            scenario_refused "$([[ "$mode" == control ]] && echo 'under the unhooked control, ')every scenario must be $want_kind: '$line'"
+            return 0
+        fi
+        n=$((n + 1))
+    done
+    if (( n != expected )); then scenario_refused "$n verdict lines, $expected registered"; return 0; fi
+    echo pass
+}
+scenario_refused() { echo "   gate 15: $1" >&2; echo fail; }
 
 # The client dir is where this script deletes (mods/*.jar, the stale result), so it must sit inside the real
 # installs' root, or a temp dir (the self-test). 🔑 Each root ends in `/`, as boot-check's work_dir_ok.
@@ -188,6 +252,16 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     game="$root/game"
     result="$game/mcmmo-client-smoke.txt"
     console="$game/client-console.log"
+    # The driver the probe runs: gate 14's ClientSmoke, or gate 15's ScenarioRunner (and its control).
+    local gate=14 driver_args
+    if [[ -n "$SCENARIOS_MODE" ]]; then
+        gate=15
+        result="$game/mcmmo-scenarios.txt"
+        driver_args=("--jvm-arg=-D$SCENARIO_PROPERTY=$(native "$result")")
+        [[ "$SCENARIOS_MODE" == control ]] && driver_args+=("--jvm-arg=-D$SCENARIO_CONTROL_PROPERTY=unhooked")
+    else
+        driver_args=("--jvm-arg=-D$CLIENT_SMOKE_PROPERTY=$(native "$result")")
+    fi
 
     # mods/ holds exactly the jars under test: a jar left from another run would be tested too.
     mkdir -p "$game/mods" || { echo "❌ ENVIRONMENT: cannot create $game/mods" >&2; return 2; }
@@ -220,7 +294,7 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
         --version "$(loader_client_version "$loader" "$inst" "$mc")" --game-dir "$(native "$game")" \
         --assets "$(native "$MCLAUNCH_ASSETS")" --java "$(native "$java")" --username McMMOSmoke \
         --out "$(native "$game/command.json")" "--jvm-arg=-Xmx3G" \
-        "--jvm-arg=-D$CLIENT_SMOKE_PROPERTY=$(native "$result")" \
+        "${driver_args[@]}" \
         || { echo "❌ ENVIRONMENT: mclaunch.py could not prepare the client. Nothing was proven." >&2; return 2; }
     mapfile -d '' -t cmd < <("$py" -c 'import json, sys; sys.stdout.write("\0".join(json.load(open(sys.argv[1], encoding="utf-8"))["command"]))' "$(native "$game/command.json")")
     (( ${#cmd[@]} > 2 )) || { echo "❌ ENVIRONMENT: $game/command.json holds no command" >&2; return 2; }
@@ -228,7 +302,7 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     cmd[0]="$java"
 
     yaml_snapshot "$game/config/mcmmo" "$root/yaml-before.sha256" || return 2
-    echo "=== client-world-check (ship gate 14): $name $build, Minecraft $mc -- a game window will open"
+    echo "=== client-world-check (ship gate $gate${SCENARIOS_MODE:+, $SCENARIOS_MODE}): $name $build, Minecraft $mc -- a game window will open"
     echo "=== console: $console"
     # Every argument is already a Windows path: MSYS must not rewrite any of them.
     ( cd "$game" && MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${cmd[@]}" ) > "$console" 2>&1 &
@@ -242,16 +316,32 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     wait "$pid"; rc=$?
     echo "=== client exit: $rc"
 
-    verdict="$(installed_client_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result")"
-    grep -E "mcMMO client smoke|Loading Minecraft|Forge mod loading|Incompatible mod|requires version|Registry loading errors|Failed to load registries|Mixin apply failed|MixinTransformerError|Exception in thread" "$console" \
+    if [[ -n "$SCENARIOS_MODE" ]]; then
+        verdict="$(scenario_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result" "$SCENARIOS_MODE" "$(scenario_expected)")"
+    else
+        verdict="$(installed_client_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result")"
+    fi
+    grep -E "mcMMO scenarios: (PASS|FAIL|INCONCLUSIVE|ABORT)|mcMMO client smoke|Loading Minecraft|Forge mod loading|Incompatible mod|requires version|Registry loading errors|Failed to load registries|Mixin apply failed|MixinTransformerError|Exception in thread" "$console" \
         | head -20 | sed 's/^/      | /'
-    [[ -f "$result" ]] && echo "=== result: $(head -1 "$result" | tr -d '\r')"
+    if [[ -n "$SCENARIOS_MODE" && -f "$result" ]]; then
+        echo "=== result:"; tr -d '\r' < "$result" | sed 's/^/      /'
+    elif [[ -f "$result" ]]; then
+        echo "=== result: $(head -1 "$result" | tr -d '\r')"
+    fi
     # The smoke writes settings.toml (rulings 18-19); the YAML it must never touch.
     if ! yaml_unchanged "$game/config/mcmmo" "$root/yaml-before.sha256"; then
         [[ "$verdict" == pass ]] && verdict=fail
     fi
     case "$verdict" in
-        pass) echo "=== ✅ client-world-check PASSED on $name $build (Minecraft $mc)"; return 0 ;;
+        pass)
+            if [[ "$SCENARIOS_MODE" == control ]]; then
+                echo "=== ✅ gate 15 CONTROL held on $name $build (Minecraft $mc): with mcMMO unhooked, every scenario FAILED"
+            elif [[ -n "$SCENARIOS_MODE" ]]; then
+                echo "=== ✅ gate 15 PASSED on $name $build (Minecraft $mc): all $(scenario_expected) scenarios"
+            else
+                echo "=== ✅ client-world-check PASSED on $name $build (Minecraft $mc)"
+            fi
+            return 0 ;;
         env)
             echo "❌ NOTHING PROVEN: the game never launched on $name $build for Minecraft $mc (client exit $rc). This is not a verdict on the mod." >&2
             echo "   Read $console." >&2
@@ -383,6 +473,66 @@ if [[ "${1:-}" == "--self-test" ]]; then
     fvchk "forge: NeoForge's FML line only                 -> env" 0 "$fml" "PASS: x" env
     fvchk "forge: no console at all                        -> env" 0 "" "PASS: x" env
 
+    # --- gate 15 (TODO.md §87.B): the scenario result file, both polarities ---
+    svchk() {  # name, mode, client_rc, result-content ('' = no file), want, [expected count; default 3]
+        local name="$1" mode="$2" rc="$3" want="$5" expected="${6-3}" got
+        rm -f "$tmp/console.log" "$tmp/result.txt"
+        printf '%s\n' "$fab" > "$tmp/console.log"
+        [[ -n "$4" ]] && printf '%s\n' "$4" > "$tmp/result.txt"
+        got="$(scenario_verdict fabric 26.3 0.19.3 "$rc" "$tmp/console.log" "$tmp/result.txt" "$mode" "$expected" 2>/dev/null)"
+        if [[ "$got" == "$want" ]]; then
+            echo "  PASS  $name (verdict '$got')"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: got '$got', want '$want'"; fail=$((fail+1))
+        fi
+    }
+    lines() { printf '%s\n' "$@"; }
+    s_off='SCENARIOS registered=3 control=off'; s_un='SCENARIOS registered=3 control=unhooked'
+    s_sum='SUMMARY ran=3 pass=3 fail=0 inconclusive=0'; s_sumc='SUMMARY ran=3 pass=0 fail=3 inconclusive=0'
+    s_p1='PASS mining.xp 812 9 steps held'; s_p2='PASS mining.double_drops.on 640 10 steps held'
+    s_p3='PASS mining.super_breaker 9104 23 steps held'
+    s_f1='FAIL mining.xp 790 mining.xp / score the XP: Mining gained 0.0 XP for one stone'
+    s_f2='FAIL mining.double_drops.on 655 mining.double_drops.on / score the drops: mcMMO paid no Mining XP'
+    s_f3='FAIL mining.super_breaker 402 mining.super_breaker / the pickaxe is ready: did not ready the pickaxe'
+    s_i2='INCONCLUSIVE mining.double_drops.on 5001 mining.double_drops.on / the break reached mcMMO: never reached'
+    svchk "scenarios: 3 of 3 PASS                           -> pass" run 0 "$(lines "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum")" pass
+    svchk "scenarios: a CRLF result, 3 of 3 PASS            -> pass" run 0 "$(printf '%s\r\n' "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum")" pass
+    svchk "scenarios: one FAIL                              -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_f2" "$s_p3" "$s_sum")" fail
+    svchk "scenarios: one INCONCLUSIVE                      -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_i2" "$s_p3" "$s_sum")" fail
+    svchk "scenarios: stopped after 2 of 3 registered       -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_p2" 'SUMMARY ran=2 pass=2 fail=0 inconclusive=0')" fail
+    svchk "scenarios: SUMMARY says 3, 2 verdict lines       -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_p2" "$s_sum")" fail
+    svchk "scenarios: no SUMMARY                            -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_p2" "$s_p3")" fail
+    svchk "scenarios: an ABORT                              -> fail" run 0 'ABORT WORLD: timed out after 3600 ticks' fail
+    svchk "scenarios: the control took effect in a run      -> fail" run 0 "$(lines "$s_un" "$s_p1" "$s_p2" "$s_p3" "$s_sum")" fail
+    svchk "scenarios: all PASS, client exit 1               -> fail" run 1 "$(lines "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum")" fail
+    svchk "scenarios: no result file (a crash)              -> fail" run 0 "" fail
+    svchk "scenarios: the registry count could not be read  -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum")" fail ""
+    svchk "scenarios: a 4th registered scenario never ran   -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum")" fail 4
+    svchk "control: with mcMMO unhooked, every one FAILED   -> pass" control 0 "$(lines "$s_un" "$s_f1" "$s_f2" "$s_f3" "$s_sumc")" pass
+    svchk "control: one PASS under the control              -> fail" control 0 "$(lines "$s_un" "$s_f1" "$s_p2" "$s_f3" "$s_sumc")" fail
+    svchk "control: one INCONCLUSIVE under the control      -> fail" control 0 "$(lines "$s_un" "$s_f1" "$s_i2" "$s_f3" "$s_sumc")" fail
+    svchk "control: asked for, never took effect (off)      -> fail" control 0 "$(lines "$s_off" "$s_f1" "$s_f2" "$s_f3" "$s_sumc")" fail
+    rm -f "$tmp/console.log"; printf '%s\n' "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum" > "$tmp/result.txt"
+    if [[ "$(scenario_verdict fabric 26.3 0.19.3 0 "$tmp/console.log" "$tmp/result.txt" run 3 2>/dev/null)" == env ]]; then
+        echo "  PASS  scenarios: no console at all                -> env"; pass=$((pass+1))
+    else
+        echo "  FAIL  scenarios: a run with no console was not env"; fail=$((fail+1))
+    fi
+    # The properties, the file's two fixed lines and the count are a CONTRACT with the Java sources.
+    printf 'class X {}\n' > "$tmp/NoCount.java"
+    if grep -qF "PROPERTY = \"$SCENARIO_PROPERTY\"" "$SCENARIO_RUNNER_SRC" 2>/dev/null \
+            && grep -qF "CONTROL_PROPERTY = \"$SCENARIO_CONTROL_PROPERTY\"" "$RECORDER_SRC" 2>/dev/null \
+            && grep -qF '"SCENARIOS registered="' "$SCENARIO_RUNNER_SRC" && grep -qF '"SUMMARY ran="' "$SCENARIO_RUNNER_SRC"; then
+        echo "  PASS  ScenarioRunner + RecordingLoaderEvents declare both properties and write the header and summary"; pass=$((pass+1))
+    else
+        echo "  FAIL  $SCENARIO_RUNNER_SRC / $RECORDER_SRC: a property or the header / summary text changed"; fail=$((fail+1))
+    fi
+    if [[ "$(scenario_expected)" =~ ^[1-9][0-9]*$ && -z "$(scenario_expected "$tmp/NoCount.java")" ]]; then
+        echo "  PASS  scenario_expected reads ScenarioRegistry's count ($(scenario_expected)), and nothing from a file without it"; pass=$((pass+1))
+    else
+        echo "  FAIL  scenario_expected: '$(scenario_expected)' from the registry, '$(scenario_expected "$tmp/NoCount.java")' from a file with no count"; fail=$((fail+1))
+    fi
+
     # The property and the PASS prefix are a CONTRACT with ClientSmoke.java.
     if grep -qF "PROPERTY = \"$CLIENT_SMOKE_PROPERTY\"" "$CLIENT_SMOKE_SRC" 2>/dev/null \
             && grep -qF '"PASS: ' "$CLIENT_SMOKE_SRC"; then
@@ -425,6 +575,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
     argchk "forge with no Minecraft version -> exit 2"    2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
     argchk "forge on a Minecraft no node ships -> exit 2" 2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.4
     argchk "forge with a 3rd positional -> exit 2"        2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3 x
+    argchk "--scenarios on the dev tree -> exit 2"        2 --scenarios
+    argchk "--control without --scenarios -> exit 2"      2 --control --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
 
     # The converse: valid arguments stage EXACTLY the two jars, and a stale jar and a stale result go.
     nfdir="$tmp/nfclient"
@@ -538,10 +690,10 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
     echo
     echo "  $pass passed, $fail failed"
-    # A self-test that ran nothing proves nothing: 68 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
+    # A self-test that ran nothing proves nothing: 90 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
     # the Fabric and Quilt installs: 7 verdicts, 6 refusals, staging, the dir guard, the client ids; 17 for Forge: 8
-    # verdicts, 6 refusals, staging, the dir guard, the ids).
-    [[ "$fail" -eq 0 && "$pass" -eq 68 ]]; exit $?
+    # verdicts, 6 refusals, staging, the dir guard, the ids; 22 for gate 15: 18 verdicts, 2 contracts, 2 refusals).
+    [[ "$fail" -eq 0 && "$pass" -eq 90 ]]; exit $?
 fi
 
 # --- arguments ---------------------------------------------------------------------------------
@@ -564,16 +716,26 @@ while (( $# > 0 )); do
                 --probe) PROBE_JAR="$2" ;;
             esac
             shift 2 ;;
+        --scenarios) [[ "$SCENARIOS_MODE" == control ]] || SCENARIOS_MODE=run; shift ;;
+        --control) control_asked=1; shift ;;
         --*) echo "error: unknown option $1" >&2; exit 2 ;;
         *) positional+=("$1"); shift ;;
     esac
 done
+if [[ -n "${control_asked:-}" ]]; then
+    [[ -n "$SCENARIOS_MODE" ]] || { echo "error: --control is gate 15's converse run; it needs --scenarios" >&2; exit 2; }
+    SCENARIOS_MODE=control
+fi
 
 abs() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
 # --loader fabric WITH --loader-version is a real Fabric install, the same route as Quilt.
 [[ "$LOADER_KIND" == fabric && -n "$LOADER_BUILD" ]] && LOADER_KIND=fabric-installed
 case "$LOADER_KIND" in
     fabric)
+        if [[ -n "$SCENARIOS_MODE" ]]; then
+            echo "error: --scenarios runs on an installed client (--loader <l> --loader-version <v> --probe ...), not the dev tree" >&2
+            exit 2
+        fi
         if [[ -n "$PROBE_JAR" || ${#positional[@]} -gt 0 ]]; then
             echo "usage: scripts/client-world-check.sh [--self-test | --node <v>]  (the dev-tree Fabric run: no jar, no --probe;" >&2
             echo "       a real Fabric install takes --loader fabric --loader-version <v> --probe <probe jar> <jar> <mc>)" >&2
