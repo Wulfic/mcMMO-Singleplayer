@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A done, for review; 87.B next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A + 87.B done, for review; 87.C next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -943,6 +943,71 @@ rows M2 and M3 on the 26.1.2 node's floors (NeoForge betas, Forge 62/63) before 
 **Proof for 87.B:** builds + suites per branch × node (gate 1); `--scenarios` on all 21 cells exit 0; `--control` on
 at least one cell per loader; both mutations red on one cell; the probe-free release jars' SHA unchanged by this
 milestone apart from `RollDraw` (it ships), re-proven with gate 3 + gate 14 on one cell per loader.
+
+**87.B progress (session 68, 2026-11-04), before the owner's correction below:** RollDraw seam + RollDrawTest (5);
+the harness (`clientsmoke/scenario/`, `ClientDriver`, roll mixin config on all three probe jars, the unhooked control in
+`RecordingLoaderEvents`); 4 Mining scenarios on stone; `client-world-check.sh --scenarios [--control]`, self-test 90/0.
+Measured on Fabric 0.19.5 / 26.3 only: run 4/4 PASS exit 0; control 4/4 FAIL (exit 0 = held); mutations, each red on
+its predicted scenarios only: (a) no XP award → 4 FAIL, exit 1; (b) Double Drops adds 0 + (c) Super Breaker no
+Efficiency buff → `double_drops.on` + `super_breaker` FAIL, the other two PASS, exit 1; unit: `>=`→`>` reds 3 RollDrawTest
+cases, count 4→5 reds 2 ScenarioRegistryTest cases. (Superseded by the RESULT below.)
+
+### 87.B — revised scope (owner, session 68: *"your tests don't test while in survival, and you're not testing on
+### enough blocks — while mining, how do we know drop rate is working correctly?"*)
+
+The 4 scenarios above prove the mechanisms SWITCH (ON fires, OFF does not, on one block). They do not prove the rate is
+the configured one, or that every configured block pays. Revised (my calls, recorded in decisions.md 2026-11-04):
+1. **Survival is asserted, not assumed.** The reset checks the server's game mode AND waits for the client to report
+   SURVIVAL. New `mining.xp.creative`: a creative break pays nothing and drops no bonus, then the same player switched
+   to survival is paid (the positive half keeps it failing under the control).
+2. **Every configured block, per Minecraft version.** `mining.xp.every_block`: every registered block whose
+   experience.yml Mining value is > 0, each placed alone and broken with a netherite pickaxe (Efficiency V, so
+   obsidian / ancient debris finish), Mining XP = config × multipliers, at a level the gain cannot level past.
+   `mining.double_drops.every_block.{on,off}`: every block with `Bonus_Drops.Mining` true (minus `isDropIllegal`):
+   the drop count must be in `[2·min, 2·max]` ON and `[min, max]` OFF, where min / max is vanilla's own drop for that
+   block and tool, sampled 32× on the server first (exact for fixed drops, a range for redstone / lapis / glowstone).
+   A block that cannot stand alone is listed as skipped in the PASS line, never dropped silently. All failing blocks
+   are reported together, not just the first.
+3. **The rate, pinned exactly.** New forced-draw mode: a draw at the expected chance ± 1e-9, where expected is
+   `min(L / MaxBonusLevel, 1) × ChanceMax / 100` computed in the scenario from advanced.yml (never through
+   ProbabilityUtil). `mining.double_drops.rate`: levels 1, 25%, 50%, 99% of MaxBonusLevel (all below Mother Lode),
+   just below must double, just above must not. `mining.double_drops.super_breaker_rate`: the same with Super Breaker
+   on, at chance × advanced.yml's multiplier (GitHub #5). `mining.mother_lode.rate`: at its unlock, the triple-drop roll's
+   boundary. No natural-roll statistics in game (slow and flaky); RollDrawTest covers the draw's range.
+4. Scenario timeouts per scenario (the sweeps take minutes); the PASS line carries the coverage ("63 blocks, 2 skipped:
+   …"). The pattern (every config entry + boundary-pinned rates + survival asserted + a creative twin) is §87's rule
+   for 87.C – 87.E, not a Mining special.
+
+- **RESULT (87.B, session 68, 2026-11-04). STOP for review. NOT PUSHED.**
+  - **Scenarios (8):** `mining.xp.every_block`, `mining.xp.creative`, `mining.double_drops.every_block.{on,off}`,
+    `mining.double_drops.rate`, `mining.mother_lode.rate`, `mining.super_breaker.drop_rate`, `mining.super_breaker`.
+  - **Gate 15 on the three release jars, 21 cells (`client-world-check.sh --scenarios`): 21 / 21 exit 0, 8 / 8 PASS
+    each.** Coverage identical on every cell: Mining XP **100 / 100** blocks; bonus drops **48 / 52**, skipped by name
+    (gilded_blackstone: vanilla's drop can be zero; small / medium / large amethyst bud: vanilla drops nothing with a
+    pickaxe). Rate boundaries: Double Drops 8 points (4 levels), Mother Lode 2, Super Breaker's boost 3. ~6 min a cell.
+  - **Control (`--control`): Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 on 26.3: 4 / 4 held**,
+    every scenario FAIL (never INCONCLUSIVE: the forwards fired, mcMMO was unhooked).
+  - **Mutations, each red on exactly its predicted scenarios (Fabric 26.3), sources restored, diff re-checked:**
+    (a) no XP award; (b) Double Drops adds 0; (c) Super Breaker gives no Efficiency; (d) the chance formula 10 % low,
+    which reds ONLY the just-below draws (4 of 8 Double Drops points, Mother Lode's triple, Super Breaker's boosted
+    point) while the ON / OFF sweeps stay green, so the rate scenarios measure the rate; (e) bonus drops allowed in
+    creative. Unit: `>=` → `>` in `RollDraw.succeeds` reds 3 RollDrawTest cases; count 4 → 5 reds ScenarioRegistryTest.
+  - **Gate 1:** 12 builds exit 0, 0 failures, all XML fresh: common 1985 / 1981 / 1981 (26.3 / 26.2 / 26.1.2, = baseline
+    + 8: RollDrawTest 5, ScenarioRegistryTest 3), fabric 54, neoforge 16, forge 21 (unchanged). After the last harness
+    edit: the three new / scanned test classes re-run per node, green; script self-test 90 / 0.
+  - **Release jars:** carry `RollDraw` and no probe class; rebuilt after every harness change, SHA-256 identical each time.
+  - **Found by the wider scope (each fixed in the harness, none in mcMMO):** a waterlogged sculk-vein state flooded the
+    arena (mining in water = 1/25 speed); config.yml gives bonus drops to cobblestone and polished basalt, which
+    experience.yml pays no XP (so a drop scenario's proof is mcMMO's roll, not XP); vanilla silently drops a use-on while
+    it awaits a position confirm (resent up to 3×, named in the verdict; 0 resends in the final grid); **a slime killed
+    the player** on two cells (superflat y = -60; `Slime` is an `Enemy`, not a `Monster`) → every reset is PEACEFUL,
+    SPAWN_MONSTERS off, every Enemy cleared, a dead player named at once; one control run caught a FAIL mislabelled
+    INCONCLUSIVE (Super Breaker drop rate) and refused it.
+  - **Config observed:** this install runs RetroMode (Mother Lode at 1000, Double Drops 0.1 % a level); every rank and
+    chance is read at run time, so the scenarios hold in either mode.
+  - **Not done in 87.B:** decision 8's KNOWN-FAIL entry type (lands with the first scenario that finds a real bug);
+    AGENTS.md / ship-gate text for gate 15 (87.F); every other skill (87.C – 87.E, same pattern).
+  - ⬜ **NEXT:** owner review → 87.C (every skill's main XP path, the same every-entry + survival + control pattern).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
