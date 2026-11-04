@@ -192,7 +192,7 @@ this file** — the reference is in Java source that no doc pass reads.
 
 ---
 
-## §85 — `26.x` on Fabric, Quilt, NeoForge and Forge, in the CTCL layout; `1.21.x` frozen — ⬜ IN PROGRESS (85.A – 85.H + R-am done; 85.I next)
+## §85 — `26.x` on Fabric, Quilt, NeoForge and Forge, in the CTCL layout; `1.21.x` frozen — ⬜ IN PROGRESS (85.A – 85.I + R-am done; §87 next, then 85.J)
 
 **Owner 2026-10-27, two messages:**
 1. *"we want to add support for the 26.x versions for quilt, forge and neoforge. 1.21.x versions stay
@@ -674,6 +674,74 @@ Each is recorded with its reason in `.agent/memory/decisions.md`.
   - ⬜ **NEXT:** owner review → part C: gate 3 `--probe` + gate 14 on the three release jars, every loader x version they
     claim, the four 0.5.3 FishingHook exports, the array-shape control once; then commit (4) docs + RESULT.
 
+- **Part C — plan (session 66, 2026-11-04), written before the first run.** Owner: *"continue ... stop after each major
+  section, you make the major technical decisions"*. No open question: the grid is the M29 plan's, and gate 14's windows
+  were agreed in session 63. One stop, after commit (4).
+  - **Inputs:** the three `build/release/` jars of part B (SHA-256 recorded before the first run, re-checked after the
+    last, so every cell proves the same bytes); the nine probe jars rebuilt by `probeJar` first (Forge's probe changed in
+    M27, so a stale probe is possible; Gradle's up-to-date verdict is recorded).
+  - **The grid: 21 cells, each gate runs every one.** Fabric = the node's pin; on 26.3 the floor 0.19.4 as well.
+    ```
+    jar        mc      Fabric          Quilt   NeoForge          Forge
+    26.1-26.1.2 26.1   0.19.3          0.30.2  26.1.0.19-beta    62.0.9
+                26.1.1 0.19.3          0.30.2  26.1.1.15-beta    63.0.2
+                26.1.2 0.19.3          0.30.2  26.1.2.124        64.1.5
+    26.2        26.2   0.19.3          0.30.2  26.2.0.93         65.1.5
+    26.3        26.3   0.19.5, 0.19.4  0.30.2  26.3.0.99         66.1.0
+    ```
+    **Gate 3** = `boot-check.sh --probe` (two boots each, PASS on both verdicts, 0 ERROR lines, the MixinExtras version
+    that loaded). **Gate 14** = `client-world-check.sh` with `--loader <l> --loader-version <v> --probe` (the REAL install
+    for every loader, Fabric included). `--self-test` of each script first.
+  - **The four 0.5.3 pins** (NeoForge 26.1.0.19-beta / 26.1.1.15-beta, Forge 62.0.9 / 63.0.2; which MixinExtras each
+    bundles is read from its log, not assumed): gate 3 again with `-Dmixin.debug.export=true`, and the exported
+    `FishingHook` must hold mcMMO's `redirect$…masterAnglerWaitCountdown`.
+  - **The control, once:** the 26.3 release jar with the 12 common mixins swapped for array-shaped copies (M28's control
+    jar, after a javap check that the only difference is the annotation's shape). Gate 3 Forge 66.1.0 must exit 1 with
+    `ClassCastException … AnnotationNode`. It's built in the scratchpad and is never a release candidate.
+  - **Running:** two streams at once (one gate 3 runner, one gate 14 runner; separate `server/` and `client/` dirs),
+    each sequential, in opposite line order so no new install is staged by both at once. Java processes are listed
+    before each stream starts. A cell exiting 2 is re-run once after reading why; a second exit 2 is recorded as not
+    proven, never as a pass.
+  - **Commit (4):** README / wiki name the release jars (one per Minecraft line, every loader), after a caveat grep for
+    per-loader jar names (`mcmmo-neoforge-`, `mcmmo-forge-`, `+mc26`) and per-loader download wording; plus this RESULT.
+  - **NOT doing in part C:** 85.J (tags, release.py, CI, version bump); a push; any code change. If a cell exits 1, I
+    stop and diagnose before touching code.
+  - **Rollback:** docs only, one commit, reverts alone. Gate runs write only `run/real/` (gitignored) and the scratchpad.
+
+- **RESULT (M29 part C, session 66, 2026-11-04): 85.I is DONE. Every release jar booted on every loader x version it
+  claims, server and real client. STOP for review. NOT PUSHED.** Java processes listed before each stream: only this
+  repo's Gradle daemon (19172), not stopped. Ports 25565 / 25580 free.
+  - **Inputs held:** the nine `probeJar` tasks UP-TO-DATE (probes = HEAD). The three release jars' SHA-256 before the
+    first run equal the after-last-run values (`b3697ab9…` 26.1-26.1.2, `80f893cc…` 26.2, `87ac0f2a…` 26.3), so all 47
+    runs below proved the same bytes. `boot-check --self-test` 143 / 0, `client-world-check --self-test` 68 / 0.
+  - **Gate 3 `--probe`: 21 / 21 exit 0.** NeoForge + Forge `PASS 41` (forward + persistence) and Fabric + Quilt `PASS 9`
+    (persistence only, as M26 B scoped it) on boot 1, `PASS 11` on boot 2, every cell. 0 ERROR / FATAL lines on either
+    boot except the allowlisted harness line `No key layers in MapLike[{}]` (the superflat `server.properties`; one
+    Fabric boot). MixinExtras that loaded, read from each log: **0.5.3** on NeoForge 26.1.0.19-beta / 26.1.1.15-beta and
+    Forge 62.0.9 / 63.0.2; **0.5.4** on Forge 64.1.5 / 65.1.5 / 66.1.0; **0.5.5** on every other cell (Fabric / Quilt's
+    nest, NeoForge's own).
+  - **Gate 14 (real client, real install, new worlds): 21 / 21 exit 0**, each `PASSED on` line naming exactly the
+    loader + version + Minecraft asked: Fabric 0.19.3 x4 + 0.19.5 + 0.19.4 (the 26.3 floor, first time on a client),
+    Quilt 0.30.2 x5, NeoForge x5 (both betas), Forge x5. Each: two new worlds, 336 advancements, a profile, the
+    `skills.mining_enabled` flip, the loader's screen check, the disconnect forward.
+  - **The four 0.5.3 pins, re-run with `-Dmixin.debug.export=true`: exit 0 x4**, and each exported `FishingHook` holds
+    `redirect$…$mcmmo$masterAnglerWaitCountdown` + `modify$…boostVanillaFishingXp` + `modify$…onFishCaught`. So the
+    `@Redirect` applied under the oldest MixinExtras, not merely booted.
+  - **CONTROL, seen red:** the 26.3 release jar with its 12 common mixins swapped for M28's array-shaped copies
+    (`mkcontrol.py`: a class is swapped only if its constant-pool-free javap differs in the `at=[@` brackets alone; the
+    check refused two different mixins and `PlayerMovementTracker`'s one-instruction owner change). Gate 3 Forge 66.1.0
+    **exit 1**, `ClassCastException: class java.util.ArrayList cannot be cast to class …AnnotationNode`, never reached
+    `Done (`. Same failure as M28, on M29's own jar.
+  - **Docs: no change in commit (4), a decision.** README.md:31-33 and wiki/Installation.md:20-22 name the per-line
+    Fabric jars `mcmmo-<version>+mc26.x.jar`, which is what a player can download today (`v1.5.2`). The release jars
+    exist only after 85.J, and renaming them on a Fabric-only install table would be half true. So the jar names move
+    to 85.M with the per-loader install text (row in *Open rows*). Caveat grep run: no README / wiki line names a
+    `mcmmo-neoforge-` / `mcmmo-forge-` jar.
+  - **Not done in part C:** no code change; gate 6 not run (Fabric 26.3 only, unchanged since part B); no push.
+  - Runners + evidence: session-66 scratchpad `cells.sh`, `g3.sh`, `g14.sh`, `gx.sh`, `mkcontrol.py`, `g3/`, `g14/`,
+    `gx/`, `*-results.txt`, `release-sha-before.txt`.
+  - ⬜ **NEXT:** owner review → **§87.A** (in-game feature tests: measure + plan, no code). 85.J waits for all of §87.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
@@ -744,15 +812,79 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
+## §87 — in-game feature tests on every loader × version — ⬜ PLANNED (Tier 2)
+
+**Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
+test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
+as there are far too many versions for me to manually test."*
+
+**🔴 Ruling (owner, session 66, asked with a recommendation of "87.A – C first"): ALL of §87 comes before 85.J.** No
+band release until every skill, super ability and sub-skill scenario passes on every cell. Order: M29 C → §87.A – F →
+85.J.
+
+**What the in-game gates prove today (measured from the probe sources, session 66), and what they don't:**
+- Gate 3 `--probe` = **plumbing**: each loader event (block break, use item / block / entity, damage, death, respawn,
+  join, disconnect, bow shot, shear, lava, data-pack reload, lifecycle) reaches mcMMO's hook through that loader, plus
+  the two persistence markers across two boots. It never checks the *effect*: no XP, no level, no ability, no drop.
+- Gate 14 = the client creates and joins two worlds, 336 advancements load, the player has a profile, one config key
+  (`skills.mining_enabled`) flips `/mcstats mining`, the settings screen opens, the disconnect forward runs.
+- Gate 6 (`gameplay-smoke.sh`) is the only **feature** test (mining, digging, combat, repair, cooking, one super
+  ability, scored from `/mcstats` + the profile YAML), and it is **Fabric only** (fabric-carpet's `/player`) and has run
+  on 26.3 only since 85.E. So on 20 of the 21 loader × version cells, **no skill feature is checked in a running game.**
+- The scale a person can't cover by hand: 25 skills (`PrimarySkillType`), 16 super abilities (`SuperAbilityType`),
+  ~440 lines of sub-skills (`SubSkillType`), × 4 loaders × 5 Minecraft versions = 21 cells per release.
+
+**Design (my call under the owner's delegation; recorded in decisions.md when §87.A starts):**
+- **One loader-free scenario suite in `common`** (a new source set beside `clientSmoke`, shipped only in the probe
+  jars, never in the release jar). Each loader's probe jar runs it, so every cell of the existing grid carries it
+  with no new per-loader harness.
+- **The player is the REAL joined player, on gate 14's integrated server** (a real client, a real connection, every
+  loader). Scenarios call the same server methods a packet handler calls (`gameMode.destroyBlock`, `attack`,
+  `useItemOn`, …). This is higher fidelity than a fake player and is the one route that works on all four loaders.
+  Gate 3's dedicated server keeps a FakePlayer variant only for what needs no client (spawners, explosions, brewing).
+- **Each scenario scores two things:** mcMMO's own state (the skill's XP / level / ability flag moved, read from the
+  profile) **and** the world effect (the drop, block state, damage dealt), with gate 6's negative co-assertion (one
+  skill that must NOT move). An action the scenario can't confirm happened is INCONCLUSIVE, never PASS.
+- **Randomness is pinned, not hoped away:** mcMMO's chance rolls go through one seam the probe can force to 0% / 100%
+  (measured first: where every roll draws from). A scenario runs at 100% (the effect must happen) AND at 0% (it must
+  not), so a feature that always or never fires is caught.
+- **Converse proof, both kinds:** a vanilla control (the suite with mcMMO's hooks absent must report every scenario
+  FAIL / INCONCLUSIVE, never PASS), and one mutation per scenario family seen red.
+- It becomes **ship gate 15**, run on every cell before a release push, beside gates 3 and 14.
+
+**Milestones (a stop after each):**
+- **87.A — measure + plan, no code.** The chance-roll seam; which server methods each earning path enters on each
+  loader (a forward that only fires from a packet handler would be missed by a direct call); how a scenario reads the
+  profile without disk races; the scenario table (skill → action → expected XP / effect / must-not-move), file by
+  file, with the vanilla control's design.
+- **87.B — the harness + ONE skill end to end** (Mining: break stone, XP moves, Super Breaker readies and fires) on all
+  21 cells, the control red, one mutation red.
+- **87.C — every skill's main XP path** (25 scenarios).
+- **87.D — every super ability** (16): activation, effect, cooldown.
+- **87.E — sub-skills**, ranked by how likely a loader / version difference breaks them (mixin-driven first: fishing
+  wait time, furnace, shears, explosions, growth, hunger), then the rest.
+- **87.F — ship gate 15 written into AGENTS.md and the ship gate list**; gate 6 retired or kept as the Fabric-carpet
+  cross-check (decided at 87.F with numbers).
+
+**NOT doing in §87:** gameplay changes (a failing scenario is a bug report, fixed under its own row); client-side
+rendering checks beyond what gate 14 already asserts; the frozen bands.
+**Risks:** a direct server-method call can skip a loader event that only a packet fires (87.A measures this per path,
+not argued); a 21-cell × ~60-scenario run is long, so the suite must report per-scenario timing and stay one world per
+cell.
+
+---
+
 ## Open rows — everything not done, in one place
 
 *Collected by §86 from the closed sections they were raised in. Each was checked against the code before it was
 carried (the Fabric installer literal, both 85.B script bugs and the audit's MISSING row are already fixed, and
 stayed in the archive).*
 
-**The §85 work still ahead:** 85.I M29 (in progress), then 85.J release plumbing, 85.K `master` strip, 85.L the old
+**The §85 work still ahead:** 85.I is done (M29 C, session 66); next **all of §87** (owner ruling, session 66), then 85.J release plumbing, 85.K `master` strip, 85.L the old
 per-line releases, 85.M docs. The plan is §85 *The plan*.
 
+- [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
+      checked in a running game on 20 of 21 cells. Plan + milestones in §87.
 - [ ] 🔴 **THE LIVE PLAY-TEST — owner only. Oldest debt in the queue.** **Taming:** shoot a zombie at ~25 blocks
       with a wolf at your heels in **passive** mode and watch it close; then sneak-right-click it with a bone.
       **Skills tab:** neither the tab, nor a locked row, nor the greyed state has ever been seen rendered. Next suspect
@@ -764,6 +896,11 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
   - `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt **dev** run only (2026-10-29, 85.F ruling 7): Quilt
     0.30.1 / 0.30.2's dev mode never runs mcMMO's entrypoint. Move to a release that does, then drop its
     `ReleaseOnlyPinsTest.ALLOWED` entry.
+- [ ] **85.M — the release jar names reach the docs** (M29 C, session 66): README.md:31-33 and wiki/Installation.md:20-22
+      name `mcmmo-<version>+mc26.x.jar` (the v1.5.2 Fabric jars); after 85.J they become
+      `mcmmo-<version>+<range>-Fabric-Quilt-Forge-NeoForge.jar`, one per Minecraft line, with per-loader install text.
+      wiki/Building-from-Source.md:10-22 (bare `./gradlew runServer` starts EVERY node; output is per branch/node and
+      `build/release/`, not `build/libs/`), :113 and :115 (per-band tags) are stale for `mc/26.x` too.
 - [ ] **Comment pass (85.E M9 ruling 2):** Java comments still naming `com.gmail.nossr50.fabric` / `fabric/mixin` /
       `fabric/listeners` for classes now under `mc` (`grep -rn 'nossr50\.fabric' common/src`), and
       `wiki/Building-from-Source.md:34`, which waits for 85.M (one wiki serves the frozen bands too). Same page, line
