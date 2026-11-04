@@ -37,9 +37,11 @@ Because it's a **mean**, a child skill needs both parents raised: Repair 1000 on
 
 # Gathering
 
+> **The tool matters on 26.x jars**, as it did in the original mcMMO: Mining, Woodcutting and Excavation pay XP (and roll their bonus drops and treasures) only with their own tool, so a stone punched by hand or a log cut with a pickaxe pays nothing. **v1.5.2 and older** pay with any tool, and pay Woodcutting for Shroomlight and the two wart blocks.
+
 ## Mining
 
-Earn XP by mining ore and stone. Super ability: **Super Breaker**.
+Earn XP by mining ore and stone with a pickaxe (a hoe counts too). Super ability: **Super Breaker**.
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|
@@ -52,7 +54,7 @@ Earn XP by mining ore and stone. Super ability: **Super Breaker**.
 
 ## Woodcutting
 
-Earn XP by chopping logs. Super ability: **Tree Feller**.
+Earn XP by chopping logs with an axe. Super ability: **Tree Feller**.
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|
@@ -64,7 +66,7 @@ Earn XP by chopping logs. Super ability: **Tree Feller**.
 
 ## Herbalism
 
-Earn XP by harvesting crops and plants. Super ability: **Green Terra**.
+Earn XP by harvesting crops and plants, with any tool or none. Shroomlight and nether / warped wart blocks are Herbalism blocks, even cut with an axe. Super ability: **Green Terra**.
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|
@@ -82,7 +84,7 @@ Earn XP by harvesting crops and plants. Super ability: **Green Terra**.
 
 ## Excavation
 
-Earn XP by digging dirt, sand, gravel and clay. Super ability: **Giga Drill Breaker**.
+Earn XP by digging dirt, sand, gravel and clay with a shovel. Super ability: **Giga Drill Breaker**.
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|

@@ -3,6 +3,7 @@ package com.gmail.nossr50.platform;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.skills.GatherTool;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.NotNull;
@@ -82,6 +83,23 @@ public final class ItemUtils {
 
     public static boolean isPickaxe(@NotNull ItemStack item) {
         return McMMOMod.getMaterialMapStore().isPickAxe(idPath(item));
+    }
+
+    /** What the gathering rule ({@link com.gmail.nossr50.skills.BlockBreakXp#branch}) sees in this hand. */
+    public static @NotNull GatherTool gatherTool(@NotNull ItemStack item) {
+        if (isPickaxe(item)) {
+            return GatherTool.PICKAXE;
+        }
+        if (isHoe(item)) {
+            return GatherTool.HOE;
+        }
+        if (isAxe(item)) {
+            return GatherTool.AXE;
+        }
+        if (isShovel(item)) {
+            return GatherTool.SHOVEL;
+        }
+        return GatherTool.OTHER;
     }
 
     /**

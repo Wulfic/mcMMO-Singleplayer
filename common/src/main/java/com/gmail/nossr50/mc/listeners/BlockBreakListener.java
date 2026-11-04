@@ -16,6 +16,7 @@ import com.gmail.nossr50.platform.ItemSpecBuilder;
 import com.gmail.nossr50.platform.Materials;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.BlockBreakXp;
+import com.gmail.nossr50.skills.GatherTool;
 import com.gmail.nossr50.skills.movement.MovementManager;
 import com.gmail.nossr50.skills.excavation.ExcavationManager;
 import com.gmail.nossr50.skills.herbalism.HerbalismManager;
@@ -104,6 +105,17 @@ public final class BlockBreakListener {
      */
     private static @Nullable PlantBreakCapture pendingPlantBreak;
 
+    /** The tool a break began with, read in BEFORE, for the gathering rule in AFTER. */
+    private record BreakTool(BlockPos pos, GatherTool tool) {}
+
+    /**
+     * Read in {@link #beforeBlockBroken} and consumed in {@link #onBlockBroken}, as {@link #pendingPlantBreak}. 🔑 By
+     * AFTER vanilla has already damaged the tool, and a tool used up by this very break has left the hand: read
+     * there, the last block a pickaxe breaks would be the bare hand's, and pay nothing. Legacy read the held item
+     * before the break too.
+     */
+    private static @Nullable BreakTool pendingBreakTool;
+
     private BlockBreakListener() {
     }
 
@@ -134,11 +146,13 @@ public final class BlockBreakListener {
         // it, so onBlockBroken never consumed it). Both seams run on the server thread, so a capture
         // is only ever live between this call and the matching AFTER.
         pendingPlantBreak = null;
+        pendingBreakTool = null;
 
         if (!maybeProcessHylianLuck(serverWorld, serverPlayer, pos, state)) {
             return false; // Hylian consumed the block; nothing else to collect.
         }
         capturePlantBreak(serverWorld, pos, state);
+        pendingBreakTool = new BreakTool(pos.immutable(), ItemUtils.gatherTool(serverPlayer.getMainHandItem()));
         return true;
     }
 
@@ -212,6 +226,8 @@ public final class BlockBreakListener {
         // can never be mistaken for a later break's.
         final PlantBreakCapture plantBreak = pendingPlantBreak;
         pendingPlantBreak = null;
+        final BreakTool breakTool = pendingBreakTool;
+        pendingBreakTool = null;
 
         if (!(player instanceof ServerPlayer serverPlayer)
                 || !(world instanceof ServerLevel serverWorld)) {
@@ -229,6 +245,8 @@ public final class BlockBreakListener {
         final boolean handPlaced = consumePlacedFlag(serverWorld, pos);
 
         final String blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        final GatherTool tool = breakTool != null && breakTool.pos().equals(pos) ? breakTool.tool()
+                : ItemUtils.gatherTool(serverPlayer.getMainHandItem());
 
         // Multi-block plants (sugar cane, cactus, kelp, bamboo, chorus trees, tall grass, vines) take
         // their other blocks down with them, and legacy rewarded every one of those — so they get
@@ -255,7 +273,7 @@ public final class BlockBreakListener {
             final HerbalismManager herbalism = mmoPlayer.getHerbalismManager();
             if (herbalism != null && herbalism.isMaturityGatedCrop(blockId)) {
                 processMaturityGatedCrop(mmoPlayer, herbalism, serverWorld, pos, state, blockEntity,
-                        serverPlayer, blockId, ageable);
+                        serverPlayer, blockId, ageable, tool);
                 return; // a farm crop is never a Mining/Woodcutting/Excavation or super-ability block.
             }
         }
@@ -264,30 +282,43 @@ public final class BlockBreakListener {
             return; // placed by the player: no XP, no bonus drops, no treasure, no Tree Feller.
         }
 
-        awardBlockXp(mmoPlayer, blockId);
-        // Bonus drops never fire in creative (no vanilla loot spawns there to complement). Each
-        // skill's bonus-drop path self-gates on its own config section (a log is never a Mining
-        // bonus block and an ore is never a Woodcutting one), so running both per break is safe.
+        // The gathering rule (legacy BlockListener#onBlockBreak, owner ruling §87.C1): ONE skill owns
+        // this break, decided by the block and the tool, and only that skill's XP, bonus drops,
+        // treasures and super-ability block work run. A stone punched by hand or a log cut with a
+        // pickaxe has no branch and pays nothing; a Shroomlight cut with an axe is Herbalism's.
+        final PrimarySkillType branch = BlockBreakXp.branch(blockId, tool);
+        awardBlockXp(mmoPlayer, blockId, tool);
+        // Bonus drops never fire in creative (no vanilla loot spawns there to complement).
         if (!serverPlayer.isCreative()) {
-            awardMiningBonusDrops(mmoPlayer, serverWorld, pos, state, blockEntity, serverPlayer,
-                    blockId);
-            awardWoodcuttingBonusDrops(mmoPlayer, serverWorld, pos, state, blockEntity, serverPlayer,
-                    blockId);
-            awardHerbalismBonusDrops(mmoPlayer, serverWorld, pos, state, blockEntity, serverPlayer,
-                    blockId);
-            awardExcavationTreasures(mmoPlayer, serverWorld, pos, blockId);
-            // Pass 2: Agility Lake Raider. Independent of the Excavation roll above — a break can
-            // legitimately turn up both, since they are two different skills paying out.
+            if (branch == PrimarySkillType.MINING) {
+                awardMiningBonusDrops(mmoPlayer, serverWorld, pos, state, blockEntity, serverPlayer,
+                        blockId);
+            } else if (branch == PrimarySkillType.WOODCUTTING) {
+                awardWoodcuttingBonusDrops(mmoPlayer, serverWorld, pos, state, blockEntity,
+                        serverPlayer, blockId);
+            } else if (branch == PrimarySkillType.HERBALISM) {
+                awardHerbalismBonusDrops(mmoPlayer, serverWorld, pos, state, blockEntity,
+                        serverPlayer, blockId);
+            } else if (branch == PrimarySkillType.EXCAVATION) {
+                awardExcavationTreasures(mmoPlayer, serverWorld, pos, blockId);
+                // Giga Drill Breaker re-processes the block twice more (3× drops/XP) and wears the
+                // shovel. It stays inside the creative gate with the base treasure roll: creative
+                // breaks spawn no vanilla loot, so bonus treasure copies there would be a
+                // duplication bug.
+                maybeProcessGigaDrillBreaker(mmoPlayer, serverWorld, pos, state, serverPlayer,
+                        blockId, tool);
+            }
+            // Pass 2: Agility Lake Raider (a Swimming sub-skill and a port addition, not a
+            // gathering branch): independent of the tool, and of the Excavation roll above — a
+            // break can legitimately turn up both, since they are two different skills paying out.
             awardLakeRaiderTreasure(mmoPlayer, serverWorld, pos, serverPlayer, blockId);
-            // Giga Drill Breaker re-processes the block twice more (3× drops/XP) and wears the
-            // shovel. It stays inside the creative gate with the base treasure roll: creative breaks
-            // spawn no vanilla loot, so bonus treasure copies there would be a duplication bug.
-            maybeProcessGigaDrillBreaker(mmoPlayer, serverWorld, pos, state, serverPlayer, blockId);
         }
-        // Tree Feller self-gates on the super-ability mode + an axe, so it can run in creative too
-        // (matching legacy, which never creative-gated it); the starting block above is untouched —
-        // this fells the rest of the tree around it.
-        maybeProcessTreeFeller(mmoPlayer, serverWorld, pos, state, serverPlayer);
+        // Tree Feller belongs to the Woodcutting branch (an axe on a Woodcutting block) and can run
+        // in creative too (matching legacy, which never creative-gated it); the starting block above
+        // is untouched — this fells the rest of the tree around it.
+        if (branch == PrimarySkillType.WOODCUTTING) {
+            maybeProcessTreeFeller(mmoPlayer, serverWorld, pos, state, serverPlayer);
+        }
     }
 
     /**
@@ -327,7 +358,8 @@ public final class BlockBreakListener {
      * in hand. Called from inside the creative gate, so the bonus treasure spawns match the base path.
      */
     private static void maybeProcessGigaDrillBreaker(McMMOPlayer mmoPlayer, ServerLevel world,
-            BlockPos pos, BlockState state, ServerPlayer breaker, String blockId) {
+            BlockPos pos, BlockState state, ServerPlayer breaker, String blockId,
+            GatherTool gatherTool) {
         if (!mmoPlayer.getAbilityMode(SuperAbilityType.GIGA_DRILL_BREAKER)) {
             return;
         }
@@ -338,7 +370,7 @@ public final class BlockBreakListener {
         // Two bonus excavation checks (the base one already ran) → 3× total drops/XP. Each treasure
         // roll is independent RNG, matching legacy's separate excavationBlockCheck calls.
         for (int i = 0; i < 2; i++) {
-            awardBlockXp(mmoPlayer, blockId);
+            awardBlockXp(mmoPlayer, blockId, gatherTool);
             awardExcavationTreasures(mmoPlayer, world, pos, blockId);
         }
         // Giga Drill Breaker wears the shovel harder than a normal break (extra ability tool damage).
@@ -362,7 +394,7 @@ public final class BlockBreakListener {
      */
     private static void processMaturityGatedCrop(McMMOPlayer mmoPlayer, HerbalismManager herbalism,
             ServerLevel world, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity,
-            ServerPlayer breaker, String blockId, BlockUtils.AgeableState ageable) {
+            ServerPlayer breaker, String blockId, BlockUtils.AgeableState ageable, GatherTool tool) {
         if (isHerbalismAfkFarming(herbalism, breaker)) {
             return;
         }
@@ -372,7 +404,7 @@ public final class BlockBreakListener {
         if (!mature) {
             return; // immature crop: no XP, no bonus drops (legacy's maturity gate).
         }
-        awardBlockXp(mmoPlayer, blockId);
+        awardBlockXp(mmoPlayer, blockId, tool);
         if (!breaker.isCreative()) {
             awardHerbalismBonusDrops(mmoPlayer, world, pos, state, blockEntity, breaker, blockId);
         }
@@ -703,8 +735,8 @@ public final class BlockBreakListener {
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
     }
 
-    private static void awardBlockXp(McMMOPlayer mmoPlayer, String blockId) {
-        final BlockBreakXp.Reward reward = BlockBreakXp.resolve(blockId);
+    private static void awardBlockXp(McMMOPlayer mmoPlayer, String blockId, GatherTool tool) {
+        final BlockBreakXp.Reward reward = BlockBreakXp.resolve(blockId, tool);
         if (reward != null) {
             mmoPlayer.beginXpGain(reward.skill(), reward.xp(), XPGainReason.PVE, XPGainSource.SELF);
         }

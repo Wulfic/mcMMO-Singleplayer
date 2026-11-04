@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A + 87.B done, for review; 87.C next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A + 87.B done; 87.C1 in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1008,6 +1008,74 @@ the configured one, or that every configured block pays. Revised (my calls, reco
   - **Not done in 87.B:** decision 8's KNOWN-FAIL entry type (lands with the first scenario that finds a real bug);
     AGENTS.md / ship-gate text for gate 15 (87.F); every other skill (87.C – 87.E, same pattern).
   - ⬜ **NEXT:** owner review → 87.C (every skill's main XP path, the same every-entry + survival + control pattern).
+
+### 87.C — split into seven stops (session 69, 2026-11-04; my call under the delegation)
+
+26 skills in one review is not reviewable. 87.C is the **main XP path** only: each skill's own bonus drops, treasures
+and procs are sub-skills, and stay in 87.E. Each stop follows 87.B's pattern: every config entry, survival asserted,
+a creative or wrong-input twin, the unhooked control, mutations seen red, gate 15 on 21 cells.
+
+| stop | skills | why grouped |
+|---|---|---|
+| **87.C1** | Woodcutting, Excavation, plus the gathering dispatch rule over all four block skills | one block sweep, one listener path (`awardBlockXp`) |
+| 87.C2 | Herbalism | three paths of its own (maturity-gated crops, multi-block plants, delayed chorus), and plants that need a support |
+| 87.C3 | Swords, Axes, Unarmed, Maces, Spears, Hunter, Unarmored | attack packets on a mob; XP per hit by entity type |
+| 87.C4 | Archery, Crossbows, Tridents | projectiles: draw / load / throw over real ticks |
+| 87.C5 | Taming, Husbandry, Fishing | interact packets on animals; the fishing wait |
+| 87.C6 | Repair, Salvage, Smelting, Cooking, Alchemy | container clicks and world ticks |
+| 87.C7 | Stealth, Flying, Parkour, Swimming | client-scripted movement |
+
+### 87.C1 — the gathering rule (owner ruling, session 69)
+
+**Found while planning 87.C1, by reading, not by a scenario.** The port pays block-break XP with **any tool or a bare
+hand**, in the order Mining → Woodcutting → Excavation → Herbalism (`BlockBreakXp.GATHERING_SKILLS`, since the Phase 3
+wiring `2dee33c82`, 2026-07-07; never recorded as a decision). Legacy `BlockListener.onBlockBreak` (`legacy/`, lines
+438 – 497) is an `if / else if` chain: **Herbalism first, any tool**; Mining only with a pickaxe or a hoe (on a block
+with Mining XP or one a pickaxe is meant for); Woodcutting only with an axe; Excavation only with a shovel. The branch
+also owns that skill's bonus drops, treasures and Tree Feller / Giga Drill. Measured over the bundled experience.yml:
+three blocks sit in two skills (Shroomlight Woodcutting 100 / Herbalism 250; Nether and Warped Wart Block 1 / 3), and
+the port paid Woodcutting where legacy paid Herbalism.
+
+- 🔴 **Ruling (owner, session 69, asked with "legacy rules" as the recommendation): legacy rules.** Herbalism first
+  with any tool; Mining needs a pickaxe or hoe, Woodcutting an axe, Excavation a shovel; each skill's bonus drops,
+  treasures and super-ability block work run only in its own branch.
+- [x] **The fix, its own commit (decision 8)** — DONE session 69: `BlockBreakXpTest` 31 / 31 green, and 17 red with
+  the old any-tool resolver swapped back in (the 11 wrong-tool cases, the 5 shared-block cases, the cobblestone
+  branch); gate 1 12 / 12 exit 0, 0 failures (common 2010 / 2006 / 2006 = baseline + 25, fabric 54, neoforge 16,
+  forge 21); wiki/Skills.md names each skill's tool, qualified by jar. The tool is read in BEFORE: by AFTER a tool
+  used up by the break has left the hand. Its in-game proof is 87.C1's scenarios.
+  The plan as written: `BlockBreakXp.branch(blockId, GatherTool)` (pure, MC-free) returns the
+  legacy branch; `BlockBreakListener`'s single-block path runs only that branch's XP, bonus drops, treasures, Giga
+  Drill and Tree Feller. Lake Raider (Swimming, a port addition) stays independent. Crop and multi-block plant paths are
+  Herbalism already and are untouched. `BlockBreakXpTest` rewritten to the per-tool rule and seen red against the old
+  resolver.
+
+### 87.C1 — plan, file by file
+
+| file | change |
+|---|---|
+| `common/src/main/java/com/gmail/nossr50/skills/GatherTool.java` | new: `PICKAXE, HOE, AXE, SHOVEL, OTHER` |
+| `common/src/main/java/com/gmail/nossr50/skills/BlockBreakXp.java` | `branch(blockId, tool)` (legacy order and tool gate); `resolve(blockId, tool)` = the branch's skill and its XP, or null; the any-tool `resolve(blockId)` goes |
+| `common/src/main/java/com/gmail/nossr50/platform/ItemUtils.java` | `gatherTool(ItemStack)` |
+| `common/src/main/java/com/gmail/nossr50/mc/listeners/BlockBreakListener.java` | the single-block path dispatches on the branch (XP; Mining / Woodcutting / Herbalism bonus drops; Excavation treasures + Giga Drill; Tree Feller) |
+| `common/src/test/java/com/gmail/nossr50/skills/BlockBreakXpTest.java` | the matrix: each skill's block × each tool; the three shared blocks pay Herbalism with an axe; a hoe pays Mining; a pickaxe-intended block with no XP is the Mining branch with no reward |
+| `common/src/clientSmoke/.../scenario/BlockSweeps.java` | new: Mining's sweep helpers made skill-generic (`placeAlone`, `xpBlocks(skill)`, `expectedXp(skill, block)`, `levelThatHolds(skill, gain)`, the legacy rule restated from `legacy/`, independent of `BlockBreakXp`); `MiningScenarios` uses them, no behaviour change |
+| `common/src/clientSmoke/.../scenario/GatheringScenarios.java` | new: `woodcutting.xp.every_block` (netherite axe), `excavation.xp.every_block` (netherite shovel, rolls OFF so no treasure XP); each block paid to the skill the legacy rule names (the 3 shared blocks → Herbalism, named in the PASS line). `gathering.xp.creative` (log + dirt pay nothing in creative, then pay in survival). `gathering.xp.tool_gate` (stone, oak log, dirt, Shroomlight, a poppy × bare hand, stick, pickaxe, hoe, axe, shovel: exactly the legacy skill moves, by its config XP, or nothing). `gathering.bonus.tool_gate` (rolls ON at each bonus sub-skill's unlock: a bonus round only in the block's own branch; dirt pays no Excavation XP, so no treasure, with a wrong tool) |
+| `ScenarioRegistry.java` + `ScenarioRegistryTest` | 8 → 13 |
+| `TODO.md` | RESULT |
+
+**Why the tool gate is a matrix of 5 blocks, not every block × every tool:** the rule is keyed on the tool and the
+branch, never on the block; every block's own XP is already covered once per skill by the sweeps, with the right
+tool. Every block × 6 tools would add Mining's 100 blocks by hand (obsidian by hand is 250 s).
+
+**Proof for 87.C1:** gate 1 (12 builds, JUnit totals from fresh XML); `dev-server-smoke.sh` on Fabric 26.3 (a gameplay
+change); gate 15 on all 21 cells exit 0; `--control` on one cell per loader; mutations red on exactly their
+predicted scenarios: (a) the tool gate removed (any tool pays), (b) Woodcutting ahead of Herbalism, (c) no Excavation
+XP award. The release jar changes this time (the fix ships), so gates 3 and 14 also run on one cell per loader.
+
+**NOT doing in 87.C1:** Herbalism's own paths (87.C2); bonus-drop *rates* for Woodcutting / Excavation treasures
+(sub-skills, 87.E); the hand-placed-block rule (an anti-exploit, 87.E); the ability-readying gate in
+`SuperAbilityListener` (87.D); the KNOWN-FAIL entry type (the fix lands before its scenario, so no red entry exists).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
