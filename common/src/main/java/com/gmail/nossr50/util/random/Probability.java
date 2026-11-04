@@ -1,6 +1,5 @@
 package com.gmail.nossr50.util.random;
 
-import java.util.concurrent.ThreadLocalRandom;
 import org.jetbrains.annotations.NotNull;
 
 public interface Probability {
@@ -58,7 +57,7 @@ public interface Probability {
      * @return true for succeeding, false for failing
      */
     static private boolean isSuccessfulRoll(double probabilityValue) {
-        return (probabilityValue) >= ThreadLocalRandom.current().nextDouble(1D);
+        return RollDraw.succeeds(probabilityValue);
     }
 
     /**
