@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.mc.client.settings.ConfigSetting;
 import com.gmail.nossr50.mc.client.settings.McMMOSettings;
+import com.gmail.nossr50.mc.client.settings.SettingsScreenText;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -38,6 +39,8 @@ class SettingsTranslationsTest {
                 keys.put(McMMOSettingsSpec.TRANSLATION_PREFIX + setting.id() + ".tooltip", setting.tooltip());
             }
         }
+        // Forge's own screen (TODO.md 85.R-am.3): its lines that are not a setting's.
+        keys.putAll(SettingsScreenText.english());
         return keys;
     }
 

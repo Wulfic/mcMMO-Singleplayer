@@ -8,13 +8,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.listener.Priority;
 
 /**
  * Runs common's {@link ClientSmoke} (gate 14 on Forge, TODO.md 85.H H.3) when the harness asks for it with
  * {@code -Dmcmmo.clientSmoke}. Forge has no client game-test API, so this feeds the smoke its ticks and screens, the
  * way ../CTCL's {@code CtclForgeClientSmoke} does. The forward counts are the probe's {@link ProbeRecorder}:
  * {@code McMMOForgeProbeMixin} wraps every forward in this jar, client or server. Forge's {@code @Mod} has no dist,
- * so {@link McMMOForgeForwardProbe} calls this only on a physical client.
+ * so {@link McMMOForgeForwardProbe} calls this only on a physical client. {@link McMMOForgeScreenCheck} is this
+ * loader's screen check: mcMMO's own settings screen (TODO.md 85.R-am.3).
+ *
+ * <p>A screen is reported when it OPENS ({@code ScreenEvent.Opening}, which {@code setScreen} posts for every screen
+ * it shows, before {@code init}), as on NeoForge (M26 A): Forge's {@code Init.Post} fires on a screen's FIRST init
+ * only, so the title screen shown again after the settings screen would go unreported (the {@code Screen.java} patch
+ * on all five pins, 62.0.9 - 66.1.0, read in Forge's sources jars, M27). LOWEST, so it is the screen that actually
+ * opens after any other listener replaced it. The plain {@code (priority, Consumer)} overload: a never-cancelling
+ * listener registered through the cancellable one's {@code (priority, false, Consumer)} is REFUSED at mod construction
+ * (EventBus 7, measured on 66.1.0, M27), and the probe mod never loads.
  */
 final class McMMOForgeClientSmoke {
 
@@ -25,15 +35,15 @@ final class McMMOForgeClientSmoke {
     }
 
     static void init() {
-        ClientSmoke.fromSystemProperty(ProbeRecorder::count).ifPresentOrElse(smoke -> {
+        ClientSmoke.fromSystemProperty(ProbeRecorder::count, new McMMOForgeScreenCheck()).ifPresentOrElse(smoke -> {
             final AtomicBoolean preSeen = new AtomicBoolean();
             final AtomicBoolean postSeen = new AtomicBoolean();
             // Client thread only. What the screen events said last, for the heartbeat.
             final String[] lastScreen = {"none opened", "none closed"};
             final int[] ticks = {0};
-            ScreenEvent.Init.Post.BUS.addListener(event -> {
-                lastScreen[0] = "opened " + name(event.getScreen());
-                smoke.onScreenOpened(event.getScreen());
+            ScreenEvent.Opening.BUS.addListener(Priority.LOWEST, event -> {
+                lastScreen[0] = "opened " + name(event.getNewScreen());
+                smoke.onScreenOpened(event.getNewScreen());
             });
             // Forge fires Closing whenever setScreen replaces a screen, not only on close (../CTCL).
             ScreenEvent.Closing.BUS.addListener(event -> {

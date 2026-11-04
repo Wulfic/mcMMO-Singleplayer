@@ -19,7 +19,7 @@ public final class McMMOForge {
         Loader.install(ForgeLoaderServices.INSTANCE, ForgeEntityData.INSTANCE);
         McMMOMod.init(new ForgeLoaderEvents());
         if (FMLEnvironment.dist == Dist.CLIENT) {
-            McMMOForgeClient.init();
+            McMMOForgeClient.init(context);
         }
     }
 }

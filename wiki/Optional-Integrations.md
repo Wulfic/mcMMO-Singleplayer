@@ -16,7 +16,7 @@ mcMMO works **fully standalone**. These mods are purely optional — none are bu
 
 ### 26.x jars: one screen over settings.toml
 
-From the 26.x release, the settings on the screen live in one file, `config/mcmmo/settings.toml` — see [Configuration → settings.toml](Configuration#settingstoml-26x-jars). On **Fabric and Quilt** the screen is Forge Config API Port's, and **Mod Menu** is the way in: mcMMO's entry in its mod list opens it. Cloth Config is not used. On **NeoForge** it is NeoForge's own config screen, with no other mod: **Mods** → mcMMO → **Config**. On **Forge** there is no in-game screen yet; edit `settings.toml` by hand.
+From the 26.x release, the settings on the screen live in one file, `config/mcmmo/settings.toml` — see [Configuration → settings.toml](Configuration#settingstoml-26x-jars). On **Fabric and Quilt** the screen is Forge Config API Port's, and **Mod Menu** is the way in: mcMMO's entry in its mod list opens it. Cloth Config is not used. On **NeoForge** it is NeoForge's own config screen, with no other mod: **Mods** → mcMMO → **Config**. On **Forge** it is mcMMO's own screen, the same way in: **Mods** → mcMMO → **Config**. Pick a section; **Done** saves that section's changes and **Cancel** throws them away. A number box turns red while it holds something outside the allowed range (its tooltip names the range), and Done saves nothing until it is fixed.
 
 The screen has the same eight sections the old tabs had ([below](#the-tabs)), and it saves to `settings.toml`, never to the YAML files.
 

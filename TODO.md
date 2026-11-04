@@ -4819,6 +4819,135 @@ push); `extract-mc-surface.py` (suspended, own lexer, no defect); Forge's screen
   - ⬜ NEXT: owner review -> M27 (Forge's own McMMOSettingsScreen; check Forge's client-smoke screen events for
     A's first-init-only shape first).
 
+### 85.R-am milestone 27 (R-am.3) — rulings 1-4 (session 61, 2026-11-03), asked before the first edit
+
+1. **M26 accepted** ("continue with the project").
+2. **One stop**, at M27's end.
+3. **Done / Cancel per category.** Each category screen's Done writes that category's edits to `settings.toml`, its
+   Cancel discards them; the category list has only Done (back to the Mods list). Rejected: edits staged across
+   categories with one Save on the list.
+4. **Gate 14's Forge check flips through the screen, then restores:** Cancel leaves the file's bytes alone, Done writes
+   `mining_enabled = false`, a second Done writes `true`. World 2 still flips Mining through the spec, so screen → spec
+   and spec → game are each proven. Rejected: a new ClientSmoke hook driving world 2 through the screen.
+
+### 85.R-am M27 — plan (session 61), written before the first edit
+
+**Measured first (2026-11-03, Forge's own sources jars + javap, never recalled):**
+- 🔴 **Forge has A's first-init-only shape on all five pins** (62.0.9 / 63.0.2 / 64.1.5 / 65.1.5 / 66.1.0): the
+  `Screen.java` patch posts `ScreenEvent.Init.Post` inside `if (!this.initialized)`, the re-shown branch is
+  `repositionElements()` with no event. `ScreenEvent.Opening` (`getNewScreen()`, cancellable bus) exists on all five,
+  posted from `setScreen` (`Gui.java` patch on 26.3) before init. So the Forge smoke adapter moves to `Opening`, as
+  NeoForge's did. Its own runs pass today only because no check re-shows the title screen.
+- `ConfigScreenHandler.ConfigScreenFactory(BiFunction<Minecraft, Screen, Screen>)` + `getScreenFactoryFor(IModInfo)`:
+  the same on all five (the 26.1.x / 26.2+ source differs only in a lambda parameter's name).
+  `FMLJavaModLoadingContext.getContainer()` and `ModContainer.registerExtensionPoint(Class, Supplier)`: the same on
+  62.0.9 / 64.1.5 / 65.1.5 / 66.1.0 (javap).
+- Vanilla widgets on all three nodes (javap of Loom's merged jars): `HeaderAndFooterLayout`, `ScrollableLayout`,
+  `LinearLayout`, `CycleButton` (+ `onOffBuilder`), `EditBox` (`setResponder`, `setTextColor`), `StringWidget`, `Tooltip`,
+  `Button`. 26.2 / 26.3 only ADD methods (e.g. `ScrollableLayout`'s 4-arg ctor, `EditBox(Font, Component)`), so the
+  screen uses the 26.1.2 subset and needs no `//? if` beyond `setScreen`.
+- `common`'s main compiles against the merged jar (client classes visible); nothing in it names `net.minecraft.client`
+  today. Forge's `Screen.onClose` is patched to `gui.popLayer()`, so the screens send the player back to their parent
+  explicitly.
+- `SettingsTranslationsTest` holds en_us.json to EXACTLY its expected map, so new UI strings join that map.
+
+**Files:**
+```
++ common/src/main/java/com/gmail/nossr50/mc/client/settings/SettingsDraft.java      (Minecraft-free)
+    One category's edits over McMMOSettingsSpec: starts from the spec's values; setBoolean / setText (an int or a
+    double typed as text, parsed locale-free, held to the row's range); invalid() names each bad row; commit() sets
+    only CHANGED rows and saves once, and refuses (IllegalStateException, nothing set) while any row is invalid; no
+    change = no save. A draft that is dropped writes nothing: that is Cancel.
++ common/src/main/java/com/gmail/nossr50/mc/client/settings/SettingsScreenText.java  (Minecraft-free)
+    The screen's own keys + English (restart note, range hint, invalid-value hint, spec-not-loaded line), read by the
+    screen and by SettingsTranslationsTest.expected().
++ common/src/main/java/com/gmail/nossr50/mc/client/settings/McMMOSettingsScreen.java
+    The category list (title mcmmo.configuration.title, one button per category labelled by its section key, the
+    restart note, Done -> parent) + McMMOSettingsScreen.Category (HeaderAndFooterLayout; a ScrollableLayout of rows: a
+    CycleButton per boolean, label + EditBox per number, tooltips from .tooltip + the range; Done = draft.commit() then
+    the list, disabled while a row is invalid; Cancel = the list). Spec not loaded = the list says so, no category
+    opens, ERROR logged. Only Forge registers it (M4 point 5).
+~ common/src/main/resources/assets/mcmmo/lang/en_us.json                            + SettingsScreenText's keys
+~ common/src/test/.../SettingsTranslationsTest.java                                 expected() + SettingsScreenText
++ common/src/test/.../config/settings/SettingsDraftTest.java
+~ forge/src/main/.../McMMOForge.java                                                hands the context to the client
+~ forge/src/main/.../client/McMMOForgeClient.java
+    init(context): registerExtensionPoint(ConfigScreenFactory.class, () -> new ConfigScreenFactory((mc, parent) -> {
+    ensureSeeded(<config>/mcmmo); return new McMMOSettingsScreen(parent); })), NeoForge's factory body.
+~ forge/src/gametest/.../probe/McMMOForgeClientSmoke.java   screens via ScreenEvent.Opening; + the screen check
++ forge/src/gametest/.../probe/McMMOForgeScreenCheck.java
+    getScreenFactoryFor(mcMMO) (absent = FAIL) builds a McMMOSettingsScreen; shown over the title screen, current()
+    must be it; it lists each category once; EVERY category opens to a Category holding exactly that category's row
+    count of controls, Cancel returns to the list; then ruling 4 on Skills' Mining button: flip + Cancel -> sha256 of
+    settings.toml unchanged and the spec still true; flip + Done -> the file says mining_enabled = false; flip + Done
+    -> true. A failure mid-way puts the spec value back (finally). Back on the title screen.
+~ README.md:291, wiki/Optional-Integrations.md:19 (+ whatever the caveat pass finds by the symptom "by hand" /
+  "no in-game screen"): Forge = mcMMO's own screen, Mods -> mcMMO -> Config.
+```
+
+**Tests (each seen red first):** `SettingsDraftTest`: Cancel (no commit) leaves the file's bytes unchanged; commit
+writes only changed rows and the value reads back from a re-loaded file; nothing changed = file bytes and mtime
+unchanged; an out-of-range, unparsable, or decimal-for-int text is invalid and commit() refuses with the file
+unchanged; "1,5" is invalid (locale-free); a boolean flipped twice is not a change. `SettingsTranslationsTest` covers
+the new keys. The screen itself is proven by gate 14 (it needs a running client, as on Fabric and NeoForge), with
+three **mutations**, each a real Forge 26.3 client, red at MENU, then restored (sha256 equal): registration skipped;
+Done not committing; Cancel committing.
+
+**Proof:** `:common` / `:fabric` / `:neoforge` / `:forge` build x3 nodes, one invocation each (common = C's 1967 / 1963
+/ 1963 + the new cases; fabric 54, neoforge 15, forge 21); `client-world-check --self-test`; dev-server-smoke
+`--loader forge` settings-off + settings-on x3 nodes (McMMOForge changed); gate 3 `--loader forge --probe` x5; gate 14
+`--loader forge` x5 with the screen check; gate 14 Fabric 26.3 + NeoForge 26.3 once (common's main and en_us.json
+changed under them). Java processes listed before every server and window phase.
+
+**NOT doing in M27:** search, undo, per-entry reset (NeoForge's screen, M4's NOT list); the screen on any loader but
+Forge; any change to the spec, its keys, ids or the catalogue's text; a push; 85.J.
+
+**Rollback:** one commit, `git revert`. Nothing destructive: no file deleted; the screen writes only `settings.toml`
+through the spec (SettingsDraftTest compares bytes; the gate restores the value it flipped); gates write only
+gitignored `run/` / `build/` dirs.
+
+- **RESULT (M27, session 61, 2026-11-03): every step exit 0. The one stop (ruling 2). NOT PUSHED.**
+  - **What landed:** `SettingsDraft` (one category's edits, Done = `commit`, Cancel = drop; locale-free number parsing
+    held to the row's range), `SettingsScreenText` (5 UI keys, en_us.json), `McMMOSettingsScreen` + `.Category` in
+    common (vanilla layouts and widgets only, one `//? if` for `setScreen`), registered by `McMMOForgeClient` through
+    `ConfigScreenHandler.ConfigScreenFactory` (seed first, as NeoForge). The Forge smoke adapter reports screens on
+    `ScreenEvent.Opening`; `McMMOForgeScreenCheck` walks all 8 categories and flips Mining (ruling 4). README +
+    Optional-Integrations: Forge's screen (Mods → mcMMO → Config, Done / Cancel per section). The caveat grep (by hand /
+    no in-game screen / screen yet) found no other stale line.
+  - 🔴 **First gate 14 Forge 26.3: FAIL, client exit 0 (no PASS file).** EventBus 7 REFUSES
+    `CancellableEventBus.addListener(priority, false, Consumer)` at mod construction ("call addListener(byte,
+    Consumer<T>) instead"), so the probe mod never loaded. Fix (one attempt): the base `(priority, Consumer)` overload
+    (eventbus 7.0.1 / 7.0.5 / 7.0.6, javap). gotchas.md 2026-11-03.
+  - Build + suites, every branch x 3 nodes, one invocation each, exit 0, 0 failed / 0 skipped: common **1975 / 1971 /
+    1971** (= C + SettingsDraftTest's 8), fabric 54, neoforge 15, forge 21 on each node. Forge rebuilt (`build`) x3
+    after the fix and the mutations: exit 0, 21 each; each node's probe jar holds no `addListener(BZ…)` call, and each
+    jar's `Category` holds exactly one `SettingsDraft.commit` call (Done).
+  - **Seen red first:** `SettingsDraftTest` 8/0, then three production mutations on 26.3, each restored (sha256 equal):
+    commit never saves → `commitWritesTheChangedRowsAndTheyReadBack`; saves with nothing changed →
+    `nothingChangedWritesNothing`; range check off → `anInvalidRowBlocksDoneAndWritesNothing` +
+    `numbersParseLocaleFreeAndInRangeOnly` (a first run disabled only the min check, `false && A || B`; re-run with the
+    whole check off). `SettingsTranslationsTest` red on the missing keys, green after.
+  - `client-world-check --self-test`: 68 / 0.
+  - **Gate mutations, each a rebuilt jar on a real Forge 66.1.0 client, exit 1 at MENU, then restored (sha256 equal to
+    the backup, no MUTATION marker):** M1 registration skipped → "mcMMO registered no ConfigScreenFactory"; M2 Done
+    without commit → "Done after flipping mining_enabled to false left the spec at true"; M3 Cancel commits → "Cancel
+    after flipping mining_enabled changed …settings.toml or the spec". The client's TOML ends `mining_enabled = true`.
+  - Gate 14 `--loader forge` (real client, built jar + probe) x 62.0.9 / 63.0.2 / 64.1.5 / 65.1.5 / 66.1.0: **5/5 exit 0**,
+    each "the loader's screen check held", 336 advancements, two worlds, YAML byte-identical. 26.3's log: list `[mcMMO
+    Settings, , General, Skills, Effects, Experience, XP Multipliers, Abilities, Anti-Cheat, Skill Level Caps, Changes
+    take effect on the next world load., Done]`, two "1 setting(s) saved … [mining_enabled]" lines.
+  - Gate 3 `--loader forge --probe` x5: **5/5 exit 0**, PASS 41 / PASS 11, 0 ERROR lines on both boots, YAML compared.
+  - dev-server-smoke `--loader forge` settings-off + settings-on x 26.3 / 26.2 / 26.1.2: **6/6 exit 0**.
+  - Common's jar content changed under the other loaders: gate 14 Fabric 0.19.5 / 26.3 and NeoForge 26.3.0.99 exit 0;
+    gate 3 `--probe` Fabric 26.3 (PASS 9 / 11) and NeoForge 26.3 (PASS 41 / 11) exit 0 (added to the plan's list).
+  - Java processes listed before every step: only the Gradle daemon (6444, not stopped), plus two of my own build's
+    test forks before the self-test, gone after.
+  - Runner: session-61 scratchpad `m27-proof.sh`, `m27-mutate.py`, `m27-mutations.sh`.
+  - ⚠️ **Stated gaps:** the screen's number boxes (typing, red text, Done disabled) are proven by `SettingsDraftTest`,
+    not on a client: the gate presses only the boolean toggle. Window resize / `rebuildWidgets` keeps a draft but was
+    not exercised. The pause-menu route to Forge's Mods list was not opened.
+  - ⬜ NEXT: owner review → the next R-am / §85 step (85.J release plumbing is the open one).
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for

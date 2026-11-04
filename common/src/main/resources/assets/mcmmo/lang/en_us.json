@@ -327,5 +327,10 @@
   "mcmmo.configuration.level_cap_unarmored": "Unarmored Level Cap",
   "mcmmo.configuration.level_cap_unarmored.tooltip": "0 = no cap.",
   "mcmmo.configuration.level_cap_woodcutting": "Woodcutting Level Cap",
-  "mcmmo.configuration.level_cap_woodcutting.tooltip": "0 = no cap."
+  "mcmmo.configuration.level_cap_woodcutting.tooltip": "0 = no cap.",
+  "mcmmo.settings_screen.restart": "Changes take effect on the next world load.",
+  "mcmmo.settings_screen.range": "Allowed: %s to %s",
+  "mcmmo.settings_screen.invalid": "Not a value from %s to %s. Done saves nothing until this is fixed.",
+  "mcmmo.settings_screen.not_loaded": "settings.toml did not load, so there is nothing to edit here. The game log says why.",
+  "mcmmo.settings_screen.save_failed": "Not saved: the game log says why"
 }
