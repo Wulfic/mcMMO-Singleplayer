@@ -333,10 +333,11 @@ tasks.register('runQuiltServer', JavaExec) {
 }
 
 // -----------------------------------------------------------------------------
-// The client probe (TODO.md 85.F F.3b): a separate client-only mod, `mcmmo_probe`, in its own jar (probeJar, below),
-// that scripts/client-world-check.sh --loader fabric|quilt --loader-version drops beside mcMMO's BUILT jar on a real
-// Fabric or Quilt client install. It carries gate 14's client smoke: common's loader-free driver and recorder,
-// compiled from common's source here (neoforge's probe does the same), and this branch's adapter + recorder mixin.
+// The probe (TODO.md 85.F F.3b): a separate mod, `mcmmo_probe`, in its own jar (probeJar, below), dropped beside
+// mcMMO's BUILT jar on a real Fabric or Quilt install. On a client (scripts/client-world-check.sh --loader fabric|quilt
+// --loader-version) it carries gate 14's client smoke; on a server (scripts/boot-check.sh --probe, 85.R-am M26 B) the
+// persistence probe. Common's loader-free driver and recorder are compiled from common's source here (neoforge's probe
+// does the same), with this branch's adapters + recorder mixin.
 // NOT the `gametest` source set: that one is Loom's dev-tree gate 14 and stays as it is. Never in mcMMO's jar.
 // -----------------------------------------------------------------------------
 sourceSets {
@@ -377,7 +378,7 @@ tasks.named('processProbeResources', ProcessResources) {
 
 // mcmmo-fabric-probe-<version>+mc<band>.jar. Built with `assemble`, so `:fabric:<node>:build` proves it compiles.
 def probeJar = tasks.register('probeJar', Jar) {
-    description = 'The client probe mod (mcmmo_probe), for scripts/client-world-check.sh --loader fabric|quilt. Never shipped.'
+    description = 'The probe mod (mcmmo_probe), for scripts/client-world-check.sh --loader fabric|quilt and scripts/boot-check.sh --probe. Never shipped.'
     archiveBaseName = "${project.archives_base_name}-fabric-probe"
     from sourceSets.probe.output
 }

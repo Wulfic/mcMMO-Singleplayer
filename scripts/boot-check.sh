@@ -9,9 +9,11 @@
 #   scripts/boot-check.sh build/libs/mcmmo-2.2.050-SNAPSHOT.jar             # version from gradle.properties
 #   scripts/boot-check.sh path/to/mcmmo.jar 1.21.8                          # explicit MC version
 #   scripts/boot-check.sh path/to/mcmmo.jar 1.21.8 0.19.3 0.130.0+1.21.8    # explicit loader / fabric-api
+#   scripts/boot-check.sh --probe <mcmmo-fabric-probe.jar> <mcmmo.jar> 26.3   # Fabric + the persistence probe
 #   scripts/boot-check.sh --loader neoforge --loader-version 26.1.0.19-beta \
 #       --probe <mcmmo-neoforge-probe.jar> <mcmmo-neoforge.jar>              # NeoForge; Minecraft from the build
-#   scripts/boot-check.sh --loader quilt --loader-version 0.30.1 <mcmmo.jar> 26.1 [fabricapi]   # Quilt; MC required
+#   scripts/boot-check.sh --loader quilt --loader-version 0.30.1 [--probe <mcmmo-fabric-probe.jar>] \
+#       <mcmmo.jar> 26.1 [fabricapi]                                         # Quilt; MC required
 #   scripts/boot-check.sh --loader forge --loader-version 62.0.9 \
 #       --probe <mcmmo-forge-probe.jar> <mcmmo-forge.jar> 26.1               # Forge; MC required
 #   scripts/boot-check.sh --self-test                                       # prove the staging refusal
@@ -30,10 +32,11 @@
 # supported_minecraft_versions. --probe adds the forward probe (forge/src/gametest, `:forge:<node>:probeJar`). The
 # verdict needs Forge's own loader line, and the MixinExtras version that loaded is printed (ruling 7).
 #
-# --probe means TWO boots (TODO.md 85.H M22b), on NeoForge and Forge: boot 1 runs the forward probe and stamps
-# mcMMO's two entity markers; once its JVM has exited, boot 2 re-opens the SAME world with
-# -Dmcmmo.forwardProbe.phase=verify and reads them back into forward-probe-verify.txt, which must also read PASS.
-# Boot 2 never clears the world (boot_clear_paths). Boot 1's log is kept as boot-1.log.
+# --probe means TWO boots (TODO.md 85.H M22b): boot 1 runs the forward probe and stamps mcMMO's two entity markers;
+# once its JVM has exited, boot 2 re-opens the SAME world with -Dmcmmo.forwardProbe.phase=verify and reads them back
+# into forward-probe-verify.txt, which must also read PASS. Boot 2 never clears the world (boot_clear_paths). Boot 1's
+# log is kept as boot-1.log. On Fabric and Quilt (85.R-am M26 B) the probe is `:fabric:<node>:probeJar` and runs the
+# persistence step only: Fabric's forwards are gate 6's. Each verdict file's second line names the scope that ran.
 #
 # ENV:
 #   BOOT_CHECK_PORT=<n>   bind this port instead of 25565. A busy 25565 used to spend 420s and
@@ -187,6 +190,28 @@ boot_clear_paths() {  # work dir, level name, phase (1|2)
         1) printf '%s\n' "$1/logs" "$1/$2" "$1/commands.txt" "$1/java.exit" "$1/forward-probe.txt" \
                "$1/forward-probe-verify.txt" "$1/boot-1.log" ;;
         2) printf '%s\n' "$1/logs" "$1/commands.txt" "$1/java.exit" "$1/forward-probe-verify.txt" ;;
+        *) return 2 ;;
+    esac
+}
+
+# The JVM line one boot runs, one argument per line (TODO.md 85.R-am M26 B). Boot 1 carries the stamp phase when a
+# probe is staged, boot 2 always the verify phase, and both launch the SAME loader. 🔴 Boot 2 was written for NeoForge
+# and Forge only, with their launch tail inline: a Fabric boot 2 would have run a NeoForge line. <launch> is the Fabric
+# or Quilt launch jar, or the NeoForge / Forge args file (relative, so the Windows JVM reads it against its cwd and
+# MSYS never rewrites a path in it). A boot 2 with no probe, an unknown phase or loader, or no <launch> is refused (2).
+launch_cmd() {  # loader, phase (1|2), probe staged (0|1), launch
+    local -a props=()
+    [[ -n "$4" ]] || return 2
+    case "$2" in
+        1) [[ "$3" == 1 ]] && props=(-Dmcmmo.forwardProbe=forward-probe.txt -Dmcmmo.forwardProbe.phase=stamp) ;;
+        2) [[ "$3" == 1 ]] || return 2
+           props=(-Dmcmmo.forwardProbe=forward-probe-verify.txt -Dmcmmo.forwardProbe.phase=verify) ;;
+        *) return 2 ;;
+    esac
+    case "$1" in
+        fabric | quilt) printf '%s\n' java -Xmx2G ${props[@]+"${props[@]}"} -jar "$4" nogui ;;
+        # 3G, as ../Commitment's smokes run the installer's own launch line (its run.bat).
+        neoforge | forge) printf '%s\n' java -Xmx3G ${props[@]+"${props[@]}"} @user_jvm_args.txt "@$4" nogui ;;
         *) return 2 ;;
     esac
 }
@@ -428,7 +453,8 @@ STUB
     argchk "neoforge with no --loader-version -> exit 2"    2 --loader neoforge "$tmp/fake-mcmmo.jar"
     argchk "a garbage NeoForge build -> exit 2"             2 --loader neoforge --loader-version 26.3 "$tmp/fake-mcmmo.jar"
     argchk "a Minecraft that is not the build's -> exit 2"  2 --loader neoforge --loader-version 26.3.0.99 "$tmp/fake-mcmmo.jar" 26.2
-    argchk "--probe on fabric -> exit 2"                    2 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
+    argchk "--loader-version on fabric -> exit 2"           2 --loader-version 0.19.5 "$tmp/fake-mcmmo.jar"
+    argchk "fabric: a missing probe jar -> exit 2"          2 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar"
     argchk "a missing probe jar -> exit 2"                  2 --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar"
     argchk "a flag with no value -> exit 2, no hang"        2 "$tmp/fake-mcmmo.jar" --loader
     argchk "an unknown option -> exit 2"                    2 --loadr neoforge "$tmp/fake-mcmmo.jar"
@@ -444,6 +470,60 @@ STUB
     else
         echo "  FAIL  valid NeoForge arguments: exit=$rc, mods/ = $(ls "$nfwork/mods" | paste -sd' ')"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
+    # The converse on Fabric (85.R-am M26 B): --probe stages mcMMO + fabric-api + FCAP + the probe, from a fake cache.
+    mkdir -p "$tmp/fcache/$st_fapi/h"; : > "$tmp/fcache/$st_fapi/h/fabric-api-$st_fapi.jar"
+    fbwork="$tmp/fb$RANDOM"; mkdir -p "$fbwork/mods"; : > "$fbwork/mods/stale-other-mod.jar"
+    fb_fcap="$(fcap_row fabric "$(prop fcap_version)" | awk '{print $2}')"; fb_fcap="${fb_fcap##*/}"
+    BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$fbwork" BOOT_CHECK_FAPI_CACHE="$tmp/fcache" bash "${BASH_SOURCE[0]}" \
+        --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" "$st_mc" "$st_loader" "$st_fapi" >"$tmp/out.txt" 2>&1
+    rc=$?
+    if [[ "$rc" == 0 && -f "$fbwork/mods/fake-mcmmo.jar" && -f "$fbwork/mods/fabric-api-$st_fapi.jar" \
+            && -f "$fbwork/mods/$fb_fcap" && -f "$fbwork/mods/fake-probe.jar" \
+            && ! -e "$fbwork/mods/stale-other-mod.jar" && "$(ls "$fbwork/mods" | wc -l)" == 4 ]]; then
+        echo "  PASS  valid Fabric --probe arguments stage mcMMO + fabric-api $st_fapi + $fb_fcap + the probe only (exit 0)"; pass=$((pass+1))
+    else
+        echo "  FAIL  valid Fabric --probe arguments: exit=$rc, want $fb_fcap, mods/ = $(ls "$fbwork/mods" | paste -sd' ')"
+        sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
+    fi
+
+    echo
+    echo "boot-check self-test: the launch line per loader and boot (TODO.md 85.R-am M26 B)"
+    # The REAL launch_cmd, compared whole: boot 2 must carry the verify phase on the loader it was asked for.
+    lcmdchk() {  # name, want ("" = refused with 2), loader, phase, probe, launch
+        local name="$1" want="$2" got rc; shift 2
+        got="$(launch_cmd "$@")"; rc=$?; got="$(printf '%s' "$got" | paste -sd' ')"
+        if [[ -z "$want" && "$rc" == 2 ]] || [[ -n "$want" && "$rc" == 0 && "$got" == "$want" ]]; then
+            echo "  PASS  $name"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: rc $rc, got '$got'"; echo "        want '${want:-<refused, 2>}'"; fail=$((fail+1))
+        fi
+    }
+    stamp_p="-Dmcmmo.forwardProbe=forward-probe.txt -Dmcmmo.forwardProbe.phase=stamp"
+    verify_p="-Dmcmmo.forwardProbe=forward-probe-verify.txt -Dmcmmo.forwardProbe.phase=verify"
+    for lk in fabric quilt; do
+        lcmdchk "launch: $lk boot 1, no probe -> no probe property" "java -Xmx2G -jar L.jar nogui"           "$lk" 1 0 L.jar
+        lcmdchk "launch: $lk boot 1, probe -> stamp"               "java -Xmx2G $stamp_p -jar L.jar nogui"  "$lk" 1 1 L.jar
+        lcmdchk "launch: $lk boot 2 -> verify, on $lk's own line"  "java -Xmx2G $verify_p -jar L.jar nogui" "$lk" 2 1 L.jar
+    done
+    for lk in neoforge forge; do
+        lcmdchk "launch: $lk boot 1, no probe -> no probe property" "java -Xmx3G @user_jvm_args.txt @a.txt nogui"           "$lk" 1 0 a.txt
+        lcmdchk "launch: $lk boot 1, probe -> stamp"               "java -Xmx3G $stamp_p @user_jvm_args.txt @a.txt nogui"  "$lk" 1 1 a.txt
+        lcmdchk "launch: $lk boot 2 -> verify, on $lk's own line"  "java -Xmx3G $verify_p @user_jvm_args.txt @a.txt nogui" "$lk" 2 1 a.txt
+    done
+    lcmdchk "launch: boot 2 with no probe -> refused"        "" fabric 2 0 L.jar
+    lcmdchk "launch: phase 3 -> refused"                     "" forge 3 1 a.txt
+    lcmdchk "launch: an unknown loader -> refused"           "" forgee 1 1 a.txt
+    lcmdchk "launch: no launch jar / args file -> refused"   "" quilt 1 1 ""
+    # Every launch line below the self-test is launch_cmd's: an inline `LAUNCH_CMD=(java ...` is the M26 B defect.
+    lc_body="$(sed -n '/^# --- arguments ---/,$p' "$0")"
+    lc_inline=$(grep -cE '^ *LAUNCH_CMD=\(' <<< "$lc_body")
+    lc_calls=$(grep -cE 'launch_cmd "\$LOADER_KIND" [12] ' <<< "$lc_body")
+    if [[ "$lc_inline" == 0 && "$lc_calls" == 2 ]]; then
+        echo "  PASS  both boots' launch lines come from launch_cmd (2 calls, 0 inline)"; pass=$((pass+1))
+    else
+        echo "  FAIL  launch lines: $lc_calls launch_cmd calls (want 2), $lc_inline inline LAUNCH_CMD=( (want 0)"; fail=$((fail+1))
     fi
 
     echo
@@ -475,7 +555,7 @@ STUB
     argchk "a garbage Quilt version -> exit 2"              2 --loader quilt --loader-version 0.30 "$tmp/fake-mcmmo.jar" 26.3
     argchk "quilt with no Minecraft version -> exit 2"      2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar"
     argchk "a Minecraft no node ships -> exit 2"            2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.4
-    argchk "--probe on quilt -> exit 2"                     2 --loader quilt --loader-version 0.30.1 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
+    argchk "quilt: a missing probe jar -> exit 2"           2 --loader quilt --loader-version 0.30.1 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar" 26.3
     argchk "quilt with a 4th positional -> exit 2"          2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.3 x y
     # The converse: valid Quilt arguments stage mcMMO + the fabric-api of the node that SHIPS that Minecraft (26.1 is the
     # 26.1.2 node's), from a fake cache, and a stale jar goes. A default read from the active node would stage another.
@@ -483,12 +563,12 @@ STUB
     mkdir -p "$tmp/qcache/$q_fapi/h"; : > "$tmp/qcache/$q_fapi/h/fabric-api-$q_fapi.jar"
     qwork="$tmp/q$RANDOM"; mkdir -p "$qwork/mods"; : > "$qwork/mods/stale-other-mod.jar"
     BOOT_CHECK_STAGE_ONLY=1 BOOT_CHECK_DIR="$qwork" BOOT_CHECK_FAPI_CACHE="$tmp/qcache" bash "${BASH_SOURCE[0]}" \
-        --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
+        --loader quilt --loader-version 0.30.1 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.1 >"$tmp/out.txt" 2>&1
     rc=$?
     if [[ "$rc" == 0 && -n "$q_fapi" && -f "$qwork/mods/fake-mcmmo.jar" && -f "$qwork/mods/fabric-api-$q_fapi.jar" \
-            && -f "$qwork/mods/ForgeConfigAPIPort-v26.1.5-mc26.1.x-Fabric.jar" \
-            && ! -e "$qwork/mods/stale-other-mod.jar" && "$(ls "$qwork/mods" | wc -l)" == 3 ]]; then
-        echo "  PASS  valid Quilt arguments stage mcMMO + node $q_node's fabric-api $q_fapi + its Fabric FCAP 26.1.5 only (exit 0)"; pass=$((pass+1))
+            && -f "$qwork/mods/ForgeConfigAPIPort-v26.1.5-mc26.1.x-Fabric.jar" && -f "$qwork/mods/fake-probe.jar" \
+            && ! -e "$qwork/mods/stale-other-mod.jar" && "$(ls "$qwork/mods" | wc -l)" == 4 ]]; then
+        echo "  PASS  valid Quilt arguments stage mcMMO + node $q_node's fabric-api $q_fapi + its Fabric FCAP 26.1.5 + the probe only (exit 0)"; pass=$((pass+1))
     else
         echo "  FAIL  valid Quilt arguments: exit=$rc, fapi='$q_fapi', mods/ = $(ls "$qwork/mods" | paste -sd' ')"
         sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
@@ -805,9 +885,9 @@ set -- "${positional[@]}"
 
 JAR="${1:-}"
 [[ -n "$JAR" && -f "$JAR" ]] || {
-    echo "usage: scripts/boot-check.sh <mcmmo.jar> [mcversion] [loader] [fabricapi]" >&2
+    echo "usage: scripts/boot-check.sh [--probe <fabric-probe.jar>] <mcmmo.jar> [mcversion] [loader] [fabricapi]" >&2
     echo "       scripts/boot-check.sh --loader neoforge --loader-version <build> [--probe <probe.jar>] <mcmmo-neoforge.jar> [mcversion]" >&2
-    echo "       scripts/boot-check.sh --loader quilt --loader-version <quilt loader> <mcmmo.jar> <mcversion> [fabricapi]" >&2
+    echo "       scripts/boot-check.sh --loader quilt --loader-version <quilt loader> [--probe <fabric-probe.jar>] <mcmmo.jar> <mcversion> [fabricapi]" >&2
     echo "       scripts/boot-check.sh --loader forge --loader-version <build> [--probe <probe.jar>] <mcmmo-forge.jar> <mcversion>" >&2
     exit 2
 }
@@ -815,8 +895,8 @@ JAR="$(cd "$(dirname "$JAR")" && pwd)/$(basename "$JAR")"
 
 case "$LOADER_KIND" in
     fabric)
-        if [[ -n "$LOADER_BUILD" || -n "$PROBE_JAR" ]]; then
-            echo "error: --loader-version and --probe are the other loaders'. Fabric takes [mcversion] [loader] [fabricapi], and its forwards are gate 6's." >&2
+        if [[ -n "$LOADER_BUILD" ]]; then
+            echo "error: --loader-version is the other loaders'. Fabric takes [mcversion] [loader] [fabricapi]." >&2
             exit 2
         fi
         MC="${2:-$(prop minecraft_version)}"
@@ -834,17 +914,12 @@ case "$LOADER_KIND" in
         (( $# <= 2 )) || { echo "error: --loader neoforge takes <jar> [mcversion]; the loader is --loader-version" >&2; exit 2; }
         MC="${2:-$nf_mc}"
         [[ "$MC" == "$nf_mc" ]] || { echo "error: NeoForge $LOADER_BUILD is for Minecraft $nf_mc, not $MC" >&2; exit 2; }
-        if [[ -n "$PROBE_JAR" ]]; then
-            [[ -f "$PROBE_JAR" ]] || { echo "error: no probe jar at $PROBE_JAR" >&2; exit 2; }
-            PROBE_JAR="$(cd "$(dirname "$PROBE_JAR")" && pwd)/$(basename "$PROBE_JAR")"
-        fi
         INIT_NAME=NeoForge
         WORK="${BOOT_CHECK_DIR:-$REPO/run/real/neoforge/$MC/$LOADER_BUILD/server}"
         ;;
     quilt)
         [[ "$LOADER_BUILD" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] \
             || { echo "error: --loader quilt needs --loader-version <Quilt Loader> (e.g. 0.30.1), got '$LOADER_BUILD'" >&2; exit 2; }
-        [[ -z "$PROBE_JAR" ]] || { echo "error: --probe is refused for quilt: the Fabric probe is client-only (client-world-check, TODO.md 85.F F.3b)" >&2; exit 2; }
         (( $# >= 2 && $# <= 3 )) || { echo "error: --loader quilt takes <jar> <mcversion> [fabricapi]; a Quilt build implies no Minecraft version" >&2; exit 2; }
         MC="$2"
         # The node that SHIPS this Minecraft, so its fabric-api is the default; never the active node's.
@@ -863,15 +938,18 @@ case "$LOADER_KIND" in
         MC="$2"
         F_NODE="$(node_for_minecraft "$MC")" \
             || { echo "error: no node declares Minecraft $MC in supported_minecraft_versions (nodes: $(declared_nodes | paste -sd' '))" >&2; exit 2; }
-        if [[ -n "$PROBE_JAR" ]]; then
-            [[ -f "$PROBE_JAR" ]] || { echo "error: no probe jar at $PROBE_JAR" >&2; exit 2; }
-            PROBE_JAR="$(cd "$(dirname "$PROBE_JAR")" && pwd)/$(basename "$PROBE_JAR")"
-        fi
         INIT_NAME=Forge
         WORK="${BOOT_CHECK_DIR:-$REPO/run/real/forge/$MC/$LOADER_BUILD/server}"
         ;;
     *) echo "error: --loader is fabric, neoforge, quilt or forge, got '$LOADER_KIND'" >&2; exit 2 ;;
 esac
+# The probe jar: the loader's own (`:<loader>:<node>:probeJar`; Quilt runs Fabric's). Every loader takes one.
+HAS_PROBE=0
+if [[ -n "$PROBE_JAR" ]]; then
+    [[ -f "$PROBE_JAR" ]] || { echo "error: no probe jar at $PROBE_JAR" >&2; exit 2; }
+    PROBE_JAR="$(cd "$(dirname "$PROBE_JAR")" && pwd)/$(basename "$PROBE_JAR")"
+    HAS_PROBE=1
+fi
 # An env var, not a 5th positional -- the same call the fabric-api coordinate already made.
 PORT="${BOOT_CHECK_PORT:-25565}"
 
@@ -881,9 +959,9 @@ LOG="$WORK/logs/latest.log"
 mkdir -p "$WORK/mods"
 
 if [[ "$LOADER_KIND" == fabric ]]; then
-    echo "=== boot-check: MC $MC / loader $LOADER / fabric-api $FAPI"
+    echo "=== boot-check: MC $MC / loader $LOADER / fabric-api $FAPI${PROBE_JAR:+ / probe $PROBE_JAR}"
 elif [[ "$LOADER_KIND" == quilt ]]; then
-    echo "=== boot-check: MC $MC / Quilt Loader $LOADER (installer $QUILT_INSTALLER_VERSION, node $Q_NODE) / fabric-api $FAPI"
+    echo "=== boot-check: MC $MC / Quilt Loader $LOADER (installer $QUILT_INSTALLER_VERSION, node $Q_NODE) / fabric-api $FAPI${PROBE_JAR:+ / probe $PROBE_JAR}"
 elif [[ "$LOADER_KIND" == forge ]]; then
     echo "=== boot-check: MC $MC / Forge $LOADER_BUILD (node $F_NODE)${PROBE_JAR:+ / probe $PROBE_JAR}"
 else
@@ -958,25 +1036,22 @@ if [[ "$LOADER_KIND" == fabric ]]; then
         mv -f "$LAUNCH.part" "$LAUNCH" || { echo "❌ ENVIRONMENT: could not replace $LAUNCH" >&2; exit 2; }
         printf '%s\n' "$LAUNCH_WANT" > "$LAUNCH_STAMP"
     fi
-    LAUNCH_CMD=(java -Xmx2G -jar "$LAUNCH" nogui)
+    LAUNCH_TARGET="$LAUNCH"
 elif [[ "$LOADER_KIND" == quilt ]]; then
     # The installer's own launch jar; it finds server.jar through quilt-server-launcher.properties beside it.
     loader_server quilt "$LOADER" "$WORK" "$MC" || { echo "❌ ENVIRONMENT: could not install a Quilt $LOADER server for $MC into $WORK" >&2; exit 2; }
-    LAUNCH_CMD=(java -Xmx2G -jar quilt-server-launch.jar nogui)
+    LAUNCH_TARGET=quilt-server-launch.jar
 else
-    # NeoForge and Forge: the installer's own launch line (its run.bat), as ../Commitment's smokes run it. 3G as there.
+    # NeoForge and Forge: the installer's own launch line (its run.bat), as ../Commitment's smokes run it.
     # Forge's installer is named by <mc>-<build> (lib/server-jars.sh).
     NF_LOADER="$LOADER_KIND" NF_VERSION="$LOADER_BUILD" NF_NAME=NeoForge
     [[ "$LOADER_KIND" == forge ]] && NF_VERSION="$MC-$LOADER_BUILD" NF_NAME=Forge
     loader_server "$NF_LOADER" "$NF_VERSION" "$WORK" || { echo "❌ ENVIRONMENT: could not install a $NF_NAME $NF_VERSION server into $WORK" >&2; exit 2; }
-    NF_ARGS="$(loader_args "$NF_LOADER" "$NF_VERSION")" || exit 2
-    # Relative, so the Windows JVM reads it against its cwd ($WORK) and MSYS never rewrites a path in it. Boot 2
-    # (the persistence check, below) is launched with the same tail.
-    NF_JAVA_TAIL=(@user_jvm_args.txt "@$NF_ARGS" nogui)
-    PROBE_PROP=()
-    [[ -n "$PROBE_JAR" ]] && PROBE_PROP=(-Dmcmmo.forwardProbe=forward-probe.txt -Dmcmmo.forwardProbe.phase=stamp)
-    LAUNCH_CMD=(java -Xmx3G ${PROBE_PROP[@]+"${PROBE_PROP[@]}"} "${NF_JAVA_TAIL[@]}")
+    LAUNCH_TARGET="$(loader_args "$NF_LOADER" "$NF_VERSION")" || exit 2
 fi
+launch_list="$(launch_cmd "$LOADER_KIND" 1 "$HAS_PROBE" "$LAUNCH_TARGET")" \
+    || { echo "error: no launch line for $LOADER_KIND boot 1 (launch '$LAUNCH_TARGET')" >&2; exit 2; }
+mapfile -t LAUNCH_CMD <<< "$launch_list"
 VERIFY_FILE="$WORK/forward-probe-verify.txt"
 
 LEVEL=bootcheck
@@ -1188,7 +1263,7 @@ grade_errors() {
 # A probe verdict file; anything but a first line `PASS <n>` sets fail and prints the file.
 grade_probe() {  # label, file
     if probe_verdict "$2"; then
-        echo "  ✅ $1: $(head -1 "$2" | tr -d '\r\n')"
+        echo "  ✅ $1: $(head -1 "$2" | tr -d '\r\n') ($(sed -n '2s/^scope: //p' "$2" | tr -d '\r\n'))"
     else
         echo "  ❌ $1 (verdict file: $2)"
         if [[ -f "$2" ]]; then sed 's/^/      | /' "$2" | head -40; else echo "      | (never written)"; fi
@@ -1197,7 +1272,7 @@ grade_probe() {  # label, file
 }
 
 grade_errors
-[[ -n "$PROBE_JAR" ]] && grade_probe "forward probe" "$PROBE_FILE"
+[[ -n "$PROBE_JAR" ]] && grade_probe "probe, boot 1" "$PROBE_FILE"
 
 # --- boot 2: the same world again, the persistence read-back (TODO.md 85.H M22b) -----------------
 # Boot 1's probe stamped mcMMO's two entity markers on a pig and the server saved the world as it stopped. Boot 2
@@ -1218,8 +1293,9 @@ if [[ -n "$PROBE_JAR" ]]; then
         fi
         cp "$LOG" "$WORK/boot-1.log" || { echo "❌ ENVIRONMENT: could not keep boot 1's log as $WORK/boot-1.log" >&2; exit 2; }
         echo "=== boot 2 ($MC): the same world, -Dmcmmo.forwardProbe.phase=verify (boot 1's log kept: $WORK/boot-1.log)"
-        LAUNCH_CMD=(java -Xmx3G -Dmcmmo.forwardProbe=forward-probe-verify.txt -Dmcmmo.forwardProbe.phase=verify
-            "${NF_JAVA_TAIL[@]}")
+        launch_list="$(launch_cmd "$LOADER_KIND" 2 "$HAS_PROBE" "$LAUNCH_TARGET")" \
+            || { echo "error: no launch line for $LOADER_KIND boot 2 (launch '$LAUNCH_TARGET')" >&2; exit 2; }
+        mapfile -t LAUNCH_CMD <<< "$launch_list"
         boot_server 2; rc=$?
         (( rc == 2 )) && exit 2
         if (( rc == 0 )); then

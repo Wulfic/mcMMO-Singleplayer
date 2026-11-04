@@ -1,0 +1,31 @@
+package com.gmail.nossr50.fabric.probe;
+
+import com.gmail.nossr50.clientsmoke.probe.ProbeRun;
+import java.nio.file.Path;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
+/**
+ * The server half of the probe (TODO.md 85.R-am M26 part B): on a real Fabric or Quilt server it runs common's
+ * {@link ProbeRun} in its persistence scope, so {@code boot-check --probe} can stamp mcMMO's two entity markers in
+ * boot 1 and read them back in boot 2. That is the only check that Fabric API's persistent attachments write them
+ * into the save. Without {@code -Dmcmmo.forwardProbe} it does nothing, so the client smoke's runs are untouched.
+ * Fabric's forward paths are not driven here: they are gate 6's (carpet, a real player), ruling 3.
+ */
+public final class McMMOFabricServerProbe implements ModInitializer {
+
+    @Override
+    public void onInitialize() {
+        final String out = System.getProperty("mcmmo.forwardProbe");
+        if (out == null || out.isBlank()) {
+            ProbeRun.LOGGER.info("mcMMO forward probe: inactive (no -Dmcmmo.forwardProbe)");
+            return;
+        }
+        final ProbeRun run = ProbeRun.persistenceOnly(Path.of(out), System.getProperty(ProbeRun.PHASE_PROPERTY));
+        ServerLifecycleEvents.SERVER_STARTED.register(run::start);
+        ServerTickEvents.END_SERVER_TICK.register(server -> run.tick());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> run.writeVerdict());
+        ProbeRun.LOGGER.info("mcMMO forward probe: active, verdict to {}", out);
+    }
+}

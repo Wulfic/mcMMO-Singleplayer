@@ -53,6 +53,10 @@ import org.slf4j.LoggerFactory;
  * {@code -Dmcmmo.forwardProbe.phase=verify}, and {@link Phase#VERIFY} reads them back. That is the only check that
  * the loader's storage writes the markers into the save, rather than holding them in memory for one session.
  *
+ * <p>Two scopes (TODO.md 85.R-am M26, ruling 3): {@link Scope#FORWARD} (NeoForge, Forge) runs the forward steps and
+ * the persistence step; {@link Scope#PERSISTENCE} ({@link #persistenceOnly}, Fabric and Quilt) runs the persistence
+ * step only, because Fabric's forward paths are gate 6's (carpet, a real player). The verdict names the scope.
+ *
  * <p>NOT covered, stated rather than hidden: {@code playerJoin}, {@code playerDisconnect} and {@code afterRespawn}
  * (a fake player never logs in; the real client check covers join), and every client-side fire.
  */
@@ -89,6 +93,8 @@ public final class ProbeRun {
     private static final int SETTLE_TICKS = 40;
 
     private final Path verdictFile;
+    private final Scope scope;
+    /** {@code null} in {@link Scope#PERSISTENCE}: no step there uses a player, so none is made. */
     private final Loader loader;
     private final List<Step> steps = new ArrayList<>();
     private final List<String> passed = new ArrayList<>();
@@ -105,7 +111,17 @@ public final class ProbeRun {
 
     /** {@code phase} is the {@link #PHASE_PROPERTY} value; an unknown one is a failed run, never a quiet STAMP. */
     public ProbeRun(Path verdictFile, String phase, Loader loader) {
+        this(verdictFile, phase, Scope.FORWARD, Objects.requireNonNull(loader, "loader"));
+    }
+
+    /** The persistence step and the lifecycle checks only, with no fake player: Fabric's and Quilt's probe. */
+    public static ProbeRun persistenceOnly(Path verdictFile, String phase) {
+        return new ProbeRun(verdictFile, phase, Scope.PERSISTENCE, null);
+    }
+
+    private ProbeRun(Path verdictFile, String phase, Scope scope, Loader loader) {
         this.verdictFile = verdictFile;
+        this.scope = scope;
         this.loader = loader;
         final Phase parsed = Phase.parse(phase);
         if (parsed == null) {
@@ -117,10 +133,12 @@ public final class ProbeRun {
         if (parsed == Phase.VERIFY) {
             defineVerifySteps();
         } else {
-            defineSteps();
+            if (scope == Scope.FORWARD) {
+                defineSteps();
+            }
             defineStampSteps();
         }
-        LOGGER.info("mcMMO forward probe: phase {}", parsed);
+        LOGGER.info("mcMMO forward probe: phase {}, scope {}", parsed, scope);
     }
 
     // --- the steps -----------------------------------------------------------------------------------------------
@@ -358,12 +376,15 @@ public final class ProbeRun {
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "forceload add 0 0 31 15");
             level.getChunk(ORIGIN.getX() >> 4, ORIGIN.getZ() >> 4);
             level.getChunk(LAVA_SITE.getX() >> 4, LAVA_SITE.getZ() >> 4);
-            final ServerPlayer player = loader.fakePlayer(level,
-                    new GameProfile(UUID.fromString("6d636d6d-6f00-4000-8000-70726f626521"), "mcmmo_probe"));
-            player.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 1, ORIGIN.getZ() + 0.5);
+            ServerPlayer player = null;
+            if (loader != null) {
+                player = loader.fakePlayer(level,
+                        new GameProfile(UUID.fromString("6d636d6d-6f00-4000-8000-70726f626521"), "mcmmo_probe"));
+                player.setPos(ORIGIN.getX() + 0.5, ORIGIN.getY() + 1, ORIGIN.getZ() + 0.5);
+            }
             ctx = new Ctx(server, level, player);
             LOGGER.info("mcMMO forward probe: started, {} steps, game mode {}", steps.size(),
-                    player.gameMode.getGameModeForPlayer());
+                    player == null ? "none (no fake player)" : player.gameMode.getGameModeForPlayer());
         } catch (RuntimeException e) {
             LOGGER.error("mcMMO forward probe: ABORTED, the setup threw", e);
             failed.add("setup: threw " + e);
@@ -480,9 +501,11 @@ public final class ProbeRun {
         }
         final List<String> lines = new ArrayList<>();
         lines.add(failed.isEmpty() ? "PASS " + passed.size() : "FAIL: " + String.join(", ", failed));
+        lines.add("scope: " + scope.description);
         passed.forEach(name -> lines.add("pass: " + name));
         failed.forEach(name -> lines.add("fail: " + name));
-        lines.add("not covered: playerJoin, playerDisconnect, afterRespawn (no login), client-side fires");
+        lines.add("not covered: " + (scope == Scope.PERSISTENCE ? "every forward step (gate 6's on this loader), " : "")
+                + "playerJoin, playerDisconnect, afterRespawn (no login), client-side fires");
         try {
             final Path tmp = verdictFile.resolveSibling(verdictFile.getFileName() + ".tmp");
             Files.write(tmp, lines, StandardCharsets.UTF_8);
@@ -513,6 +536,18 @@ public final class ProbeRun {
         }
     }
 
+    /** What this run covers; see the class doc. */
+    public enum Scope {
+        FORWARD("forward + persistence"),
+        PERSISTENCE("persistence only (the forward steps are gate 6's on this loader)");
+
+        final String description;
+
+        Scope(String description) {
+            this.description = description;
+        }
+    }
+
     /** What a loader's probe mod gives the run. */
     @FunctionalInterface
     public interface Loader {
@@ -520,7 +555,10 @@ public final class ProbeRun {
         ServerPlayer fakePlayer(ServerLevel level, GameProfile profile);
     }
 
-    /** What the steps act on. {@code last} carries an act's return value to its extras. */
+    /**
+     * What the steps act on. {@code last} carries an act's return value to its extras; {@code player} is null in
+     * {@link Scope#PERSISTENCE}.
+     */
     static final class Ctx {
         final MinecraftServer server;
         final ServerLevel level;

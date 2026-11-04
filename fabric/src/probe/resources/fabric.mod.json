@@ -2,11 +2,14 @@
   "schemaVersion": 1,
   "id": "mcmmo_probe",
   "version": "${version}",
-  "name": "mcMMO client probe",
-  "description": "Gate 14 on a real Fabric or Quilt install (TODO.md 85.F F.3b): runs common's client smoke beside mcMMO's BUILT jar. Inert without -Dmcmmo.clientSmoke. Never shipped.",
+  "name": "mcMMO probe",
+  "description": "Beside mcMMO's BUILT jar on a real Fabric or Quilt install: gate 14's client smoke (TODO.md 85.F F.3b, inert without -Dmcmmo.clientSmoke) and gate 3's persistence probe (85.R-am M26 B, inert without -Dmcmmo.forwardProbe). Never shipped.",
   "license": "GPL-3.0-only",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
+    "main": [
+      "com.gmail.nossr50.fabric.probe.McMMOFabricServerProbe"
+    ],
     "client": [
       "com.gmail.nossr50.fabric.probe.McMMOFabricClientSmoke"
     ]

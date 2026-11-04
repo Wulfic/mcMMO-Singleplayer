@@ -3875,7 +3875,7 @@ Suites equal M22a everywhere (no mcMMO source changed; `ProbeRun` is in the prob
 was re-run: the mod jars' code is M22a's.
 
 **Not proven by M22b, stated:**
-- [ ] **Fabric / Quilt marker persistence across a restart** (ruling 5): Fabric's probe is client-only, so this gate
+- [x] ✅ **closed by M26 part B (session 59): boot-check --probe Fabric x5 + Quilt x5.** **Fabric / Quilt marker persistence across a restart** (ruling 5): Fabric's probe is client-only, so this gate
       cannot reach Fabric API's `createPersistent` attachments. Open until a Fabric server-side probe exists.
 - The markers through mcMMO's real stamping paths (breeding, a spawner) on NeoForge / Forge: the seam is called
   directly; those paths are other gates'. A world moved between loaders still loses both markers (85.G ruling 4).
@@ -4651,6 +4651,99 @@ moved code lives in git), the gates write only gitignored `run/` dirs, and the Y
     and 26.2 branches, the walk) ran on NeoForge 26.1.x / 26.2; FCAP's 26.1.5 / 26.2.1 adapter path did not. Gate 14
     Fabric + Quilt x5 is the open row (B runs Fabric + Quilt on 26.3 once). Forge's client smoke still reports screens
     on its own events; check them for the same first-init-only shape before M27 trusts them.
+
+### 85.R-am M26 part B — rulings 5-6 (session 59, 2026-11-03), asked before the first edit
+
+5. **The server half extends `mcmmo_probe`** (`fabric/src/probe`): `environment` `"*"`, a `main` entrypoint that is
+   inert without `-Dmcmmo.forwardProbe`. One Fabric probe jar per node, the same shape as NeoForge's and Forge's.
+   Rejected: a second Fabric probe jar (two jars, more wiring).
+6. **Gate 14 Fabric + Quilt on all five versions** (widens ruling 4's "26.3 once"), which closes A's stated gap: the
+   rewritten Fabric screen check on FCAP 26.1.5 / 26.2.1.
+
+### 85.R-am M26 part B — plan (session 59), written before the first edit
+
+**Measured first:** Fabric's `EntityData` is `McMMOAttachments`: `AttachmentRegistry.createPersistent(id, codec)` for
+both markers, registered in `McMMOFabric#onInitialize`. The probe's recorder mixin (`McMMOFabricProbeMixin`) wraps
+`McMMOMod.init`'s `LoaderEvents` and has no client reference, so on a server it counts the five lifecycle forwards
+ProbeRun grades. boot-check refuses `--probe` on fabric and quilt today (two self-test rows), and its boot-2 launch line
+is NeoForge/Forge's (`NF_JAVA_TAIL`). Gate 3 Fabric per version = `MCMMO_NODE=<node> boot-check.sh <node jar> <mc>`
+(loader 0.19.3 on the 26.1.2 / 26.2 nodes, 0.19.5 on 26.3).
+
+**Files:**
+```
+~ common/src/clientSmoke/…/probe/ProbeRun.java
+    + Scope (FORWARD | PERSISTENCE). The 3-arg constructor stays FORWARD (NeoForge, Forge: unchanged steps).
+      `ProbeRun.persistenceOnly(Path, phase)`: STAMP = persistStamp only, VERIFY = persistVerify only, the 5 lifecycle
+      checks on both; no fake player (no step uses one, so none is made: a FakePlayer failure would abort a run over
+      something it does not test). The verdict's 2nd line names the scope ("scope: forward + persistence" /
+      "scope: persistence only (the forward steps are gate 6's on this loader)"); the "not covered" line follows it.
++ fabric/src/probe/…/McMMOFabricServerProbe.java   (ModInitializer, the `main` entrypoint)
+    no -Dmcmmo.forwardProbe = log "inactive" and return; else persistenceOnly + SERVER_STARTED -> start,
+    END_SERVER_TICK -> tick, SERVER_STOPPED -> writeVerdict. Fabric has no cancel exits to feed.
+~ fabric/src/probe/resources/fabric.mod.json      environment "*", + "main" entrypoint, description.
+~ fabric/build.gradle                             the probe block's comment + probeJar description (client + server).
+~ scripts/boot-check.sh
+    --probe accepted on fabric and quilt (jar resolved and checked as on the others). The launch line moves into
+    `launch_cmd <phase>` (1 = stamp props when --probe, 2 = verify props), per loader, so boot 2 relaunches the same
+    loader (today it is hard-wired to NeoForge/Forge's tail). grade_probe prints the scope line.
+    Self-test: the two "--probe on fabric/quilt -> exit 2" rows become converse staging rows (mcMMO + fabric-api +
+    FCAP + the probe staged); new rows: launch_cmd for each loader x phase carries exactly that phase's props, and
+    a run without --probe carries none. Seen red by a boot-2 line without the verify property.
+~ AGENTS.md boot-check row: --probe on Fabric/Quilt (persistence only, two boots).
+```
+
+**Tests:** the probe is a gate, so its test is the gate run seen red: **mutation** on Fabric 26.3, both
+`McMMOAttachments` markers made non-persistent (`AttachmentRegistry.create(id)`) → boot 1 PASS, boot 2 FAIL on exactly
+"origin survived" + "breeder survived", then reverted (`git diff` of that file empty). boot-check `--self-test` gains
+the launch_cmd rows above, seen red once.
+
+**Proof (ruling 4 + 6):** `:common` / `:fabric` / `:neoforge` / `:forge:<n>:build` x3 nodes, one invocation each, totals
+equal A's (common 1967 / 1963 / 1963, fabric 54, neoforge 15, forge 21); boot-check `--self-test`; boot-check `--probe`
+Fabric x5 (26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3) and Quilt 0.30.2 x5, boot 1 + boot 2 PASS; NeoForge 26.3.0.99 and
+Forge 66.1.0 `--probe` on 26.3 once each (ProbeRun changed under them: PASS 41 / PASS 11 expected); gate 14 Fabric x5
++ Quilt x5 (the probe jar now has a `main` entrypoint; the screen check on FCAP 26.1.5 / 26.2.1). Java processes
+listed before every server and window phase.
+
+**NOT doing in B:** the 37 forward steps on Fabric (ruling 3: gate 6's), any change to `McMMOAttachments` or any
+loader's storage (the mutation is reverted), C (the Lava audit row), Forge's screen (M27), a push.
+
+**Rollback:** one commit, `git revert`. Nothing destructive: no tracked file deleted; gates write only gitignored
+`build/boot-check/` and `run/` dirs; boot 2 still clears less than boot 1 (`boot_clear_paths` unchanged).
+
+- **RESULT (M26 part B, session 59, 2026-11-03): every step exit 0. Stop 2 of 3 (ruling 2). NOT PUSHED.**
+  - **What landed:** `ProbeRun.Scope` (FORWARD = the 3-arg constructor, unchanged; PERSISTENCE = `persistenceOnly`,
+    no fake player); the verdict's 2nd line names the scope. `McMMOFabricServerProbe`, the `main` entrypoint of
+    `mcmmo_probe` (now `environment "*"`), inert without `-Dmcmmo.forwardProbe`. boot-check takes `--probe` on fabric and
+    quilt; both boots' JVM lines come from one `launch_cmd` (🔴 boot 2's line was NeoForge/Forge's tail, inline: a Fabric
+    boot 2 would have launched a NeoForge line). AGENTS.md's boot-check row names the Fabric/Quilt scope.
+  - Build + suites, every branch x 3 nodes, one invocation each, exit 0, 0 failed / 0 skipped, **equal to A**: common
+    1967 / 1963 / 1963, fabric 54, neoforge 15, forge 21 on each node. Each node's Fabric probe jar holds
+    `McMMOFabricServerProbe` + `ProbeRun$Scope` and the `main` entrypoint.
+  - `boot-check --self-test`: **143/0**. Seen red: boot 2's props set to the stamp phase → 4 FAIL (the four "boot 2 ->
+    verify" rows), restored (sha256 equal, no marker).
+  - `boot-check --probe` (built jar + the node's probe jar), boot 1 / boot 2, 0 ERROR lines on both boots, YAML
+    byte-identical on all 12:
+
+    | | 26.1 | 26.1.1 | 26.1.2 | 26.2 | 26.3 |
+    |---|---|---|---|---|---|
+    | Fabric (0.19.3; 0.19.5 on 26.3) | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 |
+    | Quilt 0.30.2 | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 | ✅ 0 / PASS 9 / PASS 11 |
+    | NeoForge 26.3.0.99 / Forge 66.1.0 (ProbeRun changed under them) | | | | | ✅ 0 / PASS 41 / PASS 11, both |
+
+    PASS 9 = persistStamp's 4 + the 5 lifecycle checks; PASS 11 = persistVerify's 6 + the 5.
+  - **Mutation, Fabric 26.3:** both `McMMOAttachments` markers via `AttachmentRegistry.create(id)` (in memory, never
+    saved) → exit 1, boot 1 PASS 9, boot 2 FAIL on exactly "origin survived" + "breeder survived" (both pigs loaded,
+    controls clean). Restored (sha256 equal, `git diff` empty), rebuilt with `:fabric:26.3:build` (`createPersistent`
+    back in the class), and every run above is on that rebuilt jar.
+  - Gate 14 (real client, built jar + probe) Fabric 0.19.3 x 26.1 / 26.1.1 / 26.1.2 / 26.2, 0.19.5 x 26.3, Quilt 0.30.2
+    x5: **10/10 exit 0**, the screen check held on each (FCAP 26.1.5 / 26.2.1 / 26.3.1: **closes A's stated gap**), YAML
+    byte-identical on each, and each game log has the server probe's "inactive (no -Dmcmmo.forwardProbe)" line.
+  - After the runs, a label fix only: boot 1's grade line said "forward probe: PASS 9 (persistence only …)", now
+    "probe, boot 1". Nothing reads it (grep); self-test re-run 143/0.
+  - Java processes listed before every server and window phase and after: only the Gradle daemon (6444, not stopped).
+  - ✅ **Closes the M22b row** "Fabric / Quilt marker persistence across a restart".
+  - ⚠️ **Stated gaps:** the markers are stamped through the `EntityData` seam, not mcMMO's real breeding / spawner paths
+    (as on NeoForge / Forge, M22b); Fabric's forward paths stay gate 6's (ruling 3), run on 26.3 only in M25.
 
 ### What I am NOT doing
 
