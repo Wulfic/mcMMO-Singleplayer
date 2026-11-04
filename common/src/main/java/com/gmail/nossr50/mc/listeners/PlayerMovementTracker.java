@@ -14,6 +14,7 @@ import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.loader.LoaderEvents;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -229,8 +230,11 @@ public final class PlayerMovementTracker {
         final ServerLevel world = (ServerLevel) player.level();
         final ResourceKey<Level> previousWorld =
                 LAST_WORLDS.put(uuid, world == null ? null : world.dimension());
+        // Objects.equals, not dimension().equals(...): Forge patches an equals override into ResourceKey, so the direct
+        // call compiles to ResourceKey.equals there and Object.equals elsewhere, and the one jar per line needs this
+        // class byte-equal on every loader (TODO.md 85.I M29 D3). It still dispatches to Forge's override.
         final boolean sameWorld =
-                world != null && world.dimension().equals(previousWorld);
+                world != null && Objects.equals(world.dimension(), previousWorld);
 
         // ⚠️ TAMING'S PET FOLLOW SITS ABOVE THE MISSING-PROFILE RETURN BELOW, AND THAT IS THE WHOLE
         // POINT OF IT BEING HERE. It is not level-gated, not per-profile and not an mcMMO mechanic at

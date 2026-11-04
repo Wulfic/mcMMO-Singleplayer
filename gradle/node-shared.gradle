@@ -110,11 +110,14 @@ tasks.withType(Test).configureEach {
     def mainJavaDirs = sourceSets.main.java.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
     def mainResourceDirs = sourceSets.main.resources.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
     def processedResources = tasks.named('processResources', ProcessResources).get().destinationDir.absolutePath
+    // MixinAnnotationShapeTest reads the compiled classes. They are on the test classpath, so already an input.
+    def mainClasses = sourceSets.main.java.destinationDirectory.get().asFile.absolutePath
     doFirst {
         systemProperty 'mcmmo.repoRoot', repoRoot
         systemProperty 'mcmmo.mainJava', mainJavaDirs
         systemProperty 'mcmmo.mainResources', mainResourceDirs
         systemProperty 'mcmmo.processedResources', processedResources
+        systemProperty 'mcmmo.mainClasses', mainClasses
     }
     inputs.property 'mcmmo.build.version', resolvedVersion
     inputs.property 'mcmmo.build.javaVersion', resolvedJavaLevel

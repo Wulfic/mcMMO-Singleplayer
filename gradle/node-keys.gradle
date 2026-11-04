@@ -29,6 +29,19 @@ repositories {
     }
 }
 
+// The Mixin API the main sources compile against, on every branch (gradle.properties mixin_api_version says why). Only
+// compileClasspath: the dev runs and the test JVMs keep each loader's own Mixin, which reads either shape. Forge
+// compiles against upstream org.spongepowered:mixin, which this rule never matches.
+def mixinApiVersion = project.mixin_api_version.toString()
+configurations.named('compileClasspath') {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'net.fabricmc' && details.requested.name == 'sponge-mixin') {
+            details.useVersion mixinApiVersion
+            details.because 'single-shape @At / @Slice, which every bundled MixinExtras reads (TODO.md 85.I M29 D2)'
+        }
+    }
+}
+
 def node = stonecutter.current.version
 def nodeProp = { String name ->
     def key = "${name}.${node}"

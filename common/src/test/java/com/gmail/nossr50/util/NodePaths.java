@@ -59,6 +59,11 @@ public final class NodePaths {
         return single("mcmmo.mainResources");
     }
 
+    /** compileJava's output for this node: the class files javac wrote from {@link #mainJava()}. */
+    public static Path mainClasses() {
+        return Path.of(required("mcmmo.mainClasses"));
+    }
+
     /** processResources' output: what ships in the jar, with {@code fabric.mod.json} expanded. */
     public static Path processedResources() {
         return Path.of(required("mcmmo.processedResources"));
