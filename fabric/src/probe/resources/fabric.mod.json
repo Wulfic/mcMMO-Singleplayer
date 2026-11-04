@@ -15,7 +15,8 @@
     ]
   },
   "mixins": [
-    "mcmmo_probe.mixins.json"
+    "mcmmo_probe.mixins.json",
+    "mcmmo_scenario.mixins.json"
   ],
   "depends": {
     "mcmmo": "*",

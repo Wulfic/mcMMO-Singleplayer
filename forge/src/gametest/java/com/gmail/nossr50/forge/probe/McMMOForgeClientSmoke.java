@@ -1,5 +1,6 @@
 package com.gmail.nossr50.forge.probe;
 
+import com.gmail.nossr50.clientsmoke.ClientDriver;
 import com.gmail.nossr50.clientsmoke.ClientSmoke;
 import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import com.gmail.nossr50.clientsmoke.probe.ProbeRun;
@@ -12,7 +13,8 @@ import net.minecraftforge.eventbus.api.listener.Priority;
 
 /**
  * Runs common's {@link ClientSmoke} (gate 14 on Forge, TODO.md 85.H H.3) when the harness asks for it with
- * {@code -Dmcmmo.clientSmoke}. Forge has no client game-test API, so this feeds the smoke its ticks and screens, the
+ * {@code -Dmcmmo.clientSmoke}, or gate 15's scenarios with {@code -Dmcmmo.scenarios} (TODO.md §87,
+ * {@link ClientDriver}). Forge has no client game-test API, so this feeds the smoke its ticks and screens, the
  * way ../CTCL's {@code CtclForgeClientSmoke} does. The forward counts are the probe's {@link ProbeRecorder}:
  * {@code McMMOForgeProbeMixin} wraps every forward in this jar, client or server. Forge's {@code @Mod} has no dist,
  * so {@link McMMOForgeForwardProbe} calls this only on a physical client. {@link McMMOForgeScreenCheck} is this
@@ -35,7 +37,7 @@ final class McMMOForgeClientSmoke {
     }
 
     static void init() {
-        ClientSmoke.fromSystemProperty(ProbeRecorder::count, new McMMOForgeScreenCheck()).ifPresentOrElse(smoke -> {
+        ClientDriver.fromSystemProperties(ProbeRecorder::count, new McMMOForgeScreenCheck()).ifPresentOrElse(smoke -> {
             final AtomicBoolean preSeen = new AtomicBoolean();
             final AtomicBoolean postSeen = new AtomicBoolean();
             // Client thread only. What the screen events said last, for the heartbeat.
@@ -61,7 +63,7 @@ final class McMMOForgeClientSmoke {
                 smoke.tick(minecraft);
             });
             ProbeRun.LOGGER.info("mcMMO client smoke: listeners registered on Forge's screen and client tick buses");
-        }, () -> ProbeRun.LOGGER.info("mcMMO client smoke: inactive (no -D{})", ClientSmoke.PROPERTY));
+        }, () -> ProbeRun.LOGGER.info("mcMMO client smoke: inactive (no {})", ClientDriver.properties()));
     }
 
     private static String name(Screen screen) {

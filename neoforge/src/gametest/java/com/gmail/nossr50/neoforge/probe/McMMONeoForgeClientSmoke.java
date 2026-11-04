@@ -1,5 +1,6 @@
 package com.gmail.nossr50.neoforge.probe;
 
+import com.gmail.nossr50.clientsmoke.ClientDriver;
 import com.gmail.nossr50.clientsmoke.ClientSmoke;
 import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import net.minecraft.client.Minecraft;
@@ -12,7 +13,8 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Runs common's {@link ClientSmoke} (gate 14 on NeoForge, TODO.md 85.G M14) when the harness asks for it with
- * {@code -Dmcmmo.clientSmoke}. NeoForge has no client game-test API, so this feeds the smoke its ticks and screens.
+ * {@code -Dmcmmo.clientSmoke}, or gate 15's scenarios with {@code -Dmcmmo.scenarios} (TODO.md §87,
+ * {@link ClientDriver}). NeoForge has no client game-test API, so this feeds the smoke its ticks and screens.
  * The forward counts are the probe's {@link ProbeRecorder}: {@code McMMONeoForgeProbeMixin} wraps every forward in
  * this jar, client or server. {@link McMMONeoForgeScreenCheck} is this loader's screen check: mcMMO's settings screen
  * (TODO.md 85.R-am.2).
@@ -28,11 +30,11 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class McMMONeoForgeClientSmoke {
 
     public McMMONeoForgeClientSmoke() {
-        ClientSmoke.fromSystemProperty(ProbeRecorder::count, new McMMONeoForgeScreenCheck()).ifPresentOrElse(smoke -> {
+        ClientDriver.fromSystemProperties(ProbeRecorder::count, new McMMONeoForgeScreenCheck()).ifPresentOrElse(smoke -> {
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ScreenEvent.Opening.class,
                     event -> smoke.onScreenOpened(event.getNewScreen()));
             NeoForge.EVENT_BUS.addListener(ScreenEvent.Closing.class, event -> smoke.onScreenClosed(event.getScreen()));
             NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> smoke.tick(Minecraft.getInstance()));
-        }, () -> McMMOForwardProbe.LOGGER.info("mcMMO client smoke: inactive (no -D{})", ClientSmoke.PROPERTY));
+        }, () -> McMMOForwardProbe.LOGGER.info("mcMMO client smoke: inactive (no {})", ClientDriver.properties()));
     }
 }

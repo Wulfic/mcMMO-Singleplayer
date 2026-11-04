@@ -350,9 +350,14 @@ configurations {
         canBeResolved = true
         canBeConsumed = false
     }
+    commonClientSmokeResources {
+        canBeResolved = true
+        canBeConsumed = false
+    }
 }
 dependencies {
     commonClientSmokeJava project(path: common, configuration: 'commonClientSmokeJava')
+    commonClientSmokeResources project(path: common, configuration: 'commonClientSmokeResources')
 }
 tasks.named('compileProbeJava', JavaCompile) {
     dependsOn configurations.commonClientSmokeJava
@@ -361,6 +366,11 @@ tasks.named('compileProbeJava', JavaCompile) {
 
 // The probe's metadata takes mcMMO's loader floor and Minecraft list, so it loads wherever mcMMO does.
 tasks.named('processProbeResources', ProcessResources) {
+    // Gate 15's forced roll (TODO.md §87.B), common's config. Only that one: this probe's own mcmmo_probe.mixins.json
+    // (its recorder mixin) shares a name with common's server-probe config, which Fabric's probe does not use.
+    from(configurations.commonClientSmokeResources) {
+        include 'mcmmo_scenario.mixins.json'
+    }
     def properties = [
             version          : project.version.toString(),
             loaderFloor      : loaderFloor,

@@ -62,7 +62,7 @@ import org.jetbrains.annotations.Nullable;
  * the runs where vanilla logged the player out at all (see the TITLE step). World 2 does not repeat the Mining
  * read-back: world 1 proves it, and a disabled skill is the thing world 2 is there to show.
  */
-public final class ClientSmoke {
+public final class ClientSmoke implements ClientDriver {
 
     public static final String PROPERTY = "mcmmo.clientSmoke";
 
@@ -149,11 +149,13 @@ public final class ClientSmoke {
     }
 
     /** Client thread: a screen finished its init. */
+    @Override
     public void onScreenOpened(Screen screen) {
         shown = screen;
     }
 
     /** Client thread: a screen was closed or replaced. */
+    @Override
     public void onScreenClosed(Screen screen) {
         if (shown == screen) {
             shown = null;
@@ -161,6 +163,7 @@ public final class ClientSmoke {
     }
 
     /** Client thread, once per tick. */
+    @Override
     public void tick(Minecraft minecraft) {
         if (step == Step.DONE) {
             return;

@@ -20,6 +20,10 @@ config = "mcmmo_gametest.mixins.json"
 [[mixins]]
 config = "mcmmo_probe.mixins.json"
 
+# Gate 15's forced roll (mcmmo_scenario.mixins.json, common's, every loader's probe: TODO.md §87.B).
+[[mixins]]
+config = "mcmmo_scenario.mixins.json"
+
 # AFTER mcmmo, so mcMMO's listeners are on the bus first, as on a player's server. Any version: the probe is built
 # from the same node, beside the jar it drives, and the NeoForge and Minecraft ranges are mcMMO's own.
 [[dependencies.mcmmo_gametest]]

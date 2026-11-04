@@ -1,6 +1,7 @@
 package com.gmail.nossr50.clientsmoke.probe;
 
 import com.gmail.nossr50.loader.LoaderEvents;
+import net.minecraft.world.InteractionResult;
 
 /**
  * The loader's {@link LoaderEvents}, with every handler mcMMO registers wrapped so that it records its forward's name
@@ -10,17 +11,45 @@ import com.gmail.nossr50.loader.LoaderEvents;
  */
 public final class RecordingLoaderEvents implements LoaderEvents {
 
+    /**
+     * Gate 15's unhooked control (TODO.md §87.A decision 5): {@code unhooked} makes every GAMEPLAY forward (use,
+     * attack, break, damage, death, respawn) record and then return the loader's neutral answer without running
+     * mcMMO's handler. The loader event still fires and is still counted, so a scenario's action is proven to have
+     * happened, and mcMMO never hears it: every scenario must then FAIL. Lifecycle, join, disconnect, ticks, reloads
+     * and commands still run, so the world, the session and the profile exist as in a real run.
+     */
+    public static final String CONTROL_PROPERTY = "mcmmo.scenarios.control";
+
+    private static volatile boolean controlActive;
+
     private final LoaderEvents delegate;
+    private final boolean unhooked;
 
     public RecordingLoaderEvents(LoaderEvents delegate) {
         this.delegate = delegate;
+        this.unhooked = controlRequested();
+        if (unhooked) {
+            controlActive = true;
+            ProbeRun.LOGGER.warn("mcMMO probe: UNHOOKED CONTROL ({}=unhooked): gameplay forwards are counted and "
+                    + "never reach mcMMO", CONTROL_PROPERTY);
+        }
+    }
+
+    /** The harness asked for the unhooked control. */
+    public static boolean controlRequested() {
+        return "unhooked".equals(System.getProperty(CONTROL_PROPERTY));
+    }
+
+    /** A recorder in this JVM was built in control mode, so the control really took effect. */
+    public static boolean controlActive() {
+        return controlActive;
     }
 
     @Override
     public void onUseBlock(UseBlock handler) {
         delegate.onUseBlock((player, level, hand, hit) -> {
             ProbeRecorder.record("useBlock");
-            return handler.interact(player, level, hand, hit);
+            return unhooked ? InteractionResult.PASS : handler.interact(player, level, hand, hit);
         });
     }
 
@@ -28,7 +57,7 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onUseItem(UseItem handler) {
         delegate.onUseItem((player, level, hand) -> {
             ProbeRecorder.record("useItem");
-            return handler.interact(player, level, hand);
+            return unhooked ? InteractionResult.PASS : handler.interact(player, level, hand);
         });
     }
 
@@ -36,7 +65,7 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onAttackBlock(AttackBlock handler) {
         delegate.onAttackBlock((player, level, hand, pos, direction) -> {
             ProbeRecorder.record("attackBlock");
-            return handler.interact(player, level, hand, pos, direction);
+            return unhooked ? InteractionResult.PASS : handler.interact(player, level, hand, pos, direction);
         });
     }
 
@@ -44,7 +73,7 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onUseEntity(UseEntity handler) {
         delegate.onUseEntity((player, level, hand, entity, hit) -> {
             ProbeRecorder.record("useEntity");
-            return handler.interact(player, level, hand, entity, hit);
+            return unhooked ? InteractionResult.PASS : handler.interact(player, level, hand, entity, hit);
         });
     }
 
@@ -52,7 +81,7 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onBeforeBlockBreak(BeforeBlockBreak handler) {
         delegate.onBeforeBlockBreak((level, player, pos, state, blockEntity) -> {
             ProbeRecorder.record("beforeBlockBreak");
-            return handler.beforeBlockBreak(level, player, pos, state, blockEntity);
+            return unhooked || handler.beforeBlockBreak(level, player, pos, state, blockEntity);
         });
     }
 
@@ -60,7 +89,9 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onAfterBlockBreak(AfterBlockBreak handler) {
         delegate.onAfterBlockBreak((level, player, pos, state, blockEntity) -> {
             ProbeRecorder.record("afterBlockBreak");
-            handler.afterBlockBreak(level, player, pos, state, blockEntity);
+            if (!unhooked) {
+                handler.afterBlockBreak(level, player, pos, state, blockEntity);
+            }
         });
     }
 
@@ -68,7 +99,7 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onAllowDamage(AllowDamage handler) {
         delegate.onAllowDamage((entity, source, amount) -> {
             ProbeRecorder.record("allowDamage");
-            return handler.allowDamage(entity, source, amount);
+            return unhooked || handler.allowDamage(entity, source, amount);
         });
     }
 
@@ -76,7 +107,9 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onAfterDeath(AfterDeath handler) {
         delegate.onAfterDeath((entity, source) -> {
             ProbeRecorder.record("afterDeath");
-            handler.afterDeath(entity, source);
+            if (!unhooked) {
+                handler.afterDeath(entity, source);
+            }
         });
     }
 
@@ -140,7 +173,9 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onAfterRespawn(AfterRespawn handler) {
         delegate.onAfterRespawn((newPlayer, alive) -> {
             ProbeRecorder.record("afterRespawn");
-            handler.afterRespawn(newPlayer, alive);
+            if (!unhooked) {
+                handler.afterRespawn(newPlayer, alive);
+            }
         });
     }
 

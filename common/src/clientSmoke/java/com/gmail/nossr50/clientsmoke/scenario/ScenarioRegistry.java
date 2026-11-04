@@ -1,0 +1,23 @@
+package com.gmail.nossr50.clientsmoke.scenario;
+
+import java.util.List;
+
+/** Every scenario gate 15 runs, in order (TODO.md §87). */
+public final class ScenarioRegistry {
+
+    /**
+     * How many scenarios a run must execute. 🔑 {@code ScenarioRegistryTest} holds {@link #all()} to it and
+     * {@code scripts/client-world-check.sh --scenarios} reads it from this line, so a scenario that is dropped, or a
+     * run that stops early, fails one of the two (a floor over the declared list alone is blind to a loop that never
+     * ran). Change it with the list.
+     */
+    public static final int EXPECTED_COUNT = 8;
+
+    private ScenarioRegistry() {
+    }
+
+    /** Built fresh per call: steps carry their own progress. */
+    public static List<Scenario> all() {
+        return MiningScenarios.all();
+    }
+}

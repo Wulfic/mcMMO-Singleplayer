@@ -232,7 +232,7 @@ def probeJar = tasks.register('probeJar', Jar) {
     archiveBaseName = "${project.archives_base_name}-forge-probe"
     from sourceSets.gametest.output
     manifest {
-        attributes('MixinConfigs': 'mcmmo_gametest.mixins.json,mcmmo_probe.mixins.json')
+        attributes('MixinConfigs': 'mcmmo_gametest.mixins.json,mcmmo_probe.mixins.json,mcmmo_scenario.mixins.json')
     }
 }
 tasks.named('assemble') {

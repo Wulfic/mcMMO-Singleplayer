@@ -92,6 +92,9 @@ sourceSets.clientSmoke.resources.srcDirs.each { dir ->
 tasks.named('assemble') {
     dependsOn 'clientSmokeClasses'
 }
+// ScenarioRegistryTest (TODO.md §87.B) holds gate 15's registry to its committed count in the unit suite, no game.
+sourceSets.test.compileClasspath += sourceSets.clientSmoke.output
+sourceSets.test.runtimeClasspath += sourceSets.clientSmoke.output
 
 loom {
     // No entrypoint to run: the loader branches own the run configs. A bare `runServer` would
