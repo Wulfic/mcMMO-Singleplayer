@@ -4948,6 +4948,183 @@ gitignored `run/` / `build/` dirs.
     not exercised. The pause-menu route to Forge's Mods list was not opened.
   - ⬜ NEXT: owner review → the next R-am / §85 step (85.J release plumbing is the open one).
 
+### 85.I milestones 28 + 29 — rulings 1-4 (session 62, 2026-11-04), asked before the first edit
+
+1. **M27 accepted. 85.I comes before 85.J.** R-af revised needs three jars that each carry every loader, and 85.J
+   publishes those jars. (The M27 NEXT line above named 85.J, but 85.I had never started.)
+2. **Two milestones, a stop after each.** M28 = measure + this plan's detail for M29. Trial jars are built in the
+   scratchpad, and nothing is committed except TODO.md / memory. M29 = the `releaseJars` task, its self-test and the
+   full proof.
+3. **If a measured collision can't be removed: STOP with the numbers.** A split into two jars per line is not
+   pre-authorised. (R-af allows a per-family split only where version RANGES differ, and ours don't.)
+4. **Jar names take CTCL's form:** `mcmmo-<version>+<range>-Fabric-Quilt-Forge-NeoForge.jar`, with `<range>` =
+   `26.1-26.1.2` / `26.2` / `26.3`. A loader is named only if the jar's metadata declares it (Quilt per R-ag, which has
+   a release pin on all five versions).
+
+### 85.I M28 — plan (session 62), written before the first measurement
+
+**Measured before planning (2026-11-04, the 26.3 jars from M27's builds, a byte-level entry diff):** 712 entries are
+byte-identical in the Fabric, NeoForge and Forge jars. CTCL's strict merge (every shared path byte-equal, manifest
+main attributes must agree) would refuse three collisions:
+- **C1. 13 common classes differ on Forge only** (12 mixins + `PlayerMovementTracker`). Fabric's and NeoForge's copies
+  are byte-equal to `common`'s own compile output, and Forge's (compiled from common's sources by ForgeGradle) are not.
+  Two shapes, from javap: `@ModifyArg(at=…)` written as an ARRAY `[@At]` on Fabric/NeoForge and a single `@At` on
+  Forge; `world.dimension().equals(…)` invoking `Object.equals` on Fabric/NeoForge and `ResourceKey.equals` on Forge.
+  The `-slim` jar already differs, so jarJar is not the cause.
+- **C2. `mcmmo.mixins.json` is one path with three contents**, because each loader drops the common mixins it replaces
+  (`forge_mixins_dropped` / `neoforge_mixins_dropped`).
+- **C3. `META-INF/jarjar/metadata.json` is one path read by BOTH NeoForge and Forge**: snakeyaml +
+  `mixinextras-neoforge` in one, snakeyaml + `mixinextras-forge` in the other.
+- Manifests: no conflicting key (Fabric's Loom attributes, Forge's `MixinConfigs`). Open: does NeoForge also read
+  `MixinConfigs`? If it does, Forge's `mcmmo.forge.mixins.json` would load on NeoForge.
+
+**M28 steps (measure, never recall; each result is written into M28's RESULT):**
+- **S0.** List java processes; `assemble` the `26.3` and `26.1.2` nodes of fabric / neoforge / forge, one invocation
+  each, `--no-parallel`; re-run the entry diff on both lines (the scratch script `jardiff.py`).
+- **S1 (C1 cause).** Which `ModifyArg` (and other annotation) class each loader's compile classpath resolves (jar +
+  version, `at()`'s return type by javap), and why javac picks a different owner for `equals`. Then a scratch-only
+  attempt: can Forge's compile be made to emit common's bytes (the same annotation API ahead on its classpath)?
+  Result: the cause, plus one of "fixable at build" / "not fixable".
+- **S2 (does Forge's Mixin read the array shape?).** A trial jar `T26.3` assembled by a scratch Python script:
+  - every shared entry from the Fabric/NeoForge bytes;
+  - each loader's owned entries (its metadata, its package, its mixin configs, its nested jars);
+  - C2 resolved by name: Fabric keeps `mcmmo.mixins.json`; NeoForge and Forge each get their filtered copy under a
+    distinct name, which their own metadata then names (`neoforge.mods.toml [[mixins]]`, Forge's `MixinConfigs`);
+  - C3: one `metadata.json` listing snakeyaml + BOTH MixinExtras jars (the variant to measure first).
+  Gate 3 `--probe` on `T26.3`: Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0. Gate 14 on `T26.3`: Forge
+  66.1.0 + NeoForge 26.3.0.99 (client mixins + the settings screens). Each log is grepped for: the mixin configs each
+  loader actually loaded (C2, and NeoForge vs `MixinConfigs`), the MixinExtras version that won and any duplicate-package
+  / module error (C3), and Forge's mixin application of the 12 array-shaped injectors (C1).
+- **S3 (the oldest pins, where MixinExtras matters).** The same assembly for `T26.1.2`. Gate 3 `--probe` on NeoForge
+  `26.1.0.19-beta` (bundles 0.5.3) and Forge `62.0.9`.
+- **S4.** For each collision that fails in S2/S3, at most 3 variants (attempt budget), e.g. C3: nest only one
+  MixinExtras jar under a neutral identifier, or one per loader under a loader-filtered entry. A variant is measured,
+  not argued.
+- **S5.** Write M29's file-by-file plan (the `releaseJars` task modelled on `../CTCL/gradle/release.gradle`, read not
+  recalled; its synthetic-jar self-test, including one refusal case per collision; the release-jar byte check; the full
+  proof matrix) and a decision record in `.agent/memory/decisions.md`. Then STOP.
+
+**Proof for M28:** each measurement is a gate run with its exit code and a log grep, listed in RESULT. A trial jar is
+evidence, never a release candidate. **NOT doing in M28:** any change under `common/`, `fabric/`, `neoforge/`, `forge/`,
+`gradle/` or `scripts/`; a version bump; 85.J; a push.
+**Rollback:** nothing to roll back. Trial jars and gate run dirs live in the scratchpad or gitignored `run/` / `build/`.
+
+- **RESULT (M28, session 62, 2026-11-04): all three collisions are explained and all three can be removed. One jar per
+  line works on every loader measured. STOP for review. Nothing outside TODO.md / memory changed. NOT PUSHED.**
+  - **S0.** 80 tasks up to date (the jars are HEAD's). All three lines show the same three collisions and nothing else:
+    712 (26.3) / 713 (26.2, 26.1.2) entries byte-identical across Fabric, NeoForge and Forge.
+  - **S1 — C1's cause (javap of every Mixin API on each compileClasspath).** Fabric's `net.fabricmc:sponge-mixin`
+    **0.17.4** widened `at()` / `slice()` to ARRAYS on `@Redirect` / `@ModifyArg` / `@ModifyArgs` / `@ModifyVariable`.
+    **0.17.3** and upstream `org.spongepowered:mixin` 0.8.7 keep them single. Per project: common 26.1.2 / 26.2 = 0.17.3,
+    **common 26.3 = 0.17.4**, **neoforge = 0.17.4 on every node**, forge = upstream. So javac writes `at=[@At]` or `at=@At`
+    from the same source, depending on the node. 12 of the 13 classes differ in that shape ONLY (javap diff after
+    normalising it). The 13th, `PlayerMovementTracker`, differs because Forge patches `ResourceKey` with an `equals`
+    override (`patches/net/minecraft/resources/ResourceKey.java.patch`, userdev 66.1.0), so javac qualifies
+    `.equals` as `ResourceKey.equals` on Forge and `Object.equals` on vanilla. Same dispatch at runtime.
+  - 🔴 **This also explains the two "MixinExtras too old" crashes** (2026-10-28 NeoForge betas on 0.5.3, 2026-10-29 Fabric
+    0.19.3 on 26.3 with 0.5.4). Both were `ClassCastException: ArrayList cannot be cast to AnnotationNode` in
+    `FactoryRedirectWrapperMixinTransformer`, i.e. the ARRAY shape. "The crash needs 26.3 code" was wrong: it needs 26.3's
+    compile classpath. gotchas.md 2026-11-04.
+  - **S2 — C3, variant 1 (one metadata.json listing snakeyaml + BOTH MixinExtras jars): FAIL.** Gate 3 Forge 66.1.0
+    exit 1: `ResolutionException: Modules mixinextras.neoforge and MixinExtras export package com.llamalad7.mixinextras…`.
+    The JarJar metadata format has no per-loader filter, and the two families' MixinExtras are different modules with
+    overlapping packages, so no listing of MixinExtras can serve both. NeoForge 26.3.0.99's universal jar already
+    bundles mixinextras-neoforge 0.5.5.
+  - **S4 — C3, variant 2 (single-shape common mixins + NO nested MixinExtras on NeoForge/Forge, snakeyaml only): PASS
+    on every run.** The trial jars `T26.3` / `T26.1.2` (scratchpad `trialmerge.py --jarjar none --shape single`; the 12
+    single-shape mixins taken from the build that had them; NeoForge's own 2 `@ModifyArg` left array-shaped): **gate 3
+    `--probe`, all exit 0, 0 ERROR lines:** Forge 66.1.0 (MixinExtras 0.5.4, PASS 41 / 11) · NeoForge 26.3.0.99 (0.5.5,
+    PASS 41 / 11) · Fabric 0.19.5 26.3 (0.5.5, PASS 9 / 11) · Quilt 0.30.2 26.3 (0.5.5, PASS 9 / 11) · NeoForge
+    26.1.0.19-beta (**bundled 0.5.3**, PASS 41 / 11) · Forge 62.0.9 (**bundled 0.5.3**, PASS 41 / 11). **Gate 14, real
+    client, all exit 0 (two new worlds, 336 advancements, the loader's screen check held):** Forge 66.1.0 · NeoForge
+    26.3.0.99 · NeoForge 26.1.0.19-beta.
+  - **The `@Redirect` really applied under 0.5.3** (the 2026-10-29 rule: "boots clean" proves nothing about an unloaded
+    target). Re-run with `-Dmixin.debug.export=true`: the exported `FishingHook` holds
+    `redirect$…$mcmmo$masterAnglerWaitCountdown` on NeoForge 26.1.0.19-beta, Forge 62.0.9 and NeoForge 26.3.0.99.
+  - **CONTROL, seen red:** the same 26.3 merge with the ARRAY shape and nothing nested, on Forge 66.1.0 (bundled 0.5.4):
+    gate 3 **exit 1**, `ClassCastException: class java.util.ArrayList cannot be cast to class …AnnotationNode`. So the
+    shape alone is the cause, shown by contrast and not by argument. ⚠️ That crash broke log4j's appender: `latest.log`
+    held 0 ERROR lines and `java.exit` read 0, and the trace is only in `server-console.out`. boot-check still said FAIL,
+    because it keys on `Done (`.
+  - **C2: resolved by name, measured.** With `-Dmixin.debug.verbose=true`, NeoForge applied
+    `mcmmo.common.neoforge.mixins.json` + `mcmmo.neoforge.mixins.json` + `mcmmo.client.mixins.json` and **never**
+    `mcmmo.forge.mixins.json`, so NeoForge does not read Forge's `MixinConfigs` manifest attribute. Forge applied
+    `mcmmo.common.forge.mixins.json` + `mcmmo.forge.mixins.json` + `mcmmo.client.mixins.json`.
+  - **Manifests:** union of main attributes, no conflicting key on any line. Once MixinExtras leaves them, both
+    `metadata.json` files list snakeyaml only, written in the same format (CRLF, 2-space). M29's strict check proves
+    byte equality.
+  - Budget: C3 took 2 of its 3 variants; C1 and C2 took 1 each. Java processes listed before every phase: only this
+    session's Gradle daemon (19172, not stopped).
+  - Runners + evidence: session-62 scratchpad `jardiff.py`, `trialmerge.py`, `shapecheck.py`, `s2-runs.sh`,
+    `s2b-runs.sh`, `s2c-clients.sh`, `s2*-results.txt`, the `*.latest.log` copies.
+  - ⚠️ **Not measured in M28 (M29's full proof covers them):** Forge 63.0.2 / 64.1.5 / 65.1.5, NeoForge 26.1.1.15-beta /
+    26.1.2.124 / 26.2.0.93 without the nest; the 26.2 line at all; Fabric/Quilt clients on a merged jar; Fabric
+    0.19.4 (the 26.3 floor) and Quilt 0.30.2 on 26.1 / 26.2.
+
+### 85.I M29 — plan (session 62), for review; no code until the owner accepts it
+
+**Decisions this plan asks for (each with a recommendation):**
+- **D1 — single-shape mixins everywhere, and NO nested MixinExtras on NeoForge or Forge.** Recommended: it is the only
+  measured way one jar serves both families (variant 1 crashed), and it removes the root cause of two crashes instead
+  of out-versioning it. 🔴 It **reverses** session 40's owner-approved nest of mixinextras-neoforge 0.5.5 (2026-10-28)
+  and 85.H's nest of mixinextras-forge 0.5.5. Each loader then runs its own bundled MixinExtras (0.5.3 on NeoForge
+  26.1 / 26.1.1 and Forge 62 / 63; 0.5.4 / 0.5.5 elsewhere), and every one of those pins is booted in the proof.
+- **D2 — how the single shape is made: pin the compile-time Mixin API on `compileClasspath` only** to
+  `net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7` (a release, the one 26.1.2 / 26.2 already compile against) for common
+  and neoforge on every node, with a dated comment. The runtime and dev runs keep each loader's own Mixin. Fallback, if
+  Loom or ModDevGradle won't take a compile-only pin: compile against upstream `org.spongepowered:mixin:0.8.7` (Forge's).
+  Rejected: rewriting class files after javac (a bytecode patch nobody reads).
+- **D3 — `PlayerMovementTracker`: `Objects.equals(world.dimension(), previousWorld)`.** Same semantics (`dimension()`
+  is non-null; it still dispatches to Forge's override) and the same bytes on vanilla and Forge, so the merge stays
+  CTCL-strict (every shared path byte-equal, no exception list). Rejected: an allowlist of classes allowed to differ.
+- **D4 — Fabric's nested mixinextras-fabric 0.5.5 stays** (`fabric.mod.json` `jars`, no collision with anything).
+  Dropping it is a separate question, not 85.I's.
+
+**Files (D1–D4 accepted):**
+```
+~ common/build.gradle, neoforge/build.gradle      compileClasspath: sponge-mixin 0.17.3 (D2), dated comment
+~ neoforge/build.gradle                           no jarJar of mixinextras-neoforge; processResources writes common's
+                                                  filtered config as mcmmo.common.neoforge.mixins.json (not mcmmo.mixins.json)
+~ neoforge/src/main/resources/META-INF/neoforge.mods.toml   [[mixins]] config = "mcmmo.common.neoforge.mixins.json"
+~ forge/build.gradle                              no jarJar of mixinextras-forge; mcmmo.common.forge.mixins.json; the
+                                                  MixinConfigs attribute names it
+~ neoforge/.../NeoForgeJarJarTest, forge/.../ForgeJarJarTest
+      📝 expectation CHANGES (named here so it isn't silent): from "nests MixinExtras 0.5.5" to "nests snakeyaml ONLY, no
+      MixinExtras" (a MixinExtras entry is the measured split-package crash). Their variant / mixin-config tests follow the rename.
+~ common/.../PlayerMovementTracker.java           D3
++ common/src/test/.../guards/MixinAnnotationShapeTest.java
+      Reads this node's compiled mixin classes (ASM) and fails on any array-valued at / slice on Redirect / ModifyArg /
+      ModifyArgs / ModifyVariable, naming class + method. Floor: at least the 15 injectors M28 counted, so an empty scan
+      can't pass. Seen red by compiling one node against 0.17.4.
++ gradle/release.gradle + stonecutter.gradle (root): `releaseJars`, ported from ../CTCL/gradle/release.gradle (read at M29,
+      never recalled): loaderOwned per loader (metadata, entrypoint package, own mixin configs, nested jars, pack.mcmeta,
+      LICENSE_*); every other path byte-equal or REFUSE; manifests' main attributes merged, conflicting key = REFUSE;
+      temp file + atomic move; refuses a foreign file in build/release; name mcmmo-<v>+<range>-Fabric-Quilt-Forge-NeoForge.jar
+      (ruling 4), with <range> from supported_minecraft_versions. A loader is named only if its metadata is in the jar.
+      `checkReleaseJarMerge`: synthetic jars, one refusal case per collision (a differing class, a same-name mixin config
+      with other contents, two different metadata.json) + a manifest conflict + a stranger file. Each must refuse and
+      write nothing.
+~ scripts/ (as few as possible): boot-check / client-world-check already take any jar path. Only a jar-name parser that
+      assumes +mc<line> changes, found by grep at M29.
+~ README / wiki: the jar names, caveat grep for "-neoforge" / "-forge" jar names and "mcmmo-<v>+mc".
+```
+
+**Proof (AGENTS.md 85.I: each RELEASE jar itself, on every loader x version it claims):**
+build + suites, every branch x 3 nodes (common's total = M27's + the shape test); `checkReleaseJarMerge`; `releaseJars`
+→ exactly 3 jars, and `shapecheck` on each reads 0 array-shaped on the four single-upstream injectors.
+Then per merged jar: **gate 3 `--probe`** on Fabric (node pin + the floor), Quilt 0.30.2, NeoForge (every pin incl. both
+betas), Forge (62.0.9 / 63.0.2 / 64.1.5 / 65.1.5 / 66.1.0), on every version the jar claims = 26.1 / 26.1.1 / 26.1.2 / 26.2
+/ 26.3. **Gate 14** on the same loader x version grid (Fabric real install, Quilt, NeoForge, Forge). The
+`-Dmixin.debug.export` FishingHook check on the four 0.5.3 pins. The array-shape control seen red once (exit 1, same
+ClassCastException). Every result recorded here, with exit codes.
+
+**NOT doing in M29:** 85.J (tags, release.py, CI, version bump); deleting any per-loader jar task (the per-loader jars
+stay as build intermediates and for the loader suites); dropping Fabric's MixinExtras nest (D4); a push.
+**Rollback:** each commit reverts alone. `releaseJars` writes only `build/release/` and refuses to overwrite a stranger.
+Nothing is deleted outside build dirs.
+**Commits (each green before the next):** (1) D2 + D3 + the shape guard, (2) D1 + C2 rename + the two JarJar test
+expectations, (3) `releaseJars` + its self-test, (4) docs + the proof RESULT.
+
 ### What I am NOT doing
 
 - ~~No Stonecutter migration~~: **lifted by R-aj** (owner, session 25). Stonecutter is the build for
