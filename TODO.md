@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ PLANNED (Tier 2)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A done, for review; 87.B next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -831,8 +831,10 @@ band release until every skill, super ability and sub-skill scenario passes on e
 - Gate 6 (`gameplay-smoke.sh`) is the only **feature** test (mining, digging, combat, repair, cooking, one super
   ability, scored from `/mcstats` + the profile YAML), and it is **Fabric only** (fabric-carpet's `/player`) and has run
   on 26.3 only since 85.E. So on 20 of the 21 loader × version cells, **no skill feature is checked in a running game.**
-- The scale a person can't cover by hand: 25 skills (`PrimarySkillType`), 16 super abilities (`SuperAbilityType`),
-  ~440 lines of sub-skills (`SubSkillType`), × 4 loaders × 5 Minecraft versions = 21 cells per release.
+- The scale a person can't cover by hand: **26** skills (`PrimarySkillType`, 2 of them child skills: Salvage,
+  Smelting), **16** super abilities (`SuperAbilityType`), **111** sub-skills (`SubSkillType`), on 21 loader × version
+  cells per release. *(Corrected by 87.A: this line first said 25 skills and "~440 lines of sub-skills", both counted
+  wrong. Measured by parsing each enum's constants, comments stripped.)*
 
 **Design (my call under the owner's delegation; recorded in decisions.md when §87.A starts):**
 - **One loader-free scenario suite in `common`** (a new source set beside `clientSmoke`, shipped only in the probe
@@ -866,6 +868,115 @@ band release until every skill, super ability and sub-skill scenario passes on e
 - **87.F — ship gate 15 written into AGENTS.md and the ship gate list**; gate 6 retired or kept as the Fabric-carpet
   cross-check (decided at 87.F with numbers).
 
+### 87.A — measured (session 67, 2026-11-04), no code
+
+Each line names its instrument. Sources: the 26.3 node of each loader (NeoForge `26.3.0.99` patched sources, Forge
+`66.1.0` userdev patches, Fabric API `fabric-events-interaction-v0` mixin bytecode via `javap -v`). 🔑 87.B re-measures
+rows M2 and M3 on the 26.1.2 node's floors (NeoForge betas, Forge 62/63) before trusting them there.
+
+| # | question | answer |
+|---|---|---|
+| M1 | where chance rolls draw from | **One seam:** `Probability.isSuccessfulRoll(p)` = `p >= ThreadLocalRandom.current().nextDouble(1D)`, a `private static` in an interface. All three `evaluate` overloads go through it (read). 21 other draws outside it (grep `nextInt/nextDouble/nextFloat/nextBoolean/ThreadLocalRandom.current()`): Fishing treasure pick + wear (8), Tree Feller orb/drop counts (2), Call of the Wild stats (3), egg-hatch / fishing-wait / bobber mixins (4), sounds (4). None of those decide whether a sub-skill fires |
+| M1′ | 🔴 **the trap in forcing it** | forcing the DRAW to `0.0` makes `p >= 0.0` true for **p = 0**, so a rank-locked sub-skill (probability 0) would "fire" and the scenario would pass on a bug. Force-on = draw `Double.MIN_VALUE` (true iff p > 0); force-off = draw `1.0` (true only for p ≥ 1, a guaranteed effect, which is correct) |
+| M2 | which hooks a direct server call skips | **Only one: entity use on Fabric.** `UseEntityCallback` is fired from `ServerGamePacketListenerImpl` (Fabric API mixin) and nowhere else; NeoForge fires `EntityInteract` and Forge `EntityInteractSpecific` inside `Player.interactOn`, and our NeoForge/Forge `*PlayerEntityInteractMixin` also inject `interactOn`. So `player.interactOn(...)` skips mcMMO on Fabric/Quilt and reaches it on NeoForge/Forge: a loader-dependent false FAIL. Every other forward fires inside a method the packet handler calls: break (Fabric `PlayerBlockBreakEvents` in `ServerPlayerGameMode`; NeoForge/Forge our `*BlockBreakMixin` on `destroyBlock`, Forge also `onBlockBreakEvent` there), use item / use item on / attack block (`ServerPlayerGameMode.useItem` / `useItemOn` / `handleBlockBreakAction` on all three), damage (`LivingEntity.hurtServer`), death (`LivingEntity.die`). No mixin of ours targets `ServerGamePacketListenerImpl` (grep of every `@Mixin` in common/fabric/neoforge/forge) |
+| M3 | XP and creative | `McMMOPlayer.beginUnsharedXpGain` returns at once for a creative player (`McMMOPlayer.java:540`), and `BlockBreakListener` gates bonus drops on creative (`:161`, `:271`, `:376`, `:665`). Gate 14's worlds are CREATIVE, so a scenario player must be switched to SURVIVAL or every XP check fails for the wrong reason. XP is applied synchronously on the server thread (`beginXpGain` → `applyXpGain` → `checkXp`); ability end/tool-lower are `McMMOMod.getScheduler().runLater` tasks, so ability scenarios span server ticks |
+| M4 | how a scenario reads the profile without a disk race | in memory, on the server thread: `UserManager.getPlayer(uuid).getProfile()`, as `ClientSmoke.trackIfReady` already does. Disk is only read for persistence, which gate 14 already proves |
+| M5 | how cooldowns tick | wall clock: deactivation / cooldown timestamps from `System.currentTimeMillis()` stored on the profile (`McMMOPlayer.java:1298`, `:1415`, `SkillUtils.java:51`). A cooldown scenario checks the refusal right after use, then moves the **stored** timestamp into the past and checks the re-activation. No clock seam, no 240 s waits |
+| M6 | how a control can unhook mcMMO | `RecordingLoaderEvents` (clientSmoke source set, probe jars only) already wraps every handler mcMMO registers, on all four loaders. A control mode there registers none. ⚠️ It does **not** unhook common mixins (furnace, brewing, shears, lava, explosions, …): those scenarios get their converse from the 0 % twin and a mutation instead (design below) |
+| M7 | roster | 26 / 16 / 111 (corrected above). Child skills: `SkillTools.java:452` (`SALVAGE, SMELTING`). XP call sites outside `McMMOPlayer`: 30 (grep `beginXpGain\|applyXpGain\|beginUnsharedXpGain`), in 19 files |
+| M8 | runtime | gate 14 took **~1.5 min per cell** in session 66 (log timestamps in session 66's `g14-results.txt`, a scratchpad file), so a cell launch costs ~30 min across 21 cells before any scenario runs |
+
+### 87.A — design decisions (mine, under the owner's delegation; decisions.md 2026-11-04 "§87 scenario harness")
+
+1. **Gate 15 is its own launch per cell**, through `client-world-check.sh --scenarios` (the same installers, launcher,
+   probe jar and built jar as gate 14), with `-Dmcmmo.scenarios=<result>` in place of `-Dmcmmo.clientSmoke`. Gate 14's
+   proven flow is left alone, and a failure says which gate it belongs to. Cost: +21 launches (~30 min, M8).
+2. **Every player action is a real serverbound packet sent from the client** (`minecraft.getConnection().send(...)`
+   on the client thread), so it crosses the real connection and the real packet handler on every loader: M2's Fabric
+   gap cannot happen by construction. Break = `ServerboundPlayerActionPacket` START, the real number of ticks the tool
+   needs, then STOP (the server checks progress itself); use = `ServerboundUseItemPacket` / `ServerboundUseItemOnPacket`;
+   entities = `ServerboundInteractPacket`; sneak / glide = `ServerboundPlayerCommandPacket`; containers =
+   `ServerboundContainerClickPacket`; movement = the client player's own movement. **World events with no packet**
+   (smelting, brewing, growth, explosions, lava) are driven by world ticks, the player placing / opening what mcMMO
+   attributes to them through packets first. Results are read on the server thread (M4).
+3. **Each scenario also asserts the forward it rides moved** (the recorder's count, as gate 14's join check). That
+   separates *"the action never reached mcMMO"* (harness or loader wiring, reported INCONCLUSIVE with the count) from
+   *"mcMMO heard it and did the wrong thing"* (FAIL).
+4. **Rolls:** a probe-only mixin on mcMMO's roll, set per scenario to OFF / NATURAL / ON with M1′'s draws. To make that
+   a mixin on a concrete method, the draw moves out of the interface into one `final class RollDraw { static double
+   next() }` in `common` (production refactor, behaviour identical, no test hook in the release jar). A chance
+   scenario runs twice: ON must show the effect, OFF must not. The 21 other draws are asserted by range / membership
+   (e.g. a treasure is in the table for that rank), never forced.
+5. **Converse proof, three kinds, each seen red:** (a) the whole suite under the **unhooked control** (M6): every scenario that rides a LoaderEvents forward must come out FAIL or INCONCLUSIVE, and the script asserts it
+   per scenario by name; (b) every scenario's own twin (roll OFF, level below the unlock rank, ability not readied, or
+   the skill switched off in settings.toml) must not show the effect; (c) one source mutation per scenario family,
+   recorded with its exit code.
+6. **One world per cell**: SURVIVAL, flat, difficulty NORMAL (zombies must not despawn), `doDaylightCycle`/`doMobSpawning`/`doWeatherCycle` off. Each
+   scenario gets its own arena (a fixed x offset), and a reset before it: inventory, effects, health, hunger, every
+   skill to 0, abilities and cooldowns cleared, then the levels the scenario needs set through the profile. A scenario
+   reads every rank / unlock level / XP value from mcMMO's own config at run time, never a literal.
+7. **Result file**: one line per scenario (`PASS|FAIL|INCONCLUSIVE <id> <ms> <why>`), then a summary. The script fails
+   unless every registered scenario ran and passed, and the number that RAN equals the registry's size, which a test
+   in `common` compares against a committed count (a floor over the declared list alone is blind to a loop that never
+   ran, memory *declared-length-floor-blind*).
+8. **No gameplay fixes inside §87's commits.** A scenario that finds a bug is committed red-marked as a KNOWN-FAIL
+   entry with the bug's own TODO row, fixed in its own commit, then the entry is removed. A KNOWN-FAIL entry blocks
+   85.J (owner ruling, session 66) and the script prints every one.
+
+### 87.B — plan, file by file (the harness + Mining end to end)
+
+| file | change |
+|---|---|
+| `common/src/main/java/com/gmail/nossr50/util/random/RollDraw.java` | new: `final class`, `static double next()` = `ThreadLocalRandom.current().nextDouble(1D)` |
+| `common/src/main/java/com/gmail/nossr50/util/random/Probability.java` | `isSuccessfulRoll` draws from `RollDraw.next()`; nothing else changes |
+| `common/src/test/.../util/random/RollDrawTest.java` | the draw stays in `[0, 1)`; `Probability.ofValue(0).evaluate()` is false over 10⁵ draws (pins M1′ against a future `>`/`>=` edit) |
+| `common/src/clientSmoke/.../scenario/Scenario.java`, `ScenarioContext.java`, `ScenarioRunner.java`, `ScenarioRegistry.java`, `Verdict.java` | the loader-free suite: a tick-driven state machine on the client thread (as `ClientSmoke`), each scenario a list of steps (send packets, wait ticks, read on the server thread); the reset of decision 6; per-scenario timing |
+| `common/src/clientSmoke/.../scenario/Packets.java` | the packet builders of decision 2 (break with real tick count, use, use-on, interact, command, click) |
+| `common/src/clientSmoke/.../scenario/MiningScenarios.java` | `mining.xp` (stone with an iron pickaxe: Mining XP up by the config value, Woodcutting unchanged, `beforeBlockBreak`/`afterBlockBreak` counts up, the block gone); `mining.double_drops` ON + OFF (drop count 2 vs 1 at the rank that unlocks it); `mining.super_breaker` (ready with use item, break, ability flag on, the block breaks at the ability's speed, XP; refused while on cooldown; accepted after the stored cooldown is moved back) |
+| `common/src/clientSmoke/.../probe/mixin/RollDrawProbeMixin.java` + the probe mixin configs of each loader | OFF / NATURAL / ON for `RollDraw.next()` |
+| `common/src/clientSmoke/.../probe/RecordingLoaderEvents.java` | the unhooked control mode (`-Dmcmmo.scenarios.control=unhooked`): record, do not register |
+| `fabric/src/probe/.../McMMOFabricClientSmoke.java`, `neoforge/src/gametest/.../McMMONeoForgeClientSmoke.java`, the Forge equivalent | start the runner when `mcmmo.scenarios` is set, in place of `ClientSmoke` |
+| `common/src/test/.../ScenarioRegistryTest.java` | registry size = the committed count; ids unique; every scenario names its twin |
+| `scripts/client-world-check.sh` | `--scenarios [--control]`: the property swap, the per-scenario verdict parse, the ran-count floor, `--control` inverted per scenario by name; `--self-test` cases for each new refusal (missing line, a count below the registry, a PASS under the control) |
+| `TODO.md` | 87.B RESULT: 21 cells × the Mining scenarios exit 0, the control exit 0 meaning *failed as it must*, the mutations (drop the XP call in `BlockBreakListener`; force `RollDraw` constant) red |
+
+**Proof for 87.B:** builds + suites per branch × node (gate 1); `--scenarios` on all 21 cells exit 0; `--control` on
+at least one cell per loader; both mutations red on one cell; the probe-free release jars' SHA unchanged by this
+milestone apart from `RollDraw` (it ships), re-proven with gate 3 + gate 14 on one cell per loader.
+
+### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
+
+Entries marked ⚠️ have a measurement left for their milestone, named in the row.
+
+| skill | main XP path (87.C) | super ability (87.D) |
+|---|---|---|
+| Mining | break stone, pickaxe [Woodcutting] | Super Breaker (87.B); Blast Mining: TNT detonated by a readied player, ore drops + XP ⚠️ which hook attributes the explosion |
+| Woodcutting | break a log, axe [Mining] | Tree Feller: a 5-log tree falls, all logs drop |
+| Excavation | break dirt, shovel [Mining] | Giga Drill Breaker |
+| Herbalism | break mature wheat (age 7), and that age 0 gives none [Mining] | Green Terra: cobble → mossy on use |
+| Swords / Axes / Unarmed / Maces / Spears | attack a zombie with the weapon; XP per hit (memory *combat-xp-model*) [each other] | Serrated Strikes / Skull Splitter / Berserk / Maces' / Spears' super ability: area damage to a second zombie |
+| Archery / Crossbows | bow drawn the real number of ticks and released / crossbow loaded + fired, at a zombie [Swords] | Explosive Shot (Archery); Super Shotgun (Crossbows) |
+| Tridents | thrown trident hits a zombie [Swords] | Tridents' super ability |
+| Taming | tame a wolf with bones (interact packet) [Husbandry] | — (Call of the Wild is a sub-skill, 87.E) |
+| Husbandry | breed two cows (two interact packets), shear a sheep [Taming] | Herdsman's Call |
+| Fishing | cast, wait for the bite, reel in ⚠️ the wait: Master Angler's mixin shortens it; measure the real wait at 87.C [Mining] | — |
+| Repair | damaged iron pickaxe + iron ingot on mcMMO's repair anvil (use-on) [Salvage] | — |
+| Salvage (child) | an item on the salvage anvil: materials back, parents' levels unchanged | — |
+| Smelting (child) | smelt ore in a furnace the player loaded; take the result (container click) | — |
+| Cooking | cook beef in a furnace the player loaded; take it | — |
+| Alchemy | brew in a stand the player loaded (~400 ticks) | — |
+| Hunter | kill a zombie (death forward) [Swords' XP is the hit's, Hunter's the kill's] | — |
+| Stealth | sneak N ticks (command packet) | Smoke Bomb |
+| Unarmored | take a hit with no armour | — |
+| Flying | glide with an elytra ⚠️ the client has to fly: measure how far a scripted glide gets at 87.C | Second Wind (Flying's) |
+| Parkour / Swimming | the movement each pays for (`MovementManager`) ⚠️ which movement the client can script reliably | Second Wind (Parkour's / Swimming's) |
+
+That covers all 26 skills and all 16 super abilities (Second Wind is one ability reached through three sub-skills). **87.E (sub-skills, 111):** first those behind a mixin or a loader
+difference (fishing wait, furnace / smelt, shears, explosions, growth, hunger, egg hatch, horse breeding, bow shot,
+lava), then the chance sub-skills (ON + OFF each), then passives (Fleet Footed speed, Iron Skin damage reduction, …)
+asserted from the attribute / damage number. 87.E starts with a list of all 111, each marked *scenario*, *covered by
+<scenario>*, or *not testable in game, because …*, and no sub-skill leaves §87 unmarked.
+
 **NOT doing in §87:** gameplay changes (a failing scenario is a bug report, fixed under its own row); client-side
 rendering checks beyond what gate 14 already asserts; the frozen bands.
 **Risks:** a direct server-method call can skip a loader event that only a packet fires (87.A measures this per path,
@@ -884,7 +995,8 @@ stayed in the archive).*
 per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
-      checked in a running game on 20 of 21 cells. Plan + milestones in §87.
+      checked in a running game on 20 of 21 cells. Plan + milestones in §87; 87.A (measure + plan) done in session
+      67, 87.B (harness + Mining on 21 cells) next.
 - [ ] 🔴 **THE LIVE PLAY-TEST — owner only. Oldest debt in the queue.** **Taming:** shoot a zombie at ~25 blocks
       with a wolf at your heels in **passive** mode and watch it close; then sneak-right-click it with a bone.
       **Skills tab:** neither the tab, nor a locked row, nor the greyed state has ever been seen rendered. Next suspect
