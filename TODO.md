@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 done; 87.C2 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 done; 87.C2 in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1133,6 +1133,88 @@ the other 11 green. (b) red: `woodcutting.xp.every_block` (the 3 shared blocks),
 **NOT doing in 87.C1:** Herbalism's own paths (87.C2); bonus-drop *rates* for Woodcutting / Excavation treasures
 (sub-skills, 87.E); the hand-placed-block rule (an anti-exploit, 87.E); the ability-readying gate in
 `SuperAbilityListener` (87.D); the KNOWN-FAIL entry type (the fix lands before its scenario, so no red entry exists).
+
+### 87.C2 — Herbalism: measured (session 70, 2026-11-05, by reading `BlockBreakListener`, `HerbalismManager`, `legacy/`)
+
+Herbalism pays through **four** paths, and only one of them is the gathering rule 87.C1 tested:
+1. **Multi-block plants** (`MaterialMapStore` sets: cactus, cactus flower, chorus, sugar cane, kelp, tall seagrass,
+   tall grass, large fern, bamboo, twisting vines body; hanging: weeping vines body, cave vines body, pale hanging
+   moss). Snapshotted in BEFORE, then three shapes: chorus flood fill (up + 4 sides), cactus column, a straight scan
+   up (down for a hanging plant) that stops at the first block outside the sets. Every block is paid at once except
+   the non-origin chorus blocks, which are paid 40 ticks later **only if they fell**. Then the tall-plant cap
+   (`LimitTallPlantFarming`: cactus 3, sugar cane 3, bamboo 20, kelp 26, chorus plant 22 × the origin's XP).
+2. **Maturity-gated crops**: an ageable block with Herbalism XP that is neither bizarre (cactus, kelp, sugar cane,
+   bamboo) nor chorus. Pays only at its maximum age (sweet berry bush: age ≥ 2) and **ignores the hand-placed flag**
+   (legacy: a crop you planted pays once it grew). On 26.3 that is wheat, carrots, potatoes, beetroots, nether wart,
+   cocoa, sweet berry bush and cave vines (head, age 0 – 25).
+3. **The gathering rule** (87.C1): every other Herbalism block, any tool, hand-placed blocks pay nothing.
+4. **Berry harvest** (`SuperAbilityListener#maybeHarvestBerryBush`, legacy `processBerryBushHarvesting`): right-click
+   a sweet berry bush at age 2 → its XP, age 3 → twice, paid a tick later only if the bush was actually reaped.
+
+- 🔴 **Found: a cactus broken in the middle pays for the blocks below it**, which stay standing and pay again when
+  broken. `MultiBlockPlantTraversal.addCactusColumn` walks up AND down (legacy's intended walk; legacy's own never ran,
+  so real legacy paid one block). **Ruling (owner, session 70, asked with this as the recommendation): pay what
+  falls** — the cactus column walks up only, like sugar cane, still capped at 3 blocks of XP. Its own commit
+  (decision 8), `MultiBlockPlantTraversalTest` rewritten red-first, wiki *Differences* line updated.
+- **The 3 Herbalism bonus rows with no XP of their own** (`Weeping_Vines`, `Twisting_Vines`, `Bamboo_Sapling`,
+  `BonusDropRowsReachableTest`): unreachable in legacy too. Legacy's Herbalism branch runs only for a block with
+  Herbalism XP, and its scan stops at a head (`weeping_vines`, `twisting_vines`) that is in neither set; a bamboo
+  sapling is below the bamboo it grows into, and the scan goes up. **My call: kept as named dead rows, legacy-faithful;
+  the test's reasons now say so** instead of "measured at §87.C2".
+- **Carried to 87.E, not touched here (bonus drops are sub-skills):** legacy filtered every bonus drop by the
+  **dropped item's** type too (`BlockListener#onBlockDropItem` re-checks `Bonus_Drops` for each item, and backs out
+  when more than one block item dropped). The port rolls the whole loot table again (`BlockDrops.dropBonusLoot`), so
+  a mature wheat's bonus round doubles its seeds as well, and that class's javadoc ("the only observable difference
+  from legacy is … Fortune") is wrong. Measure first at 87.E; it may be an owner question.
+
+### 87.C2 — plan, file by file (my calls under the delegation; decisions.md 2026-11-05)
+
+| file | change |
+|---|---|
+| `common/src/main/java/com/gmail/nossr50/skills/herbalism/MultiBlockPlantTraversal.java` | cactus walks up only (the ruling); javadoc says why |
+| `common/src/test/java/com/gmail/nossr50/skills/herbalism/MultiBlockPlantTraversalTest.java` | the both-ways case becomes "broken in the middle takes itself and what is above, never what is below"; seen red on the old walk first |
+| `wiki/Differences-from-mcMMO.md` | the chorus line becomes "A chorus tree or a cactus pays for every block that falls" |
+| `common/src/test/java/com/gmail/nossr50/skills/BonusDropRowsReachableTest.java` | the 3 reasons: dead in legacy too |
+| `common/src/clientSmoke/.../scenario/PlantSpecimens.java` | new: stands any Herbalism block in its smallest natural form, searching a support catalog (the floor, farmland, sand with water beside it, soul sand, nylium, end stone, moss, clay, water below, a ceiling, a wall behind) and its states until `canSurvive`; both halves of a two-block plant; an ageable at a given age; columns for the multi-block cases. The legacy plant rule restated from `legacy/` (the sets, the three shapes with the cactus ruling, the maturity rule, the tall-plant limits), never read from mcMMO's own classes, as `BlockSweeps.legacyPayer` |
+| `common/src/clientSmoke/.../scenario/HerbalismScenarios.java` | new, 7 scenarios (below) |
+| `ScenarioRegistry.java` + `ScenarioRegistryTest` | 13 → 20 |
+| `TODO.md` | RESULT |
+
+**Scenarios (all with an Efficiency V netherite hoe unless a tool is the point, rolls OFF so no bonus round or Green
+Thumb replant moves anything, survival asserted by the reset):**
+- `herbalism.xp.every_block`: every block experience.yml pays Herbalism for, read from this Minecraft's registry, in
+  its smallest natural form (an ageable at its maximum age): Herbalism moves by the restated rule's figure × the
+  multipliers, no other skill moves. Blocks that cannot stand here are skips named in the PASS line.
+- `herbalism.xp.maturity`: every maturity-gated crop (found by its `age` property, not a list) at every age: paid at
+  maturity only. Plus a crop **planted by a real use-on packet** (the placed flag is set, asserted), grown by setting
+  its age: paid when mature, nothing at age 0; a poppy placed the same way pays nothing (the contrast that shows the
+  bypass is the crops' alone).
+- `herbalism.xp.multi_block`: sugar cane 3 and 5 tall (5 is capped to 3), cactus 3 tall broken at the bottom and in
+  the middle (the ruling: 2 blocks, and the bottom block still pays its own 30 after), cactus with its flower, bamboo,
+  a kelp column, twisting vines, weeping vines, cave vines and pale hanging moss hanging, tall grass broken from the
+  bottom (both halves) and from the top (one). Each: XP = the restated rule, and **every block paid fell** (the
+  ruling's invariant, checked on every case).
+- `herbalism.xp.chorus`: a branched chorus tree on end stone broken at its base: only the origin is paid at once; 40+
+  ticks later the rest, exactly the blocks that fell; and a side branch broken off pays only that branch.
+- `herbalism.xp.berry_harvest`: right-click a sweet berry bush (real use-on packets) at ages 0 – 3: 0, 0, its XP,
+  twice it; bone meal on an age-2 bush grows it instead of reaping it and pays nothing.
+- `herbalism.xp.creative`: mature wheat, a poppy, 2-tall sugar cane and a chorus flower pay nothing in creative, then
+  pay in survival.
+- `herbalism.xp.any_tool`: mature wheat (crop path), 2-tall sugar cane (multi-block path) and a dandelion (gathering
+  path) × bare hand, stick, pickaxe, hoe, axe, shovel, sword: Herbalism pays the same each time (the crop and plant
+  paths never go through `BlockBreakXp.branch`, so 87.C1's matrix did not cover them).
+
+**Proof for 87.C2:** gate 1 (12 builds, JUnit totals from fresh XML); `dev-server-smoke.sh --loader fabric` on 26.3
+(the fix is gameplay); gate 15 on all 21 cells exit 0; `--control` on one cell per loader (each scenario must FAIL);
+the release jar changes (the fix ships), so gates 3 + 14 on one cell per loader. **Mutations, predicted before any
+runs:** (a) the cactus walk back to both ways → red `herbalism.xp.multi_block` (the middle break) only; (b) the
+maturity gate removed (`isAgeableMature` always true) → red `herbalism.xp.maturity` only (every_block places crops
+mature); (c) the chorus delay check removed (pay the snapshot at once) → red `herbalism.xp.chorus` only; (d) no
+berry XP → red `herbalism.xp.berry_harvest` only. Every other scenario green under each.
+
+**NOT doing in 87.C2:** Herbalism bonus drops and their rates, Green Thumb, Hylian Luck, Shroom Thumb, Farmer's
+Diet (sub-skills, 87.E); Green Terra (87.D); the AFK-on-a-vehicle rule and the hand-placed rule for non-crops
+(anti-exploits, 87.E, except the poppy contrast above); the bonus item-type question (87.E, above).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

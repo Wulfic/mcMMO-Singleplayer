@@ -24,8 +24,9 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  *   <li><b>Chorus tree</b> (the origin is a {@code chorus_plant} branch): a recursive flood fill over
  *       UP/NORTH/SOUTH/EAST/WEST through every connected {@code chorus_plant}/{@code chorus_flower}.</li>
- *   <li><b>Cactus</b> ({@code cactus}/{@code cactus_flower}): a recursive walk up <i>and</i> down the
- *       column (a cactus can be broken in the middle, taking the segments above with it).</li>
+ *   <li><b>Cactus</b> ({@code cactus}/{@code cactus_flower}): a recursive walk up the column from the
+ *       break (a cactus can be broken in the middle, taking the segments above with it; the ones
+ *       below stay standing, so legacy's downward step is dropped, TODO.md §87.C2).</li>
  *   <li><b>Everything else</b> (sugar cane, kelp, bamboo, tall grass, vines…): a straight vertical
  *       scan, upwards by default or downwards for a
  *       {@link MaterialMapStore#isMultiBlockHangingPlant(String) hanging} plant, stopping at the first
@@ -148,9 +149,10 @@ public final class MultiBlockPlantTraversal {
     }
 
     /**
-     * Walk a cactus column in both directions (legacy {@code addCactusBlocks}). Unlike sugar cane, a
-     * cactus is searched downwards as well — breaking the middle of a column detaches the segments
-     * above, and legacy chose to reward the whole column either way.
+     * Walk a cactus column upwards from the break (legacy {@code addCactusBlocks}, minus its downward
+     * step). Legacy's walk went down too, so a cactus broken in the middle paid for the segments
+     * below it, which stay standing on their sand and pay again when broken. Owner ruling, TODO.md
+     * §87.C2: pay what falls, as sugar cane does.
      */
     private static void addCactusColumn(int x, int y, int z, Map<Long, PlantCoord> found,
             PlantLookup lookup) {
@@ -165,7 +167,6 @@ public final class MultiBlockPlantTraversal {
             return; // already traversed
         }
         addCactusColumn(x, y + 1, z, found, lookup);
-        addCactusColumn(x, y - 1, z, found, lookup);
     }
 
     /**

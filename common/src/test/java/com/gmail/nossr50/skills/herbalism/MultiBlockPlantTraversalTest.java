@@ -99,18 +99,33 @@ class MultiBlockPlantTraversalTest {
     }
 
     @Test
-    void cactusColumnIsCollectedInBothDirections() {
+    void cactusBrokenAtTheBottomTakesTheWholeColumnAndItsFlower() {
         // Regression for the upstream bug: this returned the origin alone before the fix.
+        put(0, 63, 0, "cactus");
         put(0, 64, 0, "cactus");
         put(0, 65, 0, "cactus");
         put(0, 66, 0, "cactus_flower");
-        put(0, 63, 0, "cactus");
-        final List<PlantCoord> broken = collect(0, 65, 0);
+        final List<PlantCoord> broken = collect(0, 63, 0);
 
-        assertEquals(4, broken.size(), "a broken cactus takes the whole column, flower included");
-        assertEquals(new PlantCoord(0, 65, 0, "cactus"), broken.get(0));
+        assertEquals(4, broken.size(), "a cactus broken at its base takes the whole column, flower included");
+        assertEquals(new PlantCoord(0, 63, 0, "cactus"), broken.get(0));
         assertTrue(broken.contains(new PlantCoord(0, 66, 0, "cactus_flower")));
-        assertTrue(broken.contains(new PlantCoord(0, 63, 0, "cactus")));
+    }
+
+    @Test
+    void cactusBrokenInTheMiddleNeverTakesTheBlocksBelowIt() {
+        // Owner ruling, TODO.md §87.C2: pay what falls. The cactus below the break still stands on its sand and pays
+        // its own XP when it is broken; walking down too paid it twice.
+        put(0, 63, 0, "cactus");
+        put(0, 64, 0, "cactus");
+        put(0, 65, 0, "cactus");
+        put(0, 66, 0, "cactus_flower");
+        final List<PlantCoord> broken = collect(0, 64, 0);
+
+        assertEquals(List.of(new PlantCoord(0, 64, 0, "cactus"), new PlantCoord(0, 65, 0, "cactus"),
+                new PlantCoord(0, 66, 0, "cactus_flower")), broken,
+                "a cactus broken in the middle takes itself and what is above, in that order");
+        assertFalse(broken.contains(new PlantCoord(0, 63, 0, "cactus")), "the cactus below the break stays standing");
     }
 
     @Test

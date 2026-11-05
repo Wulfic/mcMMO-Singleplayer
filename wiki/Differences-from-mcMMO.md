@@ -77,7 +77,7 @@ Stored in `<world save>/mcmmo/players/`, not in a global profile or a database. 
 | Change | Detail |
 |---|---|
 | **Horseback harvesting pays nothing** | `Prevent_AFK_Leveling` is shipped **on** (upstream ships the key but never consults it). |
-| **A chorus tree pays for every block** | The multi-block traversal now actually runs. |
+| **A chorus tree or a cactus pays for every block that falls** | The multi-block traversal now actually runs. On 26.x jars a cactus broken in the middle pays for itself and what is above it; the blocks below stay standing and pay when you break them. **v1.5.2 and older** also pay for the cactus below the break. |
 | **Sub-100 Repair destroys all enchantments** | Faithful to upstream, but a harsh surprise. Get an Arcane Forging rank first. |
 | **Placed blocks are tracked across restarts** | Place → quit → reopen → mine still pays nothing. |
 | **Old Acrobatics progress zeroes out** | Child skills have no save key, so there's nothing to migrate to. See [Movement Skills](Movement-Skills). |
