@@ -1,13 +1,23 @@
 package com.gmail.nossr50.clientsmoke.scenario;
 
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.DROP_RADIUS;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.FACE;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.SWEEP_TIMEOUT_TICKS;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.configName;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.configuredChance;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.expectedXp;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.first;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.levelThatHolds;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.name;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.placeAlone;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.requireUnthrottledXp;
+import static com.gmail.nossr50.clientsmoke.scenario.BlockSweeps.second;
 import static com.gmail.nossr50.clientsmoke.scenario.Verdict.check;
 import static com.gmail.nossr50.clientsmoke.scenario.Verdict.require;
 import static com.gmail.nossr50.clientsmoke.scenario.Verdict.testableOnlyIf;
 
 import com.gmail.nossr50.config.AdvancedConfig;
-import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
-import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
@@ -15,7 +25,6 @@ import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.player.PlayerLevelUtils;
 import com.gmail.nossr50.util.skills.RankUtils;
-import com.gmail.nossr50.util.text.ConfigStringUtils;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -23,8 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -50,18 +57,12 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 final class MiningScenarios {
 
-    /** The face of the arena's blocks that looks back at the player (who stands at x - 2, facing +x). */
-    private static final Direction FACE = Direction.WEST;
-    /** Where dropped items are counted and cleared, around the broken block. */
-    private static final double DROP_RADIUS = 4.0D;
     /** How many times vanilla's own drop is rolled to learn its range before a drop scenario counts against it. */
     private static final int VANILLA_DROP_SAMPLES = 32;
     /** A bound on Super Breaker's length at the levels used here, so a FAIL, not a hang. */
     private static final int ABILITY_END_TIMEOUT_TICKS = 20 * 60;
     /** Seconds of Super Breaker the drop-rate scenario needs for its breaks. */
     private static final int SUPER_BREAKER_SECONDS_NEEDED = 10;
-    /** A sweep over every configured block. */
-    private static final int SWEEP_TIMEOUT_TICKS = 20 * 600;
 
     private MiningScenarios() {
     }
@@ -78,35 +79,7 @@ final class MiningScenarios {
                 superBreaker());
     }
 
-    private static BlockPos first(ScenarioContext ctx) {
-        return ctx.at(2, 0, 0);
-    }
-
-    private static BlockPos second(ScenarioContext ctx) {
-        return ctx.at(2, 0, 1);
-    }
-
     // --- the block lists, from this Minecraft's registry and mcMMO's config ------------------------------------------
-
-    private static String name(Block block) {
-        return BuiltInRegistries.BLOCK.getKey(block).getPath();
-    }
-
-    private static String configName(Block block) {
-        return ConfigStringUtils.getMaterialConfigString(name(block));
-    }
-
-    /** Every block of this Minecraft that experience.yml pays Mining XP for. */
-    private static List<Block> miningXpBlocks() {
-        final ExperienceConfig experience = McMMOMod.getExperienceConfig();
-        final List<Block> blocks = new ArrayList<>();
-        for (Block block : BuiltInRegistries.BLOCK) {
-            if (experience.getXp(PrimarySkillType.MINING, configName(block)) > 0) {
-                blocks.add(block);
-            }
-        }
-        return blocks;
-    }
 
     /** Server thread: every block config.yml's Bonus_Drops.Mining switches on, minus the ones mcMMO refuses. */
     private static List<Block> miningBonusDropBlocks(ScenarioContext ctx) {
@@ -122,73 +95,6 @@ final class MiningScenarios {
 
     // --- shared steps ----------------------------------------------------------------------------------------------
 
-    /**
-     * Server thread: clear the arena around {@code pos} (drops, monsters, a fluid or a block an earlier item left)
-     * and stand {@code block} there alone. A block that cannot is a skip, named in the PASS line.
-     */
-    private static BlockState placeAlone(ScenarioContext ctx, BlockPos pos, Block block) {
-        ctx.clearAround(pos, DROP_RADIUS + 2.0D);
-        // The whole arena above the ground, the player's own column included: a fluid an earlier item left (a
-        // waterlogged block breaks into a water source) would put the player in water, and mining in water is 1/25
-        // speed (measured, §87.B: every multi-tick break after one waterlogged sculk vein timed out).
-        for (BlockPos around : BlockPos.betweenClosed(ctx.origin().offset(-1, 0, -2), pos.offset(1, 2, 2))) {
-            if (!ctx.level().getBlockState(around).isAir()) {
-                ctx.level().setBlockAndUpdate(around, Blocks.AIR.defaultBlockState());
-            }
-        }
-        // The default state first; else the first of its dry states that stands here (a sculk vein facing the ground).
-        BlockState state = block.defaultBlockState();
-        if (!state.canSurvive(ctx.level(), pos)) {
-            state = block.getStateDefinition().getPossibleStates().stream()
-                    .filter(candidate -> candidate.getFluidState().isEmpty())
-                    .filter(candidate -> candidate.canSurvive(ctx.level(), pos)).findFirst().orElse(state);
-        }
-        testableOnlyIf(state.canSurvive(ctx.level(), pos), "no state of it can stand alone on "
-                + name(ctx.level().getBlockState(pos.below()).getBlock()));
-        ctx.level().setBlockAndUpdate(pos, state);
-        testableOnlyIf(ctx.level().getBlockState(pos).is(block), "did not stay placed (became "
-                + ctx.level().getBlockState(pos) + ")");
-        return state;
-    }
-
-    /** The configured XP for one Mining break, after the per-skill and global multipliers. */
-    private static float expectedXp(Block block) {
-        final ExperienceConfig experience = McMMOMod.getExperienceConfig();
-        return (float) (experience.getXp(PrimarySkillType.MINING, configName(block))
-                * experience.getFormulaSkillModifier(PrimarySkillType.MINING)
-                * experience.getExperienceGainsGlobalMultiplier());
-    }
-
-    /**
-     * Server thread: Mining at the lowest level, from the early-game cutoff up, where {@code gain} cannot complete a
-     * level, so the raw XP afterwards is the gain itself. From the cutoff up the early-game boost no longer applies.
-     */
-    private static void levelThatHolds(ScenarioContext ctx, float gain) {
-        final PlayerProfile profile = ctx.profile();
-        int level = PlayerLevelUtils.EARLY_GAME_CUTOFF;
-        ctx.setLevel(PrimarySkillType.MINING, level);
-        while (profile.getXpToLevel(PrimarySkillType.MINING) <= gain) {
-            require(level < 10_000, "no Mining level below 10000 holds a gain of " + gain + " XP");
-            ctx.setLevel(PrimarySkillType.MINING, ++level);
-        }
-    }
-
-    /**
-     * The chance advanced.yml promises for a dynamic sub-skill at {@code level}: ChanceMax reached at MaxBonusLevel,
-     * linear below it (the file's own comments). Computed here, never through mcMMO's ProbabilityUtil.
-     */
-    private static double configuredChance(SubSkillType subSkill, int level) {
-        final AdvancedConfig advanced = McMMOMod.getAdvancedConfig();
-        final double max = advanced.getMaxBonusLevel(subSkill);
-        final double ceiling = advanced.getMaximumProbability(subSkill) / 100.0D;
-        return max <= 0 ? ceiling : Math.min(level / max, 1.0D) * ceiling;
-    }
-
-    private static void requireUnthrottledXp() {
-        require(!McMMOMod.getExperienceConfig().getDiminishedReturnsEnabled(), "Diminished_Returns is on in "
-                + "experience.yml, so a gain depends on the gains before it");
-    }
-
     // --- XP --------------------------------------------------------------------------------------------------------
 
     /**
@@ -201,19 +107,19 @@ final class MiningScenarios {
                 SWEEP_TIMEOUT_TICKS, List.of(
                 Step.server("check the config and list the blocks", ctx -> {
                     requireUnthrottledXp();
-                    blocks.addAll(miningXpBlocks());
+                    blocks.addAll(BlockSweeps.xpBlocks(PrimarySkillType.MINING));
                 }),
-                Step.each("Mining XP blocks", ctx -> blocks, MiningScenarios::name, block -> {
-                    final float expected = expectedXp(block);
+                Step.each("Mining XP blocks", ctx -> blocks, BlockSweeps::name, block -> {
+                    final float expected = expectedXp(PrimarySkillType.MINING, block);
                     final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
                     return Step.sequence(name(block), List.of(
                             Step.server("place it alone", ctx -> {
                                 placeAlone(ctx, first(ctx), block);
                                 ctx.holdInMainHand(ctx.fastNetheritePickaxe());
-                                levelThatHolds(ctx, expected);
+                                levelThatHolds(ctx, PrimarySkillType.MINING, expected);
                                 before.putAll(ctx.skillSnapshot());
                             }),
-                            Actions.breakBlock("break it", MiningScenarios::first, FACE),
+                            Actions.breakBlock("break it", BlockSweeps::first, FACE),
                             Step.server("score the XP", ctx -> {
                                 final List<String> moved = ctx.movedSince(before);
                                 final float gained = ctx.xp(PrimarySkillType.MINING);
@@ -250,7 +156,7 @@ final class MiningScenarios {
                     before.putAll(ctx.skillSnapshot());
                     rounds[0] = ctx.forwards(ScenarioContext.BONUS_ROUNDS);
                 }),
-                Actions.breakBlock("break the first stone in creative", MiningScenarios::first, FACE),
+                Actions.breakBlock("break the first stone in creative", BlockSweeps::first, FACE),
                 Step.waitTicks(2),
                 Step.server("creative paid nothing; now survival", ctx -> {
                     check(ctx.movedSince(before).isEmpty(), "a creative break moved " + ctx.movedSince(before));
@@ -259,7 +165,7 @@ final class MiningScenarios {
                 }),
                 Step.untilClient("the client plays in SURVIVAL", ScenarioContext::clientInSurvival, 100,
                         Verdict.Kind.INCONCLUSIVE),
-                Actions.breakBlock("break the second stone in survival", MiningScenarios::second, FACE),
+                Actions.breakBlock("break the second stone in survival", BlockSweeps::second, FACE),
                 Step.server("survival paid", ctx -> {
                     check(ctx.xp(PrimarySkillType.MINING) > 0.0F, "the survival break after the creative one paid no "
                             + "Mining XP");
@@ -292,7 +198,7 @@ final class MiningScenarios {
                             + "Drops' " + unlock[0] + ", so a forced triple would confound the count");
                     blocks.addAll(miningBonusDropBlocks(ctx));
                 }),
-                Step.each("Mining bonus-drop blocks", ctx -> blocks, MiningScenarios::name,
+                Step.each("Mining bonus-drop blocks", ctx -> blocks, BlockSweeps::name,
                         block -> bonusDropItem(block, mode, rounds, unlock))));
     }
 
@@ -317,7 +223,7 @@ final class MiningScenarios {
                     drawsBefore[0] = Rolls.forcedDraws();
                     Rolls.set(mode);
                 }),
-                Actions.breakBlock("break it", MiningScenarios::first, FACE),
+                Actions.breakBlock("break it", BlockSweeps::first, FACE),
                 Step.waitTicks(2),
                 Step.server("score the drops", ctx -> {
                     Rolls.set(Rolls.Mode.NATURAL);
@@ -325,8 +231,8 @@ final class MiningScenarios {
                     // blocks experience.yml pays nothing for (cobblestone, polished basalt; measured, §87.B).
                     check(Rolls.forcedDraws() > drawsBefore[0], "mcMMO never rolled for it, so it never processed "
                             + "the break");
-                    check(expectedXp(block) <= 0.0F || ctx.xp(PrimarySkillType.MINING) > 0.0F, "experience.yml pays "
-                            + "it Mining XP and none was paid");
+                    check(expectedXp(PrimarySkillType.MINING, block) <= 0.0F || ctx.xp(PrimarySkillType.MINING) > 0.0F,
+                            "experience.yml pays it Mining XP and none was paid");
                     final int asked = ctx.forwards(ScenarioContext.BONUS_ROUNDS) - roundsBefore[0];
                     check(asked == expectedRounds, "mcMMO asked for " + asked + " bonus rounds with every roll forced "
                             + mode + "; Double Drops gives " + expectedRounds);
@@ -451,8 +357,8 @@ final class MiningScenarios {
                     ctx.place(first(ctx), Blocks.STONE.defaultBlockState());
                     Rolls.set(Rolls.Mode.OFF);
                 }),
-                Actions.useItemOn("ready the pickaxe", MiningScenarios::first, FACE),
-                Actions.breakBlock("activate Super Breaker on the first stone", MiningScenarios::first, FACE),
+                Actions.useItemOn("ready the pickaxe", BlockSweeps::first, FACE),
+                Actions.breakBlock("activate Super Breaker on the first stone", BlockSweeps::first, FACE),
                 Step.server("Super Breaker is on; drop to the rate level", ctx -> {
                     // A FAIL, not INCONCLUSIVE: the use and attack forwards fired (Actions checked), so this is mcMMO
                     // not acting (the control run showed it mislabelled).
@@ -519,7 +425,7 @@ final class MiningScenarios {
                     xp[0] = ctx.xp(PrimarySkillType.MINING);
                     Rolls.force(point.draw());
                 }),
-                Actions.breakBlock("break it", MiningScenarios::first, FACE),
+                Actions.breakBlock("break it", BlockSweeps::first, FACE),
                 Step.waitTicks(2),
                 Step.server("score it", ctx -> {
                     Rolls.set(Rolls.Mode.NATURAL);
@@ -558,11 +464,11 @@ final class MiningScenarios {
                     // No bonus drop: nothing here counts drops, and a forced roll keeps the run deterministic.
                     Rolls.set(Rolls.Mode.OFF);
                 }),
-                Actions.useItemOn("right-click the first stone", MiningScenarios::first, FACE),
+                Actions.useItemOn("right-click the first stone", BlockSweeps::first, FACE),
                 Step.server("the pickaxe is ready", ctx -> check(ctx.mmo().getToolPreparationMode(ToolType.PICKAXE),
                         "a right-click on stone with a pickaxe at Mining " + unlock[0] + " (Super Breaker's unlock) "
                                 + "did not ready the pickaxe")),
-                Actions.breakBlock("strike and break the first stone", MiningScenarios::first, FACE),
+                Actions.breakBlock("strike and break the first stone", BlockSweeps::first, FACE),
                 Step.server("Super Breaker is on and buffs the pickaxe", ctx -> {
                     final McMMOPlayer mmoPlayer = ctx.mmo();
                     check(mmoPlayer.getAbilityMode(SuperAbilityType.SUPER_BREAKER), "the strike with the readied "
@@ -582,7 +488,7 @@ final class MiningScenarios {
                     check(ctx.mmo().isAbilityOnCooldown(SuperAbilityType.SUPER_BREAKER),
                             "Super Breaker is not on cooldown right after it ended");
                 }),
-                Actions.useItemOn("right-click the second stone during the cooldown", MiningScenarios::second, FACE),
+                Actions.useItemOn("right-click the second stone during the cooldown", BlockSweeps::second, FACE),
                 Step.server("the ready was refused, then the cooldown is moved into the past", ctx -> {
                     final McMMOPlayer mmoPlayer = ctx.mmo();
                     check(!mmoPlayer.getToolPreparationMode(ToolType.PICKAXE), "the pickaxe readied while Super "
@@ -593,10 +499,10 @@ final class MiningScenarios {
                     require(!mmoPlayer.isAbilityOnCooldown(SuperAbilityType.SUPER_BREAKER), "moving the stored "
                             + "deactivation " + (cooldownSeconds + 2L) + " s back did not end the cooldown");
                 }),
-                Actions.useItemOn("right-click the second stone after the cooldown", MiningScenarios::second, FACE),
+                Actions.useItemOn("right-click the second stone after the cooldown", BlockSweeps::second, FACE),
                 Step.server("the pickaxe readies again", ctx -> check(ctx.mmo().getToolPreparationMode(ToolType.PICKAXE),
                         "the pickaxe did not ready once Super Breaker's cooldown had passed")),
-                Actions.breakBlock("strike and break the second stone", MiningScenarios::second, FACE),
+                Actions.breakBlock("strike and break the second stone", BlockSweeps::second, FACE),
                 Step.server("Super Breaker is on again", ctx -> check(ctx.mmo().getAbilityMode(
                         SuperAbilityType.SUPER_BREAKER), "Super Breaker did not activate after its cooldown")),
                 abilityEnds()));

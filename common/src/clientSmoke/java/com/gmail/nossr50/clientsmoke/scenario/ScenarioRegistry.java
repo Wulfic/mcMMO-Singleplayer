@@ -1,5 +1,6 @@
 package com.gmail.nossr50.clientsmoke.scenario;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Every scenario gate 15 runs, in order (TODO.md §87). */
@@ -11,13 +12,15 @@ public final class ScenarioRegistry {
      * run that stops early, fails one of the two (a floor over the declared list alone is blind to a loop that never
      * ran). Change it with the list.
      */
-    public static final int EXPECTED_COUNT = 8;
+    public static final int EXPECTED_COUNT = 13;
 
     private ScenarioRegistry() {
     }
 
     /** Built fresh per call: steps carry their own progress. */
     public static List<Scenario> all() {
-        return MiningScenarios.all();
+        final List<Scenario> all = new ArrayList<>(MiningScenarios.all());
+        all.addAll(GatheringScenarios.all());
+        return List.copyOf(all);
     }
 }

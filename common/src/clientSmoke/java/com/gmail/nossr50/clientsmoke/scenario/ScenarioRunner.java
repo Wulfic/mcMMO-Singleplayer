@@ -118,6 +118,25 @@ public final class ScenarioRunner implements ClientDriver {
         if (stage == Stage.DONE) {
             return;
         }
+        // 🔴 A paused singleplayer game stops its server's ticks, and every break with them (measured, §87.C1: the
+        // window lost focus as the scenarios began, "Saving and pausing game...", and Mining's sweep ran 4x slow, then
+        // past its timeout). The game pauses itself when its window loses focus, and another program on this machine
+        // can take the focus at any time. So it never pauses on lost focus, and a pause screen that opens anyway is
+        // closed the way Esc closes it (its own onClose), logged, and the tick skipped: scenario timeouts count only
+        // ticks the world ran.
+        if (minecraft.options.pauseOnLostFocus) {
+            minecraft.options.pauseOnLostFocus = false;
+            LOGGER.info("mcMMO scenarios: pause on lost focus switched off for this run");
+        }
+        if (stage == Stage.RUN && minecraft.isPaused()) {
+            LOGGER.warn("mcMMO scenarios: the game paused during {} (screen {}); unpausing",
+                    index < scenarios.size() ? scenarios.get(index).id() : "the result",
+                    shown == null ? "none" : shown.getClass().getName());
+            if (shown != null) {
+                shown.onClose();
+            }
+            return;
+        }
         try {
             if (stage != Stage.RUN) {
                 final int limit = stage == Stage.PROFILE ? PROFILE_TIMEOUT_TICKS : STAGE_TIMEOUT_TICKS;

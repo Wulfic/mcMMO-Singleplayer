@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A + 87.B done; 87.C1 in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 done; 87.C2 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1072,6 +1072,63 @@ tool. Every block × 6 tools would add Mining's 100 blocks by hand (obsidian by 
 change); gate 15 on all 21 cells exit 0; `--control` on one cell per loader; mutations red on exactly their
 predicted scenarios: (a) the tool gate removed (any tool pays), (b) Woodcutting ahead of Herbalism, (c) no Excavation
 XP award. The release jar changes this time (the fix ships), so gates 3 and 14 also run on one cell per loader.
+**Predictions, written before any mutation ran:** (a) red: `gathering.xp.tool_gate`, `gathering.bonus.tool_gate`;
+the other 11 green. (b) red: `woodcutting.xp.every_block` (the 3 shared blocks), `gathering.xp.tool_gate`
+(Shroomlight × axe), `gathering.bonus.tool_gate` (Shroomlight × axe moves Woodcutting); the other 10 green. (c) red:
+`excavation.xp.every_block`, `gathering.xp.creative`, `gathering.xp.tool_gate` (dirt × shovel);
+`gathering.bonus.tool_gate` not predicted (it depends on whether a dirt treasure pays XP at that level); the rest green.
+
+**87.C1 progress (session 69), found by the first gate-15 runs on Fabric 26.3, each fixed before the grid:**
+- 🔴 **The game paused itself** ("Saving and pausing game..." as the scenarios began: the window lost focus to another
+  program on this machine). A paused singleplayer game stops its server's world ticks, so every break stalled:
+  Mining's sweep ran past its 600 s timeout (145 s in 87.B) and the client was killed at 900 s. Harness fix:
+  `ScenarioRunner` switches `pauseOnLostFocus` off and closes any pause screen during RUN (its own `onClose`, as Esc),
+  logged. gotchas.md 2026-11-04.
+- 🔴 **Polished basalt's Mining bonus row became unreachable** under the ruling: no Mining XP, and absent from the
+  pickaxe list legacy's Mining branch also accepts (legacy's list has `basalt`, not `polished_basalt`). Both Mining
+  every-block drop sweeps went red on it. My call: add it to `MaterialMapStore.intendedToolPickAxe` (vanilla mines it
+  with a pickaxe; that also puts it in Super Breaker's set, like basalt), its own commit, guarded by the new
+  `BonusDropRowsReachableTest` (139 rows; red on exactly `Mining.Polished_Basalt` before the line, green after). The
+  test names the 8 rows that stay unreachable with their reasons: 3 Woodcutting rows on Herbalism blocks, 2 Herbalism
+  rows on stems (Woodcutting's), and 3 Herbalism rows with no XP of their own (vines, bamboo sapling), which ride the
+  multi-block plant path and are measured at 87.C2.
+- **My expectation was wrong, not mcMMO:** oak log × axe with every roll ON gave 2 bonus rounds. Clean Cuts has no
+  rank of its own; it is gated on Harvest Lumber's rank 1 and rolls its own chance, exactly as legacy
+  (`WoodcuttingManager#checkCleanCutsActivation`). The scenario now computes each branch's rounds from advanced.yml's
+  chance at the level it set (`configuredChance`, moved to `BlockSweeps`).
+- Third run: **13 / 13 PASS** on Fabric 0.19.5 / 26.3; no pause that run (so the guard did not fire; it is in place,
+  not proven in action). Coverage: Woodcutting XP 50 / 50 blocks (3 paid to Herbalism by the legacy order),
+  Excavation 16 / 16, tool gate 30 / 30 cells, bonus tool gate 17 / 17.
+- **Mutations (Fabric 26.3, each applied by script, the release jars rebuilt, the sources restored and `cmp`-checked,
+  the release jars' SHA back to the pre-mutation value after the final rebuild): each red on exactly its prediction.**
+  (a) tool gate removed → `gathering.xp.tool_gate` 14 / 30 cells, `gathering.bonus.tool_gate` 9 / 17; 11 green.
+  (b) Woodcutting before Herbalism → `woodcutting.xp.every_block` 3 / 50 (the wart blocks, Shroomlight),
+  `gathering.xp.tool_gate` and `gathering.bonus.tool_gate` on Shroomlight × axe only; 10 green.
+  (c) no Excavation XP → `excavation.xp.every_block` 16 / 16, `gathering.xp.creative`, `gathering.xp.tool_gate` on
+  dirt × shovel only; 10 green, `gathering.bonus.tool_gate` among them (the unpredicted row: there the dirt treasure's
+  own XP moves Excavation).
+
+- **RESULT (87.C1, session 69, 2026-11-04). STOP for review. NOT PUSHED.** Three local commits: the gathering fix
+  (633047863), the polished-basalt fix + `BonusDropRowsReachableTest`, the scenarios.
+  - **Scenarios (13 = Mining's 8 + 5):** `woodcutting.xp.every_block`, `excavation.xp.every_block`,
+    `gathering.xp.creative`, `gathering.xp.tool_gate`, `gathering.bonus.tool_gate`.
+  - **Gate 15 on the three release jars, 21 cells: 21 / 21 exit 0, 13 / 13 PASS each** (~8 min a cell). Coverage on
+    every cell: Woodcutting 50 / 50 blocks, Excavation 16 / 16, tool gate 30 / 30, bonus gate 17 / 17; Mining as 87.B.
+  - **Control (`--control`), one cell per loader on 26.3 (Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge
+    66.1.0): 4 / 4 held**, 13 / 13 FAIL each, none INCONCLUSIVE.
+  - **Mutations:** all three red on exactly their predictions (above).
+  - **Gate 1 on the final tree:** 12 builds exit 0, 0 failures, all XML fresh: common 2011 / 2007 / 2007 (26.3 / 26.2
+    / 26.1.2 = 87.B's + 25 BlockBreakXpTest + 1 BonusDropRowsReachableTest), fabric 54, neoforge 16, forge 21.
+  - **The jars the grid tested are this tree's:** after gate 1, the 3 release jars and 9 probe jars were rebuilt and
+    all 12 match the grid's SHA-256 byte for byte.
+  - **Release jars changed (both fixes ship), so on one cell per loader (26.3):** gate 3 `--probe` exit 0 ×4 (PASS 11
+    each), gate 14 exit 0 ×4, both self-tests exit 0; `dev-server-smoke.sh --loader fabric` exit 0 (PROVEN). One
+    runner slip, not a gate failure: Fabric gate 3 first ran with `--loader-version`, which Fabric refuses (exit 2,
+    nothing proven); re-run with the version positional, as documented: exit 0 on Fabric Loader 0.19.5.
+  - **Not proven:** the pause guard firing (no cell paused after it landed); gate 3 / 14 on 26.2 and the 26.1.x
+    versions (gate 15's 21 cells booted and joined each of them with these jars).
+  - ⬜ **NEXT:** owner review → 87.C2 (Herbalism: crops by maturity, multi-block plants, chorus, plants that need a
+    support; and the 3 Herbalism bonus rows with no XP of their own).
 
 **NOT doing in 87.C1:** Herbalism's own paths (87.C2); bonus-drop *rates* for Woodcutting / Excavation treasures
 (sub-skills, 87.E); the hand-placed-block rule (an anti-exploit, 87.E); the ability-readying gate in
@@ -1128,8 +1185,8 @@ stayed in the archive).*
 per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
-      checked in a running game on 20 of 21 cells. Plan + milestones in §87; 87.A (measure + plan) done in session
-      67, 87.B (harness + Mining on 21 cells) next.
+      checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
+      87.C1 Woodcutting + Excavation + the gathering rule (69) done; 87.C2 Herbalism next, then C3 – C7, 87.D – F.
 - [ ] 🔴 **THE LIVE PLAY-TEST — owner only. Oldest debt in the queue.** **Taming:** shoot a zombie at ~25 blocks
       with a wolf at your heels in **passive** mode and watch it close; then sneak-right-click it with a bone.
       **Skills tab:** neither the tab, nor a locked row, nor the greyed state has ever been seen rendered. Next suspect
