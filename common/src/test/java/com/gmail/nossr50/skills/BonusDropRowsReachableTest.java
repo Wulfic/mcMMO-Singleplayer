@@ -30,6 +30,14 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class BonusDropRowsReachableTest {
 
+    /**
+     * Measured at §87.C2 against {@code legacy/}: dead there too. Legacy's Herbalism branch runs only for a block with
+     * Herbalism XP, and the multi-block scan never reaches these: it stops at a vine tip, which is in neither plant
+     * set, and a sapling sits below the bamboo it grows into while the scan goes up. Kept, legacy-faithful.
+     */
+    private static final String NO_XP_OF_ITS_OWN = "no Herbalism XP of its own, and the multi-block scan never reaches "
+            + "it (a vine tip, a sapling below its bamboo); dead in legacy too (§87.C2)";
+
     /** Rows no single-block break reaches, and why. */
     private static final Map<String, String> UNREACHABLE = Map.of(
             "Woodcutting.Shroomlight", "a Herbalism block: Herbalism is the first branch, with any tool",
@@ -37,9 +45,9 @@ class BonusDropRowsReachableTest {
             "Woodcutting.Warped_Roots", "a Herbalism block: Herbalism is the first branch, with any tool",
             "Herbalism.Crimson_Stem", "a Woodcutting block with no Herbalism XP: Herbalism's branch never sees it",
             "Herbalism.Warped_Stem", "a Woodcutting block with no Herbalism XP: Herbalism's branch never sees it",
-            "Herbalism.Weeping_Vines", "no Herbalism XP of its own; the multi-block plant path, measured at §87.C2",
-            "Herbalism.Twisting_Vines", "no Herbalism XP of its own; the multi-block plant path, measured at §87.C2",
-            "Herbalism.Bamboo_Sapling", "no Herbalism XP of its own; the multi-block plant path, measured at §87.C2");
+            "Herbalism.Weeping_Vines", NO_XP_OF_ITS_OWN,
+            "Herbalism.Twisting_Vines", NO_XP_OF_ITS_OWN,
+            "Herbalism.Bamboo_Sapling", NO_XP_OF_ITS_OWN);
 
     /** What each skill's own tool is to the rule. Herbalism takes any, so a bare hand. */
     private static final Map<PrimarySkillType, GatherTool> OWN_TOOL = Map.of(

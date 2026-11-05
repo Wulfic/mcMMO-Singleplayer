@@ -208,6 +208,9 @@ public final class ScenarioRunner implements ClientDriver {
         rules.set(GameRules.ADVANCE_WEATHER, false, server);
         rules.set(GameRules.SPAWN_MOBS, false, server);
         rules.set(GameRules.SPAWN_MONSTERS, false, server);
+        // No random ticks: a crop that grows, farmland that dries or a chorus flower that spreads between a scenario
+        // standing a plant and breaking it would change what the break pays (§87.C2, crops by age).
+        rules.set(GameRules.RANDOM_TICK_SPEED, 0, server);
         final ServerPlayer player = server.getPlayerList().getPlayer(playerId);
         final BlockPos at = player.blockPosition();
         base = new BlockPos(at.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()), at.getZ());

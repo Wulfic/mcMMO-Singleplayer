@@ -77,9 +77,13 @@ final class BlockSweeps {
 
     /** The configured XP for one break that {@code skill} is paid for, after its own and the global multipliers. */
     static float expectedXp(PrimarySkillType skill, Block block) {
+        return scaledXp(skill, McMMOMod.getExperienceConfig().getXp(skill, configName(block)));
+    }
+
+    /** {@code raw} configured XP for {@code skill}, after its own and the global multipliers. */
+    static float scaledXp(PrimarySkillType skill, double raw) {
         final ExperienceConfig experience = McMMOMod.getExperienceConfig();
-        return (float) (experience.getXp(skill, configName(block))
-                * experience.getFormulaSkillModifier(skill)
+        return (float) (raw * experience.getFormulaSkillModifier(skill)
                 * experience.getExperienceGainsGlobalMultiplier());
     }
 

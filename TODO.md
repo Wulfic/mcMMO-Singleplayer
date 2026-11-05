@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 done; 87.C2 in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1, 87.C2 done; 87.C3 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1212,6 +1212,49 @@ maturity gate removed (`isAgeableMature` always true) → red `herbalism.xp.matu
 mature); (c) the chorus delay check removed (pay the snapshot at once) → red `herbalism.xp.chorus` only; (d) no
 berry XP → red `herbalism.xp.berry_harvest` only. Every other scenario green under each.
 
+**87.C2 progress (session 70), found by the first gate-15 runs on Fabric 26.3, each fixed in the harness:**
+- Run 1, 19 / 20: `herbalism.xp.multi_block` red on kelp and on the case after it: **Swimming moved**. A broken kelp
+  column leaves water sources that reach the player inside the settle, and Swimming pays for time in water. The
+  scenario was right to fail it; the arena now rings any plant that holds water with glass (`PlantSpecimens.enclose`).
+  Same run: `tall_seagrass` was a skip; its lower half stands only where a water source already is, so a support
+  "a water source, ringed with glass" was added.
+- Run 2, 19 / 20: `herbalism.xp.every_block` INCONCLUSIVE on `vine`, "broken but the forward never reached mcMMO".
+  That new support came early in the list: the vine clung to the glass ring and the water placed above it washed it
+  away, no player involved. The support moved last with water at the plant's own block only, and `stand` prefers a
+  state vanilla would not reshape (`Block.updateFromNeighbourShapes`). gotchas.md 2026-11-05.
+- Random ticks are off in the gate-15 world (`ScenarioRunner.prepare`, `RANDOM_TICK_SPEED` 0): a crop growing
+  between standing and breaking would change what a maturity cell pays.
+- Run 3: **20 / 20 PASS**.
+
+- **RESULT (87.C2, session 70, 2026-11-05). STOP for review. NOT PUSHED.** Two local commits: the cactus fix
+  (ee14fbece) and the scenarios.
+  - **Scenarios (20 = 13 + 7):** `herbalism.xp.every_block`, `.maturity`, `.multi_block`, `.chorus`,
+    `.berry_harvest`, `.creative`, `.any_tool`.
+  - **Gate 15 on the three release jars, 21 cells: 21 / 21 exit 0, 20 / 20 PASS each** (~11 min a cell). Coverage
+    identical on every cell, 26.1 to 26.3: Herbalism XP **106 / 106** blocks, none skipped; crop × age **65 / 65**
+    (8 crops); multi-block cases 15 / 15; chorus: the base break 6 / 6 other blocks fell, the side branch 1 / 4;
+    berry bush 4 ages + bone meal; creative 4 / 4; plant × tool 21 / 21.
+  - **Control (`--control`), one cell per loader on 26.3 (Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge
+    66.1.0): 4 / 4 held**, 20 / 20 FAIL each, none INCONCLUSIVE.
+  - **Mutations (Fabric 26.3), each red on exactly its prediction, the other 19 green, sources restored and
+    `cmp`-checked, the release jars' SHA-256 back to the pre-mutation value:** (a) cactus walks both ways →
+    `multi_block` on "cactus 3 tall, broken in the middle" only (90 paid, the rule 60); (b) maturity gate removed →
+    `maturity` 56 / 65 cells, exactly every immature age (its planted-crop steps did not run: the sweep fails first);
+    (c) chorus delay removed → `chorus` at "only the block broken is paid at once" (22 = the whole tree under the
+    22× tall-plant cap, the rule 1); (d) no berry XP → `berry_harvest` ages 2 and 3 only.
+  - **Gate 1 on the final tree:** 12 builds exit 0, 0 failures, XML fresh: common 2012 / 2008 / 2008 (= the fix's
+    figure), fabric 54, neoforge 16, forge 21. NeoForge and Forge were up to date (inputs unchanged since the fix),
+    so their 6 suites were re-run with `cleanTest` to write fresh XML: 16 / 21 each, 0 failures.
+  - **Release jars changed (the fix ships), so on one cell per loader (26.3):** gate 3 `--probe` exit 0 ×4 (PASS 11
+    each), gate 14 exit 0 ×4, both self-tests exit 0; `dev-server-smoke.sh --loader fabric --node 26.3` exit 0
+    (PROVEN). The runner now passes Fabric's gate-3 loader version positionally (87.C1's slip, not repeated).
+  - **The jars the gates tested are this tree's:** release + 9 probe jars hashed before the grid and after the
+    smoke, byte-identical.
+  - **Not proven:** gates 3 / 14 on 26.2 and 26.1.x (gate 15's 21 cells booted and joined each with these jars);
+    the 3 dead Herbalism bonus rows in game (read from `legacy/`, held by `BonusDropRowsReachableTest`).
+  - ⬜ **NEXT:** owner review → 87.C3 (Swords, Axes, Unarmed, Maces, Spears, Hunter, Unarmored: attack packets on a
+    mob, XP per hit by entity type).
+
 **NOT doing in 87.C2:** Herbalism bonus drops and their rates, Green Thumb, Hylian Luck, Shroom Thumb, Farmer's
 Diet (sub-skills, 87.E); Green Terra (87.D); the AFK-on-a-vehicle rule and the hand-placed rule for non-crops
 (anti-exploits, 87.E, except the poppy contrast above); the bonus item-type question (87.E, above).
@@ -1268,7 +1311,13 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
-      87.C1 Woodcutting + Excavation + the gathering rule (69) done; 87.C2 Herbalism next, then C3 – C7, 87.D – F.
+      87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70) done; 87.C3 next, then
+      C4 – C7, 87.D – F.
+- [ ] ⚠️ **Bonus drops vs legacy, for 87.E** (found reading `legacy/` at 87.C2): legacy re-checked `Bonus_Drops` against
+      each **dropped item's** type (`BlockListener#onBlockDropItem`) and backed out when more than one block item
+      dropped; the port re-rolls the whole loot table (`BlockDrops.dropBonusLoot`), so a mature wheat's bonus round
+      doubles its seeds too, and that class's javadoc claim "the only observable difference … is Fortune" is false.
+      Measure at 87.E; it may be an owner question.
 - [ ] 🔴 **THE LIVE PLAY-TEST — owner only. Oldest debt in the queue.** **Taming:** shoot a zombie at ~25 blocks
       with a wolf at your heels in **passive** mode and watch it close; then sneak-right-click it with a bone.
       **Skills tab:** neither the tab, nor a locked row, nor the greyed state has ever been seen rendered. Next suspect
