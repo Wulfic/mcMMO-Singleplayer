@@ -367,6 +367,11 @@ Experience_Formula:
         Multiplier: 0
     Breeding:
         Multiplier: 1.0
+    # Combat XP for hitting a creature a player has tamed (a wolf, cat, parrot, horse, llama...), when none of the
+    # four above applies first: a pup two tamed wolves made is paid as Breeding. 0 by default, so taming an animal
+    # and hitting it is no XP farm. A swing at your OWN pet pays nothing whatever this says.
+    Player_Tamed:
+        Multiplier: 0
 
     # Experience gained will get multiplied by these values. 1.0 by default, 0.5 means half XP gained. This happens right before multiplying the XP by the global multiplier.
     Skill_Multiplier:

@@ -237,6 +237,33 @@ class HunterListenerTest {
         assertEquals(0, killsOf(ZOMBIE_ID));
     }
 
+    @Test
+    void aCreatureAPlayerTamedCountsNothingButAWildOneDoes() {
+        // TODO.md §87.C3 (owner ruling: legacy). Combat XP for a tamed creature is x Player_Tamed (0), and a pet of
+        // your own pays nothing at all, so killing one must not pay Hunter either: breed, tame, kill would be the
+        // same farm on the kill axis. Owned by the killer or by anyone else, both are refused.
+        HunterListener.onDeath(wolfOwnedBy(playerId), killedBy(killer));
+        HunterListener.onDeath(wolfOwnedBy(UUID.randomUUID()), killedBy(killer));
+        assertEquals(0, killsOf("minecraft:wolf"));
+        verify(mmoPlayer, never()).beginXpGain(any(), anyFloat(), any(), any());
+
+        HunterListener.onDeath(wolfOwnedBy(null), killedBy(killer));
+        assertEquals(1, killsOf("minecraft:wolf"));
+    }
+
+    private static Wolf wolfOwnedBy(UUID owner) {
+        final Wolf wolf = mock(Wolf.class);
+        //? if >=26.2 {
+        Mockito.doReturn(EntityTypes.WOLF).when(wolf).getType();
+        //?} else {
+        /*Mockito.doReturn(EntityType.WOLF).when(wolf).getType();
+        *///?}
+        lenient().when(wolf.getUUID()).thenReturn(UUID.randomUUID());
+        lenient().when(wolf.getOwnerReference())
+                .thenReturn(owner == null ? null : net.minecraft.world.entity.EntityReference.of(owner));
+        return wolf;
+    }
+
     // --- gate 2: the PVE / PVP switches ---------------------------------------------------------
 
     @Test

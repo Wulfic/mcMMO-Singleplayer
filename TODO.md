@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1, 87.C2 done; 87.C3 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1, 87.C2 done; 87.C3 in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1258,6 +1258,67 @@ berry XP → red `herbalism.xp.berry_harvest` only. Every other scenario green u
 **NOT doing in 87.C2:** Herbalism bonus drops and their rates, Green Thumb, Hylian Luck, Shroom Thumb, Farmer's
 Diet (sub-skills, 87.E); Green Terra (87.D); the AFK-on-a-vehicle rule and the hand-placed rule for non-crops
 (anti-exploits, 87.E, except the poppy contrast above); the bonus item-type question (87.E, above).
+
+### 87.C3 — melee combat: measured (session 71, 2026-11-05; `javap -c` on the five 26.x merged jars, `legacy/`, the port)
+
+| # | question | answer |
+|---|---|---|
+| C3-M1 | how a melee hit reaches the server | the client's left click sends `ServerboundAttackPacket(entityId)` (one int, the same on 26.1, 26.1.1, 26.1.2, 26.2, 26.3) → `ServerGamePacketListenerImpl.handleAttack` → `ServerPlayer.attack`. 🔴 **A held spear (`PIERCING_WEAPON` component) makes `handleAttack` return without attacking**: the client sends `ServerboundPlayerActionPacket` action `STAB` instead (`MultiPlayerGameMode.piercingAttack`), and the server runs `PiercingWeapon.attack` → `LivingEntity.stabAttack` on every entity along the look ray. 🔴 Both refuse a swing while `cannotAttackWithItem` (the attack cooldown, with a small tolerance): a scenario waits for a full charge before every hit |
+| C3-M2 | the per-hit formula, port vs legacy | identical: the entity's `Combat.Multiplier` row by category (Animal: its row, else `Animals`; Monster: its row, else 0; anything else: its row, else 1.0; a player-made iron golem nothing), × 10, × the spawn-origin multiplier, × the arm's multiplier; credited damage = min(what landed, the health it had), capped at `ExploitFix.Combat.XPCeiling.Damage_Limit` (100); `(int)` truncation; then the skill and global modifiers of every gain |
+| C3-M3 | the weapon dispatch, port vs legacy | identical: sword → Swords, axe → Axes, mace → Maces, trident (melee) → Tridents, spear → Spears (legacy keys on the `spear` damage type, which every spear stamps), an empty hand → Unarmed (any non-tool too when `Items_As_Unarmed`, default false); anything else pays nothing |
+| C3-M4 | 🔴 **own pet** | legacy returns before the weapon dispatch when the target is the attacker's own tamed pet (`isFriendlyPet`): no ability activation, no bonus, no XP. And `processCombatXP` multiplies a mob a player tamed by `Experience_Formula.Player_Tamed.Multiplier` (code default 0.0, never in the shipped yml), so an arrow into a pet pays 0 too. The port has neither: the pet check sits only in the AoE path (`CombatUtils.shouldBeAffected`), and `ExperienceConfig.getTamedMobXpMultiplier` is read by nothing. **Ruling (owner, session 71, asked with this as the recommendation): legacy.** |
+| C3-M5 | spawn origin | `EntityType.create(level, reason)` stamps the origin: `COMMAND` / `SPAWN_ITEM_USE` / `DISPENSER` → Eggs (0), `SPAWNER` → Mobspawners (0), `STRUCTURE` → Nether_Portal (0), `BREEDING` → Breeding (1.0). A harness mob spawned "by command" pays nothing by design, so scenarios create with `NATURAL`, and without `finalizeSpawn` (no random armour, babies or jockeys) |
+| C3-M6 | Hunter | per KILL: the tier's price (experience.yml `Hunter.Tier_1..4`), the tier from advanced.yml's rule (non-monster T1, or T2 at ≥ 60 health; monster T2, T3 at ≥ 30 health or ≥ 6 attack, T4 at ≥ 150 health; `Tiers.Overrides` first). Gates: the killing blow is the player's, PVE switch, not a summon, not a built golem (iron when player-made, snow, copper), spawn origin counts. Kill counts live on the profile and survive the reset; Mob Mastery adds damage AFTER the XP is paid, so the reset clears them |
+| C3-M7 | Unarmored | the pre-armour damage of a hit by a living attacker other than the player, while every armour slot is empty: min(damage, 20) × `Unarmored.XP_Per_Damage`, at most `Max_Awards_Per_Attacker` (20) times per attacker. PEACEFUL zeroes mob damage to a player, so combat scenarios raise the difficulty to NORMAL for themselves (NORMAL leaves a mob's damage unscaled) |
+| C3-M8 | damage added after the XP | Agility Smash (sprinting), Stealth Assassin (sneaking), Hunter Mob Mastery: scenarios stand still, unsneaked, kills cleared, so the health a mob loses is the damage the XP was paid on |
+| C3-M9 | 🔴 the control's blind spot | melee and Unarmored XP run from `LivingEntityDamageMixin` → `EntityDamageListener.onModifyAppliedDamage`, a COMMON mixin, not a LoaderEvents forward, so the unhooked control (§87.A M6) leaves them running and every combat scenario would PASS under it |
+
+**My calls (decisions.md 2026-11-05 "§87.C3"):**
+1. **The control unhooks the damage seam too**: a probe-only mixin in `mcmmo_scenario.mixins.json` (all three probe jars) on `EntityDamageListener.onModifyAppliedDamage` and `recordPreArmorDamage` returns vanilla's amount while `-Dmcmmo.scenarios.control=unhooked`. Same mechanism as `RollDrawProbeMixin`.
+2. **The ruling's reach**: a player's MELEE hit on their own pet gets nothing from mcMMO (weapon arm with its ability activation, bonus and XP; and the port's own melee additions Smash, Assassin and Hunter mastery). A projectile keeps its bonuses (legacy) and pays XP × Player_Tamed. A pet someone else tamed (LAN): × Player_Tamed, only when no spawn-origin marker applies first (legacy's `else if` order). **Hunter** (a port skill) does not count a kill of a tamed creature, the same farm. `Player_Tamed` joins the shipped experience.yml under `Experience_Formula`, so an operator can see it.
+3. Every scenario hits through a real attack / STAB packet at full charge; a mob stands 2 blocks in front (plus half its width), NoAI, persistent; the scenario asserts the `allowDamage` forward (or `afterDeath` for a kill) moved, so an attack the server dropped is INCONCLUSIVE, never a verdict.
+4. The XP figure is restated in the harness from legacy (C3-M2) and Hunter's tier from advanced.yml's own rule (C3-M6), never read through `CombatXp` / `MobTiers`.
+
+### 87.C3 — plan, file by file
+
+**Commit 1, the fix (decision 8), red-first:**
+
+| file | change |
+|---|---|
+| `common/.../mc/listeners/EntityDamageListener.java` | `isOwnPet(target, attacker)`; the melee arms (weapon, Smash, Assassin, Hunter mastery's melee half) return the amount untouched for it |
+| `common/.../platform/CombatUtils.java` | `processCombatXP`: a tamed target with no origin marker × `getTamedMobXpMultiplier()` |
+| `common/.../mc/listeners/HunterListener.java` | `qualifyingKiller`: a tamed victim does not count |
+| `common/src/main/resources/experience.yml` | `Experience_Formula.Player_Tamed.Multiplier: 0` with a comment |
+| `common/src/test/.../EntityDamageListenerOwnPetTest.java` (new), `HunterListenerTest` | own pet: no bonus, no XP, no activation; someone else's pet: bonus, XP × Player_Tamed; untamed: unchanged; a bred tamed animal: Breeding wins; Hunter refuses a tamed victim. Seen red before the fix |
+| `wiki/Differences-from-mcMMO.md` | caveat pass for pets / tamed (grep the symptom) |
+
+**Commit 2, the scenarios:**
+
+| file | change |
+|---|---|
+| `common/src/clientSmoke/.../scenario/mixin/ControlDamageProbeMixin.java` + `mcmmo_scenario.mixins.json` | call 1 |
+| `common/src/clientSmoke/.../scenario/Actions.java` | `attack(entity)` (attack packet, waits for a full charge first) and `stab()`; each waits for its forward |
+| `common/src/clientSmoke/.../scenario/Mobs.java` (new) | spawn a living type NATURAL (or a given origin), NoAI, in front of the player at reach; `combatXp(...)` restated (C3-M2); `hunterTier(...)` restated (C3-M6); the list of every living type this Minecraft registers |
+| `common/src/clientSmoke/.../scenario/ScenarioContext.java` | reset clears Hunter kill counts; `difficulty(NORMAL)` helper |
+| `common/src/clientSmoke/.../scenario/CombatScenarios.java` (new) | 9 scenarios, below |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 20 → 29 |
+
+**Scenarios (rolls OFF, every combat skill at a level the gain cannot complete, survival asserted):**
+- `combat.xp.every_entity`: every living type this Minecraft registers bar the player, one hit with a netherite sword: Swords = the restated formula on the health it lost; Hunter may move only if it died; no other skill. Skips named (a type the attack cannot reach or that cannot stand here).
+- `combat.xp.weapons`: a fresh zombie per item: every sword, axe, mace, spear (STAB) and trident, a bare hand → its skill by the formula; a pickaxe, shovel, hoe, stick, bow and a block → nothing (`Items_As_Unarmed` read: when on, the non-tools pay Unarmed).
+- `combat.xp.creative`: a creative hit pays nothing, then the same player in survival is paid.
+- `combat.xp.origin`: zombies created SPAWNER, COMMAND, STRUCTURE and a cow created BREEDING: per-hit XP × the origin's multiplier (0, 0, 0, 1.0); a NATURAL one pays in full.
+- `combat.xp.own_pet` (the ruling): the player's own wolf hit with a sword at a Swords level where the bonus is > 0: no XP, and it loses exactly what an untamed wolf hit the same way loses minus mcMMO's bonus (the untamed one pays, keeping the scenario red under the control).
+- `hunter.xp.every_entity`: every living type, health set to 1, killed by one sword hit: Hunter = its restated tier's price, its kill count + 1; Swords by the formula on 1 health.
+- `hunter.xp.gates`: SPAWNER / COMMAND / BREEDING creatures, a player-made iron golem, a snow golem and the player's own tamed wolf killed → no Hunter XP or count; a zombie killed by something else (generic damage) → nothing; a NATURAL zombie → paid.
+- `unarmored.xp`: a NoAI zombie's own `doHurtTarget` on the bare player: Unarmored = min(damage, 20) × XP_Per_Damage; the same with a leather chestplate on → nothing; cactus damage (no living attacker) → nothing.
+- `unarmored.xp.attacker_cap`: one zombie pays exactly `Max_Awards_Per_Attacker` hits, the next pays nothing; a second zombie pays again.
+
+**Proof for 87.C3:** gate 1 (12 builds, fresh XML); `dev-server-smoke.sh --loader fabric` on 26.3 (gameplay fix); gate 15 on all 21 cells exit 0; `--control` on one cell per loader, every scenario FAIL; gates 3 + 14 on one cell per loader (the release jar changes). **Mutations, predicted before any run:** (a) no `processCombatXP` in the melee arm → red `combat.xp.every_entity`, `.weapons`, `.creative`, `.origin`, `.own_pet` (its untamed half) and both `hunter.*` (their Swords checks); (b) the origin multiplier ignored → `combat.xp.origin` only; (c) the own-pet check removed → `combat.xp.own_pet` only; (d) no Hunter kill XP → `hunter.xp.every_entity` and `hunter.xp.gates` (its natural zombie); (e) no Unarmored award → `unarmored.xp` and `.attacker_cap`; (f) the spear arm removed from `classifyMainHand` → `combat.xp.weapons` on the spears only.
+
+**NOT doing in 87.C3:** the super abilities (Serrated Strikes, Skull Splitter, Berserk, Maces' and Spears' abilities: 87.D); the sub-skills (Stab, Axe Mastery, Critical Strikes, Rupture, Disarm, Cripple, Momentum, Iron Skin, Thorny Skin, Dodge, Counter Attack, Mob Mastery thresholds, Trophy Hunter: 87.E); PvP (no second player); the per-skill PVE switches (87.E with the other config toggles); thrown tridents and projectiles (87.C4); the XP ceiling at 100 damage (no vanilla melee hit reaches it).
+
+**Risk:** gate 15 grows to ~17 min a cell (~6 h for 21 cells, sequential, because other sessions share the machine). It is the release gate, so the full grid stays the milestone proof; revisited if a stop's grid passes 8 h.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

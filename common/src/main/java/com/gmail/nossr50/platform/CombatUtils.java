@@ -2,6 +2,7 @@ package com.gmail.nossr50.platform;
 
 import com.gmail.nossr50.datatypes.experience.XPGainReason;
 import com.gmail.nossr50.datatypes.experience.XPGainSource;
+import com.gmail.nossr50.datatypes.mobs.MobOrigin;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
@@ -128,6 +129,18 @@ public final class CombatUtils {
     }
 
     /**
+     * Whether a player has tamed {@code entity}: it has an owner (a wolf, cat, parrot, any horse or llama). Legacy
+     * flagged this when the taming happened; an owner reference is the same fact, kept by the game.
+     *
+     * <p>Legacy tests tamed-ness with {@code Tameable#isTamed()}; the modern interface exposes it as a non-null
+     * {@code getOwnerReference()}. {@code getOwner()} is deliberately not used here — it resolves the reference and
+     * yields null for an owner who is not currently loaded, which would misreport a tamed animal as wild.
+     */
+    public static boolean isTamed(@NotNull Entity entity) {
+        return entity instanceof OwnableEntity tameable && tameable.getOwnerReference() != null;
+    }
+
+    /**
      * Whether a combat skill is allowed to act on {@code target} at all, per the operator's
      * {@code Enabled_For_PVP} / {@code Enabled_For_PVE} switches. Restores legacy
      * {@code SkillTools#canCombatSkillsTrigger}, which was dropped at Phase 10 for want of an entity
@@ -137,17 +150,11 @@ public final class CombatUtils {
      * <p>{@code target} is the entity the skill <em>acts upon</em> — the victim of the player's swing
      * on the attacker side, and the counter-attacked assailant on the defender side. Passing the
      * wrong one silently swaps which config switch applies; see the §F note on
-     * {@code EntityDamageListener#maybeProcessCounterAttack}.
-     *
-     * <p>Legacy tests tamed-ness with {@code Tameable#isTamed()}; the modern interface exposes it as a
-     * non-null {@code getOwnerReference()}. {@code getOwner()} is deliberately not used here — it
-     * resolves the reference and yields null for an owner who is not currently loaded, which would
-     * misreport a tamed animal as wild.
+     * {@code EntityDamageListener#maybeProcessCounterAttack}. "Tamed" is {@link #isTamed}.
      */
     public static boolean canCombatSkillsTrigger(@NotNull PrimarySkillType primarySkillType,
             @NotNull Entity target) {
-        final boolean isPlayerOrTamed = target instanceof Player
-                || (target instanceof OwnableEntity tameable && tameable.getOwnerReference() != null);
+        final boolean isPlayerOrTamed = target instanceof Player || isTamed(target);
 
         return isPlayerOrTamed
                 ? McMMOMod.getSkillTools().getPVPEnabled(primarySkillType)
@@ -328,7 +335,14 @@ public final class CombatUtils {
         // below, and so the scaling happens before xpForHit truncates.
         double originScaled = multiplier;
         if (experienceConfig != null) {
-            originScaled *= experienceConfig.getMobOriginXpMultiplier(MobOrigins.of(target));
+            // Legacy's else-if chain: a spawn-origin marker decides first, and only a mob with none is scaled as
+            // tamed (Experience_Formula.Player_Tamed, 0 by default), so a pup two tamed wolves made is paid as bred.
+            // A melee swing at your OWN pet never gets here (EntityDamageListener#isOwnPet); this is every other hit
+            // on a tamed creature: an arrow, a trident, a wolf, a LAN friend's pet (owner ruling, TODO.md §87.C3).
+            final MobOrigin origin = MobOrigins.of(target);
+            originScaled *= origin == MobOrigin.NATURAL && isTamed(target)
+                    ? experienceConfig.getTamedMobXpMultiplier()
+                    : experienceConfig.getMobOriginXpMultiplier(origin);
         }
 
         final int xp = CombatXp.xpForHit(

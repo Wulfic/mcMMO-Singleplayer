@@ -63,9 +63,11 @@ Eggs:
     Multiplier: 0        # mobs from spawn eggs
 Mobspawners:
     Multiplier: 0        # mobs from spawners
+Player_Tamed:
+    Multiplier: 0        # creatures a player tamed
 ```
 
-Both are **0 by default** — mobs that weren't naturally spawned pay no combat XP at all. Raise them if you want spawner farms to count.
+All three are **0 by default** — mobs that weren't naturally spawned, and animals a player tamed, pay no combat XP at all. Raise the first two if you want spawner farms to count. Hitting **your own** pet pays nothing whatever `Player_Tamed` says. (`Player_Tamed` is on 26.x jars; **v1.5.2 and older** pay full combat XP for hitting a tamed animal.)
 
 ---
 

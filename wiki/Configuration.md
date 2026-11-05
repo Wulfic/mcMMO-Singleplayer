@@ -289,7 +289,14 @@ Experience_Formula:
         Multiplier: 0     # portal and structure-placed mobs
     Breeding:
         Multiplier: 1.0   # bred animals pay in full
+    Player_Tamed:
+        Multiplier: 0     # a creature a player tamed, when none of the above applies
 ```
+
+On 26.x jars, a swing at **your own** pet pays no XP and gets no mcMMO bonus damage whatever `Player_Tamed` says, as
+in upstream mcMMO. `Player_Tamed` covers every other hit on a tamed creature: an arrow into your own pet, or a
+friend's pet on LAN. Killing a tamed creature never counts for Hunter. **v1.5.2 and older** have no `Player_Tamed` key
+and pay full combat XP for hitting a tamed creature, your own pets included.
 
 > **Note for existing worlds:** `ExploitFix.PlacedBlocks` is a new key, so it is added to your
 > existing `experience.yml` automatically the next time you load a world. `PreventPluginNPCInteraction`

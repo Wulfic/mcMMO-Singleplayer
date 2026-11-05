@@ -252,6 +252,11 @@ public final class HunterListener {
         if (isManufactured(victim)) {
             return null;
         }
+        // A creature a player tamed: its combat XP is x Player_Tamed (0) and a pet of your own pays nothing at
+        // all (owner ruling, TODO.md §87.C3), so breed, tame and kill must not pay on the kill axis either.
+        if (CombatUtils.isTamed(victim)) {
+            return null;
+        }
 
         // Gate 4: stage 1's spawn-origin marker.
         if (!MobOrigins.countsTowardMastery(victim)) {

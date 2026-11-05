@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -861,6 +862,19 @@ public final class EntityDamageListener {
     }
 
     /**
+     * Whether {@code target} is {@code attacker}'s own tamed pet. Ports legacy {@code CombatUtils#isFriendlyPet} with
+     * parties cut (§1.5): a melee hit on it gets nothing from mcMMO (owner ruling, TODO.md §87.C3). Compared by the
+     * owner's UUID, so it holds whether or not the owner is loaded where the pet is.
+     */
+    static boolean isOwnPet(LivingEntity target, ServerPlayer attacker) {
+        if (!(target instanceof OwnableEntity pet)) {
+            return false;
+        }
+        final EntityReference<LivingEntity> owner = pet.getOwnerReference();
+        return owner != null && owner.matches(attacker);
+    }
+
+    /**
      * The mannequin's registry id — see {@link #isTargetDummy} for why this is an id and not a class.
      *
      * <p>Compared as an {@link Identifier} rather than as a bare path string: {@code "mannequin"} on
@@ -1255,7 +1269,9 @@ public final class EntityDamageListener {
         if (source.getDirectEntity() != attacker || source.is(DamageTypes.THORNS)) {
             return amount;
         }
-        if (isTargetDummy(target)) {
+        // Legacy returns here for the attacker's own pet, before the weapon dispatch: no super-ability
+        // activation, no bonus, no XP (owner ruling, TODO.md §87.C3).
+        if (isTargetDummy(target) || isOwnPet(target, attacker)) {
             return amount;
         }
 
@@ -1343,7 +1359,7 @@ public final class EntityDamageListener {
         if (source.getDirectEntity() != attacker || source.is(DamageTypes.THORNS)) {
             return amount;
         }
-        if (!attacker.isSprinting() || isTargetDummy(target)) {
+        if (!attacker.isSprinting() || isTargetDummy(target) || isOwnPet(target, attacker)) {
             return amount;
         }
 
@@ -1455,7 +1471,7 @@ public final class EntityDamageListener {
         if (source.getDirectEntity() != attacker || source.is(DamageTypes.THORNS)) {
             return amount;
         }
-        if (!attacker.isShiftKeyDown() || isTargetDummy(target)) {
+        if (!attacker.isShiftKeyDown() || isTargetDummy(target) || isOwnPet(target, attacker)) {
             return amount;
         }
 
@@ -1526,6 +1542,10 @@ public final class EntityDamageListener {
         // credited to the wearer but is not a swing.
         final boolean melee = source.getDirectEntity() == attacker && !source.is(DamageTypes.THORNS);
         if (!melee && !isProjectileFrom(source, attacker)) {
+            return amount;
+        }
+        // A swing at your own pet gets nothing from mcMMO; a projectile keeps its bonuses, as legacy's arrow arm does.
+        if (melee && isOwnPet(target, attacker)) {
             return amount;
         }
         if (!CombatUtils.canCombatSkillsTrigger(PrimarySkillType.HUNTER, target)) {
