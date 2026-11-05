@@ -310,6 +310,10 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("rail");
         intendedToolPickAxe.add("andesite");
         intendedToolPickAxe.add("basalt");
+        // Not in legacy's list, though vanilla mines it with a pickaxe like basalt: with no Mining XP, this list is
+        // the only way into the Mining branch, so without it config.yml's Bonus_Drops.Mining.Polished_Basalt never
+        // rolled (§87.C1, found by gate 15; BonusDropRowsReachableTest).
+        intendedToolPickAxe.add("polished_basalt");
         intendedToolPickAxe.add("blackstone");
         intendedToolPickAxe.add("blast_furnace");
         intendedToolPickAxe.add("block_of_coal");
