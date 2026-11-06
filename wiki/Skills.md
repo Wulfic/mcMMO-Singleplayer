@@ -225,6 +225,8 @@ Trained with any of the seven vanilla spears (wooden, stone, copper, iron, golde
 
 Earn XP by taming animals and fighting alongside your wolves.
 
+Taming pays once per animal, when it becomes yours. An animal that came from a spawn egg, `/summon`, a dispenser or a mob spawner pays nothing when tamed, as in upstream mcMMO. (26.x jars; **v1.5.2 and older** pay for it.)
+
 | Sub-skill | Ranks | Effect |
 |---|---|---|
 | Call of the Wild | 1 | Summon an animal to your side. **Sneak + left-click a block** holding the summon item. |

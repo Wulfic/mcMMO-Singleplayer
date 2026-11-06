@@ -1100,6 +1100,8 @@ Experience_Values:
             # Yields ~19.3 XP per block at the default baseline -- a DERIVED number, do not tune it.
             Reference_Speed: 1.295
     Taming:
+        # Paid once, when a creature becomes yours. A creature from a spawn egg, /summon, a dispenser
+        # or a mob spawner pays nothing when tamed.
         Animal_Taming:
             Camel: 1300
             Camel_Husk: 1300

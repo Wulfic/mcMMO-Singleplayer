@@ -1,7 +1,10 @@
 package com.gmail.nossr50.mc.listeners;
 
+import com.gmail.nossr50.datatypes.mobs.MobOrigin;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
+import com.gmail.nossr50.platform.MobOrigins;
 import com.gmail.nossr50.skills.taming.TamingManager;
+import com.gmail.nossr50.util.LogUtils;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
 import net.minecraft.world.entity.Entity;
@@ -21,9 +24,11 @@ import net.minecraft.server.level.ServerPlayer;
  * {@code ExperienceConfig.getTamingXP} is keyed on; the MC-free award itself lives on
  * {@link TamingManager#awardTamingXP(String)}.
  *
- * <p>The dropped legacy surface (NPC/egg-mob/spawner-mob exclusion metadata flags, WorldGuard) has no
- * singleplayer analogue. The {@code PLAYER_TAMED_MOB} flag the legacy listener set was only read by
- * those dropped exclusion paths, so it is dropped too.
+ * <p>Legacy's egg-mob / spawner-mob exclusion is kept, on the port's spawn-origin marker
+ * ({@link MobOrigins}): a creature placed by a spawn egg, {@code /summon} or a dispenser, or made by a
+ * spawner, pays nothing when tamed ({@link TamingManager#paysForOrigin}, owner ruling, TODO.md §87.C5a).
+ * The rest of that legacy surface (the NPC check, WorldGuard) has no singleplayer analogue. The
+ * {@code PLAYER_TAMED_MOB} flag legacy set here is the creature's owner now, which vanilla stores.
  */
 public final class TamingListener {
 
@@ -52,6 +57,12 @@ public final class TamingListener {
 
         final String entityConfigString = ConfigStringUtils.getConfigEntityTypeString(
                 BuiltInRegistries.ENTITY_TYPE.getKey(tamed.getType()).getPath());
+        final MobOrigin origin = MobOrigins.of(tamed);
+        if (!TamingManager.paysForOrigin(origin)) {
+            LogUtils.debug("Refusing Taming XP for " + serverPlayer.getUUID() + ": the tamed "
+                    + entityConfigString + " has spawn origin " + origin + ".");
+            return;
+        }
         taming.awardTamingXP(entityConfigString);
     }
 }

@@ -3,6 +3,7 @@ package com.gmail.nossr50.skills.taming;
 import com.gmail.nossr50.datatypes.experience.XPGainReason;
 import com.gmail.nossr50.datatypes.experience.XPGainSource;
 import com.gmail.nossr50.datatypes.interactions.NotificationType;
+import com.gmail.nossr50.datatypes.mobs.MobOrigin;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.player.UniqueDataType;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
@@ -86,6 +87,26 @@ public class TamingManager extends SkillManager {
             return; // entity has no configured Taming XP (e.g. tamed a type mcMMO doesn't reward).
         }
         applyXpGain(xp, XPGainReason.PVE, XPGainSource.SELF);
+    }
+
+    /**
+     * Whether taming a creature of this spawn origin pays Taming XP. Legacy's {@code EntityListener#onEntityTame}
+     * refused a creature flagged {@code EGG_MOB} or {@code MOB_SPAWNER_MOB}; the port's {@code MobOrigins} stamps the
+     * same two as {@link MobOrigin#PLAYER_PLACED} (a spawn egg, and also {@code /summon} and a dispenser, the same
+     * cheese) and {@link MobOrigin#SPAWNER} (owner ruling, TODO.md §87.C5a C5-M4). A bred foal and a creature a
+     * structure placed (a witch hut's cat) still pay, as in legacy. {@link MobOrigin#UNKNOWN} refuses: a marker exists
+     * only because something disqualified the creature ({@code MobOrigin}'s fail-closed contract).
+     *
+     * <p>A switch with no {@code default}, so an origin added later is a compile error here, not a silent payout.
+     *
+     * @param origin the tamed creature's spawn origin
+     * @return whether the tame pays
+     */
+    public static boolean paysForOrigin(@NotNull MobOrigin origin) {
+        return switch (origin) {
+            case NATURAL, BRED, STRUCTURE -> true;
+            case PLAYER_PLACED, SPAWNER, UNKNOWN -> false;
+        };
     }
 
     public boolean canUseThickFur() {
