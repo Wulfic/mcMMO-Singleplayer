@@ -8,6 +8,7 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.treasure.HusbandryTreasure;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.loader.Loader;
+import com.gmail.nossr50.platform.GhastlingPlacerData;
 import com.gmail.nossr50.platform.ItemSpecBuilder;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.skills.husbandry.HusbandryManager;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.minecraft.world.level.block.BeehiveBlock;
+import net.minecraft.world.level.block.DriedGhastBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -200,7 +202,7 @@ public final class HusbandryListener {
                     "Husbandry.BreedAwardCap.Reached");
         }
 
-        claimOffspring(husbandry, breeder, child, award.paid());
+        claimOffspring(husbandry, breeder.getUUID(), child, award.paid());
         maybeBearTwin(mmoPlayer, husbandry, breeder, parent, mate, child, award.paid());
     }
 
@@ -233,15 +235,23 @@ public final class HusbandryListener {
      * flows from a calf growing up sooner unless it also carries the marker — so withholding it
      * would only make a refused breeding feel arbitrarily punished.
      *
+     * <p>Also called for a ghastling hatched from a dried ghast a player placed ({@link #onGhastlingHatched}), with
+     * that player as the breeder: the owner ruled its growing up pays as if they had bred it (TODO.md §87.C5b).
+     *
+     * @param husbandry the breeder's manager, for Accelerated Growth; {@code null} when the breeder is not online,
+     *                  which leaves the childhood as vanilla made it
      * @param paid whether the breeding that produced this child actually paid Husbandry XP
      */
-    private static void claimOffspring(HusbandryManager husbandry, ServerPlayer breeder,
+    private static void claimOffspring(@Nullable HusbandryManager husbandry, UUID breeder,
             AgeableMob child, boolean paid) {
         if (child == null) {
             return; // Egg-laying breeder: the clutch is not an entity we can mark.
         }
         if (paid) {
-            Loader.entityData().setBredBy(child, breeder.getUUID());
+            Loader.entityData().setBredBy(child, breeder);
+        }
+        if (husbandry == null) {
+            return;
         }
 
         final int acceleratedAge = husbandry.applyGrowthAcceleration(child.getAge());
@@ -291,7 +301,7 @@ public final class HusbandryListener {
         // A twin with no bred-by marker would be the one baby in the game whose breeder could never
         // be paid for raising it -- and by the same token it inherits its sibling's refusal, so a
         // breeding the award cap turned down cannot smuggle a payable calf out through Twins.
-        claimOffspring(husbandry, breeder, twin, paid);
+        claimOffspring(husbandry, breeder.getUUID(), twin, paid);
         serverWorld.addFreshEntityWithPassengers(twin);
 
         NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.SUBSKILL_MESSAGE,
@@ -480,6 +490,58 @@ public final class HusbandryListener {
         if (husbandry != null) {
             husbandry.onRaise(configStringOf(animal));
         }
+    }
+
+    // --- The ghastling: a happy ghast's only route to the raise verb (TODO.md §87.C5b, owner ruling 1) ------------
+
+    /**
+     * A dried ghast block was placed: remember a player placer, so the ghastling it hatches pays them when it grows up.
+     *
+     * <p>Called from {@code DriedGhastBlockMixin} at the tail of {@code setPlacedBy}. A placement with no player behind
+     * it (a dispenser passes no placer) forgets whoever was remembered at that spot, so an old claim cannot attach to a
+     * block its player never placed. A player's placement also prunes remembered spots that are loaded and no longer
+     * hold a dried ghast (one broken, blown up or pushed away), which is what keeps the saved map from growing forever.
+     */
+    public static void onDriedGhastPlaced(Level world, BlockPos pos, @Nullable LivingEntity placer) {
+        if (!(world instanceof ServerLevel serverWorld) || pos == null) {
+            return;
+        }
+        final GhastlingPlacerData data = GhastlingPlacerData.of(serverWorld);
+        if (!(placer instanceof ServerPlayer player)) {
+            if (data.consume(pos.asLong()) != null) {
+                LogUtils.debug("A dried ghast at " + pos + " was placed with no player: its old placer is forgotten.");
+            }
+            return;
+        }
+        final int forgotten = data.record(pos.asLong(), player.getUUID(),
+                at -> noLongerADriedGhast(serverWorld, BlockPos.of(at)));
+        LogUtils.debug(player.getUUID() + " placed a dried ghast at " + pos + " (" + data.size()
+                + " remembered, " + forgotten + " forgotten).");
+    }
+
+    /**
+     * A dried ghast hatched: mark the ghastling as bred by the player who placed the block, so its growing up pays
+     * them the raise verb at Happy_Ghast's row, and shorten its childhood by their Accelerated Growth.
+     *
+     * <p>Called from {@code DriedGhastBlockMixin} just before vanilla adds the ghastling to the world. No breed XP and
+     * no award-cap slot: the ruling pays the raise, and a hatch is not a breeding. A block nobody is remembered for (a
+     * dispenser's, the world's own, or one a piston moved) hatches an unmarked ghastling that pays nothing.
+     */
+    public static void onGhastlingHatched(ServerLevel world, BlockPos pos, Entity ghastling) {
+        if (world == null || pos == null || !(ghastling instanceof AgeableMob baby)) {
+            return;
+        }
+        final UUID placer = GhastlingPlacerData.of(world).consume(pos.asLong());
+        if (placer == null) {
+            return;
+        }
+        final McMMOPlayer mmoPlayer = UserManager.getPlayer(placer);
+        claimOffspring(mmoPlayer == null ? null : mmoPlayer.getHusbandryManager(), placer, baby, true);
+        LogUtils.debug("A ghastling hatched at " + pos + " is marked as bred by " + placer + ".");
+    }
+
+    private static boolean noLongerADriedGhast(ServerLevel world, BlockPos at) {
+        return world.isLoaded(at) && !(world.getBlockState(at).getBlock() instanceof DriedGhastBlock);
     }
 
     // --- Stage 3: shear and Bountiful Harvest ---------------------------------------------------

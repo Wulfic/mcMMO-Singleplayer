@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5a done; 87.C5b next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5a done; 87.C5b in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1617,6 +1617,110 @@ player's pet.
   - **Defect fixed:** placed and spawner creatures paid Taming XP (C5-M4, owner ruling, `88bc191c4`). No other
     difference from legacy on these paths; the too-often catch difference (C5-M5) is an Open row for 87.E.
   - ⬜ **NEXT:** owner review → 87.C5b (Husbandry), `--only husbandry.`.
+
+### 87.C5b — Husbandry: measured (session 74, 2026-11-06; `javap -c` on all five 26.x merged jars, NeoForge 26.2 sources)
+
+Husbandry is a port-only skill (no `legacy/` counterpart): the spec is `experience.yml`'s comments,
+`plans/completed/husbandry.md` and `HusbandryListener`'s javadoc. Seven XP verbs: breed (per species, 28 rows),
+raise (breed row × `Raise_Multiplier`), feed a baby (flat, gated on the species having a breed row), shear, hive,
+milk, brush (flat), plus the breed award cap (8 per 30 s) and the per-animal harvest cooldown (milk and brush, 300 s).
+Every fact below is **identical on 26.1, 26.1.1, 26.1.2, 26.2 and 26.3** (scratchpad `c5b/species.py`, `callers.py`).
+
+| # | question | answer |
+|---|---|---|
+| C5b-M1 | where a breeding reaches mcMMO | `BredAnimalsTrigger.trigger` (`BredAnimalsCriterionMixin`; the class moved package at 26.2, the mixin already gates it) has three callers: `Animal.finalizeSpawnChildFromBreeding`, `Fox$FoxBreedGoal.breed`, `Turtle$TurtleBreedGoal.breed`. Frog and Sniffer reach the first through their own `spawnChildFromBreeding`, with a null child (eggs / spawn) |
+| C5b-M2 | each species' breeding | love comes from `isFood` (an item tag per species) through `Animal.mobInteract`, or from `handleEating` for the horse family (golden carrot / apple), llama and trader llama (hay bale) and camel (cactus). Extra conditions read from bytecode: wolf and cat must be tamed (`canMate`), a tamed wolf at full health or the food heals instead; horse, donkey, llama, trader llama need `isTamed` and full health (`canParent`), camel's `isTamed` is a constant true; nautilus breeds only tamed (`AbstractNautilus.isFood`); turtle not carrying an egg; armadillo not scared; hoglin not pacified (and it zombifies in the overworld unless immune); panda needs one bamboo block within 8 horizontal / 3 up (`PandaBreedGoal.canFindBamboo`); sniffer idling / scenting / happy |
+| C5b-M3 | 🔴 **the rows vanilla can never breed** | **Happy_Ghast** (`HappyGhast.canFallInLove` = constant false) and **Mule** (`AbstractHorse.canMate` = constant false; Mule does not override). A mule foal comes from horse × donkey: that breeding pays the parent's row, the foal's raise pays Mule's. Unpriced and also never bred: Camel_Husk, Zombie_Horse (`canFallInLove` false), Skeleton_Horse (`canMate` false), Zombie_Nautilus (no offspring) |
+| C5b-M4 | 🔴 **Happy_Ghast's raise half** | a ghastling hatches from a waterlogged **dried ghast block** (`DriedGhastBlock.spawnGhastling`, `EntitySpawnReason.BREEDING`, hydration 3 levels × 5000 ticks = 12.5 min), never from a breeding, so it carries no bred-by marker and its growing up pays nothing; the row's comment says it is "raised". The row still gates the feed verb (`HappyGhast.mobInteract` hands a baby to `Animal.mobInteract` → `ageUp`) |
+| C5b-M5 | the feed verb's callers | `ageUp(IZ)` from `Animal.mobInteract`, `Panda.mobInteract`, `Dolphin.mobInteract` (no row: pays 0), and on 26.3 `SulfurCube.mobInteract` (no row); `ageUp(I)` from horse / llama / camel `handleEating`, `Tadpole.feed` (no row) and `Sheep.ate` (grass, no player: refused by the interaction stash) |
+| C5b-M6 | the harvest funnels | shear: `dropFromShearingLootTable` from `Sheep.shear`, `MushroomCow.shear`, `SnowGolem.shear`, `Bogged.spawnShearedMushrooms` (a copper golem never reaches it: pays 0). **NeoForge** shears through `ShearsItem.interactLivingEntity` → `IShearable.onSheared` → vanilla `shear` → the same funnel (sources). Milk: `ItemUtils.createFilledResult` in `AbstractCow` / `Goat` / `MushroomCow.mobInteract`. Brush: `Armadillo.brushOffScute` from `mobInteract` and a dispenser (brusher null: pays 0). Hive: `BeehiveBlock.useItemOn`; the shears dispenser calls `dropHoneycomb` directly (pays 0) |
+| C5b-M7 | rolls | every Husbandry roll (Twins, Accelerated Growth's feed bonus, Bountiful Harvest, the durability save, Beekeeper, Brood, Hidden Bounty) goes through `ProbabilityUtil` → `RollDraw`, so `Rolls.OFF` pins them all, Hidden Bounty's extra XP included. Multi-Breed has no roll and unlocks at level 1 (`skillranks.yml`): feeding one parent sets its mate in love too, which changes no XP |
+| C5b-M8 | state that outlives a scenario | the breed award window lives on the player's `HusbandryManager` (private fields), and the scenario reset does not clear it, so a sweep of 26 breedings would hit the cap after 8 |
+| C5b-M9 | the control | every Husbandry award runs from a COMMON mixin into a static `HusbandryListener` method, never a LoaderEvents forward: the unhooked control needs a probe mixin there (as C5-M9) |
+| C5b-M10 | persisting a placer | `SavedDataType` / `SavedDataStorage.computeIfAbsent` / `ServerLevel.getDataStorage()` have identical signatures on all five versions, so vanilla's per-level saved data can carry mcMMO state with the world save |
+
+**Rulings (owner, session 74, asked with a recommendation each):**
+1. **Happy Ghast: make raising a ghastling pay** (not my recommendation, which was "keep, fix the comment"). The
+   player who placed the dried ghast block is credited when the ghastling grows up, at Happy_Ghast's row × the raise
+   multiplier, as if they had bred it.
+2. **Spawn origin: Husbandry pays any origin** (recommended). A spawn-egg pair breeds and raises for the full row.
+3. **Mule: keep** (recommended). The row prices the foal; one comment line says so.
+
+**My calls (decisions.md 2026-11-06 "§87.C5b"):**
+1. **The placer persists with the world** (C5b-M4: 12.5 min of hydration is long enough to quit, the lesson that made
+   the bred-by marker persistent). One `SavedData` per level, `mcmmo:ghastling_placers`: block position → placer
+   UUID, written at `DriedGhastBlock.setPlacedBy` by a server player, consumed at `spawnGhastling`, which marks the
+   ghastling bred-by the placer exactly as `claimOffspring` marks a calf (Accelerated Growth applied too when the placer
+   is online). No breed XP and no award-cap slot at the hatch: the ruling pays the raise. **Bounded**: a placement
+   prunes entries whose block is loaded and no longer a dried ghast, and the map keeps the newest 1,024. A dried ghast
+   moved by a piston or placed by a dispenser hatches unmarked and pays nothing.
+2. **The sweep is generic over vanilla, the routes are measured:** every `EntityType` whose fresh instance is an
+   `Animal` joins; a priced row breeds by its measured route (C5b-M2) and pays its row once; a priced row with no route
+   must be in the measured never-bred list (C5b-M3) with its reason, else it FAILS. Food is found at run time through
+   the animal's own `isFood`, bar the `handleEating` species.
+3. **Breeding needs AI, feeding does not:** both parents are fed through interact packets with AI off (they cannot
+   wander out of reach or be tempted), then AI on and the scenario waits for the breeding. The award window is reset
+   before each breeding by a probe accessor (C5b-M8); the cap has its own scenario from a fresh window.
+4. **Raise is scored on the child the breeding made:** its age is set to −2 and vanilla's own ageing crosses it to
+   adult through `setAge`, the path `PassiveEntityGrowthMixin` hooks. A second crossing of the same animal pays nothing.
+5. **Each harvest verb's converse is vanilla's own automation:** a dispenser shearing a sheep, brushing an armadillo
+   and shearing a full hive each pays 0 while vanilla delivers the drop.
+
+### 87.C5b — plan, file by file
+
+**Commit 1 — the ruling's feature (ships):**
+
+| file | change |
+|---|---|
+| `common/.../skills/husbandry/GhastlingPlacers.java` (new) | MC-free: insertion-ordered `long` position → `UUID`; `record`, `consume`, `prune(LongPredicate)`, newest-1,024 bound; snapshot / restore for the codec |
+| `common/.../mc/listeners/GhastlingPlacerData.java` (new) | the `SavedData` wrapper: `SavedDataType` `mcmmo:ghastling_placers`, its codec, `of(ServerLevel)`, `setDirty` on every change |
+| `common/.../mc/mixin/DriedGhastBlockMixin.java` (new) + `mcmmo.mixins.json` and each loader's common mixin config | `setPlacedBy` TAIL → `HusbandryListener.onDriedGhastPlaced`; `spawnGhastling`'s `addFreshEntity` argument → `HusbandryListener.onGhastlingHatched`; `allow = 1` each |
+| `common/.../mc/listeners/HusbandryListener.java` | the two handlers; the hatch reuses `claimOffspring`'s marking (refactored to take the placer's UUID and an optional manager) |
+| `common/src/test/.../skills/husbandry/GhastlingPlacersTest.java` (new) | consume once, overwrite, prune, the bound, snapshot round trip, a null UUID refused |
+| `common/src/main/resources/experience.yml` | Happy_Ghast: never breeds, its raise pays for a ghastling hatched from a dried ghast the player placed; Mule: the row prices a mule foal's raise |
+| `wiki/Husbandry.md` | the same two facts (caveat-expiry pass over `wiki/` and `README.md` for happy ghast / mule) |
+
+**Commit 2 — the harness (probe jars only):**
+
+| file | change |
+|---|---|
+| `common/src/clientSmoke/.../scenario/Husbandry.java` (new) | the routes (C5b-M2), the never-bred reasons (C5b-M3), the pair spawn + setup (tame, bamboo, immunity), feed-then-AI breeding, the child found, the raise, the award window reset |
+| `common/src/clientSmoke/.../scenario/HusbandryScenarios.java` (new) | 9 scenarios, below |
+| `common/src/clientSmoke/.../scenario/mixin/ControlHusbandryProbeMixin.java`, `HusbandryManagerProbeAccessor.java` + `mcmmo_scenario.mixins.json` | the control's reach (C5b-M9); the window reset (call 3) |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 43 → 52 |
+
+**Scenarios (rolls OFF, Husbandry at a level the gain cannot complete, survival asserted, nothing else may move):**
+- `husbandry.xp.breed.every_species`: every priced row by its route, the row once per breeding; then that breeding's
+  child grown up pays row × `Raise_Multiplier` once (egg layers: no child, named); the mule foal from horse × donkey;
+  Happy_Ghast and Mule's own breeding skipped by name (C5b-M3).
+- `husbandry.xp.feed_baby`: every priced species' baby fed once by its food: vanilla grew it and it paid `Feed_Baby`;
+  a dolphin calf (no row) grew and paid 0.
+- `husbandry.xp.raise.ghastling`: a dried ghast the player placed in water (use-on packet), hydrated to the maximum
+  and ticked: the ghastling grows up and pays Happy_Ghast × `Raise_Multiplier`; one placed by the server pays 0.
+- `husbandry.xp.shear`: sheep, mooshroom, snow golem, bogged pay `Shear` once with their drop; a bare sheep and a
+  copper golem's poppy pay 0; a dispenser shearing a sheep pays 0 and the wool drops.
+- `husbandry.xp.milk`: cow and goat (bucket), mooshroom (bowl) pay `Milk`; the same cow again inside the cooldown, and
+  the bowled mooshroom with a bucket, give milk and pay 0; the cow's stored cooldown moved past pays again.
+- `husbandry.xp.brush`: an armadillo pays `Brush` with its scute; again inside the cooldown: scute, 0; a dispenser's
+  brush: scute, 0.
+- `husbandry.xp.hive`: a full hive with shears and with a bottle each pays `Hive_Harvest` and its drop; an empty hive
+  pays 0; a dispenser's shears on a full hive pays 0.
+- `husbandry.xp.breed_cap`: nine cow pairs fed in one window: `Breed_Xp_Awards_Per_Window` of them pay, the rest 0,
+  and only the paid breedings' calves pay their raise; after the window a tenth pays.
+- `husbandry.xp.creative`: a creative breeding pays nothing; the same in survival pays.
+
+**Proof for 87.C5b:** gate 1 (12 builds, fresh XML); the mixin audit `--check` on all three nodes plus `--jar` for
+NeoForge and Forge (a new injector); gate 15 `--only husbandry.` on all 21 cells exit 0; `--control` one cell per
+loader (26.3), every scenario FAIL; commit 1 ships, so gates 3 + 14 on one cell per loader and the Fabric dev smoke;
+mutations on fabric-26.3, predicted before any run: (a) `onBreed` pays nothing → `breed.every_species`, `breed_cap`,
+`creative` only; (b) the award cap off → `breed_cap` only; (c) the harvest cooldown off → `milk`, `brush` only; (d) the
+shear funnel's award removed → `shear` only; (e) the ghastling left unmarked → `raise.ghastling` only; (f) the feed
+verb's breed-row gate removed → `feed_baby` only (the dolphin pays).
+
+**NOT doing in 87.C5b:** Twins, Multi-Breed's reach, Accelerated Growth's numbers, Bountiful Harvest, Beekeeper,
+Brood, Selective Breeding, Hidden Bounty, Herdsman's Call (87.D / 87.E); persistence of the placer across a restart in
+game (vanilla's saved data; gate 3's probe could add it at 87.E); a piston-moved or dispenser-placed dried ghast
+paying (stated limitation); the grass-eating lamb (an 87.E exploit row).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

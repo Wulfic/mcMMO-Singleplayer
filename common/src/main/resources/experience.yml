@@ -790,11 +790,16 @@ Experience_Values:
             # Golden carrots and golden apples, and the animal has to be tamed first.
             Horse: 1200
             Donkey: 1200
+            # Two mules can never breed. This row prices the RAISE of a mule foal, the child of a horse
+            # and a donkey; that breeding itself pays the parent's row above.
             Mule: 1200
             # The two mounts you build rather than find, priced with the horse family above: same
-            # mount tier, same order of effort. A nautilus has to be tamed underwater before it will
-            # breed at all; a happy ghast begins as a dried ghast block that has to be rehydrated
-            # into a ghastling and raised.
+            # mount tier, same order of effort. A nautilus has to be tamed before it will breed at all.
+            #
+            # A happy ghast never breeds. Its row pays the RAISE of a ghastling hatched from a dried
+            # ghast block you placed and kept in water: when that ghastling grows up, you are paid as if
+            # you had bred it. A dried ghast placed by a dispenser, or moved by a piston, hatches a
+            # ghastling that pays nothing. Feeding a ghastling snowballs pays Feed_Baby below.
             #
             # Both were absent from this table until 2026-07-30, and because an unlisted species
             # resolves to 0 (see ExperienceConfig#getHusbandryBreedXp) that silently cost the player

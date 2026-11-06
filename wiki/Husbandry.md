@@ -50,6 +50,11 @@ Per-species rather than flat, because a breeding item's cost spans two orders of
 | Mounts | Horse / Donkey / Mule / Nautilus / Happy Ghast 1200 | 1200 |
 | Archaeology-gated | Sniffer 1500 | 1500 |
 
+**Two rows price a raise, not a breeding**, because vanilla never lets the pair breed:
+
+- **Mule.** Two mules can't breed. Breeding a horse with a donkey pays the parent's 1200, and raising the mule foal it makes pays the Mule row.
+- **Happy Ghast.** A happy ghast never breeds. Place a dried ghast block in water yourself; when the ghastling it hatches grows up, you're paid the Happy Ghast row as if you had bred it. A dried ghast placed by a dispenser, or pushed by a piston, hatches a ghastling that pays nothing. Feeding a ghastling snowballs pays the feed verb.
+
 > ⚠️ **An unlisted species pays nothing, deliberately** — and because the raise verb is a *multiple* of the breed value, an unlisted species pays nothing for **both halves** of its lifecycle. That contract means a mob added by a future Minecraft version or another mod cannot silently start paying a number nobody chose. It also means the table has to be kept current: Nautilus and Happy Ghast were both missing until 2026-07-30 and paid zero the whole time. **If a vanilla breedable pays nothing, that's a bug — please file it.**
 
 At the shipped rates, a RetroMode level-1000 Husbandry is roughly **51 hours** of active breeding.

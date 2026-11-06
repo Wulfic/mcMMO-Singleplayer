@@ -17,6 +17,7 @@
     "CampfireCookMixin",
     "CowMilkMixin",
     "CraftingResultSlotMixin",
+    "DriedGhastBlockMixin",
     "EggHatchMixin",
     "EndermanEndermiteLureMixin",
     "EntityTypeSpawnOriginMixin",
