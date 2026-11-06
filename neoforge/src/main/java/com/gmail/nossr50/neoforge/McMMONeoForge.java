@@ -16,5 +16,7 @@ public final class McMMONeoForge {
         McMMONeoForgeAttachments.register(modBus);
         Loader.install(new NeoForgeLoaderServices(container), McMMONeoForgeAttachments.INSTANCE);
         McMMOMod.init(new NeoForgeLoaderEvents());
+        // NeoForge discards the damage seam's return value; this applies mcMMO's change (TODO.md §87.C3).
+        NeoForgeAppliedDamage.register();
     }
 }

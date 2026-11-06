@@ -395,6 +395,42 @@ public final class EntityDamageListener {
         return lore.toString();
     }
 
+    /** mcMMO's last change to an applied-damage figure, and whose it was (see {@link #recordAppliedDamageChange}). */
+    private record AppliedDamageChange(LivingEntity entity, float change) {
+    }
+
+    private static final ThreadLocal<AppliedDamageChange> APPLIED_DAMAGE_CHANGE = new ThreadLocal<>();
+
+    /**
+     * Records how far mcMMO moved {@code entity}'s applied damage ({@code result - input} of
+     * {@link #onModifyAppliedDamage}), for a loader that does not apply the seam's return value.
+     *
+     * <p>🔴 <b>NeoForge discards it</b> (TODO.md §87.C3, measured on 26.1.2, 26.2 and 26.3): its patched
+     * {@code LivingEntity#actuallyHurt} and {@code Player#actuallyHurt} call {@code getDamageAfterMagicAbsorb}, {@code pop}
+     * the result, and apply their own {@code DamageContainer}'s figure, so every bonus and reduction mcMMO made there
+     * was lost while its XP was paid on the changed figure. NeoForge's {@code LivingDamageEvent.Pre}, fired right after,
+     * adds this change to the container ({@link #takeAppliedDamageChange}). Fabric and Forge apply the return value and
+     * never read this. Recorded by the mixin after the whole call, so damage mcMMO deals inside it (an AoE) has
+     * recorded and been taken already.
+     */
+    public static void recordAppliedDamageChange(LivingEntity entity, float change) {
+        if (change == 0.0F) {
+            APPLIED_DAMAGE_CHANGE.remove();
+        } else {
+            APPLIED_DAMAGE_CHANGE.set(new AppliedDamageChange(entity, change));
+        }
+    }
+
+    /**
+     * The change last recorded for {@code entity}, once: it is cleared either way, and a change recorded for any other
+     * entity is never handed over (it reads 0).
+     */
+    public static float takeAppliedDamageChange(LivingEntity entity) {
+        final AppliedDamageChange pending = APPLIED_DAMAGE_CHANGE.get();
+        APPLIED_DAMAGE_CHANGE.remove();
+        return pending != null && pending.entity() == entity ? pending.change() : 0.0F;
+    }
+
     /**
      * Invoked from the {@code modifyAppliedDamage} mixin for every living-entity hit. Returns the
      * (possibly reduced) damage to apply. Only server players landing fall damage are affected today;

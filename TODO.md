@@ -1314,11 +1314,41 @@ Diet (sub-skills, 87.E); Green Terra (87.D); the AFK-on-a-vehicle rule and the h
 - `unarmored.xp`: a NoAI zombie's own `doHurtTarget` on the bare player: Unarmored = min(damage, 20) × XP_Per_Damage; the same with a leather chestplate on → nothing; cactus damage (no living attacker) → nothing.
 - `unarmored.xp.attacker_cap`: one zombie pays exactly `Max_Awards_Per_Attacker` hits, the next pays nothing; a second zombie pays again.
 
-**Proof for 87.C3:** gate 1 (12 builds, fresh XML); `dev-server-smoke.sh --loader fabric` on 26.3 (gameplay fix); gate 15 on all 21 cells exit 0; `--control` on one cell per loader, every scenario FAIL; gates 3 + 14 on one cell per loader (the release jar changes). **Mutations, predicted before any run:** (a) no `processCombatXP` in the melee arm → red `combat.xp.every_entity`, `.weapons`, `.creative`, `.origin`, `.own_pet` (its untamed half) and both `hunter.*` (their Swords checks); (b) the origin multiplier ignored → `combat.xp.origin` only; (c) the own-pet check removed → `combat.xp.own_pet` only; (d) no Hunter kill XP → `hunter.xp.every_entity` and `hunter.xp.gates` (its natural zombie); (e) no Unarmored award → `unarmored.xp` and `.attacker_cap`; (f) the spear arm removed from `classifyMainHand` → `combat.xp.weapons` on the spears only.
+**Proof for 87.C3:** gate 1 (12 builds, fresh XML); `dev-server-smoke.sh --loader fabric` on 26.3 (gameplay fix); gate 15 on all 21 cells exit 0; `--control` on one cell per loader, every scenario FAIL; gates 3 + 14 on one cell per loader (the release jar changes). **Mutations, predicted before any run:** (a) no `processCombatXP` in the melee arm → red `combat.xp.every_entity`, `.weapons`, `.creative`, `.origin`, `.own_pet` (its untamed half) and both `hunter.*` (their Swords checks); (b) the origin multiplier ignored → `combat.xp.origin` and `hunter.xp.gates` (it scores Swords on its spawner, egg and portal zombies too; corrected before any mutation ran, session 71); (c) the own-pet check removed → `combat.xp.own_pet` only; (d) no Hunter kill XP → `hunter.xp.every_entity` and `hunter.xp.gates` (its natural zombie); (e) no Unarmored award → `unarmored.xp` and `.attacker_cap`; (f) the spear arm removed from `classifyMainHand` → `combat.xp.weapons` on the spears only.
 
 **NOT doing in 87.C3:** the super abilities (Serrated Strikes, Skull Splitter, Berserk, Maces' and Spears' abilities: 87.D); the sub-skills (Stab, Axe Mastery, Critical Strikes, Rupture, Disarm, Cripple, Momentum, Iron Skin, Thorny Skin, Dodge, Counter Attack, Mob Mastery thresholds, Trophy Hunter: 87.E); PvP (no second player); the per-skill PVE switches (87.E with the other config toggles); thrown tridents and projectiles (87.C4); the XP ceiling at 100 damage (no vanilla melee hit reaches it).
 
 **Risk:** gate 15 grows to ~17 min a cell (~6 h for 21 cells, sequential, because other sessions share the machine). It is the release gate, so the full grid stays the milestone proof; revisited if a stop's grid passes 8 h.
+
+**87.C3 progress (session 71), found by the first gate-15 runs:**
+- **The suite outgrew gate 14's client timeout.** 29 scenarios take ~14 min a cell; a Quilt 26.3 client that had written
+  29/29 PASS was still quitting at 900 s and was killed (exit 143). `client-world-check.sh --scenarios` now defaults to
+  2400 s (`CLIENT_CHECK_TIMEOUT` still overrides); gate 14 keeps 900.
+- **A new shipped YAML key trips the YAML guard once per existing run dir** (gotchas.md 2026-11-05): mcMMO's updater
+  appended `Player_Tamed` to each cell's old experience.yml. Measured: the only change is those 2 lines. The 20 stale
+  copies were backed up (session scratchpad `yml-backup/`, cmp-verified) and removed, so each cell writes a current one.
+- 🔴 **NeoForge discarded every mcMMO damage change** (neo-26.3, `combat.xp.weapons` bare hand: a zombie lost 0.94
+  and Unarmed was paid for 3.8; `combat.xp.own_pet`: a wild wolf lost 8 to a sword that paid Swords for 10.5).
+  Measured with `javap -c` on NeoForge's patched jars for 26.1.2, 26.2 and 26.3: `LivingEntity#actuallyHurt` and
+  `Player#actuallyHurt` call `getDamageAfterMagicAbsorb` (common's seam) and `pop` the result; the damage applied is the
+  `DamageContainer`'s, through `CommonHooks.onLivingDamagePre`. So since 85.G, on NeoForge, no mcMMO bonus or reduction
+  made at the seam ever landed (weapon bonuses, Dodge, Roll, Taming's), while its XP was paid on the changed figure.
+  Forge 66 keeps vanilla's shape (stores the return). Gate 3's forward probe proves the hook fires, never its effect.
+  **Fix (my call, decision 8, its own commit):** the common mixin records mcMMO's change (result − input, after the
+  whole call, keyed to the entity, `EntityDamageListener#recordAppliedDamageChange`); a NeoForge `LivingDamageEvent.Pre`
+  listener at HIGHEST adds it to the container (`NeoForgeAppliedDamage`). No mixin dropped (85.G's 5th-drop stop is
+  not reached), other mods' container reductions kept, Fabric and Forge unchanged. `AppliedDamageChangeTest` (4) holds
+  the hand-off (red with the clear removed: 2 of 4). The in-game proof is the NeoForge cells' `combat.xp.weapons` and
+  `.own_pet`, red before the fix.
+- **Owner, session 71:** *"while we build new ingame tests for the remaining skills, we can skip previous skills full
+  test runs to save time."* → `client-world-check.sh --scenarios --only <id prefixes>` (`-Dmcmmo.scenarios.only`): the
+  header names the filter and what it selected, the script requires ran == selected ≥ 1 with every line inside the
+  filter, and calls the run **PARTIAL, never a release proof** (85.J and any release push need the whole registry).
+  Self-test 100 / 0 (10 new cases); the outside-the-filter guard seen red. 87.C3's grid, control and mutations run
+  `--only combat.,hunter.,unarmored.` (9 scenarios).
+- **Mutation added, predicted before it ran:** (g) the change record removed from the common mixin, on neo-26.3 →
+  red `combat.xp.weapons` (the weapons whose bonus is > 0 at the level set) and `combat.xp.own_pet` (the wild wolf),
+  the other 7 green; on Fabric nothing reads the record, so (g) is not run there.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

@@ -26,8 +26,11 @@ public abstract class LivingEntityDamageMixin {
 
     @ModifyReturnValue(method = "getDamageAfterMagicAbsorb", allow = 4, at = @At("RETURN"))
     private float mcmmo$reduceAppliedDamage(float appliedDamage, DamageSource source, float amount) {
-        return EntityDamageListener.onModifyAppliedDamage(
-                (LivingEntity) (Object) this, source, appliedDamage);
+        final LivingEntity self = (LivingEntity) (Object) this;
+        final float result = EntityDamageListener.onModifyAppliedDamage(self, source, appliedDamage);
+        // For NeoForge, which discards this return value (EntityDamageListener#recordAppliedDamageChange).
+        EntityDamageListener.recordAppliedDamageChange(self, result - appliedDamage);
+        return result;
     }
 
     /**
