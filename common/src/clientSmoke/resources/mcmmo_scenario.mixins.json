@@ -7,6 +7,10 @@
     "BlockDropsProbeMixin",
     "BowDrawProbeMixin",
     "ControlDamageProbeMixin",
+    "ControlTamingProbeMixin",
+    "FishingCatchProbeMixin",
+    "FishingHookProbeAccessor",
+    "FishingTreasureProbeMixin",
     "RollDrawProbeMixin"
   ],
   "injectors": {

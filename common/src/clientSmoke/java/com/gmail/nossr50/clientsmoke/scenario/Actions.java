@@ -7,11 +7,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -201,6 +203,47 @@ public final class Actions {
                     }
                     return false;
                 }, HIT_TIMEOUT_TICKS + 5, Verdict.Kind.INCONCLUSIVE)));
+    }
+
+    /**
+     * Right-click {@code target} with the main hand, as the client does (TODO.md §87.C5a, C5-M8): one
+     * {@link ServerboundInteractPacket} carrying where on the creature the click landed (its middle, relative to its
+     * position), not sneaking. The server runs {@code ServerPlayer.interactOn}, where every loader's {@code useEntity}
+     * forward fires (§87.A M2). Resent like {@link #useItemOn} when that forward has not moved, up to
+     * {@link #USE_ATTEMPTS} times, each resend named in the verdict.
+     */
+    public static Step interact(String what, Function<ScenarioContext, Entity> target) {
+        return new Step() {
+            private int before;
+            private int attempts;
+            private int waited;
+
+            @Override
+            public boolean tick(ScenarioContext ctx) {
+                if (attempts > 0 && ctx.forwards("useEntity") > before) {
+                    if (attempts > 1) {
+                        ctx.note(what + ": the interact was resent " + (attempts - 1) + "x before it reached mcMMO");
+                    }
+                    return true;
+                }
+                if (attempts == 0 || ++waited >= USE_RETRY_TICKS) {
+                    Verdict.require(attempts < USE_ATTEMPTS, "the useEntity forward never reached mcMMO in "
+                            + USE_ATTEMPTS + " interact packets");
+                    before = ctx.forwards("useEntity");
+                    final Entity entity = target.apply(ctx);
+                    send(ctx, new ServerboundInteractPacket(entity.getId(), InteractionHand.MAIN_HAND,
+                            new Vec3(0.0D, entity.getBbHeight() / 2.0D, 0.0D), false));
+                    attempts++;
+                    waited = 0;
+                }
+                return false;
+            }
+
+            @Override
+            public String what() {
+                return what + " (interact " + attempts + " of " + USE_ATTEMPTS + ")";
+            }
+        };
     }
 
     private static void send(ScenarioContext ctx, Packet<?> packet) {

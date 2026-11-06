@@ -46,6 +46,14 @@ public final class Rolls {
         draw = value;
     }
 
+    /**
+     * Whether every roll is OFF. Also read by {@code FishingTreasureProbeMixin}: the Treasure Hunter roll draws from
+     * the JVM's own random, not {@code RollDraw}, so OFF pins it to "no treasure" there (TODO.md §87.C5a, call 4).
+     */
+    public static boolean isOff() {
+        return draw == Mode.OFF.draw;
+    }
+
     /** How many draws were forced in this JVM: a scenario that expects a roll reads it before and after. */
     public static int forcedDraws() {
         return FORCED.get();

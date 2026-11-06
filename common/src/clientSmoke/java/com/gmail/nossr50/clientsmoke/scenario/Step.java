@@ -128,6 +128,60 @@ public interface Step {
         };
     }
 
+    /** {@code body} only if {@code condition} holds when this step starts (client thread); otherwise nothing. */
+    static Step when(String what, Predicate<ScenarioContext> condition, Step body) {
+        return new Step() {
+            private Boolean run;
+
+            @Override
+            public boolean tick(ScenarioContext ctx) {
+                if (run == null) {
+                    run = condition.test(ctx);
+                }
+                return !run || body.tick(ctx);
+            }
+
+            @Override
+            public String what() {
+                return what + " / " + body.what();
+            }
+        };
+    }
+
+    /**
+     * A fresh {@code round} at a time until {@code done} holds after one (read on the client thread, so it reads what a
+     * round's server step remembered), at most {@code max} rounds; then INCONCLUSIVE with {@code exhausted}: the thing
+     * the rounds were waiting for (vanilla's 1-in-3 taming roll, say) never happened, so nothing was measured. The
+     * number of rounds run is remembered under {@code what + ".rounds"}.
+     */
+    static Step repeat(String what, int max, Supplier<Step> round, Predicate<ScenarioContext> done, String exhausted) {
+        return new Step() {
+            private int rounds;
+            private Step current;
+
+            @Override
+            public boolean tick(ScenarioContext ctx) {
+                if (current == null) {
+                    Verdict.require(rounds < max, exhausted + " in " + max + " rounds");
+                    current = round.get();
+                    rounds++;
+                }
+                if (!current.tick(ctx)) {
+                    return false;
+                }
+                current = null;
+                ctx.remember(what + ".rounds", rounds);
+                return done.test(ctx);
+            }
+
+            @Override
+            public String what() {
+                return what + " (round " + rounds + " of at most " + max + ")"
+                        + (current == null ? "" : " / " + current.what());
+            }
+        };
+    }
+
     /**
      * One {@code body} per item, in order, every item checked whatever the ones before it did (§87.B revised, point 2):
      * a FAIL is collected and the sweep goes on, so the verdict names every failing item, not the first. A

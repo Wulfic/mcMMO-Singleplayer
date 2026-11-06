@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C4 done; 87.C5 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5a done; 87.C5b next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1021,7 +1021,8 @@ a creative or wrong-input twin, the unhooked control, mutations seen red, gate 1
 | 87.C2 | Herbalism | three paths of its own (maturity-gated crops, multi-block plants, delayed chorus), and plants that need a support |
 | 87.C3 | Swords, Axes, Unarmed, Maces, Spears, Hunter, Unarmored | attack packets on a mob; XP per hit by entity type |
 | 87.C4 | Archery, Crossbows, Tridents | projectiles: draw / load / throw over real ticks |
-| 87.C5 | Taming, Husbandry, Fishing | interact packets on animals; the fishing wait |
+| 87.C5a | Taming, Fishing | interact packets on animals; the fishing wait (split from C5, session 73) |
+| 87.C5b | Husbandry | seven verbs over 28 species and the breeding cap: one review on its own |
 | 87.C6 | Repair, Salvage, Smelting, Cooking, Alchemy | container clicks and world ticks |
 | 87.C7 | Stealth, Flying, Parkour, Swimming | client-scripted movement |
 
@@ -1508,6 +1509,115 @@ Powered Shot, Impale, Multishot / Piercing counts (87.E); riptide; PvP; tipped-a
   - **No mcMMO defect found:** legacy and the port agree on every projectile rule measured (C4-M3).
   - ⬜ **NEXT:** owner review → 87.C5 (Taming, Husbandry, Fishing), filtered to them.
 
+### 87.C5a — Taming + Fishing: measured (session 73, 2026-11-06; `javap -c` on all five 26.x merged jars, `legacy/`, the port)
+
+**Split (my call, session 73):** Husbandry has seven XP verbs over 28 species plus the breeding award cap, so 87.C5 is
+two stops: **87.C5a** Taming + Fishing (this one), **87.C5b** Husbandry.
+
+| # | question | answer |
+|---|---|---|
+| C5-M1 | where vanilla tames a creature to a player | two methods only, on 26.1, 26.1.1, 26.1.2, 26.2 and 26.3 alike (a call-site scan of every class under `net/minecraft/world/entity/`, scratchpad `c5/callers.py`): `TamableAnimal.tame(Player)` from `Wolf.tryToTame` (a bone, 1 in 3), `Cat.tryToTame` (`#cat_food`, 1 in 3), `Parrot.mobInteract` (`#parrot_food`, 1 in 10) and `AbstractNautilus.tryToTame` (`#nautilus_taming_items`, 1 in 3; Nautilus and Zombie Nautilus); and `AbstractHorse.tameWithName(Player)` from `RunAroundLikeCrazyGoal.tick` alone, which `AbstractHorse.registerGoals` and `Llama.registerGoals` add (Horse, Donkey, Mule, Zombie Horse, Llama, Trader Llama). Each is hooked by a COMMON mixin (`TameableEntityTameMixin` at `tame` TAIL, `AbstractHorseBondMixin` at `tameWithName` RETURN true), no loader forward |
+| C5-M2 | the rows vanilla can never pay | 11 of `Animal_Taming`'s 21: **Camel, Camel_Husk** (`Camel.registerGoals` overrides the horse goals: ridden untamed, never tamed), **Skeleton_Horse** (`SkeletonHorse.mobInteract` returns PASS while untamed; the trap's horses are created tamed), **Sniffer, Ocelot, Fox, Panda, Bee, Goat, Axolotl, Frog** (no call to either method: ocelot and fox *trust* is not taming). The same in legacy (Bukkit's `EntityTameEvent` fires from the same two paths), and experience.yml's own comment says so. Trader Llama is tameable and has **no** row: it must pay 0 |
+| C5-M3 | the horse family's roll | `RunAroundLikeCrazyGoal.tick`: once the 1-in-~50 check fires with a player aboard, `random.nextInt(getMaxTemper()) < getTemper()` tames, else temper + 5 and the rider is thrown. `AbstractHorse.setTemper(int)` / `getMaxTemper()` are public on every node, so a temper at the maximum makes the first check tame (the roll pinned, as `Rolls` pins mcMMO's) |
+| C5-M4 | 🔴 **spawn origin, port vs legacy** | legacy `EntityListener#onEntityTame` pays nothing for a creature flagged `EGG_MOB` or `MOB_SPAWNER_MOB`. The port's `TamingListener` pays the row whatever the origin, and its javadoc says those flags have "no singleplayer analogue", false since Hunter's stage 1: `MobOrigins` stamps `PLAYER_PLACED` (egg, `/summon`, dispenser) and `SPAWNER`. **Ruling (owner, session 73, asked with this as the recommendation): legacy, on the port's origin set: a creature marked `PLAYER_PLACED` or `SPAWNER` pays no Taming XP.** (My question said "the same set Hunter uses"; Hunter refuses BRED and STRUCTURE too. The ruling's text names PLAYER_PLACED and SPAWNER only, so a bred foal and a witch-hut cat keep paying, as in legacy.) |
+| C5-M5 | Fishing's XP, port vs legacy | identical on the catch path: `Override_Vanilla_Treasures` (shipped on) turns every non-fish catch into one salmon first, then each caught stack pays its `Experience_Values.Fishing` row, then the Treasure Hunter roll (`FishingListener.maybeCatchTreasure`) may add the treasure's XP. ⚠️ One difference, NOT on this stop's path: a catch inside 1 s of the last (`isFishingTooOften`) loses its XP in both, but legacy also deleted the item and the orb, and the port keeps them. Carried to 87.E (exploit fixes) as an Open row, asked there |
+| C5-M6 | what can move Fishing XP besides the row | the treasure roll: Treasure Hunter is rank 1 from level 1, so any level a gain cannot complete has a tier ≥ 1 and a ~9 % chance to add treasure XP and replace the fish. That draw is `ThreadLocalRandom`, not `RollDraw` (§87.A M1's 21 other draws). Shake needs a hooked mob; Magic Hunter needs a treasure |
+| C5-M7 | the wait | `FishingHook.catchingFish`: `timeUntilLured` = `Mth.nextInt(100, 600)` (through `FishingWaitTimeMixin`'s redirect, Master Angler) − the rod's Lure (100 ticks a level), then `timeUntilHooked` 20 – 80, then a bite (`nibble`) of 20 – 40 ticks to reel in. Lure III ≈ 7 s a catch. Rain, and sky cover, change the rate; gate 15's world has no weather and an open sky. `nibble` / `timeUntilLured` are private fields (an accessor reads them) |
+| C5-M8 | the packets | entity use = `ServerboundInteractPacket(entityId, hand, hit location − entity position, secondary)` on every node (one constructor), handled by `ServerPlayer.interactOn` within 3 blocks of interaction range; Fabric's `UseEntityCallback` fires in that handler (§87.A M2), so the `useEntity` forward moves. Cast and reel = the use key on the client with a rod in hand (`useItem` forward) |
+| C5-M9 | the control | both XP paths are common mixins into `TamingListener.onEntityTamed` and `FishingListener.onFishCaught`, not LoaderEvents forwards, so the unhooked control needs a probe mixin on each (as C3-M9) |
+
+**My calls (decisions.md 2026-11-06 "§87.C5a"):**
+1. **Every row, from the config:** the taming sweep is every entity type whose `Animal_Taming` row is > 0, plus every
+   tameable type with no row (pays 0). A type with a row and no taming route is skipped by name only when C5-M2
+   measured it unreachable; any other is a FAIL, so a row added later cannot be skipped silently.
+2. **Vanilla's taming roll is retried, not pinned** (food routes: a fixed number of feeds, ≥ 1 − 10⁻⁵ to tame), and
+   the horse family's is pinned by temper (C5-M3). Every failed feed is checked to pay nothing.
+3. **The catch is pinned, the wait is not.** A probe mixin on `FishingListener.onFishCaught` HEAD replaces vanilla's
+   loot with the item the scenario names (the same list vanilla then spawns, so the player receives it), so all four
+   fish rows and the override are covered in six casts instead of hoping for a 2 % tropical fish. The real wait runs
+   (it exercises `FishingWaitTimeMixin` on every loader, the redirect with a crash history) and is noted per catch.
+4. **The treasure roll is pinned off with the other rolls:** under `Rolls.OFF` a probe mixin makes
+   `FishingManager.rollFishingTreasure` return empty, so a catch's XP is its row alone (C5-M6). Treasure is 87.E.
+5. **The ruling is a pure function:** `TamingManager.paysForOrigin(MobOrigin)`, an exhaustive switch (a new origin is a
+   compile error); `UNKNOWN` refuses, as `MobOrigin`'s fail-closed contract says.
+
+### 87.C5a — plan, file by file
+
+| file | change |
+|---|---|
+| `common/.../skills/taming/TamingManager.java` | `static boolean paysForOrigin(MobOrigin)`: NATURAL, BRED, STRUCTURE pay; PLAYER_PLACED, SPAWNER, UNKNOWN do not |
+| `common/.../mc/listeners/TamingListener.java` | refuse the award when `!paysForOrigin(MobOrigins.of(tamed))`, debug-logged; javadoc's "no singleplayer analogue" corrected |
+| `common/src/test/.../skills/taming/TamingOriginTest.java` (new) | every `MobOrigin` constant's answer |
+| `common/src/main/resources/experience.yml` | one comment line on `Animal_Taming`: a placed or spawner creature pays nothing |
+| `common/src/clientSmoke/.../scenario/Actions.java` | `interact(what, target)`: a `ServerboundInteractPacket` with the main hand, waits for the `useEntity` forward |
+| `common/src/clientSmoke/.../scenario/Taming.java` (new) | the taming routes (C5-M1, items resolved from the item tags at run time), the measured-unreachable list (C5-M2), and the steps: feed until tamed / ride with temper at the maximum until tamed |
+| `common/src/clientSmoke/.../scenario/TamingScenarios.java` (new) | 3 scenarios, below |
+| `common/src/clientSmoke/.../scenario/Fishing.java` (new) | the pool (dug into the arena floor, restored after), cast / wait for the bite / reel, the forced catch |
+| `common/src/clientSmoke/.../scenario/FishingScenarios.java` (new) | 2 scenarios, below |
+| `common/src/clientSmoke/.../scenario/mixin/` `ControlTamingProbeMixin`, `FishingCatchProbeMixin`, `FishingTreasureProbeMixin`, `FishingHookProbeAccessor` + `mcmmo_scenario.mixins.json` | the control's reach (C5-M9), the forced catch (call 3), the treasure pin (call 4), the bite read |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 38 → 43 |
+
+**Scenarios (rolls OFF, the skill at a level the gain cannot complete, survival asserted, nothing else may move):**
+- `taming.xp.every_animal`: every row (call 1): XP 0 through every failed feed, the row × modifiers once when tamed,
+  the creature tamed and owned by the player; Trader Llama tamed for 0; the 11 C5-M2 rows skipped by name.
+- `taming.xp.origin`: wolves created by a spawn egg (`SPAWN_ITEM_USE`), `COMMAND`, `DISPENSER` and `SPAWNER` tame for
+  0 (the ruling); `BREEDING` and `STRUCTURE` wolves pay; then a `NATURAL` wolf pays.
+- `taming.xp.creative`: a wolf tamed in creative pays nothing; the same in survival pays.
+- `fishing.xp.every_catch`: one cast per item: every item with a `Fishing` row > 0 (cod, salmon, tropical fish,
+  pufferfish), then a junk item and a vanilla treasure: with the override on, each arrives as one salmon paying
+  Salmon's row (off: as itself, paying 0). The player receives the expected item every time.
+- `fishing.xp.creative`: a creative catch pays nothing; the same in survival pays.
+
+**Proof for 87.C5a:** gate 1 (12 builds, fresh XML); gate 15 `--only taming.,fishing.` on all 21 cells exit 0;
+`--control` on one cell per loader (26.3), every scenario FAIL; the fix changes the release jars, so gates 3 + 14 on
+one cell per loader and the Fabric dev smoke; mutations on fabric-26.3, predicted here before any runs: (a)
+`awardTamingXP` pays nothing → all three `taming.` scenarios, no `fishing.` one; (b) `paysForOrigin` always true (the
+ruling reverted) → `taming.xp.origin` only; (c) `AbstractHorseBondMixin`'s award removed → `taming.xp.every_animal`
+only (its horse rows); (d) the catch XP keyed on the item before the override → `fishing.xp.every_catch` only (junk and
+treasure pay 0); (e) creative's XP refusal in `McMMOPlayer.beginUnsharedXpGain` removed → `taming.xp.creative` and
+`fishing.xp.creative` only.
+
+**NOT doing in 87.C5a:** Husbandry (87.C5b); Call of the Wild, Beast Lore, pet combat, Shake, Treasure Hunter, Magic
+Hunter, Master Angler's numbers, ice fishing, the overfishing and too-often gates (87.E); taming in water; a LAN
+player's pet.
+
+**87.C5a progress (session 73), found by the runs, fixed in the harness (none in mcMMO):**
+- First grid: 20 / 21; forge-26.2's **first cast of the fishing sweep sent no hook out**. The cast is the client's own
+  key press, and the client casts only a rod it knows it holds: the step had just put the rod in the server's hand.
+  Now the scenario waits for the client to hold the rod, and a press that sends no hook is pressed again and named
+  (0 recasts in the final grid). The grid and the control were re-run whole on the fixed harness.
+
+- **RESULT (87.C5a, session 73, 2026-11-06). STOP for review. NOT PUSHED.** Two local commits: `88bc191c4` (the
+  ruling's fix) and the harness.
+  - **Scenarios (43 = 38 + 5):** `taming.xp.every_animal`, `.origin`, `.creative`, `fishing.xp.every_catch`,
+    `.creative`.
+  - **Gate 15, `--only taming.,fishing.` (PARTIAL by the owner's per-stop rule), the three release jars, final
+    harness, 21 cells: 21 / 21 exit 0, 5 / 5 PASS each.** Coverage identical on every cell: Taming **11 of 22**
+    sweep rows tamed and paid exactly their row (cat, donkey, horse, llama, mule, nautilus, parrot, wolf, zombie horse,
+    zombie nautilus; Trader Llama tamed for 0), the 11 C5-M2 rows skipped by name; every failed feed paid nothing
+    (at most 28 feeds, a parrot; every horse-family tame on its first ride, 126 of 126); origins: spawn egg, `/summon`,
+    dispenser, spawner tamed for 0, bred, structure and natural paid 250. Fishing: cod 100, pufferfish 2400, salmon
+    600, tropical fish 10000, a bowl and a name tag each arrived as one salmon and paid 600; a creative tame and a
+    creative catch paid nothing, the same in survival paid. 168 real catches, bites after 107 – 346 ticks in the water
+    (mean 231; the real wait, through `FishingWaitTimeMixin`, on every loader), 0 recasts, 0 resent interacts.
+  - **Control (`--control`, filtered), Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 on 26.3: 4 / 4
+    held**, 5 / 5 FAIL each, none INCONCLUSIVE (twice: on the first harness and on the final one).
+  - **Mutations (fabric-26.3, final harness), every one red on exactly its predicted scenarios, sources restored and
+    `cmp`-checked, release jars back to the post-fix SHA-256:** (a) `awardTamingXP` pays nothing → the three `taming.`
+    scenarios, both `fishing.` green; (b) the ruling reverted → `taming.xp.origin` only (the four placed / spawner
+    wolves paid 250); (c) `AbstractHorseBondMixin`'s award removed → `taming.xp.every_animal` only (its five
+    horse-family rows); (d) the catch XP keyed before the override → `fishing.xp.every_catch` only (bowl and name tag
+    paid 0); (e) creative's XP refusal removed → `taming.xp.creative` and `fishing.xp.creative` only.
+  - **Gate 1:** 12 builds exit 0, 0 failures, fresh XML: common 2025 / 2021 / 2021 (+1, `TamingOriginTest`), fabric 54,
+    neoforge 16, forge 21. After the final harness edit: `compileClientSmokeJava` + `ScenarioRegistryTest` per node,
+    green.
+  - **The fix ships, so:** gate 3 (`boot-check.sh --probe`, persistence PASS 11) and gate 14 exit 0 on fabric-26.3,
+    quilt-26.3, neo-26.3, forge-26.3, both self-tests exit 0; `dev-server-smoke.sh --loader fabric --node 26.3`
+    PROVEN, its self-test 88 / 0. Release jars rebuilt after the harness changes: SHA-256 unchanged from the fix's.
+  - **Defect fixed:** placed and spawner creatures paid Taming XP (C5-M4, owner ruling, `88bc191c4`). No other
+    difference from legacy on these paths; the too-often catch difference (C5-M5) is an Open row for 87.E.
+  - ⬜ **NEXT:** owner review → 87.C5b (Husbandry), `--only husbandry.`.
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -1561,11 +1671,14 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
       87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71), 87.C4
-      projectiles (72) done; 87.C5 next, then C6 – C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      projectiles (72), 87.C5a Taming + Fishing (73) done; 87.C5b Husbandry next, then C6 – C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
       runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
       two hits, or one hit paid twice. The score line now names the damage forwards per swing; read it on the next one.
+- [ ] ⚠️ **A catch inside 1 s of the last, for 87.E** (found reading `legacy/` at 87.C5a, C5-M5): both refuse its
+      Fishing XP (`isFishingTooOften`), but legacy also deleted the caught item and zeroed the orb, and the port keeps
+      both. An owner question when 87.E reaches the exploit gates.
 - [ ] ⚠️ **Bonus drops vs legacy, for 87.E** (found reading `legacy/` at 87.C2): legacy re-checked `Bonus_Drops` against
       each **dropped item's** type (`BlockListener#onBlockDropItem`) and backed out when more than one block item
       dropped; the port re-rolls the whole loot table (`BlockDrops.dropBonusLoot`), so a mature wheat's bonus round
