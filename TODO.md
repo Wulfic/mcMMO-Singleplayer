@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1, 87.C2 done; 87.C3 in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1, 87.C2, 87.C3 done; 87.C4 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1344,11 +1344,57 @@ Diet (sub-skills, 87.E); Green Terra (87.D); the AFK-on-a-vehicle rule and the h
   test runs to save time."* → `client-world-check.sh --scenarios --only <id prefixes>` (`-Dmcmmo.scenarios.only`): the
   header names the filter and what it selected, the script requires ran == selected ≥ 1 with every line inside the
   filter, and calls the run **PARTIAL, never a release proof** (85.J and any release push need the whole registry).
-  Self-test 100 / 0 (10 new cases); the outside-the-filter guard seen red. 87.C3's grid, control and mutations run
+  Self-test 100 / 0 (10 new cases; its exit code was 1 until the declared count moved to 100, see the RESULT);
+  the outside-the-filter guard seen red. 87.C3's grid, control and mutations run
   `--only combat.,hunter.,unarmored.` (9 scenarios).
 - **Mutation added, predicted before it ran:** (g) the change record removed from the common mixin, on neo-26.3 →
   red `combat.xp.weapons` (the weapons whose bonus is > 0 at the level set) and `combat.xp.own_pet` (the wild wolf),
   the other 7 green; on Fabric nothing reads the record, so (g) is not run there.
+- 🔴 **A harness race, found by the filtered grid (fabricfloor-26.3):** a wild wolf took a 64 % swing. The server
+  resets the attack charge on the player's tick after the held item changes, and a poll right after a scenario put the
+  sword in hand still read the old full charge. `Actions.attack` now needs a full charge on 3 server polls running.
+  Release jars unchanged by it (SHA-256 compared).
+
+- **RESULT (87.C3, session 71, 2026-11-05). STOP for review. NOT PUSHED.** Three local commits: the own-pet ruling
+  (8225b3180), the NeoForge damage fix (1a497d606), and the scenarios + `--only` + timeout.
+  - **Scenarios (29 = 20 + 9):** `combat.xp.every_entity`, `.weapons`, `.creative`, `.origin`, `.own_pet`,
+    `hunter.xp.every_entity`, `.gates`, `unarmored.xp`, `.attacker_cap`.
+  - **Gate 15, `--only combat.,hunter.,unarmored.` (owner's per-stop rule), the three release jars, 21 cells: 21 / 21
+    exit 0, 9 / 9 PASS each** (1 h 48 min, ~5 min a cell). Coverage identical within each line: every living type
+    this Minecraft registers bar the player, **91 / 92 on 26.2 and 26.3, 90 / 91 on 26.1.x**, one skip everywhere
+    (armor_stand: it handles its own hits, no damage forward fires), the same for the Hunter kill sweep; weapons
+    **30 / 30** (every sword, axe and spear by vanilla's tags, trident, mace, bare hand, 6 non-weapons); origins 6 / 6;
+    refused kills 7 / 7; the per-attacker cap 21 / 21 strikes.
+  - **Before the NeoForge fix, unfiltered:** fabric-26.3 29 / 29 (twice), fabricfloor-26.3 and quilt-26.3 29 / 29;
+    neo-26.3 27 / 29 (`weapons` bare hand, `own_pet`), the bug above. The 20 earlier scenarios were not re-run on the
+    other cells (owner's rule; the full registry is 85.J's release proof).
+  - **Control (`--control`, filtered), Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 on 26.3: 4 / 4
+    held**, 9 / 9 FAIL each, none INCONCLUSIVE (the damage seam's probe unhook took effect: every melee and Unarmored
+    figure 0).
+  - **Mutations, filtered, sources restored and `cmp`-checked after each, release jars back to the grid's SHA:**
+    (a) no melee XP → exactly its 7 predicted; (b) origin multiplier ignored → `origin` + `hunter.xp.gates` (the
+    corrected prediction); (c) own-pet check removed → `own_pet` only ("the pet lost 10.5, the wild wolf 10.5");
+    (d) no Hunter kill XP → both `hunter.*` only; (f) spear arm removed → `weapons` on the 7 spears only;
+    (g) on neo-26.3, the change record removed → `weapons` (bare hand) and `own_pet` only, the pre-fix symptom
+    exactly. **(e) no Unarmored award → `unarmored.xp` and `.attacker_cap` as predicted, PLUS one unpredicted FAIL:
+    `hunter.xp.every_entity` on a camel, Swords paid 24 where the formula says 12 (exactly twice).** Unrelated to
+    Unarmored; the camel passed in 27 other runs this session, including 3 dedicated re-runs of that scenario on the
+    same cell. Cause unknown → Open row; the score line now names how many damage forwards the swing produced, so the
+    next occurrence says whether it was two hits.
+  - **Gate 1:** after the own-pet fix 12 / 12 (common 2020 / 2016 / 2016); after the NeoForge fix 12 / 12, 0 failures,
+    XML fresh (common 2024 / 2020 / 2020, fabric 54, neoforge 16, forge 21). After the last harness edit:
+    `ScenarioRegistryTest` per node green, probe jars rebuilt on every node.
+  - **Release jars changed (both fixes ship), so on one cell per loader (26.3):** gate 3 `--probe` exit 0 × 4 (PASS 11
+    each), gate 14 exit 0 × 4, boot-check self-test exit 0; `dev-server-smoke.sh --loader fabric --node 26.3` PROVEN,
+    exit 0. `client-world-check.sh --self-test` exit 0, 100 / 0: 🔴 it had printed 100 / 0 and exited **1** at first,
+    because its floor is the exact declared count (90); the count is now 100 (gotchas.md 2026-11-05).
+  - **The YAML guard on the new key:** 20 client copies (gate 15 / 14) and 5 server copies (gates 3 and the dev smoke)
+    of experience.yml, each differing only by the 2 `Player_Tamed` lines, backed up and removed (session scratchpad
+    `yml-backup/`); undo = copy back.
+  - **Not proven:** gates 3 / 14 on 26.2 and 26.1.x (gate 15's cells booted and joined each); the earlier 20
+    scenarios on the NeoForge fix's jars outside neo-26.3's unfiltered run (owner's rule: 85.J re-runs everything);
+    the camel row below.
+  - ⬜ **NEXT:** owner review → 87.C4 (Archery, Crossbows, Tridents: projectiles over real ticks), filtered to them.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
@@ -1402,8 +1448,12 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
-      87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70) done; 87.C3 next, then
-      C4 – C7, 87.D – F.
+      87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71) done;
+      87.C4 next, then C5 – C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      runs the whole registry.
+- [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
+      `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
+      two hits, or one hit paid twice. The score line now names the damage forwards per swing; read it on the next one.
 - [ ] ⚠️ **Bonus drops vs legacy, for 87.E** (found reading `legacy/` at 87.C2): legacy re-checked `Bonus_Drops` against
       each **dropped item's** type (`BlockListener#onBlockDropItem`) and backed out when more than one block item
       dropped; the port re-rolls the whole loot table (`BlockDrops.dropBonusLoot`), so a mature wheat's bonus round

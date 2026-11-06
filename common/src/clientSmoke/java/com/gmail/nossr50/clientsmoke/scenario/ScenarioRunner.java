@@ -42,7 +42,7 @@ import org.slf4j.Logger;
  *
  * <p>The result file (decision 7), written before the client leaves the world so a hang on quit loses nothing:
  * <pre>
- * SCENARIOS registered=&lt;n&gt; control=&lt;off|unhooked&gt;
+ * SCENARIOS registered=&lt;n&gt; control=&lt;off|unhooked&gt;[ only=&lt;prefixes&gt; selected=&lt;n&gt;]
  * PASS|FAIL|INCONCLUSIVE &lt;id&gt; &lt;ms&gt; &lt;why&gt;      (one per scenario that ran, in order)
  * SUMMARY ran=&lt;n&gt; pass=&lt;n&gt; fail=&lt;n&gt; inconclusive=&lt;n&gt;
  * </pre>
@@ -54,6 +54,12 @@ import org.slf4j.Logger;
 public final class ScenarioRunner implements ClientDriver {
 
     public static final String PROPERTY = "mcmmo.scenarios";
+    /**
+     * Comma-separated id prefixes ({@code combat.,hunter.}): run only the scenarios whose id starts with one (owner,
+     * session 71: a stop's grid runs that stop's skills). The header then names the filter and how many it
+     * selected, and {@code client-world-check.sh --only} calls the run PARTIAL: never a release proof.
+     */
+    public static final String ONLY_PROPERTY = "mcmmo.scenarios.only";
     static final Logger LOGGER = McMMOMod.LOGGER;
 
     /** World creation is the slow stage. */
@@ -77,7 +83,9 @@ public final class ScenarioRunner implements ClientDriver {
     private volatile boolean prepared;
     private volatile BlockPos base;
 
-    private final List<Scenario> scenarios = ScenarioRegistry.all();
+    private final int registered = ScenarioRegistry.all().size();
+    private final String only = System.getProperty(ONLY_PROPERTY, "").trim();
+    private final List<Scenario> scenarios = select(ScenarioRegistry.all(), only);
     private final List<String> lines = new ArrayList<>();
     private final Map<Verdict.Kind, Integer> totals = new EnumMap<>(Verdict.Kind.class);
     private int index;
@@ -91,6 +99,24 @@ public final class ScenarioRunner implements ClientDriver {
         this.forwardCount = forwardCount;
     }
 
+    /**
+     * The scenarios a run executes: all of them, or those whose id starts with one of {@code only}'s prefixes, in
+     * registry order. A prefix that selects nothing is a typo, and the run refuses it rather than running less.
+     */
+    static List<Scenario> select(List<Scenario> all, String only) {
+        if (only.isEmpty()) {
+            return all;
+        }
+        final List<String> prefixes = List.of(only.split(","));
+        for (String prefix : prefixes) {
+            if (prefix.isBlank() || all.stream().noneMatch(scenario -> scenario.id().startsWith(prefix))) {
+                throw new IllegalArgumentException(ONLY_PROPERTY + " prefix '" + prefix + "' selects no registered "
+                        + "scenario");
+            }
+        }
+        return all.stream().filter(scenario -> prefixes.stream().anyMatch(scenario.id()::startsWith)).toList();
+    }
+
     public static Optional<ScenarioRunner> fromSystemProperty(ToIntFunction<String> forwardCount) {
         final String path = System.getProperty(PROPERTY);
         if (path == null || path.isBlank()) {
@@ -98,7 +124,18 @@ public final class ScenarioRunner implements ClientDriver {
         }
         LOGGER.info("mcMMO scenarios: {} registered, result goes to {}{}", ScenarioRegistry.EXPECTED_COUNT, path,
                 RecordingLoaderEvents.controlRequested() ? " (UNHOOKED CONTROL: every scenario must FAIL)" : "");
-        return Optional.of(new ScenarioRunner(Path.of(path), forwardCount));
+        try {
+            return Optional.of(new ScenarioRunner(Path.of(path), forwardCount));
+        } catch (IllegalArgumentException e) {
+            // A filter that selects nothing: the result file says so, and the script fails the run on its ABORT.
+            LOGGER.error("mcMMO scenarios: {}", e.getMessage());
+            try {
+                Files.writeString(Path.of(path), "ABORT MENU: " + e.getMessage() + "\n", StandardCharsets.UTF_8);
+            } catch (IOException io) {
+                LOGGER.error("mcMMO scenarios: could not write the result to {}", path, io);
+            }
+            return Optional.empty();
+        }
     }
 
     @Override
@@ -179,8 +216,9 @@ public final class ScenarioRunner implements ClientDriver {
                 }
                 case PREPARE -> {
                     if (prepared) {
-                        lines.add("SCENARIOS registered=" + scenarios.size() + " control="
-                                + (RecordingLoaderEvents.controlActive() ? "unhooked" : "off"));
+                        lines.add("SCENARIOS registered=" + registered + " control="
+                                + (RecordingLoaderEvents.controlActive() ? "unhooked" : "off")
+                                + (only.isEmpty() ? "" : " only=" + only + " selected=" + scenarios.size()));
                         next(Stage.RUN);
                     }
                 }

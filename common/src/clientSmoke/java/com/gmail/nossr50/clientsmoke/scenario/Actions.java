@@ -4,11 +4,15 @@ import java.util.List;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -27,6 +31,12 @@ public final class Actions {
     private static final int USE_ATTEMPTS = 3;
     /** How long the server gets to finish a break once STOP is sent (an iron pickaxe needs 8 ticks on stone). */
     private static final int BREAK_TIMEOUT_TICKS = 200;
+    /** How long the server gets to recharge the attack and the target to leave its hurt frames. */
+    private static final int CHARGE_TIMEOUT_TICKS = 100;
+    /** How long a sent swing gets to show the hit. */
+    private static final int HIT_TIMEOUT_TICKS = 40;
+    /** Server polls in a row that must read a full charge before a swing (see {@link #attack}). */
+    private static final int CHARGED_POLLS = 3;
 
     private Actions() {
     }
@@ -130,6 +140,67 @@ public final class Actions {
                     Verdict.require(ctx.forwards("afterBlockBreak") > breaks[0], "the server broke " + block[0]
                             + " but the afterBlockBreak forward never reached mcMMO");
                 })));
+    }
+
+    /**
+     * Left-click {@code target} the way the client does (TODO.md §87.C3, C3-M1): a {@link ServerboundAttackPacket}, or
+     * the {@code STAB} action when the held item is a piercing weapon (a spear), which the server answers by striking
+     * along the player's look and which is the only way a spear hits (the server ignores an attack packet for one).
+     * Waits first, on the server, for a full attack charge (the server drops a swing made early) and for the target's
+     * hurt frames to run out. Then for the hit: the {@code allowDamage} forward moved AND the target's last damage is
+     * the player's (or it died), so a swing the server dropped, or some other damage (a creature drying out), is never
+     * read as the hit. A swing vanilla took nothing from at all (an armour stand handles its own hits) is a sweep skip;
+     * anything else that never shows the hit is INCONCLUSIVE. The target's health just before the swing and where the
+     * hit lands is remembered under {@code key + ".before"} and {@code key + ".after"}.
+     */
+    public static Step attack(String what, String key, Function<ScenarioContext, LivingEntity> target) {
+        final boolean[] stab = new boolean[1];
+        final int[] id = new int[1];
+        final int[] damages = new int[1];
+        final int[] polls = new int[1];
+        final int[] charged = new int[1];
+        final String[] seen = {"never polled"};
+        return Step.sequence(what, List.of(
+                Step.untilServer("a full attack charge and the target out of its hurt frames", ctx -> {
+                    final LivingEntity living = target.apply(ctx);
+                    Verdict.require(living.isAlive(), "the target is gone before the swing");
+                    stab[0] = ctx.mainHand().has(DataComponents.PIERCING_WEAPON);
+                    id[0] = living.getId();
+                    ctx.remember(key + ".before", living.getHealth());
+                    final float charge = ctx.player().getAttackStrengthScale(0.5F);
+                    seen[0] = "charge " + charge + ", hurt time " + living.hurtTime;
+                    // 🔴 Full on CHARGED_POLLS polls running, not one (§87.C3, fabricfloor-26.3: a wolf took a 64 %
+                    // swing). The server resets the charge on the player's next tick after the held item changes,
+                    // so a poll right after a scenario puts a weapon in hand still reads the old full charge.
+                    charged[0] = charge >= 1.0F && living.hurtTime == 0 ? charged[0] + 1 : 0;
+                    return charged[0] >= CHARGED_POLLS;
+                }, CHARGE_TIMEOUT_TICKS, Verdict.Kind.INCONCLUSIVE, () -> seen[0]),
+                Step.client("swing", ctx -> {
+                    damages[0] = ctx.forwards("allowDamage");
+                    send(ctx, stab[0]
+                            ? new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STAB,
+                                    BlockPos.ZERO, Direction.DOWN)
+                            : new ServerboundAttackPacket(id[0]));
+                }),
+                // Read where the hit lands, in the same server poll, so no later tick moves the health first.
+                Step.untilServer("the hit reached mcMMO", ctx -> {
+                    final LivingEntity living = target.apply(ctx);
+                    final DamageSource last = living.getLastDamageSource();
+                    final boolean ours = !living.isAlive() || (last != null && last.getEntity() == ctx.player());
+                    if (ctx.forwards("allowDamage") > damages[0] && ours) {
+                        ctx.remember(key + ".after", living.getHealth());
+                        // How many damage forwards the swing produced (1 is one hit): named when a score fails.
+                        ctx.remember(key + ".forwards", ctx.forwards("allowDamage") - damages[0]);
+                        return true;
+                    }
+                    if (++polls[0] >= HIT_TIMEOUT_TICKS && living.isAlive()
+                            && living.getHealth() == ctx.recallFloat(key + ".before")) {
+                        Verdict.testableOnlyIf(false, "vanilla took nothing from the swing ("
+                                + (ctx.forwards("allowDamage") - damages[0]) + " damage forwards, last damage "
+                                + (last == null ? "none" : last.getMsgId()) + ")");
+                    }
+                    return false;
+                }, HIT_TIMEOUT_TICKS + 5, Verdict.Kind.INCONCLUSIVE)));
     }
 
     private static void send(ScenarioContext ctx, Packet<?> packet) {

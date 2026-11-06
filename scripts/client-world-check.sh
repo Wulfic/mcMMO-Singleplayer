@@ -117,6 +117,10 @@ NF_LAUNCH_MARKER='Starting FancyModLoader version'
 # both sources declare them.
 SCENARIO_PROPERTY='mcmmo.scenarios'
 SCENARIO_CONTROL_PROPERTY='mcmmo.scenarios.control'
+# --only <prefixes>: ScenarioRunner.ONLY_PROPERTY. A stop's grid runs that stop's skills (owner, session 71); a run
+# with it is PARTIAL and never a release proof, which needs the whole registry.
+SCENARIO_ONLY_PROPERTY='mcmmo.scenarios.only'
+SCENARIO_ONLY=""
 SCENARIO_RUNNER_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/scenario/ScenarioRunner.java"
 SCENARIO_REGISTRY_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/scenario/ScenarioRegistry.java"
 RECORDER_SRC="$REPO/common/src/clientSmoke/java/com/gmail/nossr50/clientsmoke/probe/RecordingLoaderEvents.java"
@@ -171,9 +175,9 @@ scenario_expected() {  # [registry source]
 #          for, <expected> verdict lines that are ALL PASS (run) or ALL FAIL (control), and a SUMMARY that ran all of them
 #   fail : anything else -- a FAIL or INCONCLUSIVE in a run, a PASS or INCONCLUSIVE under the control, a control that
 #          never took effect, fewer lines than registered, an ABORT, no file, a non-zero exit
-scenario_verdict() {  # loader, mc, build, client_rc, console, result, mode (run|control), expected count
-    local loader="$1" mc="$2" build="$3" rc="$4" console="$5" result="$6" mode="$7" expected="$8"
-    local want_kind=PASS want_control=off last line n=0
+scenario_verdict() {  # loader, mc, build, client_rc, console, result, mode (run|control), expected count, [only]
+    local loader="$1" mc="$2" build="$3" rc="$4" console="$5" result="$6" mode="$7" expected="$8" only="${9-}"
+    local want_kind=PASS want_control=off last line n=0 count prefix hit
     local -a lines
     if ! launched_as_asked "$loader" "$mc" "$build" "$console"; then
         echo env; return 0
@@ -183,12 +187,23 @@ scenario_verdict() {  # loader, mc, build, client_rc, console, result, mode (run
     if [[ "$rc" != 0 ]]; then scenario_refused "the client exited $rc"; return 0; fi
     if [[ ! -f "$result" ]]; then scenario_refused "no result file (a crash or a kill)"; return 0; fi
     mapfile -t lines < <(tr -d '\r' < "$result")
-    if [[ "${lines[0]:-}" != "SCENARIOS registered=$expected control=$want_control" ]]; then
-        scenario_refused "the header is '${lines[0]:-}', not 'SCENARIOS registered=$expected control=$want_control'"; return 0
+    count="$expected"
+    if [[ -z "$only" ]]; then
+        if [[ "${lines[0]:-}" != "SCENARIOS registered=$expected control=$want_control" ]]; then
+            scenario_refused "the header is '${lines[0]:-}', not 'SCENARIOS registered=$expected control=$want_control'"; return 0
+        fi
+    else
+        # The filter asked for must be the filter that ran, and it must have selected something.
+        if [[ ! "${lines[0]:-}" =~ ^SCENARIOS\ registered=$expected\ control=$want_control\ only=([^ ]+)\ selected=([0-9]+)$ \
+                || "${BASH_REMATCH[1]}" != "$only" || "${BASH_REMATCH[2]}" == 0 ]]; then
+            scenario_refused "the header is '${lines[0]:-}', not 'SCENARIOS registered=$expected control=$want_control only=$only selected=<n>' with n > 0"
+            return 0
+        fi
+        count="${BASH_REMATCH[2]}"
     fi
     last="${lines[${#lines[@]}-1]}"
-    if [[ ! "$last" =~ ^SUMMARY\ ran=([0-9]+)\  || "${BASH_REMATCH[1]}" != "$expected" ]]; then
-        scenario_refused "the last line is '$last', not a SUMMARY that ran all $expected"; return 0
+    if [[ ! "$last" =~ ^SUMMARY\ ran=([0-9]+)\  || "${BASH_REMATCH[1]}" != "$count" ]]; then
+        scenario_refused "the last line is '$last', not a SUMMARY that ran all $count"; return 0
     fi
     for line in "${lines[@]:1:${#lines[@]}-2}"; do
         if [[ ! "$line" =~ ^(PASS|FAIL|INCONCLUSIVE)\ [a-z][a-z_.]*\ [0-9]+\  ]]; then
@@ -198,9 +213,14 @@ scenario_verdict() {  # loader, mc, build, client_rc, console, result, mode (run
             scenario_refused "$([[ "$mode" == control ]] && echo 'under the unhooked control, ')every scenario must be $want_kind: '$line'"
             return 0
         fi
+        if [[ -n "$only" ]]; then
+            hit=0
+            for prefix in ${only//,/ }; do [[ "$(cut -d' ' -f2 <<< "$line")" == "$prefix"* ]] && hit=1; done
+            (( hit )) || { scenario_refused "'$line' is outside the filter $only"; return 0; }
+        fi
         n=$((n + 1))
     done
-    if (( n != expected )); then scenario_refused "$n verdict lines, $expected registered"; return 0; fi
+    if (( n != count )); then scenario_refused "$n verdict lines, $count $([[ -n "$only" ]] && echo selected || echo registered)"; return 0; fi
     echo pass
 }
 scenario_refused() { echo "   gate 15: $1" >&2; echo fail; }
@@ -259,6 +279,7 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
         result="$game/mcmmo-scenarios.txt"
         driver_args=("--jvm-arg=-D$SCENARIO_PROPERTY=$(native "$result")")
         [[ "$SCENARIOS_MODE" == control ]] && driver_args+=("--jvm-arg=-D$SCENARIO_CONTROL_PROPERTY=unhooked")
+        [[ -n "$SCENARIO_ONLY" ]] && driver_args+=("--jvm-arg=-D$SCENARIO_ONLY_PROPERTY=$SCENARIO_ONLY")
     else
         driver_args=("--jvm-arg=-D$CLIENT_SMOKE_PROPERTY=$(native "$result")")
     fi
@@ -317,7 +338,7 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     echo "=== client exit: $rc"
 
     if [[ -n "$SCENARIOS_MODE" ]]; then
-        verdict="$(scenario_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result" "$SCENARIOS_MODE" "$(scenario_expected)")"
+        verdict="$(scenario_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result" "$SCENARIOS_MODE" "$(scenario_expected)" "$SCENARIO_ONLY")"
     else
         verdict="$(installed_client_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result")"
     fi
@@ -334,10 +355,17 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     fi
     case "$verdict" in
         pass)
+            if [[ -n "$SCENARIO_ONLY" ]]; then
+                echo "=== ⚠️  PARTIAL: only the scenarios selected by '$SCENARIO_ONLY' ran. NOT a release proof (that needs all $(scenario_expected))."
+            fi
             if [[ "$SCENARIOS_MODE" == control ]]; then
                 echo "=== ✅ gate 15 CONTROL held on $name $build (Minecraft $mc): with mcMMO unhooked, every scenario FAILED"
             elif [[ -n "$SCENARIOS_MODE" ]]; then
-                echo "=== ✅ gate 15 PASSED on $name $build (Minecraft $mc): all $(scenario_expected) scenarios"
+                if [[ -n "$SCENARIO_ONLY" ]]; then
+                    echo "=== ✅ gate 15 PASSED (PARTIAL) on $name $build (Minecraft $mc): the $(head -1 "$result" | tr -d '\r' | sed -nE 's/.* selected=([0-9]+)$/\1/p') selected of $(scenario_expected) scenarios"
+                else
+                    echo "=== ✅ gate 15 PASSED on $name $build (Minecraft $mc): all $(scenario_expected) scenarios"
+                fi
             else
                 echo "=== ✅ client-world-check PASSED on $name $build (Minecraft $mc)"
             fi
@@ -474,12 +502,12 @@ if [[ "${1:-}" == "--self-test" ]]; then
     fvchk "forge: no console at all                        -> env" 0 "" "PASS: x" env
 
     # --- gate 15 (TODO.md §87.B): the scenario result file, both polarities ---
-    svchk() {  # name, mode, client_rc, result-content ('' = no file), want, [expected count; default 3]
-        local name="$1" mode="$2" rc="$3" want="$5" expected="${6-3}" got
+    svchk() {  # name, mode, client_rc, result-content ('' = no file), want, [expected count; default 3], [only]
+        local name="$1" mode="$2" rc="$3" want="$5" expected="${6-3}" only="${7-}" got
         rm -f "$tmp/console.log" "$tmp/result.txt"
         printf '%s\n' "$fab" > "$tmp/console.log"
         [[ -n "$4" ]] && printf '%s\n' "$4" > "$tmp/result.txt"
-        got="$(scenario_verdict fabric 26.3 0.19.3 "$rc" "$tmp/console.log" "$tmp/result.txt" "$mode" "$expected" 2>/dev/null)"
+        got="$(scenario_verdict fabric 26.3 0.19.3 "$rc" "$tmp/console.log" "$tmp/result.txt" "$mode" "$expected" "$only" 2>/dev/null)"
         if [[ "$got" == "$want" ]]; then
             echo "  PASS  $name (verdict '$got')"; pass=$((pass+1))
         else
@@ -512,6 +540,20 @@ if [[ "${1:-}" == "--self-test" ]]; then
     svchk "control: one PASS under the control              -> fail" control 0 "$(lines "$s_un" "$s_f1" "$s_p2" "$s_f3" "$s_sumc")" fail
     svchk "control: one INCONCLUSIVE under the control      -> fail" control 0 "$(lines "$s_un" "$s_f1" "$s_i2" "$s_f3" "$s_sumc")" fail
     svchk "control: asked for, never took effect (off)      -> fail" control 0 "$(lines "$s_off" "$s_f1" "$s_f2" "$s_f3" "$s_sumc")" fail
+    # --only (owner, session 71): the filter asked for ran, selected something, and every line is inside it.
+    o2=mining.double_drops.,mining.super_breaker
+    s_o="SCENARIOS registered=3 control=off only=$o2 selected=2"
+    s_sum2='SUMMARY ran=2 pass=2 fail=0 inconclusive=0'
+    svchk "only: 2 selected, both PASS                     -> pass" run 0 "$(lines "$s_o" "$s_p2" "$s_p3" "$s_sum2")" pass 3 "$o2"
+    svchk "only: asked, but the run was unfiltered         -> fail" run 0 "$(lines "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum")" fail 3 "$o2"
+    svchk "only: filtered, but not asked for               -> fail" run 0 "$(lines "$s_o" "$s_p2" "$s_p3" "$s_sum2")" fail 3
+    svchk "only: a different filter ran                    -> fail" run 0 "$(lines "$s_o" "$s_p2" "$s_p3" "$s_sum2")" fail 3 mining.
+    svchk "only: selected 0                                -> fail" run 0 "$(lines 'SCENARIOS registered=3 control=off only=mining. selected=0' 'SUMMARY ran=0 pass=0 fail=0 inconclusive=0')" fail 3 mining.
+    svchk "only: a line outside the filter                 -> fail" run 0 "$(lines "$s_o" "$s_p1" "$s_p3" "$s_sum2")" fail 3 "$o2"
+    svchk "only: stopped after 1 of 2 selected             -> fail" run 0 "$(lines "$s_o" "$s_p2" 'SUMMARY ran=1 pass=1 fail=0 inconclusive=0')" fail 3 "$o2"
+    svchk "only: one FAIL among the selected               -> fail" run 0 "$(lines "$s_o" "$s_f2" "$s_p3" "$s_sum2")" fail 3 "$o2"
+    svchk "only: a bad filter ABORTed                      -> fail" run 0 "ABORT MENU: mcmmo.scenarios.only prefix 'x' selects no registered scenario" fail 3 x
+    svchk "only: under the control, 2 selected, both FAIL  -> pass" control 0 "$(lines "SCENARIOS registered=3 control=unhooked only=$o2 selected=2" "$s_f2" "$s_f3" 'SUMMARY ran=2 pass=0 fail=2 inconclusive=0')" pass 3 "$o2"
     rm -f "$tmp/console.log"; printf '%s\n' "$s_off" "$s_p1" "$s_p2" "$s_p3" "$s_sum" > "$tmp/result.txt"
     if [[ "$(scenario_verdict fabric 26.3 0.19.3 0 "$tmp/console.log" "$tmp/result.txt" run 3 2>/dev/null)" == env ]]; then
         echo "  PASS  scenarios: no console at all                -> env"; pass=$((pass+1))
@@ -522,6 +564,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
     printf 'class X {}\n' > "$tmp/NoCount.java"
     if grep -qF "PROPERTY = \"$SCENARIO_PROPERTY\"" "$SCENARIO_RUNNER_SRC" 2>/dev/null \
             && grep -qF "CONTROL_PROPERTY = \"$SCENARIO_CONTROL_PROPERTY\"" "$RECORDER_SRC" 2>/dev/null \
+            && grep -qF "ONLY_PROPERTY = \"$SCENARIO_ONLY_PROPERTY\"" "$SCENARIO_RUNNER_SRC" 2>/dev/null \
+            && grep -qF '" only=" + only + " selected="' "$SCENARIO_RUNNER_SRC" \
             && grep -qF '"SCENARIOS registered="' "$SCENARIO_RUNNER_SRC" && grep -qF '"SUMMARY ran="' "$SCENARIO_RUNNER_SRC"; then
         echo "  PASS  ScenarioRunner + RecordingLoaderEvents declare both properties and write the header and summary"; pass=$((pass+1))
     else
@@ -690,10 +734,11 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
     echo
     echo "  $pass passed, $fail failed"
-    # A self-test that ran nothing proves nothing: 90 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
+    # A self-test that ran nothing proves nothing: 100 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
     # the Fabric and Quilt installs: 7 verdicts, 6 refusals, staging, the dir guard, the client ids; 17 for Forge: 8
-    # verdicts, 6 refusals, staging, the dir guard, the ids; 22 for gate 15: 18 verdicts, 2 contracts, 2 refusals).
-    [[ "$fail" -eq 0 && "$pass" -eq 90 ]]; exit $?
+    # verdicts, 6 refusals, staging, the dir guard, the ids; 32 for gate 15: 28 verdicts (10 of them --only, §87.C3),
+    # 2 contracts, 2 refusals).
+    [[ "$fail" -eq 0 && "$pass" -eq 100 ]]; exit $?
 fi
 
 # --- arguments ---------------------------------------------------------------------------------
@@ -717,6 +762,10 @@ while (( $# > 0 )); do
             esac
             shift 2 ;;
         --scenarios) [[ "$SCENARIOS_MODE" == control ]] || SCENARIOS_MODE=run; shift ;;
+        --only)
+            [[ $# -ge 2 && "$2" =~ ^[a-z][a-z_.]*(,[a-z][a-z_.]*)*$ ]] \
+                || { echo "error: --only takes comma-separated scenario id prefixes (combat.,hunter.)" >&2; exit 2; }
+            SCENARIO_ONLY="$2"; shift 2 ;;
         --control) control_asked=1; shift ;;
         --*) echo "error: unknown option $1" >&2; exit 2 ;;
         *) positional+=("$1"); shift ;;
@@ -725,6 +774,15 @@ done
 if [[ -n "${control_asked:-}" ]]; then
     [[ -n "$SCENARIOS_MODE" ]] || { echo "error: --control is gate 15's converse run; it needs --scenarios" >&2; exit 2; }
     SCENARIOS_MODE=control
+fi
+if [[ -n "$SCENARIO_ONLY" && -z "$SCENARIOS_MODE" ]]; then
+    echo "error: --only filters gate 15's scenarios; it needs --scenarios" >&2; exit 2
+fi
+# Gate 15's suite outgrew gate 14's 15 minutes (TODO.md §87.C3: 29 scenarios took ~14 min on Fabric, and a Quilt client
+# that had written its result was still quitting at 900 s and was killed). A scenario run gets 40 minutes unless
+# CLIENT_CHECK_TIMEOUT says otherwise; gate 14 keeps 15.
+if [[ -n "$SCENARIOS_MODE" && -z "${CLIENT_CHECK_TIMEOUT:-}" ]]; then
+    CLIENT_TIMEOUT=2400
 fi
 
 abs() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
