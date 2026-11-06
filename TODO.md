@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1, 87.C2, 87.C3 done; 87.C4 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C4 done; 87.C5 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1396,6 +1396,118 @@ Diet (sub-skills, 87.E); Green Terra (87.D); the AFK-on-a-vehicle rule and the h
     the camel row below.
   - ⬜ **NEXT:** owner review → 87.C4 (Archery, Crossbows, Tridents: projectiles over real ticks), filtered to them.
 
+### 87.C4 — projectiles: measured (session 72, 2026-11-05; `javap -c` on the 26.1.2 / 26.2 / 26.3 merged jars, `legacy/`, the port)
+
+| # | question | answer |
+|---|---|---|
+| C4-M1 | how a shot reaches the server | bow / trident: `ServerboundUseItemPacket(hand, seq, yRot, xRot)` starts the use (`handleUseItem` snaps the player to the packet's rotation on all three nodes; the record became a class-with-getters below 26.3 but the constructor is the same), the server counts the draw on its own ticks, `ServerboundPlayerActionPacket` `RELEASE_USE_ITEM` → `releaseUsing`. Crossbow: one use + release loads it (25 ticks, `getChargeDuration` 1.25 s), a second use fires. A thrown trident needs 10 ticks held |
+| C4-M2 | the flight | `AbstractArrow.tick` (26.3): move by the velocity, then × 0.99 (air drag), then − 0.05 gravity; the projectile is created at the shooter's `(x, eyeY − 0.1, z)` (same bytecode on 26.1.2). Launch speed: bow `power × 3.0`, crossbow arrow 3.15 (firework 1.6), trident 2.5. A player's shot carries a random spread (`triangle(0, 0.0172275)` per axis) the harness cannot pin, so a long shot can miss |
+| C4-M3 | the rule, port vs legacy | identical: a thrown trident → Tridents, per-hit XP, flat; an arrow with a crossbow as its weapon → Crossbows, × the range multiplier; any other player arrow → Archery, × range × bow force. Range = `1 + min(d, 50) × Experience_Values.Archery.Distance_Multiplier` (0.025), d from where the arrow was created to the target's feet when struck. Force = `min(BowItem.getPowerForTime(ticks) × Skills.Archery.ForceMultiplier (2.0), 1)`. The multiplier scales the per-hit base before truncation (legacy `processCombatXP`), and the C3 origin / Player_Tamed rules apply unchanged (own pet: an arrow keeps its bonus, pays × Player_Tamed = 0) |
+| C4-M4 | 🔴 the legacy quirk (owner ruling, session 72, asked: **keep legacy**) | only a plain / tipped `Arrow` is stamped at launch, so a **spectral arrow** pays no range bonus and full force at any draw, and a **thrown trident** no range bonus |
+| C4-M5 | loader difference | bow force is captured at `BowItem.releaseUsing` HEAD by common's `BowShootMixin` on Fabric / Quilt and by `NeoForgeBowShootMixin` / `ForgeBowShootMixin` on the other two (one more RETURN each). So the force scenario is the one a loader can break |
+| C4-M6 | Hunter | `qualifyingKiller` takes `source.getEntity()`, the shooter: an arrow kill is the player's |
+| C4-M7 | the control | projectile XP is paid at the damage seam (`EntityDamageListener.onModifyAppliedDamage`), which C3's `ControlDamageProbeMixin` already unhooks |
+
+**My calls (decisions.md 2026-11-05 "§87.C4"):**
+1. **Aim by simulating vanilla's flight** (C4-M2) to the target's centre, solving the pitch; the yaw is the arena's +x. A
+   shot whose projectile lands or vanishes without the target's health moving is a **miss**, re-shot up to 6 times and
+   named in the verdict; never scored. Target lanes run +x from the player (later arenas, still empty, lie that way).
+2. **The draw is read, not assumed.** A probe-only mixin on `BowItem.releaseUsing` HEAD records the server's own use
+   ticks; the scenario scores the force from vanilla's `BowItem.getPowerForTime` on that figure and advanced.yml.
+3. **The range is restated** from where vanilla creates the arrow (shooter `eyeY − 0.1`) to the struck target's feet,
+   scored over d ± 0.01 (the XP is monotone in d and in the health lost, so both ends bound it).
+4. Each shot gets a fresh creature (knockback moves a struck one); a creature with fire resistance and no AI, as in C3.
+
+### 87.C4 — plan, file by file
+
+| file | change |
+|---|---|
+| `common/src/clientSmoke/.../scenario/mixin/BowDrawProbeMixin.java` + `mcmmo_scenario.mixins.json` | record `getUseDuration − remaining` for a player's bow release (decision 2) |
+| `common/src/clientSmoke/.../scenario/Ranged.java` (new) | the aim solver; steps `drawBow(ticks)`, `loadCrossbow`, `fireCrossbow`, `throwTrident`, each a use packet carrying the aim + the release, then wait for the hit or the miss and re-shoot; remembers the shot's origin, the creature's position and its health before / after |
+| `common/src/clientSmoke/.../scenario/Mobs.java` | `spawn` at a given range; `clearLane` (creatures, items and the player's projectiles along the lane); `legacyHitXp` takes the ranged multiplier |
+| `common/src/clientSmoke/.../scenario/RangedScenarios.java` (new) | 9 scenarios, below |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 29 → 38 |
+
+**Scenarios (rolls OFF, the skill at a level the gain cannot complete, survival asserted, nothing else may move):**
+- `archery.xp.distance`: a full draw (force 1) at a zombie 3, 20, 40 and 60 blocks off: Archery = legacy per hit × the
+  range multiplier; 60 shows the clamp at 50.
+- `archery.xp.force`: draws of ~4, 7, 10 and 20 ticks at 3 blocks: × the force from the recorded draw.
+- `archery.xp.spectral`: a spectral arrow, short draw, at 40 blocks: × 1 (the ruling); then a plain arrow the same way
+  pays its range and force (keeps it red under the control).
+- `crossbows.xp.distance`: a loaded crossbow at 3, 20, 40, 60 blocks: Crossbows × range, Archery unmoved; a spectral
+  bolt at 40: × 1.
+- `tridents.xp.thrown`: a thrown trident at 3 and 20 blocks: Tridents = per hit, × 1 at both.
+- `ranged.xp.creative`: a creative bow shot pays nothing; the same in survival pays.
+- `ranged.xp.not_a_skill`: a firework fired from a crossbow and an arrow from a dispenser hurt a zombie and pay
+  nothing; then a plain bow shot pays.
+- `ranged.xp.own_pet`: an arrow into the player's own wolf pays nothing (× Player_Tamed); into a wild wolf, paid.
+- `hunter.xp.ranged_kill`: an arrow kills a zombie set to 1 health: Hunter = its tier's price, kill count + 1; Archery
+  by the formula.
+
+**Proof for 87.C4:** gate 1 (12 builds, fresh XML); gate 15 `--only archery.,crossbows.,tridents.,ranged.,hunter.xp.ranged`
+on all 21 cells exit 0; `--control` on one cell per loader (26.3), every scenario FAIL; mutations on fabric-26.3,
+predicted before each run and written here first: (a) range multiplier forced to 1; (b) bow force ignored; (c)
+`isCrossbowShot` always false; (d) the thrown-trident arm pays nothing; (e) Player_Tamed not applied; (f) spectral
+arrows stamped like plain ones;
+plus (g) on neo-26.3, the force capture removed from `NeoForgeBowShootMixin` (C4-M5). **Predicted red, written before
+any mutation ran (session 72):** (a) every scenario but `tridents.xp.thrown` (each has a plain-arrow shot past 3 blocks,
+or its paying half does); (b) `archery.xp.force` only (its short draws); (c) `crossbows.xp.distance` only (Archery
+paid, Crossbows not); (d) `tridents.xp.thrown` only; (e) `ranged.xp.own_pet` only; (f) `archery.xp.spectral` and
+`crossbows.xp.distance` (its spectral bolt) only; (g) `archery.xp.force` only. No release-jar change is planned
+(harness only); the release jars' SHA-256 is compared before and after, and gates 3 / 14 re-run only if it moves.
+
+**NOT doing in 87.C4:** Explosive Shot / Super Shotgun / Tridents' ability (87.D); Skill Shot, Arrow Retrieval, Daze,
+Powered Shot, Impale, Multishot / Piercing counts (87.E); riptide; PvP; tipped-arrow effects.
+
+**87.C4 progress (session 72), found by the runs, each fixed in the harness (none in mcMMO):**
+- 🔴 **A raw use packet cannot draw a bow** (read before the first run): the server syncs "using an item" to the
+  player's own client, which then sends its own release on its next tick unless the use key is held. Every shot is
+  therefore the client's real input: the client player turned to the aim, the use key held for the draw.
+- **A 0-tick key hold is never seen** (first shakeout, fabric-26.3, 7 / 9): the client reads keys at the start of a tick
+  and the steps run at its end, so the crossbow's one-tick "fire" press never happened. `holdUse` holds at least 1 read.
+- `hunter.xp.ranged_kill` read the entity registry while the list was built: `ScenarioRegistryTest` (no bootstrap) went
+  red 3 / 3; the lookup moved into a step.
+- 🔴 **Two Forge cells "missed" whole ranges** (first grid: forge-26.3, forge-26.1.1). My first guess, the client's
+  aim drifting, was **wrong**: the miss diagnostics added for it showed the server aimed exactly as planned every time.
+  The cause was the miss detector: one poll per CLIENT tick, so on a lagging server two polls fell in one server tick
+  and a shot read twice in mid-air looked "stopped". It now compares positions only when the game time moved. (The
+  per-tick aim re-assert added on the wrong guess stays, labelled defensive.)
+- **A 3-tick bow hold is an edge** (second grid, neo-26.1.2): the server counted 2, below vanilla's 0.1 power, and the
+  bow never fired. Measured: the server counts a hold up to 2 ticks either way. Short draws are 5 / 7 / 9.
+- ⚠️ **Evidence lost and recovered:** the copied mutation runner opens with `rm -rf` of gate 15's output folder and
+  deleted the second grid's collected results; recovered from the append-only progress log and each cell's own
+  `mcmmo-scenarios.txt`. The runner now archives instead. The final grid below was re-run whole.
+
+- **RESULT (87.C4, session 72, 2026-11-06). STOP for review. NOT PUSHED.** One local commit, harness only.
+  - **Scenarios (38 = 29 + 9):** `archery.xp.distance`, `.force`, `.spectral`, `crossbows.xp.distance`,
+    `tridents.xp.thrown`, `ranged.xp.creative`, `.not_a_skill`, `.own_pet`, `hunter.xp.ranged_kill`.
+  - **Gate 15, `--only archery.,crossbows.,tridents.,ranged.,hunter.xp.ranged` (PARTIAL by the owner's per-stop rule),
+    the three release jars, final harness, 21 cells: 21 / 21 exit 0, 9 / 9 PASS each** (~2 min a cell). Coverage on
+    every cell: bow and crossbow at 3.36 / 20.06 / 40.03 / 60.02 blocks from the shot's origin (x1.084 / x1.501 /
+    x2.001 / x2.25, the 50-block cap); bow draws counted 5 / 7 / 9 ticks (force 0.375 / 0.548 / 0.735; fabric-26.3 drew
+    4 once, fabric-26.1.2 6 once) and full draws 21 to 26 ticks (force 1); spectral arrow and spectral bolt flat; thrown trident flat at 3 and
+    20 blocks; a creative shot, a crossbow firework and a dispenser arrow pay nothing; own wolf paid 0, wild wolf paid;
+    an arrow kill paid Hunter its tier and the kill count. Misses: a handful across the grid, each re-shot, every
+    target struck by shot 3, every miss named in its PASS line.
+  - **Control (`--control`, filtered), Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 on 26.3: 4 / 4
+    held**, 9 / 9 FAIL each, none INCONCLUSIVE (twice: on the harness before the last two fixes, and on the final one).
+  - **Mutations, every one red on exactly its predicted scenarios (predictions above, written first), sources restored
+    and `cmp`-checked after each, release jars back to the same SHA-256:** (a) range multiplier 1 → 8 red, only
+    `tridents.xp.thrown` green; (b) bow force ignored → `archery.xp.force` only; (c) `isCrossbowShot` false →
+    `crossbows.xp.distance` only; (d) no thrown-trident XP → `tridents.xp.thrown` only; (e) Player_Tamed not applied →
+    `ranged.xp.own_pet` only; (f) spectral arrows stamped → `archery.xp.spectral` and the spectral bolt of
+    `crossbows.xp.distance` only (paid x2.0 for "flat"); (g) on neo-26.3, `NeoForgeBowShootMixin`'s force capture
+    removed → `archery.xp.force` only (its 3 short draws: C4-M5's loader difference is caught). (a) – (g) ran on the
+    harness before the last two fixes; (b) and (g), the two that touch the changed scenario, re-ran on the final one.
+  - **Gate 1:** 12 builds exit 0, 0 failures, fresh XML (common 2024 / 2020 / 2020, fabric 54, forge 21; NeoForge's
+    suite was up to date, nothing it reads changed, so no fresh XML there). After the later harness-only edits:
+    `compileClientSmokeJava` x 3 nodes and `ScenarioRegistryTest` per node green (3 / 3 each). Gate 2 (`mixin-allow-
+    audit.py --check`, 26.3) exit 0, 61 injectors (it scans the shipped tree; the new probe mixin is not in it).
+  - **Release jars:** SHA-256 identical to session 71's grid before, during and after (harness-only stop), so gates 3 /
+    14 were not re-run.
+  - **No mcMMO defect found:** legacy and the port agree on every projectile rule measured (C4-M3).
+  - ⬜ **NEXT:** owner review → 87.C5 (Taming, Husbandry, Fishing), filtered to them.
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -1448,8 +1560,8 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
-      87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71) done;
-      87.C4 next, then C5 – C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71), 87.C4
+      projectiles (72) done; 87.C5 next, then C6 – C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
       runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:

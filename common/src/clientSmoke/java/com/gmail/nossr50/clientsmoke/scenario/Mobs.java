@@ -21,6 +21,7 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -90,6 +91,14 @@ final class Mobs {
      * here is a sweep skip.
      */
     static LivingEntity spawn(ScenarioContext ctx, EntityType<?> type, EntitySpawnReason reason) {
+        return spawnAt(ctx, type, reason, -1.0D);
+    }
+
+    /**
+     * As {@link #spawn}, with the creature's centre {@code range} blocks along +x from the player's (TODO.md §87.C4: a
+     * shot's range); a negative range stands it at melee reach, {@link #GAP} from the player.
+     */
+    static LivingEntity spawnAt(ScenarioContext ctx, EntityType<?> type, EntitySpawnReason reason, double range) {
         final Entity entity = type.create(ctx.level(), reason);
         Verdict.testableOnlyIf(entity instanceof LivingEntity, "this world creates no living " + name(type));
         final LivingEntity living = (LivingEntity) entity;
@@ -98,10 +107,24 @@ final class Mobs {
             mob.setPersistenceRequired();
         }
         final BlockPos origin = ctx.origin();
-        final double x = origin.getX() + 0.5D + ctx.player().getBbWidth() / 2.0D + GAP + living.getBbWidth() / 2.0D;
+        final double x = origin.getX() + 0.5D + (range >= 0.0D ? range
+                : ctx.player().getBbWidth() / 2.0D + GAP + living.getBbWidth() / 2.0D);
         living.snapTo(x, origin.getY(), origin.getZ() + 0.5D, 90.0F, 0.0F);
         Verdict.require(ctx.level().addFreshEntity(living), "the world refused to add " + name(type));
         return living;
+    }
+
+    /**
+     * Server thread: the shooting lane ({@link Ranged#lane}) empty of creatures (but the player), dropped items and
+     * projectiles, so a stray arrow from an earlier shot can neither strike nor be counted as the next one.
+     */
+    static void clearLane(ScenarioContext ctx) {
+        clear(ctx);
+        for (Entity entity : ctx.level().getEntitiesOfClass(Entity.class, Ranged.lane(ctx),
+                entity -> entity instanceof ItemEntity || entity instanceof Projectile
+                        || (entity instanceof LivingEntity && entity != ctx.player()))) {
+            entity.discard();
+        }
     }
 
     // --- legacy's per-hit combat XP (C3-M2), restated ---------------------------------------------------------------
@@ -169,11 +192,21 @@ final class Mobs {
      */
     static float[] legacyHitXp(PrimarySkillType skill, LivingEntity target, EntitySpawnReason reason, float before,
             float after) {
+        return legacyHitXp(skill, target, reason, before, after, 1.0D, 1.0D);
+    }
+
+    /**
+     * As above for a shot (TODO.md §87.C4, C4-M3): legacy's {@code processCombatXP(..., multiplier)} scales the base by
+     * the shot's range and draw before the truncation. The multiplier is known to lie in {@code [low, high]} (the range
+     * is measured to a tolerance); the XP rises with it and with the loss, so the two ends bound every figure between.
+     */
+    static float[] legacyHitXp(PrimarySkillType skill, LivingEntity target, EntitySpawnReason reason, float before,
+            float after, double low, double high) {
         final ExperienceConfig experience = McMMOMod.getExperienceConfig();
         final double base = legacyBase(target) * originMultiplier(reason, target) * 10.0D;
         final double loss = (double) before - (double) after;
-        return new float[] {once(skill, experience, base, loss - LOSS_SLACK),
-                once(skill, experience, base, loss + LOSS_SLACK)};
+        return new float[] {once(skill, experience, base * low, loss - LOSS_SLACK),
+                once(skill, experience, base * high, loss + LOSS_SLACK)};
     }
 
     private static float once(PrimarySkillType skill, ExperienceConfig experience, double base, double loss) {

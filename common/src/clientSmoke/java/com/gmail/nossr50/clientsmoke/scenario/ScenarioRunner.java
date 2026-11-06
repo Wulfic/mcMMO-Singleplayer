@@ -290,6 +290,8 @@ public final class ScenarioRunner implements ClientDriver {
     }
 
     private void startScenario(Minecraft minecraft, Scenario scenario) {
+        // A held use key never outlives the scenario that pressed it (Ranged, §87.C4): a drawn bow would loose itself.
+        minecraft.options.keyUse.setDown(false);
         final BlockPos origin = base.offset(ARENA_SPACING * (index + 1), 0, 0);
         context = new ScenarioContext(minecraft, server(minecraft), playerId, origin, forwardCount);
         final List<Step> steps = new ArrayList<>();
@@ -308,8 +310,11 @@ public final class ScenarioRunner implements ClientDriver {
     }
 
     private void verdict(Scenario scenario, Verdict.Kind kind, String why) {
-        // A forced roll never outlives its scenario, whatever ended it.
+        // A forced roll, or a held use key, never outlives its scenario, whatever ended it.
         Rolls.set(Rolls.Mode.NATURAL);
+        if (context != null) {
+            context.minecraft().options.keyUse.setDown(false);
+        }
         final long ms = (System.nanoTime() - scenarioStart) / 1_000_000L;
         final String line = kind + " " + scenario.id() + " " + ms + " " + why.replaceAll("[\\r\\n]+", " ");
         lines.add(line);
