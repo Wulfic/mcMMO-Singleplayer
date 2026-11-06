@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5a done; 87.C5b in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5b done; 87.C6 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1722,6 +1722,49 @@ Brood, Selective Breeding, Hidden Bounty, Herdsman's Call (87.D / 87.E); persist
 game (vanilla's saved data; gate 3's probe could add it at 87.E); a piston-moved or dispenser-placed dried ghast
 paying (stated limitation); the grass-eating lamb (an 87.E exploit row).
 
+**87.C5b progress (session 74), found by the runs, each fixed in the harness (none in mcMMO):** a llama created without
+`finalizeSpawn` has strength 0 and `Llama.getBreedOffspring`'s `nextInt(0)` CRASHED the server (parents are now
+finalized, riders stripped, made adult: `Hoglin.finalizeSpawn` rolls a baby ~1 in 5); tamed pairs followed their owner
+20 blocks off until their love ran out (they breed with the player at home; every pair placed side by side); a lazy
+panda never reached its mate (NORMAL genes); `EntityType.create` returns null in peaceful for a hoglin, which the first
+harness turned into a silent sweep SKIP of a priced row (now easy difficulty, and a creation failure is INCONCLUSIVE);
+`Items.WHITE_WOOL` exists on 26.1.x only (the `#wool` tag); a cow herd can strand one cow (the cap counts breedings by
+calves, two pairs over the cap). 🔴 **And one Forge bug:** Forge 62.0.9 / 63.0.2 / 64.1.5 turn a mooshroom's five red
+mushrooms into five copies of the player's shears (Open row); found because the scenario checks vanilla's delivery.
+
+- **RESULT (87.C5b, session 74, 2026-11-06). STOP for review. NOT PUSHED.** Two local commits: `4840ee14c` (ruling 1's
+  feature) and the harness.
+  - **Scenarios (52 = 43 + 9):** `husbandry.xp.breed.every_species`, `.feed_baby`, `.raise.ghastling`, `.shear`, `.milk`,
+    `.brush`, `.hive`, `.breed_cap`, `.creative`.
+  - **Gate 15, `--only husbandry.` (PARTIAL by the owner's per-stop rule), the three release jars, final harness, 21
+    cells: 21 / 21 exit 0, 9 / 9 PASS each** (quilt-26.1.2 first exited 2, a maven.fabricmc.net timeout before launch,
+    nothing proven; re-run exit 0). Coverage identical on every cell: **27 of 29 breed rows bred** by real interact
+    packets and paid exactly their row, and each bearer's child raised for its row × 1.0 once, a second crossing 0
+    (turtle, frog, sniffer lay eggs: no child; the mule foal of horse × donkey paid 1200 then raised as Mule for 1200);
+    Happy_Ghast and Mule's own breeding skipped by their measured reasons. **28 of 29 babies** fed once paid Feed_Baby
+    50 (happy ghast and mule included), the dolphin calf 0; frog skipped (`canBeABaby` false). Ghastling from a placed
+    dried ghast raised for 1200, one the server placed 0. Shear: sheep, mooshroom, snow golem, bogged 300 each; bare
+    sheep, copper golem's poppy, a dispenser's shears 0. Milk: cow, goat, mooshroom stew 200; inside the cooldown 0;
+    after it 200. Brush 300, inside the cooldown 0, a dispenser 0. Hive: shears 500, bottle 500, empty 0, a dispenser 0.
+    Cap 8 / 30 s: 10 breedings paid 8, their calves 8; after the window a pair paid 350. Creative paid 0, survival 350.
+    The Forge shears note on exactly forge-26.1, forge-26.1.1, forge-26.1.2.
+  - **Control (`--control`, filtered), Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 on 26.3: 4 / 4
+    held**, 9 / 9 FAIL each, none INCONCLUSIVE (on the first harness and again on the final one).
+  - **Mutations (fabric-26.3), each red on exactly its predicted scenarios, sources restored and `cmp`-checked, release
+    jars back to commit 1's SHA-256:** (a) `onBreed` pays nothing → `breed.every_species`, `breed_cap`, `creative`; (b) the
+    cap off → `breed_cap` only (3500 for 10 breedings); (c) the harvest cooldown off → `milk`, `brush`; (d) the shear
+    award removed → `shear`; (e) the ghastling unmarked → `raise.ghastling`; (f) the feed gate removed → `feed_baby`
+    (the dolphin paid 50). a + b re-run on the final harness (the cap scenario changed); c – f ran on the first.
+  - **Gate 1:** commit 1: 12 builds exit 0, fresh XML, common 2038 / 2034 / 2034 (+13: `GhastlingPlacersTest` 9,
+    `GhastlingPlacerDataTest` 4), fabric 54, neoforge 16, forge 21; two unit mutations red. Harness: `compileClientSmokeJava`
+    + `ScenarioRegistryTest` per node green. `mixin-allow-audit --check`: Fabric × 3 nodes, NeoForge `--jar` × 3, Forge
+    `--jar` × 5 pins, both new injectors allow 1 computed 1.
+  - **Commit 1 ships, so:** gate 3 (`boot-check --probe`, PASS 11) and gate 14 exit 0 on fabric-26.3, quilt-26.3,
+    neo-26.3, forge-26.3, both self-tests exit 0; `dev-server-smoke.sh --loader fabric --node 26.3` exit 0, self-test 0.
+    Release jars rebuilt after every harness change: SHA-256 unchanged from commit 1's.
+  - **Defects:** none in mcMMO on these paths. Feature added by ruling 1. Forge 26.1.x shears dupe → Open row (owner).
+  - ⬜ **NEXT:** owner review → 87.C6 (Repair, Salvage, Smelting, Cooking, Alchemy), `--only repair.,salvage.,smelting.,cooking.,alchemy.`.
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -1775,11 +1818,17 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
       87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71), 87.C4
-      projectiles (72), 87.C5a Taming + Fishing (73) done; 87.C5b Husbandry next, then C6 – C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74) done; 87.C6 next, then C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
       runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
       two hits, or one hit paid twice. The score line now names the damage forwards per swing; read it on the next one.
+- [ ] 🔴 **Forge 26.1.x duplicates shears on every mooshroom shear** (found by gate 15, 87.C5b, session 74; NOT an
+      mcMMO defect, mcMMO pays correctly). Forge 62.0.9, 63.0.2 and 64.1.5 patch `MushroomCow.shearInternal`; its drop
+      collector `lambda$shearInternal$2(list, tool, level, drop)` runs `list.add(tool)` (bytecode `aload_1`), so the five
+      red mushrooms arrive as five copies of the player's shears. Forge 65.1.5 / 66.1.0 have no such patch. Players on
+      our `26.1.2` jar + Forge can dupe shears with or without mcMMO. Owner call: report upstream, move the Forge floor if
+      a fixed 26.1.x build exists, or document. Gate 15 accepts that delivery by name and notes it in the PASS line.
 - [ ] ⚠️ **A catch inside 1 s of the last, for 87.E** (found reading `legacy/` at 87.C5a, C5-M5): both refuse its
       Fishing XP (`isFishingTooOften`), but legacy also deleted the caught item and zeroed the orb, and the port keeps
       both. An owner question when 87.E reaches the exploit gates.
