@@ -399,7 +399,7 @@ Earn XP by brewing potions.
 
 ## Salvage (child)
 
-Level = mean of **Repair + Fishing**. Salvage items back into their materials at a **gold block**.
+Level = mean of **Repair + Fishing**. Salvage items back into their materials at a **gold block**, once Scrap Collector reaches rank 1 (Salvage level 1 with the shipped `skillranks.yml`); before that the gold block does nothing and the item stays in your hand. Salvaging pays no XP.
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|

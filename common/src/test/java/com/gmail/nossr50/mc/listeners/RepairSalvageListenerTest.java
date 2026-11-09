@@ -4,20 +4,25 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.gmail.nossr50.config.GeneralConfig;
+import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
+import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.skills.repair.RepairManager;
 import com.gmail.nossr50.skills.repair.repairables.Repairable;
 import com.gmail.nossr50.skills.repair.repairables.RepairableManager;
+import com.gmail.nossr50.skills.salvage.SalvageManager;
 import com.gmail.nossr50.skills.salvage.salvageables.Salvageable;
 import com.gmail.nossr50.skills.salvage.salvageables.SalvageableManager;
 import com.gmail.nossr50.util.McTestRegistries;
 import com.gmail.nossr50.util.player.UserManager;
+import java.nio.file.Path;
 import java.util.UUID;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -36,6 +41,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The anvil dispatch in {@link RepairSalvageListener} — specifically <em>who the click belongs to</em>,
@@ -67,6 +73,11 @@ class RepairSalvageListenerTest {
     private Level world;
     private McMMOPlayer mmoPlayer;
     private RepairManager repairManager;
+    private SalvageManager salvageManager;
+
+    /** Where {@link RankConfig} writes the bundled skillranks.yml for the Scrap Collector tests. */
+    @TempDir
+    Path dataFolder;
 
     @BeforeEach
     void setUp() {
@@ -102,6 +113,7 @@ class RepairSalvageListenerTest {
         McMMOMod.setGeneralConfig(null);
         McMMOMod.setRepairableManager(null);
         McMMOMod.setSalvageableManager(null);
+        McMMOMod.setRankConfig(null);
     }
 
     // --- the reported bug -----------------------------------------------------
@@ -203,6 +215,44 @@ class RepairSalvageListenerTest {
         verify(repairManager).checkConfirmation(true);
         assertEquals(InteractionResult.SUCCESS, result,
                 "the click is claimed whether it repaired or merely armed");
+    }
+
+    // --- Salvage before Scrap Collector rank 1 (TODO.md §87.C6 ruling 2) ------
+
+    /**
+     * The regression guard for ruling 2. At Salvage 0 Scrap Collector is rank 0, whose yield cap is 0, so a salvage
+     * that went ahead consumed the item and popped an empty stack. Legacy never claimed this click. The server-side
+     * fire must pass before the confirmation clock: nothing armed, nothing consumed.
+     */
+    @Test
+    void serverSideSalvageClickBeforeScrapCollectorPassesAndKeepsTheItem() {
+        placeAnvil(Blocks.GOLD_BLOCK);
+        McMMOMod.setRankConfig(new RankConfig(dataFolder));
+        final ServerPlayer player = trackedServerPlayer(damagedChestplate());
+        when(mmoPlayer.getSkillLevel(PrimarySkillType.SALVAGE)).thenReturn(0);
+
+        final InteractionResult result =
+                RepairSalvageListener.onUseBlock(player, world, InteractionHand.MAIN_HAND, anvilHit());
+
+        assertEquals(InteractionResult.PASS, result, "a Salvage-0 click is vanilla's, as in legacy");
+        verify(salvageManager, never()).checkConfirmation(true);
+        verify(player, never()).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    /** The boundary of ruling 2: from Scrap Collector rank 1 the click is mcMMO's again and reaches the confirmation. */
+    @Test
+    void serverSideSalvageClickAtScrapCollectorRankOneReachesTheConfirmation() {
+        placeAnvil(Blocks.GOLD_BLOCK);
+        McMMOMod.setRankConfig(new RankConfig(dataFolder));
+        final ServerPlayer player = trackedServerPlayer(damagedChestplate());
+        when(mmoPlayer.getSkillLevel(PrimarySkillType.SALVAGE)).thenReturn(1);
+        when(salvageManager.checkConfirmation(true)).thenReturn(false);
+
+        final InteractionResult result =
+                RepairSalvageListener.onUseBlock(player, world, InteractionHand.MAIN_HAND, anvilHit());
+
+        verify(salvageManager).checkConfirmation(true);
+        assertEquals(InteractionResult.SUCCESS, result, "the click is claimed whether it salvaged or merely armed");
     }
 
     // --- GitHub #14: a joining multiplayer client never loaded the configs ----
@@ -336,6 +386,8 @@ class RepairSalvageListenerTest {
         mmoPlayer = mock(McMMOPlayer.class);
         lenient().when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
         lenient().when(mmoPlayer.getRepairManager()).thenReturn(repairManager);
+        salvageManager = mock(SalvageManager.class);
+        lenient().when(mmoPlayer.getSalvageManager()).thenReturn(salvageManager);
         UserManager.track(mmoPlayer);
         return player;
     }

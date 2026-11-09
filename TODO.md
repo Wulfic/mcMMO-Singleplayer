@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5b done; 87.C6 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5b done; 87.C6a in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1023,7 +1023,9 @@ a creative or wrong-input twin, the unhooked control, mutations seen red, gate 1
 | 87.C4 | Archery, Crossbows, Tridents | projectiles: draw / load / throw over real ticks |
 | 87.C5a | Taming, Fishing | interact packets on animals; the fishing wait (split from C5, session 73) |
 | 87.C5b | Husbandry | seven verbs over 28 species and the breeding cap: one review on its own |
-| 87.C6 | Repair, Salvage, Smelting, Cooking, Alchemy | container clicks and world ticks |
+| 87.C6a | Repair, Salvage | anvil clicks (split from C6, session 75) |
+| 87.C6b | Smelting, Cooking | furnace, smoker, campfire, crafting grid |
+| 87.C6c | Alchemy | the Concoctions tier fix, then 439 brews |
 | 87.C7 | Stealth, Flying, Parkour, Swimming | client-scripted movement |
 
 ### 87.C1 — the gathering rule (owner ruling, session 69)
@@ -1765,6 +1767,85 @@ mushrooms into five copies of the player's shears (Open row); found because the 
   - **Defects:** none in mcMMO on these paths. Feature added by ruling 1. Forge 26.1.x shears dupe → Open row (owner).
   - ⬜ **NEXT:** owner review → 87.C6 (Repair, Salvage, Smelting, Cooking, Alchemy), `--only repair.,salvage.,smelting.,cooking.,alchemy.`.
 
+### 87.C6 — Repair, Salvage, Smelting, Cooking, Alchemy: measured (session 75, 2026-11-09, by reading the port and `legacy/`)
+
+C5b was accepted ("continue", session 75). Each stop below re-measures its own seams on the five merged jars before
+its code; these rows are what the questions were asked from.
+
+| # | question | answer |
+|---|---|---|
+| C6-M1 | Repair | `RepairSalvageListener.onUseBlock` (a LoaderEvents forward): the block is `Anvil_Material` (IRON_BLOCK) and the main hand is a repairable (registry path → `RepairableManager`). `Confirm_Required: true` → the first click arms (`lastClick` = now, in s), a click within 3 s performs; `lastClick` is not moved by a perform. New damage = `max(d − base × (1 + Repair Mastery) × (Super Repair ? 2 : 1), 0)`, base = `MaximumDurability / MinimumQuantity`; XP = `(d − new) / MaximumDurability × XpMultiplier × Repair.Base × <category>`, both from the config, never the item. Repair Mastery from level 1 (deterministic), Super Repair a roll. **77 repairables, every `MinimumLevel` 0.** Arcane Forging only touches an enchanted item |
+| C6-M2 | Salvage | **pays no XP** (legacy neither; it is a child of Repair + Fishing, level = their mean). Gold block. Yield = `min(floor(MaximumQuantity × (max − damage) / max), limit)`, limit = 1 at Scrap Collector rank 1, else 2 × rank. 🔴 **At rank 0 the limit is 0: the port consumes the item and pops an empty stack** (read; a fresh player is Salvage 0). Legacy `PlayerListener` (lines 740 – 745) never claimed the click until `SALVAGE_SCRAP_COLLECTOR` was unlocked. 73 salvageables, 20 with `MinimumLevel` 50 or 100 |
+| C6-M3 | Smelting | **Pays no XP anywhere:** GitHub #19 (`childSkillFeedsParents(SMELTING) = false`; experience.yml calls the table inert). The furnace owner map (`onUseBlock` on any `AbstractFurnaceBlockEntity`) still drives Fuel Efficiency and Second Smelt; Understanding the Art rides the extractor through a mixin, not the owner map |
+| C6-M4 | Cooking | three seams: furnace / smoker (the food branch of `onFurnaceSmelt`, owner map, keyed on the INPUT, `Cook` table), campfire (`CampfireCookMixin`, owner by `onUseBlock`, `Cook` table, Master Chef on the result), crafting grid (`CraftingResultSlotMixin` at the HEAD of `onCrafted`, keyed on the RESULT × the slot's batch count, `Craft` table: a common mixin, so the control needs a probe mixin there). Cap `Max_Cooks_Per_Hour` 1200 ITEMS per 3600 s of world time |
+| C6-M5 | Alchemy | owner by `onUseBlock`; the brew by `BrewingStandBlockEntityMixin` (`canCraft` forced for an mcMMO brew, `craft` replaced). XP per transformed bottle = `Potion_Brewing.Stage_N`, N from `PotionStage` (Stage_5 = 0). potions.yml: 224 potions, **439 transitions**. 🔴 **Concoctions tiers are not applied** (`isValidIngredient` checks tier 8, the class doc says why: `canCraft` has no position). Legacy `AlchemyBrewCheckTask` started an mcMMO brew only for an ingredient in the stand owner's tier; tier 1 = the vanilla ingredients, tiers 2 – 8 = mcMMO's own potions |
+
+**Rulings (owner, session 75, asked before the first edit, each with a recommendation; all three as recommended):**
+1. **Forge 26.1.x shears dupe (C5b's open row): document + a drafted upstream report.** A known-issue line on the
+   wiki (Troubleshooting); I write the bug report with the bytecode evidence and the owner files it (public). Forge's
+   maven, read 2026-11-09: 26.1 and 26.1.1 have no build after 62.0.9 / 63.0.2, so no floor move can fix them.
+2. **Salvage before Scrap Collector rank 1: the legacy rule.** The gold block does nothing, the item stays in the
+   hand. Its own commit with a test (decision 8).
+3. **Concoctions: the legacy tier gate, fixed in C6** in its own commit before Alchemy's sweep, so the sweep proves
+   both sides (an in-tier brew pays, an above-tier ingredient does not brew mcMMO's potion).
+
+**My calls (decisions.md 2026-11-09 "§87.C6"):**
+1. **C6 is three stops:** **C6a** Repair + Salvage (anvil clicks), **C6b** Smelting + Cooking (furnace, smoker,
+   campfire, crafting grid), **C6c** Alchemy (the tier fix, then 439 transitions). One review each.
+2. **Smelting's scenario proves the #19 rule, not an XP path:** every priced Smelting input smelted in a furnace the
+   player opened moves no skill, and the owner's Fuel Efficiency burn time is the positive half that keeps it red
+   under the control (C6b).
+3. **The anvil sweeps prove the confirmation per item** (clock reset, click 1 changes nothing, click 2 repairs), and
+   hold the shipped config to the game: an item whose config `MaximumDurability` is not its own max damage FAILS,
+   because the repair amount and the XP are both computed against the config number.
+
+### 87.C6a — plan, file by file (Repair + Salvage)
+
+**Commit 1 — ruling 2 (ships):**
+
+| file | change |
+|---|---|
+| `common/.../mc/listeners/RepairSalvageListener.java` | `handleSalvageInteraction`: Scrap Collector not unlocked → `PASS` before the confirmation, nothing touched (legacy `PlayerListener` gate). The client-side fire still claims the click (it cannot read the profile), so the item is not used either; the server's `PASS` lets vanilla have the block click, which on a gold block does nothing |
+| `common/src/test/.../mc/listeners/RepairSalvageListenerTest.java` | a Salvage-0 server click passes, never asks the confirmation, keeps the item; a rank-1 click still reaches the confirmation |
+| `wiki/Skills.md` / the Salvage text that names Scrap Collector | caveat-expiry pass: grep the wiki for *salvage* and say the anvil needs Scrap Collector rank 1 where Salvage's use is described |
+
+**Commit 2 — the harness (probe jars only), plus ruling 1's docs:**
+
+| file | change |
+|---|---|
+| `common/src/clientSmoke/.../scenario/Anvils.java` (new) | the sweeps' shared steps: place the anvil, hold the item, reset the anvil clock, the two use-on packets, the expected new damage / XP / yield restated from the config (`Repairable` / `Salvageable` values, experience.yml, advanced.yml's Repair Mastery, skillranks' Scrap Collector), the popped-item count |
+| `common/src/clientSmoke/.../scenario/AnvilScenarios.java` (new) | 6 scenarios, below |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 52 → 58 |
+| `wiki/Troubleshooting.md` | ruling 1: *"Shearing a mooshroom gave me shears"*, Forge 62.0.9 / 63.0.2 / 64.1.5 (Minecraft 26.1 – 26.1.2), Forge's bug, with or without mcMMO |
+| scratchpad `forge-shears-report.md` | ruling 1: the upstream report draft, handed to the owner, not filed |
+
+**Scenarios (rolls OFF, survival asserted, a level that holds the gain, no other non-child skill may move):**
+- `repair.xp.every_item`: every item mcMMO calls repairable, damaged to half its max: click 1 arms (damage, material,
+  XP unchanged), click 2 repairs to the expected damage, takes one material, pays the expected Repair XP.
+- `repair.refusals`: a full-durability item and a damaged one with no material in the inventory: nothing consumed,
+  no XP, damage unchanged; then the damaged one with its material repairs (the positive half).
+- `repair.xp.creative`: a creative repair pays nothing; the same in survival pays.
+- `salvage.every_item`: every salvageable, a quarter damaged, at a Salvage level above every `MinimumLevel` (Repair =
+  Fishing = that level): the item is gone, the expected yield pops above the anvil, nothing moved (Salvage pays no XP).
+- `salvage.min_level`: an item whose `MinimumLevel` is above the player's Salvage level is refused (item kept, nothing
+  pops); at the level it salvages.
+- `salvage.scrap_collector`: ruling 2. At Salvage 0 the click salvages nothing and the item stays; at Scrap
+  Collector rank 1 it salvages, capped at 1.
+
+**Proof for 87.C6a:** gate 1 on commit 1 (12 builds, fresh XML); gate 15 `--only repair.,salvage.` on all 21 cells
+exit 0; `--control` one cell per loader (26.3), every scenario FAIL; commit 1 ships, so gates 3 + 14 on one cell per
+loader and the Fabric dev smoke; mutations on fabric-26.3, predicted before any run (corrected while writing the
+harness, still before any run: every repair scenario ends in a paid repair at a level with Repair Mastery, and every
+pair checks the confirmation): (a) `awardRepairXp` pays nothing → `repair.xp.every_item`, `repair.refusals`,
+`repair.xp.creative`; (b) Repair's confirmation off → the same three; (c) the salvage yield + 1 → `salvage.every_item`
+only (`salvage.min_level` salvages a netherite sword, yield 4 at Salvage 100, where RetroMode's Scrap Collector rank 2
+caps at 4, so + 1 is capped away; `salvage.scrap_collector` is capped at 1); (d) commit 1 reverted →
+`salvage.scrap_collector` only; (e) Repair Mastery off → the three repair scenarios.
+
+**NOT doing in 87.C6a:** Super Repair's rate, Arcane Forging, Arcane Salvage, enchanted repair materials (87.E);
+legacy's `Abilities_Only_When_Sneaking` gate on the anvil click (not ported; an 87.E row); a disabled Repair or
+Salvage still working the anvil (GitHub #10 gates XP only, by design).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -1827,8 +1908,9 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       mcMMO defect, mcMMO pays correctly). Forge 62.0.9, 63.0.2 and 64.1.5 patch `MushroomCow.shearInternal`; its drop
       collector `lambda$shearInternal$2(list, tool, level, drop)` runs `list.add(tool)` (bytecode `aload_1`), so the five
       red mushrooms arrive as five copies of the player's shears. Forge 65.1.5 / 66.1.0 have no such patch. Players on
-      our `26.1.2` jar + Forge can dupe shears with or without mcMMO. Owner call: report upstream, move the Forge floor if
-      a fixed 26.1.x build exists, or document. Gate 15 accepts that delivery by name and notes it in the PASS line.
+      our `26.1.2` jar + Forge can dupe shears with or without mcMMO. **Ruled (session 75): document on the wiki +
+      a drafted upstream report the owner files** (87.C6a). Gate 15 accepts that delivery by name and notes it in the
+      PASS line. Re-check at 85.J whether a later 26.1.2 build (64.1.6 is `-latest` today) still carries the patch.
 - [ ] ⚠️ **A catch inside 1 s of the last, for 87.E** (found reading `legacy/` at 87.C5a, C5-M5): both refuse its
       Fishing XP (`isFishingTooOften`), but legacy also deleted the caught item and zeroed the orb, and the port keeps
       both. An owner question when 87.E reaches the exploit gates.

@@ -481,6 +481,15 @@ public final class RepairSalvageListener {
             return InteractionResult.PASS; // the held item is not salvageable.
         }
 
+        // Legacy PlayerListener never claimed the salvage click before Scrap Collector rank 1. Here the yield cap
+        // (SalvageManager.getSalvageLimit) is 0 at rank 0, so going on would consume the item and pop an empty stack:
+        // a fresh player's first salvage destroyed the item for nothing (owner ruling, TODO.md §87.C6 ruling 2).
+        // PASS before the confirmation clock, so the click arms nothing either. The client-side fire above still
+        // claims the click (it cannot read the profile), which is what keeps vanilla from using the item instead.
+        if (!RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.SALVAGE_SCRAP_COLLECTOR)) {
+            return InteractionResult.PASS;
+        }
+
         final SalvageManager salvageManager = mmoPlayer.getSalvageManager();
 
         if (salvageManager.checkConfirmation(true)) {
