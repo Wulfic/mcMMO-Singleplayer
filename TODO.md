@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C5b done; 87.C6a in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6a done; 87.C6b next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1774,7 +1774,7 @@ its code; these rows are what the questions were asked from.
 
 | # | question | answer |
 |---|---|---|
-| C6-M1 | Repair | `RepairSalvageListener.onUseBlock` (a LoaderEvents forward): the block is `Anvil_Material` (IRON_BLOCK) and the main hand is a repairable (registry path → `RepairableManager`). `Confirm_Required: true` → the first click arms (`lastClick` = now, in s), a click within 3 s performs; `lastClick` is not moved by a perform. New damage = `max(d − base × (1 + Repair Mastery) × (Super Repair ? 2 : 1), 0)`, base = `MaximumDurability / MinimumQuantity`; XP = `(d − new) / MaximumDurability × XpMultiplier × Repair.Base × <category>`, both from the config, never the item. Repair Mastery from level 1 (deterministic), Super Repair a roll. **77 repairables, every `MinimumLevel` 0.** Arcane Forging only touches an enchanted item |
+| C6-M1 | Repair | `RepairSalvageListener.onUseBlock` (a LoaderEvents forward): the block is `Anvil_Material` (IRON_BLOCK) and the main hand is a repairable (registry path → `RepairableManager`). `Confirm_Required: true` → the first click arms (`lastClick` = now, in s), a click within 3 s performs; `lastClick` is not moved by a perform. New damage = `max(d − base × (1 + Repair Mastery) × (Super Repair ? 2 : 1), 0)`, base = `MaximumDurability / MinimumQuantity`; XP = `(d − new) / MaximumDurability × XpMultiplier × Repair.Base × <category>`. ⚠️ **Corrected at 87.C6a (read while writing the harness): `MaximumDurability` is the item's own max** (`RepairConfig` / `SalvageConfig` read `Materials.maxDamage`; the file's `MaximumDurability` is read only for an item with no vanilla max, so its `crossbow` 326 and `mace` 250 are never used). `MinimumQuantity`, `XpMultiplier` and the XP table do come from the config. Repair Mastery from level 1 (deterministic), Super Repair a roll. **77 repairables, every `MinimumLevel` 0.** Arcane Forging only touches an enchanted item |
 | C6-M2 | Salvage | **pays no XP** (legacy neither; it is a child of Repair + Fishing, level = their mean). Gold block. Yield = `min(floor(MaximumQuantity × (max − damage) / max), limit)`, limit = 1 at Scrap Collector rank 1, else 2 × rank. 🔴 **At rank 0 the limit is 0: the port consumes the item and pops an empty stack** (read; a fresh player is Salvage 0). Legacy `PlayerListener` (lines 740 – 745) never claimed the click until `SALVAGE_SCRAP_COLLECTOR` was unlocked. 73 salvageables, 20 with `MinimumLevel` 50 or 100 |
 | C6-M3 | Smelting | **Pays no XP anywhere:** GitHub #19 (`childSkillFeedsParents(SMELTING) = false`; experience.yml calls the table inert). The furnace owner map (`onUseBlock` on any `AbstractFurnaceBlockEntity`) still drives Fuel Efficiency and Second Smelt; Understanding the Art rides the extractor through a mixin, not the owner map |
 | C6-M4 | Cooking | three seams: furnace / smoker (the food branch of `onFurnaceSmelt`, owner map, keyed on the INPUT, `Cook` table), campfire (`CampfireCookMixin`, owner by `onUseBlock`, `Cook` table, Master Chef on the result), crafting grid (`CraftingResultSlotMixin` at the HEAD of `onCrafted`, keyed on the RESULT × the slot's batch count, `Craft` table: a common mixin, so the control needs a probe mixin there). Cap `Max_Cooks_Per_Hour` 1200 ITEMS per 3600 s of world time |
@@ -1797,7 +1797,10 @@ its code; these rows are what the questions were asked from.
    under the control (C6b).
 3. **The anvil sweeps prove the confirmation per item** (clock reset, click 1 changes nothing, click 2 repairs), and
    hold the shipped config to the game: an item whose config `MaximumDurability` is not its own max damage FAILS,
-   because the repair amount and the XP are both computed against the config number.
+   because the repair amount and the XP are both computed against the config number. ⚠️ **Premise corrected at
+   87.C6a:** the loaded max IS the item's own (C6-M1), so that check cannot fail on the shipped config. The harness
+   keeps it (`Anvils.damaged`: the loaded max must equal the stack's) as a guard on the loader seam, and states it
+   that way; the config numbers it does hold to the game are the quantities, multipliers and XP.
 
 ### 87.C6a — plan, file by file (Repair + Salvage)
 
@@ -1845,6 +1848,45 @@ caps at 4, so + 1 is capped away; `salvage.scrap_collector` is capped at 1); (d)
 **NOT doing in 87.C6a:** Super Repair's rate, Arcane Forging, Arcane Salvage, enchanted repair materials (87.E);
 legacy's `Abilities_Only_When_Sneaking` gate on the anvil click (not ported; an 87.E row); a disabled Repair or
 Salvage still working the anvil (GitHub #10 gates XP only, by design).
+
+**87.C6a RESULT (session 75, 2026-11-09): ✅ DONE.** Commits `3f7b42306` (ruling 2, ships) and the harness commit.
+  - **Commit 1, gate 1:** 12 builds exit 0, fresh XML, common 2040 / 2036 / 2036 (+2:
+    `RepairSalvageListenerTest`'s Salvage-0 PASS and rank-1 confirmation tests), fabric 54, neoforge 16, forge 21.
+    Unit mutation (the gate → `if (false)`) reds exactly the Salvage-0 test.
+  - **Gate 15, `--only repair.,salvage.` (PARTIAL by the owner's per-stop rule), the three release jars, 21 cells:
+    21 / 21 exit 0, 6 / 6 PASS each, the PASS lines byte-identical on every cell** (md5 over the lines minus timing).
+    Repair: **77 of 77 repairables** damaged to half, click 1 armed only, click 2 repaired to the computed damage, took
+    one material and paid the computed XP; full durability, no material and creative each refused with nothing
+    taken or paid, then the positive half paid. Damageable items mcMMO repairs none of: turtle_helmet, wolf_armor,
+    the four chainmail pieces, brush (the shipped `repair.vanilla.yml` lists none of them). Salvage: **73 of 73
+    salvageables** at Salvage 400 (Scrap Collector limit 16) gone, the computed yield popped, no skill moved;
+    netherite sword refused below `MinimumLevel` 100 and salvaged at it; at Salvage 0 the gold block did nothing and
+    the item stayed (ruling 2 in game), at rank 1 it salvaged capped at 1.
+  - **Control (`--control`, filtered), Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 on 26.3: 4 / 4
+    held**, 6 / 6 FAIL each (click 1 arms nothing unhooked), none INCONCLUSIVE.
+  - **Mutations (fabric-26.3), sources restored and `cmp`-checked, release jars back to commit 1's SHA-256:** (a)
+    `awardRepairXp` pays nothing → `repair.xp.every_item`, `repair.refusals`, `repair.xp.creative` ✅ as predicted; (b)
+    Repair's confirmation off → the same three ✅; (c) salvage yield + 1 → `salvage.every_item` only ✅; (d) commit 1
+    reverted → `salvage.scrap_collector` only ✅ ("a Salvage-0 click armed the confirmation"); (e) Repair Mastery off →
+    **`repair.xp.every_item` only, on 28 of its 77 items. ❌ Predicted the three repair scenarios: wrong.** Measured
+    reason: `repair.refusals` and `repair.xp.creative` stage the first repairable in registry order,
+    `carrot_on_a_stick` (max 25, `MinimumQuantity` 1): one material repairs its half damage to 0 with or without
+    Mastery, so the clamp hides it; the same clamp hides it on 49 of the sweep's 77. Still red, on 28 items; no
+    harness change (those two scenarios test refusals and creative, not Mastery).
+  - **Commit 1 ships, so:** gate 3 (`boot-check --probe`, PASS 11) and gate 14 exit 0 on fabric-26.3, quilt-26.3,
+    neo-26.3, forge-26.3, both self-tests exit 0; `dev-server-smoke.sh --loader fabric --node 26.3` exit 0, self-test 0.
+    Release SHA-256 (26.1 – 26.1.2 `a1929f64…`, 26.2 `6604cfde…`, 26.3 `e8295671…`) unchanged by every harness rebuild.
+  - **Commit 2, gate 1:** 12 builds on the commit-2 tree, see the commit message.
+  - **Found:** (1) `wiki/XP-and-Levelling.md` said salvaging splits XP between Repair and Fishing; Salvage pays none
+    (fixed in commit 1). (2) `wiki/Skills.md` said repair material tiers unlock at rising Repair levels; every shipped
+    `MinimumLevel` is 0 (fixed in commit 2). (3) C6-M1 and call 3 overstated the config's role in the max (corrected
+    above). (4) Harness trap, caught on the first shakedown: a step built with a value that is only known when an
+    earlier step runs captured `null` at construction (`scoredRepair(path[0], …)`); it now takes a `Supplier`.
+  - **Ruling 1 delivered:** `wiki/Troubleshooting.md` names the Forge builds; the upstream report is drafted for the
+    owner to file (not filed by me). It states what was measured: the bytecode on all five Forge pins, and the dupe
+    observed in game with mcMMO installed; a Forge-only run was not done.
+  - **Defects in mcMMO:** one, ruling 2's (a Salvage-0 click consumed the item for nothing), fixed by commit 1.
+  - ⬜ **NEXT:** owner review → 87.C6b (Smelting, Cooking), `--only smelting.,cooking.`.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
@@ -1899,7 +1941,7 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
       87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71), 87.C4
-      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74) done; 87.C6 next, then C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74), 87.C6a Repair + Salvage (75) done; 87.C6b next, then C6c, C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
       runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
@@ -1910,7 +1952,8 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       red mushrooms arrive as five copies of the player's shears. Forge 65.1.5 / 66.1.0 have no such patch. Players on
       our `26.1.2` jar + Forge can dupe shears with or without mcMMO. **Ruled (session 75): document on the wiki +
       a drafted upstream report the owner files** (87.C6a). Gate 15 accepts that delivery by name and notes it in the
-      PASS line. Re-check at 85.J whether a later 26.1.2 build (64.1.6 is `-latest` today) still carries the patch.
+      PASS line. **Delivered (87.C6a):** the wiki entry, and the report drafted and handed to the owner; open until
+      the owner files it. Re-check at 85.J whether a later 26.1.2 build (64.1.6 is `-latest` today) still carries the patch.
 - [ ] ⚠️ **A catch inside 1 s of the last, for 87.E** (found reading `legacy/` at 87.C5a, C5-M5): both refuse its
       Fishing XP (`isFishingTooOften`), but legacy also deleted the caught item and zeroed the orb, and the port keeps
       both. An owner question when 87.E reaches the exploit gates.

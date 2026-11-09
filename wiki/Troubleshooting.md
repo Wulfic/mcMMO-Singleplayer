@@ -129,6 +129,12 @@ Likely real, and likely the reference speeds. Land's is the known vanilla sprint
 
 Correcting them in `experience.yml` → `Experience_Values.Movement.Travel.Reference_Speed` is the intended fix. If you measure a better number, **please [open an issue](https://github.com/Wulfic/mcMMO-Singleplayer/issues) with it** — that's genuinely useful data.
 
+## "Shearing a mooshroom gave me shears instead of mushrooms"
+
+Not mcMMO: a bug in Forge's own builds for **Minecraft 26.1, 26.1.1 and 26.1.2** (Forge 62.0.9, 63.0.2 and 64.1.5, the builds mcMMO is tested with on those versions). Forge's patch to mooshroom shearing hands back five copies of the shears you are holding in place of the five red mushrooms. mcMMO does not touch that code, and it still pays the right Husbandry XP for the shear.
+
+Forge for Minecraft 26.2 and 26.3, and Fabric, Quilt and NeoForge on every version, deliver the mushrooms normally. Until Forge fixes those builds, shear mooshrooms on another loader or version if you want the mushrooms.
+
 ---
 
 ## Filing a good issue

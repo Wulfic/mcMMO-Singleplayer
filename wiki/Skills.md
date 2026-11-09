@@ -366,7 +366,7 @@ Earn XP by repairing tools and armour on an anvil (an **iron block** by default)
 
 > ⚠️ **Without an Arcane Forging rank, repairing an enchanted item strips *every* enchantment.** In RetroMode that means below Repair 100. This is faithful to upstream mcMMO and is not a bug — but it will absolutely eat your good pickaxe if you don't know about it.
 
-Material tiers (stone/gold/iron/diamond repair) unlock at increasing Repair levels. **Copper equipment is repairable and salvageable from Minecraft 1.21.9**, the version that added it; on every older band those rows have nothing to match and every other tier behaves as described. See [Installation → Supported versions](Installation#supported-versions).
+Every item in the shipped `repair.vanilla.yml` repairs from Repair level 0: its `MinimumLevel` field is 0 on all of them, and you can raise one to gate that item. **Copper equipment is repairable and salvageable from Minecraft 1.21.9**, the version that added it; on every older band those rows have nothing to match and every other tier behaves as described. See [Installation → Supported versions](Installation#supported-versions).
 
 ## Alchemy
 
