@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.config.GeneralConfig;
+import com.gmail.nossr50.config.YamlConfiguration;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.datatypes.skills.alchemy.AlchemyPotion;
 import com.gmail.nossr50.datatypes.skills.alchemy.PotionSpec;
@@ -15,8 +16,15 @@ import com.gmail.nossr50.datatypes.skills.alchemy.PotionStage;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.util.McTestRegistries;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -167,5 +175,92 @@ class PotionConfigTest {
         assertEquals(1, water.toItem(0).getAmount(), "count is floored at 1");
         // The template itself is untouched by either call.
         assertEquals(1, water.toItem(1).getAmount());
+    }
+
+    /** The bundled potions.yml as shipped, read raw (no registry resolution). */
+    private static YamlConfiguration shippedFile() throws IOException {
+        final InputStream in = PotionConfigTest.class.getResourceAsStream("/" + PotionConfig.FILENAME);
+        assertNotNull(in, "potions.yml is not on the test classpath");
+        return YamlConfiguration.loadConfiguration(in);
+    }
+
+    @Test
+    void everyBrewsIngredientIsInAConcoctionsTier() throws IOException {
+        // TODO.md §87.C6c-2, owner ruling 6. An ingredient no tier lists can never be put in a stand
+        // nor brewed at any rank, so its brews are dead config: TALL_GRASS was one (fixed to FERN).
+        final YamlConfiguration shipped = shippedFile();
+        final YamlConfiguration tiers = shipped.getConfigurationSection("Concoctions");
+        assertNotNull(tiers, "potions.yml has no Concoctions section");
+        final Set<String> tiered = new HashSet<>();
+        for (String tier : tiers.getKeys(false)) {
+            tiered.addAll(tiers.getStringList(tier));
+        }
+        final YamlConfiguration potions = shipped.getConfigurationSection("Potions");
+        assertNotNull(potions, "potions.yml has no Potions section");
+        final List<String> untiered = new ArrayList<>();
+        int transitions = 0;
+        for (String potion : potions.getKeys(false)) {
+            final YamlConfiguration children = potions.getConfigurationSection(potion + ".Children");
+            if (children == null) {
+                continue;
+            }
+            for (String ingredient : children.getKeys(false)) {
+                transitions++;
+                if (!tiered.contains(ingredient)) {
+                    untiered.add(potion + " + " + ingredient);
+                }
+            }
+        }
+        // A floor, so a parse that finds no brews cannot pass: the shipped file has 439 (C6c-M7).
+        assertEquals(439, transitions, "the shipped brewing tree's transition count");
+        assertTrue(untiered.isEmpty(), "brews whose ingredient is in no Concoctions tier: " + untiered);
+    }
+
+    @Test
+    void fernTurnsSplashAndLingeringAwkwardIntoSaturation() {
+        final PlatformItem fern = new PlatformItem(new ItemStack(Items.FERN));
+        for (String form : List.of("SPLASH", "LINGERING")) {
+            final AlchemyPotion awkward = potionConfig.getPotion(form + "_POTION_OF_AWKWARD");
+            assertNotNull(awkward, form + "_POTION_OF_AWKWARD is in the tree");
+            final AlchemyPotion child = awkward.getChild(fern);
+            assertNotNull(child, "FERN brews a " + form.toLowerCase() + " Awkward potion");
+            assertEquals(form + "_POTION_OF_SATURATION", child.getPotionConfigName());
+            assertNull(awkward.getChild(new PlatformItem(new ItemStack(Items.TALL_GRASS))),
+                    "TALL_GRASS no longer names a brew");
+        }
+    }
+
+    @Test
+    void aFileWrittenBeforeTheFernFixMovesItsTallGrassBrewsToFern(@TempDir Path root) throws IOException {
+        // A player who ran the mod before ruling 6 has potions.yml on disk naming TALL_GRASS. The
+        // splash brew is the old default; the lingering one the player re-pointed themselves, and
+        // that choice must survive the move rather than being reset to the new default.
+        final InputStream in = PotionConfigTest.class.getResourceAsStream("/" + PotionConfig.FILENAME);
+        assertNotNull(in, "potions.yml is not on the test classpath");
+        final String shipped;
+        try (InputStream stream = in) {
+            shipped = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        final String splash = "FERN: SPLASH_POTION_OF_SATURATION";
+        final String lingering = "FERN: LINGERING_POTION_OF_SATURATION";
+        assertEquals(1, shipped.split(splash, -1).length - 1, "the shipped splash Saturation brew");
+        assertEquals(1, shipped.split(lingering, -1).length - 1, "the shipped lingering Saturation brew");
+        final String before = shipped.replace(splash, "TALL_GRASS: SPLASH_POTION_OF_SATURATION")
+                .replace(lingering, "TALL_GRASS: LINGERING_POTION_OF_WATER");
+        final Path dir = Files.createDirectories(root.resolve("before-the-fix"));
+        Files.writeString(dir.resolve(PotionConfig.FILENAME), before, StandardCharsets.UTF_8);
+
+        final PotionConfig migrated = new PotionConfig(dir);
+        McMMOMod.setPotionConfig(migrated);
+
+        final PlatformItem fern = new PlatformItem(new ItemStack(Items.FERN));
+        assertEquals("SPLASH_POTION_OF_SATURATION",
+                migrated.getPotion("SPLASH_POTION_OF_AWKWARD").getChild(fern).getPotionConfigName(),
+                "the old default moved to FERN");
+        assertEquals("LINGERING_POTION_OF_WATER",
+                migrated.getPotion("LINGERING_POTION_OF_AWKWARD").getChild(fern).getPotionConfigName(),
+                "the player's own choice moved to FERN, not reset to the new default");
+        final String after = Files.readString(dir.resolve(PotionConfig.FILENAME), StandardCharsets.UTF_8);
+        assertFalse(after.contains("TALL_GRASS"), "the dead TALL_GRASS keys are gone from the file");
     }
 }

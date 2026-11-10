@@ -386,7 +386,7 @@ Earn XP by brewing potions.
 | 3 | quartz, rabbit's foot |
 | 4 | apple, rotten flesh |
 | 5 | brown mushroom, ink sac |
-| 6 | fern |
+| 6 | fern (Saturation, including splash and lingering from the 26.x release) |
 | 7 | poisonous potato |
 | 8 | golden apple |
 

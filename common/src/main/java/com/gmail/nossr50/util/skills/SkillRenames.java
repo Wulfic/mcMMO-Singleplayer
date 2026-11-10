@@ -318,6 +318,19 @@ public final class SkillRenames {
         MOVED_CONFIG_PATHS.add(new MovedPath("experience.yml",
                 "Experience_Values.Agility.Movement", "Experience_Values.Movement.Travel"));
 
+        // 2026-11-10 (TODO.md §87.C6c-2, owner ruling 6): potions.yml shipped TALL_GRASS as the
+        // ingredient that turns a splash / lingering Awkward potion into Saturation. TALL_GRASS is in
+        // no Concoctions tier, so those two brews could never happen; every other Saturation brew uses
+        // FERN (tier 6), and 1.12's fern was LONG_GRASS:2, so the name was flattened to the wrong
+        // block. Not a skill rename, but the same shape: a key the game no longer reads. A move
+        // rather than copyMissingDefaults alone, which would add FERN and leave the dead key behind,
+        // and which would drop a player's own choice of potion for that brew.
+        for (String awkward : new String[] {"SPLASH_POTION_OF_AWKWARD", "LINGERING_POTION_OF_AWKWARD"}) {
+            MOVED_CONFIG_PATHS.add(new MovedPath("potions.yml",
+                    "Potions." + awkward + ".Children.TALL_GRASS",
+                    "Potions." + awkward + ".Children.FERN"));
+        }
+
         // 2026-08-04 (GitHub #3): Husbandry's anti-exploit gate moved off the BREEDING and onto the
         // XP PAYOUT, which also moved it out of advanced.yml and into experience.yml. The old key is
         // not renamed so much as retired -- there is no longer any cap on how many animals one item

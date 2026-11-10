@@ -2104,6 +2104,87 @@ the port); Catalysis' rate and Concoctions' rank ladder in game (87.E); a client
     / hopper, at and above the tier, and the owned-stand brew paying XP; the client's one-tick flicker (call 4).
   - ⬜ **NEXT:** owner review → 87.C6c-2 (the harness: placement + tier scenarios first, then the 439 transitions).
 
+### 87.C6c-2 — measured + plan (session 78, 2026-11-10)
+
+C6c-1 was accepted ("continue", session 78).
+
+| # | question | answer |
+|---|---|---|
+| C6c-M7 | the file's dead ends, measured from `potions.yml` (byte-identical to `legacy/`) | 439 transitions under 232 potions. **TALL_GRASS** is the only transition ingredient in no tier (2: `SPLASH_` / `LINGERING_POTION_OF_AWKWARD` → `_OF_SATURATION`); the normal Saturation potion uses **FERN** (tier 6), and 1.12's fern was `LONG_GRASS:2`, so TALL_GRASS is a mis-flattening. **WATER_LILY** is the only tier ingredient with no transition. Heaviest ingredients: GUNPOWDER 78, DRAGON_BREATH 78, REDSTONE 76 |
+| C6c-M8 | the brew's numbers | `Stage_1 .. 5` = 666 / 1111 / 1750 / 2250 / **0** (a same-stage swap pays nothing). Concoctions rank 8 at Alchemy 100 (Standard). Catalysis reaches its max speed 4.0 at 100, so an owned stand brews in **100 ticks**; an unowned one in vanilla's 400 |
+| C6c-M9 | the fix's migration | `ConfigLoader` runs `migrateMovedPaths` before `copyMissingDefaults`; a `SkillRenames.MovedPath` scoped to `potions.yml` carries a player's `…Children.TALL_GRASS` value to `…Children.FERN` and deletes the old key. `copyMissingDefaults` alone would add FERN but leave the dead key |
+
+**Rulings (owner, session 78, asked before the first edit with a recommendation):**
+6. **TALL_GRASS → FERN** in both awkward splash / lingering potions, with a migration for existing files (as
+   recommended). Ships.
+7. **WATER_LILY and the shadowed `POTION_OF_WATER_UNCRAFTABLE` stay**; the sweep checks what really happens and names
+   them (as recommended).
+
+**My calls:**
+1. **Two commits, one stop.** Commit 1 = ruling 6 (ships: potions.yml, the `MovedPath`, a migration test, docs).
+   Commit 2 = the harness. STOP after both.
+2. **The sweep puts bottles and ingredients in directly** (`setItem` on the stand); placement has its own three
+   scenarios with real clicks and a real hopper. Direct insertion is what lets the sweep reach every row, and the brew
+   gate (`isBrewable` at the owner's tier) is still the one under test.
+3. **Stands are reused**: 24 owned stands in the r = 2 ring (claimed once by a real use-on), started 5 ticks apart;
+   each takes the next transition when it finishes. ~439 × 5 ticks ≈ 2 min per cell. One bottle per stand, so a
+   payment names one transition; a group inside one poll is scored as a sum and noted (C6b's rule).
+4. **Expectations are restated, not asked of mcMMO.** Rows come from the raw YAML (file order). The input bottle and
+   the child are built by `PotionConfig` (its builder is `PotionConfigTest`'s), checked independently by item type
+   (the row's `Material`); the stage is restated from vanilla `PotionContents` (an effect +1, `strong_` or an amplified
+   custom effect +1, `long_` +1, splash / lingering +1, cap 5; a non-water input at the output's stage → 5), the price
+   from experience.yml. Shadowing is restated too: the first potion in file order whose item equals the input bottle
+   decides the brew. Every row's ingredient must be in a tier (a FAIL: that is the check that keeps ruling 6 fixed).
+5. **XP is read per poll and zeroed in-level after each booking** (`setSkillXpLevel`), at a level ≥ 100 that holds
+   five Stage_4 brews: 439 brews pay ~650k XP, which no level holds.
+6. **The control cuts the four seams** (`ControlAlchemyProbeMixin`, probe jars only): `mayPlaceByHand`,
+   `mayPlaceByHopper`, both brew checks → false. The `useBlock` forward is already cut, so stands go unowned.
+7. **`Enabled_for_Hoppers: false`** is the hopper scenario's own converse, flipped through the config accessor and
+   restored by the scenario and by `ScenarioContext.reset`.
+
+### 87.C6c-2 — plan, file by file
+
+| file | change |
+|---|---|
+| `common/src/main/resources/potions.yml` | (commit 1) `TALL_GRASS:` → `FERN:` under `SPLASH_` and `LINGERING_POTION_OF_AWKWARD` |
+| `common/.../util/skills/SkillRenames.java` | (commit 1) two `MovedPath("potions.yml", …TALL_GRASS, …FERN)` with the reason |
+| `common/src/test/.../config/…` | (commit 1) an existing potions.yml holding `TALL_GRASS` loads with FERN brewing Saturation, the old key gone; a customised value carried; a fresh file untouched |
+| `wiki/` + README | (commit 1) caveat-expiry pass: *tall grass*, *saturation*, *fern* |
+| `common/src/clientSmoke/.../scenario/Brews.java` (new) | rows, the stage restatement, the stand pool + poll loop |
+| `.../scenario/AlchemyScenarios.java` (new) | 8 scenarios, below |
+| `.../scenario/mixin/ControlAlchemyProbeMixin.java` (new) | call 6 |
+| `mcmmo_scenario.mixins.json`, `ScenarioContext.reset`, `ScenarioRegistry` + test | 68 → 76 |
+
+**Scenarios (rolls OFF, survival, the menu opened by a real use-on, clicks as real container packets):**
+- `alchemy.place.click`: at Concoctions tier 2, PICKUP onto the ingredient slot: CARROT (tier 2) goes in, QUARTZ
+  (tier 3) stays on the cursor, NETHER_WART (vanilla) goes in; a right-click puts in one carrot of four. Server and
+  client agree after the sync.
+- `alchemy.place.shift_click`: QUICK_MOVE from the inventory: CARROT lands in the ingredient slot, QUARTZ does not.
+- `alchemy.place.hopper`: a hopper above an owned stand (tier 2): CARROT in, QUARTZ stays in the hopper; above an
+  unowned stand: STONE (tier 1) in, CARROT stays; `Enabled_for_Hoppers: false`: STONE stays.
+- `alchemy.tier.brew_gate`: owner at tier 2, inserted directly: AWKWARD + QUARTZ never starts (bottle and quartz
+  untouched); AWKWARD + CARROT brews its child and pays. Owner at tier 1: AWKWARD + PHANTOM_MEMBRANE brews vanilla's
+  slow falling and pays 0 (ruling 5); at tier 2 the same pays.
+- `alchemy.brew.unowned`: a tier-1 transition vanilla has no recipe for, in a stand nobody clicked, brews (tier 1)
+  and pays nobody; clicked, the same brew pays.
+- `alchemy.brew.three_bottles`: three different inputs, one GUNPOWDER: three children, one gunpowder used, the sum
+  of three stages paid.
+- `alchemy.brew.every_transition`: all 439 (call 4), each its child + its stage price, one ingredient used; the
+  shadowed and WATER_LILY rows named.
+- `alchemy.xp.creative`: a creative owner's brew completes and pays nothing; in survival the same pays.
+
+**Proof:** commit 1: gate 1 (12 builds, fresh XML), gate 2 not touched (no mixin), gates 3 + 14 on one cell per loader
+(26.3) + the Fabric dev smoke. Commit 2: gate 15 `--only alchemy.` on all 21 cells exit 0; `--control` one cell per
+loader (26.3), every scenario FAIL; gate 1 with the loader tests forced fresh; release SHA unchanged by commit 2.
+Mutations on fabric-26.3, predicted before any run: (a) `mayPlaceByHand` → false: `place.click`, `place.shift_click`;
+(b) `tierOf` → 8: `place.click`, `place.shift_click`, `place.hopper`, `tier.brew_gate`; (c) `mayPlaceByHopper` →
+false: `place.hopper`; (d) the brewer pays nothing: `tier.brew_gate`, `brew.unowned`, `brew.three_bottles`,
+`brew.every_transition`, `xp.creative`; (e) ruling 6 reverted in potions.yml: `brew.every_transition` only.
+
+**NOT doing in 87.C6c-2:** Catalysis' rate and Concoctions' rank ladder as sub-skills (87.E; Catalysis is only why a
+brew takes 100 ticks here); `Prevent_Hopper_Transfer_*` (Open row); custom names / lore / colour; the client's
+one-tick flicker beyond "server and client agree after the sync".
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.

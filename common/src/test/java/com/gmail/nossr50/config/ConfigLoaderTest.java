@@ -389,7 +389,7 @@ class ConfigLoaderTest {
     }
 
     @Test
-    void theShippedConfigsCarryNoPathThisWouldMigrate(@TempDir Path dataFolder) {
+    void theShippedConfigsCarryNoPathThisWouldMigrate(@TempDir Path dataFolder) throws IOException {
         // ⚠️ The converse guard, and the one that actually bites. If a shipped YAML still defined a
         // legacy path, copyMissingDefaults would write it into every user's file and the migrator
         // would then "migrate" a block mcMMO itself had just authored -- every boot, forever.
@@ -401,7 +401,11 @@ class ConfigLoaderTest {
                 "advanced.yml", new AdvancedConfig(dataFolder).config,
                 "config.yml", new GeneralConfig(dataFolder).config,
                 "experience.yml", new ExperienceConfig(dataFolder).config,
-                "skillranks.yml", new RankConfig(dataFolder).config);
+                "skillranks.yml", new RankConfig(dataFolder).config,
+                // potions.yml raw from the jar: PotionConfig resolves every row against the item and
+                // potion registries, which this class does not bootstrap. The guard is about the file.
+                "potions.yml", YamlConfiguration.loadConfiguration(
+                        ConfigLoaderTest.class.getResourceAsStream("/potions.yml")));
 
         for (SkillRenames.MovedPath move : SkillRenames.allMovedConfigPaths()) {
             final YamlConfiguration file = shipped.get(move.fileName());
