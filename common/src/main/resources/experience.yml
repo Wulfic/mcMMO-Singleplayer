@@ -20,7 +20,8 @@ ExploitFix:
             Enabled: true
             Damage_Limit: 100
     Cooking:
-        # How many cooked or crafted ITEMS may pay Cooking XP inside one rolling hour.
+        # How many cooked or crafted ITEMS may pay Cooking XP inside one hour of world time. The hour is
+        # fixed, not rolling: it starts at the first paid cook and runs a flat 72,000 ticks.
         #
         # ######################################################################################
         # THIS IS THE ONLY ANTI-FARM GATE COOKING HAS.
@@ -943,10 +944,13 @@ Experience_Values:
         Leather: 1.6
         String: 1.8
         Other: 1.5
-    # ⚠️ INERT TABLE -- every row below is read and then discarded. Smelting is a child skill whose
-    # XP used to be divided between Mining and Repair; GitHub #19 stopped that, because running a
-    # furnace was levelling two skills the player never used. Nothing else consumes a Smelting XP
-    # value, so tuning these numbers has no effect today.
+    # ⚠️ NO XP IS PAID FROM THIS TABLE. Smelting is a child skill whose XP used to be divided
+    # between Mining and Repair; GitHub #19 stopped that, because running a furnace was levelling
+    # two skills the player never used. A smelt pays nothing, to anyone.
+    #
+    # The table is still READ for one thing: an input listed here at 1 or more is an ore, so the
+    # furnace's owner gets Fuel Efficiency while it smelts (and the input is never Cooking's). Set
+    # a row to 0 and that ore burns fuel at vanilla speed. Any other change to a number does nothing.
     #
     # They are KEPT, not deleted: they are the per-ore price list this skill would need the moment
     # Smelting earns XP of its own, and deleting a player-facing table to silence a dead knob loses

@@ -176,7 +176,7 @@ Per-skill colour and style are configurable too:
 
 > **Child skills show no bar.** Salvage and Smelting earn no XP of their own — their level is the average of their parents' — so a bar for them would be a bar that never moves on its own. Train Repair and you see Repair's bar.
 
-> **Neither child skill's own act pays any XP.** Salvaging recovers materials and pays nothing, to Salvage or to Repair and Fishing. **A smelt pays nothing either** — neither Mining nor Repair — and the `Smelting:` table in `experience.yml` is inert as a result. Each child's level still tracks the mean of its parents; it simply has no way to push them. Train the parents.
+> **Neither child skill's own act pays any XP.** Salvaging recovers materials and pays nothing, to Salvage or to Repair and Fishing. **A smelt pays nothing either** — neither Mining nor Repair — so the numbers in the `Smelting:` table in `experience.yml` pay nothing. The table is still read for one thing: an input listed there at 1 or more is an ore, and its furnace owner gets [Fuel Efficiency](Skills#smelting-child) while it smelts; set a row to 0 and that ore burns fuel at vanilla speed. Each child's level still tracks the mean of its parents; it simply has no way to push them. Train the parents.
 
 > ⚠️ **Changing a default in a new release won't reach your existing config.** `Enable`, `Max_Visible` and friends are only written when *absent*. Delete the key to pick up a new default.
 

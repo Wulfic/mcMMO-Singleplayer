@@ -1888,6 +1888,94 @@ Salvage still working the anvil (GitHub #10 gates XP only, by design).
   - **Defects in mcMMO:** one, ruling 2's (a Salvage-0 click consumed the item for nothing), fixed by commit 1.
   - ⬜ **NEXT:** owner review → 87.C6b (Smelting, Cooking), `--only smelting.,cooking.`.
 
+### 87.C6b — Smelting + Cooking: measured (session 76, 2026-11-09; `javap -p` on all five 26.x merged jars, `legacy/`, the port)
+
+C6a was accepted ("continue", session 76). No owner question this stop: the three C6 rulings cover it, and nothing
+measured below is a behaviour call.
+
+| # | question | answer |
+|---|---|---|
+| C6b-M1 | the vanilla surface the harness touches, per version | **identical on 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3:** `AbstractFurnaceBlockEntity` private `litTotalTime` / `cookingTimer`; `RecipeBookMenu.handlePlacement(boolean useMaxItems, boolean creative, RecipeHolder, ServerLevel, Inventory)` (the server half of a recipe-book click; `CraftingMenu` and `InventoryMenu` via `AbstractCraftingMenu`); `Recipe.display()` → `RecipeDisplay.result()` → `SlotDisplay.ItemStackSlotDisplay.stack()` → `ItemStackTemplate.item()` / `count()` (`ShapedRecipe` / `ShapelessRecipe.result` is private); `RecipeManager.getRecipeFor(type, input, level)`; `CampfireBlockEntity.getItems()`; `ResultSlot.removeCount` + `checkTakeAchievements`. 🔑 The client click is **`MultiPlayerGameMode.handleContainerInput(id, slot, button, ContainerInput, player)`** (`ContainerInput.PICKUP` / `QUICK_MOVE`): `handleInventoryMouseClick` / `ClickType` do not exist on any 26.x |
+| C6b-M2 | the Crafter | `CrafterBlock` references `ResultSlot` **0 times on all five** (`javap -c`), so `CraftingResultSlotMixin` cannot pay an auto-crafter, as `CookingListener`'s class doc claims. Shipped behaviour, held in game below |
+| C6b-M3 | legacy's Fuel Efficiency gate | legacy `ItemUtils.isSmeltable` = Smelting XP ≥ 1 (`legacy/…/ItemUtils.java:529`), the port's `SmeltingManager.isSmeltable` too. 🔴 **So the Smelting XP table is not inert**: a row's value decides whether that ore gets Fuel Efficiency (0 = none). experience.yml (*"tuning these numbers has no effect"*) and `wiki/XP-and-Levelling.md:179` (*"inert"*) overstate it |
+| C6b-M4 | `Max_Cooks_Per_Hour`'s window | **fixed, from the first paid cook** (`CookingManager.claimCooks`), as `wiki/Cooking.md` says; experience.yml's comment says *"one rolling hour"*: wrong |
+| C6b-M5 | timing | vanilla 200 ticks furnace, 100 smoker / blast furnace, 600 campfire. One station at a time ≈ 12 min a cell; every station of a sweep at once ≈ 2 min |
+| C6b-M6 | how often a server poll runs | once per **client** tick (`Step.ServerStep` posts through `server.execute`), not once per server tick: two finishes inside one client tick would read as one XP delta |
+| C6b-M7 | Smelting's level | child of Mining + Repair (`SkillTools.SMELTING_PARENTS`); Fuel Efficiency × (rank + 1), ranks 1 – 3 (`SmeltingManager.getFuelEfficiencyMultiplier`, a code ladder, not config) |
+
+**My calls (decisions.md 2026-11-09 "§87.C6b"):**
+1. **Every station of a sweep runs at once, and each finish is matched to its own XP.** Stations are claimed by a real
+   use-on first; then one server loop stages a station every 20 **server** ticks (`level.getGameTime()`) and, on every
+   poll, takes the XP delta since the last poll as the pay for the stations that finished in between. One finish per
+   poll is the rule (finishes are ≥ 20 ticks apart); a poll that sees two checks their sum and names both in the PASS
+   line. The campfire is the exception: its claim IS the placement (use-on with the food in hand), so the placements
+   are spaced by waits, all done before the first 600-tick cook can finish (asserted).
+2. **Fuel Efficiency is judged against an unowned twin**, the same block type with the same input and fuel, never
+   clicked: its lit total is vanilla's, measured beside it, not restated. Owned = twin × (rank + 1). The twin also shows
+   that an unowned furnace pays nobody.
+3. **Crafting:** the grid is filled by vanilla's own recipe-book placement on the server (`handlePlacement`), and the
+   take is a real container click from the client. A recipe is found by its display result, never by id.
+4. **The cap is reached by real crafts** (shift-clicked cookie batches) and the window is moved back through a probe
+   accessor on `CookingManager` (§87.A M5's stored-timestamp rule). The cap notification stays with
+   `CookingManagerTest` (a chat line; nothing in game reads it back).
+5. **Control:** the furnace and campfire pay through the owner map, which only the `useBlock` forward fills, so the
+   recorder's control covers them; the crafting grid is a common mixin, so a probe mixin cancels
+   `CookingListener.onCraftedItemTaken` while the control is active (the `ControlTamingProbeMixin` shape).
+6. `ScenarioContext.reset` closes an open container: these are the first scenarios that open one.
+
+### 87.C6b — plan, file by file
+
+**Commit 1 — C6b-M3 / M4 docs (ships; the release jar's experience.yml):**
+
+| file | change |
+|---|---|
+| `common/src/main/resources/experience.yml` | the Smelting table: read for Fuel Efficiency's gate (a row ≥ 1), XP discarded; `Max_Cooks_Per_Hour`: a fixed hour from the first paid cook, not rolling |
+| `wiki/XP-and-Levelling.md` | :179, the same correction for the Smelting table |
+
+**Commit 2 — the harness (probe jars only):**
+
+| file | change |
+|---|---|
+| `common/src/clientSmoke/.../scenario/Kitchens.java` (new) | stations (placement ring within reach, claim, stage, finish), the staged loop of call 1, recipe lookups per type, the crafting table / inventory grid / take / shift-click, the expected XP restated from experience.yml |
+| `common/src/clientSmoke/.../scenario/KitchenScenarios.java` (new) | 10 scenarios, below |
+| `.../scenario/mixin/FurnaceProbeAccessor.java` (new) | `litTotalTime` getter |
+| `.../scenario/mixin/CookingManagerProbeAccessor.java` (new) | the cap window's open flag and start tick |
+| `.../scenario/mixin/ControlCookingProbeMixin.java` (new) | call 5 |
+| `common/src/clientSmoke/resources/mcmmo_scenario.mixins.json` | the three |
+| `ScenarioContext.reset` | call 6 |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 58 → 68 |
+
+**Scenarios (rolls OFF, survival asserted, a level that holds the gain):**
+- `smelting.no_xp.every_input`: every Smelting-table row with a furnace recipe in a furnace and with a blasting recipe
+  in a blast furnace, each claimed, Mining = Repair at Fuel Efficiency's top rank: each smelts one item into the
+  recipe's result, **no skill moves** (#19), each lit total = its twin's × (rank + 1). Rows with neither recipe are named.
+- `cooking.furnace.every_input`: every Cook-table row with a smelting recipe in a furnace and with a smoking recipe in a
+  smoker: each finish pays its row × multipliers (Chorus_Fruit 0), one result in the output, nothing else moves.
+- `cooking.campfire.every_input`: every Cook row with a campfire recipe, placed by a use-on with the food in hand: each
+  finish pays its row, the cooked item on the ground.
+- `cooking.furnace.unowned`: a furnace nobody clicked cooks a priced input and pays nothing; clicked, the next pays.
+- `cooking.craft.every_result`: every Craft row with a crafting recipe, at a crafting table, one take: row × the
+  result's count (0 rows pay 0), the result on the cursor.
+- `cooking.craft.shift_click`: one shift-click of a full grid of the paid row with the largest result count: row ×
+  count × crafts.
+- `cooking.craft.inventory_grid`: a paid shapeless recipe of ≤ 4 ingredients in the player's own 2×2 grid pays.
+- `cooking.craft.crafter`: a Crafter fed the same shapeless recipe and pulsed by a redstone block pays nothing (the
+  result pops out); the same recipe taken by hand at a table pays.
+- `cooking.rate_cap`: shift-clicked batches past `Max_Cooks_Per_Hour`: exactly the cap is paid, the next take pays 0;
+  the window moved back, the next pays again.
+- `cooking.xp.creative`: a creative take pays nothing; the same in survival pays.
+
+**Proof:** gate 1 on commit 1 (12 builds, fresh XML); gate 15 `--only smelting.,cooking.` on all 21 cells exit 0;
+`--control` one cell per loader (26.3), every scenario FAIL; commit 1 ships, so gates 3 + 14 on one cell per loader and
+the Fabric dev smoke. Mutations on fabric-26.3, predicted before any run: (a) `CookingManager.onCook` pays nothing →
+`cooking.furnace.every_input`, `cooking.campfire.every_input`, `cooking.furnace.unowned`; (b) the craft pays for one item
+whatever the batch → `cooking.craft.every_result` (rows with a count > 1), `cooking.craft.shift_click`,
+`cooking.rate_cap`; (c) Fuel Efficiency off → `smelting.no_xp.every_input` only; (d) GitHub #19 reverted (a smelt pays
+its Smelting row to the parents) → `smelting.no_xp.every_input` only; (e) the cap ignored → `cooking.rate_cap` only.
+
+**NOT doing in 87.C6b:** Second Smelt, Master Chef, Kitchen Efficiency, Understanding the Art, Power Cook (sub-skills,
+87.E); the cap's chat line (unit-tested); hopper-fed furnaces (the owner map does not care who filled it).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.

@@ -823,8 +823,8 @@ public class ExperienceConfig extends ConfigLoader {
     }
 
     /**
-     * How many cooked or crafted <b>items</b> may pay Cooking XP inside one rolling hour; {@code 0}
-     * disables the cap.
+     * How many cooked or crafted <b>items</b> may pay Cooking XP inside one hour of world time, a fixed
+     * window from the first paid cook (not a rolling one); {@code 0} disables the cap.
      *
      * <p>This is the only anti-farm gate Cooking has — an item carries no spawn origin, so none of
      * Hunter's four checks have an equivalent here. See
