@@ -3,6 +3,7 @@ package com.gmail.nossr50.mc;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gmail.nossr50.mc.listeners.BrewingIngredientSlotPlayer;
 import com.gmail.nossr50.mc.mixin.BrewingStandBrewTimeAccessor;
 //? if <26.3 {
 /*import com.gmail.nossr50.mc.mixin.HoeTillingActionsAccessor;
@@ -18,6 +19,7 @@ import net.minecraft.advancements.triggers.BredAnimalsTrigger;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
+import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.entity.EntityType;
@@ -199,6 +201,33 @@ class MixinApplicationTest {
         assertTrue(hasCatalysisHook,
                 "BrewingStandBlockEntityMixin's Catalysis injector did not apply to "
                         + "BrewingStandBlockEntity — every brew would run at vanilla speed in-game");
+
+        final boolean hasHopperHook = Arrays.stream(BrewingStandBlockEntity.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().contains("acceptMcMMOIngredientFromHopper"));
+        assertTrue(hasHopperHook,
+                "BrewingStandBlockEntityMixin's canPlaceItem injector did not apply — hoppers could "
+                        + "never feed mcMMO's own ingredients in-game (TODO.md §87.C6c)");
+    }
+
+    @Test
+    void brewingStandIngredientSlotMixinsApply() throws ClassNotFoundException {
+        // Before these, vanilla's ingredient slot refused every mcMMO-only ingredient, so tiers 4 - 8
+        // of Concoctions could not be brewed at all (TODO.md §87.C6c). The menu hands the slot its
+        // player; the slot asks the player's tier. Both must bind or a player can place nothing.
+        final Class<?> slot = Class.forName(
+                "net.minecraft.world.inventory.BrewingStandMenu$IngredientsSlot", true,
+                MixinApplicationTest.class.getClassLoader());
+        assertTrue(BrewingIngredientSlotPlayer.class.isAssignableFrom(slot),
+                "BrewingStandIngredientSlotMixin did not apply: the slot cannot be handed a player");
+        assertTrue(Arrays.stream(slot.getDeclaredMethods())
+                        .anyMatch(method -> method.getName().contains("acceptMcMMOIngredientByHand")),
+                "BrewingStandIngredientSlotMixin's mayPlace injector did not apply");
+
+        assertTrue(Arrays.stream(Class.forName(BrewingStandMenu.class.getName(), true,
+                                MixinApplicationTest.class.getClassLoader()).getDeclaredMethods())
+                        .anyMatch(method -> method.getName().contains("handIngredientSlotItsPlayer")),
+                "BrewingStandMenuMixin's constructor injector did not apply: every ingredient slot "
+                        + "would have no player, and nothing mcMMO-only could be placed by hand");
     }
 
     @Test

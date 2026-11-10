@@ -33,17 +33,15 @@ import org.jetbrains.annotations.Nullable;
  * mutates — so a transformation here is the brew, exactly as before Phase 2 slice 5 sealed this file
  * off the raw {@code DefaultedList<ItemStack>}.
  *
- * <p><b>Deferred vs legacy</b> (breadcrumbs — the numeric cores are ported + tested, only the
- * MC-typed wiring is deferred):
- * <ul>
- *   <li><b>Concoctions ingredient-tier gating</b> — {@link #isValidBrew} recognises any configured
- *       Concoctions ingredient (max tier) because the {@code canCraft} injection point has no
- *       {@code BlockPos} to resolve the brewing player's Concoctions rank. Gating recipe recognition
- *       by the owner's tier would risk a brew that starts (via {@code canCraft}) but never completes
- *       (a below-tier {@code craft}), looping the brew bar forever. The tier lookup itself
- *       ({@link AlchemyManager#getTier}) is ported.</li>
- *   <li><b>Custom potion display</b> — name/lore/colour, deferred cosmetically in {@link AlchemyPotion}.</li>
- * </ul>
+ * <p><b>Concoctions tiers.</b> Every check here takes the Concoctions tier it is judged at: an
+ * ingredient counts only if {@code potions.yml} lists it at that tier or below (the tiers cascade). The
+ * caller resolves the tier ({@code AlchemyListener#tierOf}): the stand owner's rank for a brew, tier 1
+ * when the stand has no owner (legacy {@code AlchemyBrewCheckTask}). An ingredient above the tier is
+ * simply not an mcMMO brew, so a recipe vanilla knows (phantom membrane, rabbit foot) is left to
+ * vanilla's own craft and pays no XP (owner ruling, TODO.md §87.C6c).
+ *
+ * <p><b>Deferred vs legacy:</b> custom potion display (name/lore/colour), cosmetically, in
+ * {@link AlchemyPotion}.
  */
 public final class AlchemyPotionBrewer {
 
@@ -61,11 +59,13 @@ public final class AlchemyPotionBrewer {
     }
 
     /**
-     * Whether the ingredient is a configured Concoctions ingredient. Checked against the top tier
-     * (every ingredient) — see the class doc on the deferred tier gating. A no-op ({@code false})
-     * when {@link PotionConfig} is not loaded (no world session), so vanilla brewing is untouched.
+     * Whether the ingredient is a Concoctions ingredient at {@code tier} or below. A no-op
+     * ({@code false}) when {@link PotionConfig} is not loaded (no world session), so vanilla brewing
+     * is untouched.
+     *
+     * @param tier the Concoctions tier to judge at, 1..8 (out of range reads as tier 1, as legacy)
      */
-    public static boolean isValidIngredient(@Nullable PlatformItem ingredient) {
+    public static boolean isValidIngredient(@Nullable PlatformItem ingredient, int tier) {
         if (isEmpty(ingredient)) {
             return false;
         }
@@ -73,7 +73,7 @@ public final class AlchemyPotionBrewer {
         if (config == null) {
             return false;
         }
-        for (PlatformItem candidate : config.getIngredients(8)) {
+        for (PlatformItem candidate : config.getIngredients(tier)) {
             if (ingredient.matchesItemAndComponents(candidate)) {
                 return true;
             }
@@ -86,17 +86,18 @@ public final class AlchemyPotionBrewer {
      * recognised Concoctions ingredient and at least one bottle is a configured potion that has a
      * child transition for that ingredient. This is what the {@code canCraft} injection forces true
      * (and what {@link #finishBrewing} re-checks before taking over the craft), so the two stay
-     * consistent across the brew.
+     * consistent across the brew, as long as both are asked at the same tier.
      *
      * @param slots the brewing-stand inventory (vanilla's 5-slot list)
+     * @param tier  the Concoctions tier the brew is judged at (the stand owner's, or 1)
      */
-    public static boolean isValidBrew(@NotNull PlatformInventory slots) {
+    public static boolean isValidBrew(@NotNull PlatformInventory slots, int tier) {
         final PotionConfig config = McMMOMod.getPotionConfig();
         if (config == null) {
             return false;
         }
         final PlatformItem ingredient = slots.get(INGREDIENT_SLOT);
-        if (!isValidIngredient(ingredient)) {
+        if (!isValidIngredient(ingredient, tier)) {
             return false; // fast path: no valid ingredient → not our brew, skip the potion scan.
         }
         for (int slot : BOTTLE_SLOTS) {
@@ -119,21 +120,22 @@ public final class AlchemyPotionBrewer {
      * {@code AlchemyPotionBrewer.finishBrewing} operating on the vanilla inventory list.
      *
      * <p>Unlike legacy (which bailed when the player was {@code null}), an unattended brew — e.g. a
-     * hopper-fed stand the player never opened — still completes, so custom potions are not left
-     * stuck mid-brew; it simply earns no XP. XP is awarded per transformed bottle (amount 1 each),
-     * matching legacy.
+     * hopper-fed stand the player never opened — still completes at tier 1, so custom potions are not
+     * left stuck mid-brew; it simply earns no XP. XP is awarded per transformed bottle (amount 1
+     * each), matching legacy.
      *
      * @param slots     the brewing-stand inventory to mutate in place
      * @param mmoPlayer the brewing player for the XP award, or {@code null} for an unattended brew
+     * @param tier      the Concoctions tier the brew is judged at; an ingredient above it brews nothing
      */
     public static void finishBrewing(@NotNull PlatformInventory slots,
-            @Nullable McMMOPlayer mmoPlayer) {
+            @Nullable McMMOPlayer mmoPlayer, int tier) {
         final PotionConfig config = McMMOMod.getPotionConfig();
         if (config == null) {
             return;
         }
         final PlatformItem ingredient = slots.get(INGREDIENT_SLOT);
-        if (!isValidIngredient(ingredient)) {
+        if (!isValidIngredient(ingredient, tier)) {
             return;
         }
 

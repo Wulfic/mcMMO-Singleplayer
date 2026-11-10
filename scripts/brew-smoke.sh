@@ -27,18 +27,24 @@
 # vanilla recipes, and only the control run revealed it. A gameplay assertion that vanilla also
 # satisfies is indistinguishable from the mod being uninstalled.
 #
-# The default scenario is therefore AWKWARD + GOLDEN_APPLE -> POTION_OF_RESISTANCE, which vanilla
-# has no recipe for and no potion for. It also happens to exercise the whole config chain: an
-# UNCRAFTABLE base type, a custom effect, and the legacy Bukkit effect-name mapping
-# (DAMAGE_RESISTANCE -> minecraft:resistance).
+# The default scenario is therefore POTION_OF_RESISTANCE + REDSTONE -> POTION_OF_RESISTANCE_EXTENDED:
+# mcMMO's own potion (a mundane bottle carrying a custom resistance effect) taking a tier-1
+# amplifier. Vanilla has no recipe for a mundane potion and redstone. It also exercises the whole
+# config chain: an UNCRAFTABLE base type matched by its custom effect, and the legacy Bukkit
+# effect-name mapping (DAMAGE_RESISTANCE -> minecraft:resistance).
 #
 #   vanilla: BrewTime stays 0, fuel uncharged, nothing consumed, bottle unchanged
-#   mcMMO:   BrewTime counts down, ingredient consumed, bottle becomes
-#            {potion: minecraft:mundane, custom_effects:[{id: minecraft:resistance, duration: 450}]}
+#   mcMMO:   BrewTime counts down, the redstone consumed, the bottle's resistance goes 450 -> 900
+#
+# 🔑 Why a tier-1 ingredient (TODO.md §87.C6c). Nobody opens this stand, so it has no owner, and a
+# stand with no owner brews at Concoctions TIER 1 (legacy). Until §87.C6c the default was AWKWARD +
+# GOLDEN_APPLE (tier 8), which brewed here only because the port never applied the tiers. That
+# golden apple also went in by `data merge`: a player could not have placed it at all, and this
+# gate could not see that either. It proves the brewing mixins on a built jar, nothing about
+# placement or tiers; gate 15 does those with a real player.
 #
 # No player is needed: an unattended brew (a hopper-fed stand nobody opened) completes by design,
-# it simply earns no XP. The XP award is the one part of the path this cannot reach — that stays
-# with the live playtest.
+# it simply earns no XP. The XP award is the one part of the path this cannot reach — gate 15's.
 #
 # The process mechanics (never a mkfifo, never `wait`, kill only our own tail by recorded PID) are
 # lifted from scripts/boot-check.sh; read the comments there before changing them, they are
@@ -47,8 +53,14 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-both}"
-INGREDIENT="${2:-minecraft:golden_apple}"
-BASE="${3:-minecraft:awkward}"
+INGREDIENT="${2:-minecraft:redstone}"
+# <base> is a vanilla potion id; with none, the default is mcMMO's POTION_OF_RESISTANCE (above).
+BASE="${3:-mcMMO POTION_OF_RESISTANCE}"
+if [[ -n "${3:-}" ]]; then
+    BASE_CONTENTS="{potion:\"$3\"}"
+else
+    BASE_CONTENTS='{potion:"minecraft:mundane",custom_effects:[{id:"minecraft:resistance",duration:450}]}'
+fi
 
 # prop: the per-node gradle.properties lookup (MCMMO_NODE; unset = the active Stonecutter node).
 # shellcheck source=lib/node-props.sh
@@ -547,7 +559,7 @@ run_one() {
     send "forceload add 0 0"
     send "setblock 0 -60 0 minecraft:air"
     send "setblock 0 -60 0 minecraft:brewing_stand"
-    send "data merge block 0 -60 0 {Items:[{Slot:0b,id:\"minecraft:potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"$BASE\"}}},{Slot:3b,id:\"$INGREDIENT\",count:1},{Slot:4b,id:\"minecraft:blaze_powder\",count:3}]}"
+    send "data merge block 0 -60 0 {Items:[{Slot:0b,id:\"minecraft:potion\",count:1,components:{\"minecraft:potion_contents\":$BASE_CONTENTS}},{Slot:3b,id:\"$INGREDIENT\",count:1},{Slot:4b,id:\"minecraft:blaze_powder\",count:3}]}"
     send "data get block 0 -60 0"
 
     sleep 30   # vanilla's brew timer is 400 ticks; 30s clears it with margin.
@@ -613,6 +625,15 @@ if [[ "$MODE" == "both" ]]; then
         echo "  ✅ the brewed bottle carries the configured custom effect"
     else
         echo "  ❌ no custom effect on the brewed bottle"; fail=1
+    fi
+    # The default brew's own output: POTION_OF_RESISTANCE_EXTENDED is 900 ticks (potions.yml). A
+    # consumed ingredient alone would pass a brew that produced the wrong potion.
+    if [[ -z "${3:-}" ]]; then
+        if grep -q 'duration: 900' <<<"$treated"; then
+            echo "  ✅ the bottle became POTION_OF_RESISTANCE_EXTENDED (duration 900)"
+        else
+            echo "  ❌ the bottle is not POTION_OF_RESISTANCE_EXTENDED (no duration 900)"; fail=1
+        fi
     fi
 
     if [[ "$fail" -eq 0 ]]; then echo "=== ✅ brew-smoke PASSED"; else echo "=== ❌ brew-smoke FAILED"; fi

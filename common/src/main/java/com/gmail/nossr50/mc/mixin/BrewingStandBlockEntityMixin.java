@@ -1,12 +1,12 @@
 package com.gmail.nossr50.mc.mixin;
 
 import com.gmail.nossr50.mc.listeners.AlchemyListener;
+import com.gmail.nossr50.skills.alchemy.AlchemyPotionBrewer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.item.ItemStack;
-//? if >=26.3 {
 import net.minecraft.server.level.ServerLevel;
-//?} else {
+//? if <26.3 {
 /*import net.minecraft.world.item.alchemy.PotionBrewing;
 *///?}
 import net.minecraft.core.NonNullList;
@@ -26,7 +26,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Alchemy XP, so recipe recognition and the craft are both replaced — while vanilla still owns the
  * fuel, the brew timer, the progress bar, and the particles.
  *
- * <p>Three injections, all into {@code static} vanilla methods (hence the {@code static} handlers):
+ * <p>Every brew check is judged at a Concoctions tier: the stand owner's, tier 1 with no owner
+ * ({@code AlchemyListener#tierOf}). A fourth, instance injection on {@code canPlaceItem} lets hoppers
+ * feed mcMMO's own ingredients (TODO.md §87.C6c).
+ *
+ * <p>Three injections into {@code static} vanilla methods (hence the {@code static} handlers):
  * <ul>
  *   <li>{@code canCraft} (HEAD, cancellable) — forces the return value to {@code true} when the stand
  *       holds a recognised mcMMO brew ({@link AlchemyListener#isValidBrew}). This is what lets a
@@ -71,11 +75,12 @@ public abstract class BrewingStandBlockEntityMixin {
     //? if >=26.3 {
     private static void mcmmo$forceMcMMOBrewRecognition(ServerLevel level,
             BrewingStandBlockEntity stand, CallbackInfoReturnable<Boolean> cir) {
-        if (AlchemyListener.isValidBrew(mcmmo$slotsOf(stand))) {
+        if (AlchemyListener.isValidBrewAt(stand.getBlockPos(), mcmmo$slotsOf(stand))) {
     //?} else {
     /*private static void mcmmo$forceMcMMOBrewRecognition(PotionBrewing registry,
             NonNullList<ItemStack> slots, CallbackInfoReturnable<Boolean> cir) {
-        if (AlchemyListener.isValidBrew(slots)) {
+        // No position here before 26.3: the owner comes from the stand serverTick recorded.
+        if (AlchemyListener.isValidBrewOfTickingStand(slots)) {
     *///?}
             cir.setReturnValue(true);
         }
@@ -90,7 +95,7 @@ public abstract class BrewingStandBlockEntityMixin {
     /*private static void mcmmo$onBrewCraft(Level world, BlockPos pos,
             NonNullList<ItemStack> slots, CallbackInfo ci) {
     *///?}
-        if (AlchemyListener.isValidBrew(slots)) {
+        if (AlchemyListener.isValidBrewAt(pos, slots)) {
             //? if >=26.3 {
             AlchemyListener.onBrewCraft(level, pos, slots);
             //?} else {
@@ -108,6 +113,27 @@ public abstract class BrewingStandBlockEntityMixin {
     /*private static void mcmmo$applyCatalysisBrewSpeed(Level world, BlockPos pos, BlockState state,
             BrewingStandBlockEntity blockEntity, CallbackInfo ci) {
     *///?}
+        AlchemyListener.recordTickingStand(pos,
+                ((BrewingStandBrewTimeAccessor) blockEntity).mcmmo$getItems());
         AlchemyListener.applyCatalysis(pos, blockEntity);
+    }
+
+    /**
+     * Lets a hopper (anything that asks the stand's {@code canPlaceItem}) feed an mcMMO ingredient
+     * vanilla does not know, at the stand owner's Concoctions tier (owner ruling 4, TODO.md §87.C6c).
+     * A {@code true} here only widens: every other slot and every refusal fall through to vanilla's
+     * own check.
+     */
+    @Inject(method = "canPlaceItem", allow = 1, at = @At("HEAD"), cancellable = true)
+    private void mcmmo$acceptMcMMOIngredientFromHopper(int slot, ItemStack stack,
+            CallbackInfoReturnable<Boolean> cir) {
+        if (slot != AlchemyPotionBrewer.INGREDIENT_SLOT) {
+            return;
+        }
+        final BrewingStandBlockEntity self = (BrewingStandBlockEntity) (Object) this;
+        if (self.getLevel() instanceof ServerLevel
+                && AlchemyListener.mayPlaceByHopper(self.getBlockPos(), stack)) {
+            cir.setReturnValue(true);
+        }
     }
 }

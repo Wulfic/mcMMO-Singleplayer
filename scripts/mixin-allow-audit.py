@@ -653,6 +653,26 @@ def selftest_counting() -> int:
     check(ac is not None and ac.allow == 1, "Q26 the active-node form keeps its `allow = 1`")
     check(ac is not None and [a.target for a in ac.ats] == [update], "Q27 the active-node form reads its target")
 
+    # -- mixin_parse: string targets (TODO.md §87.C6c) ----------------------------------------------
+    # A package-private nested class can only be named as a string. Unread, the mixin had no target
+    # and audited ZERO, so a correct mixin failed --check for a reason that was the script's.
+    string_targets: dict[str, list[str] | None] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for label, ann in (
+            ("one", '@Mixin(targets = "net.minecraft.world.inventory.BrewingStandMenu$IngredientsSlot")'),
+            ("two", '@Mixin(targets = {"net.minecraft.a.B$C", "net/minecraft/d/E"})'),
+        ):
+            p = Path(tmp) / f"{label}.java"
+            p.write_text(ann + "\npublic abstract class S {\n"
+                         '    @Inject(method = "m", allow = 1, at = @At("HEAD"))\n'
+                         "    private void h(CallbackInfo ci) {}\n}\n", encoding="utf-8")
+            mf = parse_mixin_file(p)
+            string_targets[label] = mf.targets if mf else None
+    check(string_targets["one"] == ["net.minecraft.world.inventory.BrewingStandMenu$IngredientsSlot"],
+          "F23 a `targets = \"...$Inner\"` string target is read, `$` and all")
+    check(string_targets["two"] == ["net.minecraft.a.B$C", "net.minecraft.d.E"],
+          "Q28 an array of string targets is read, internal names as binary names")
+
     # -- DETECTOR MUTATIONS: prove the cases above are bound to the real tables ---------------------
     # 🔴 MUTATE AT THE SCOPE THE PRODUCTION CODE READS. `count_points` resolves RETURN_OPS as a
     # module global, so rebinding a local of the same name inside this function would SHADOW it and
@@ -677,7 +697,7 @@ def selftest_counting() -> int:
     # 🔴 An EXACT count of checks that EXECUTED, not `len(cases)` and not `>=`. A floor written over
     # a declared list still reads its full length when the loop body runs zero times; this one moves
     # the moment a check is deleted or an exception unwinds past one.
-    expected = 51
+    expected = 53  # +2 at TODO.md §87.C6c: F23, Q28 (string targets)
     if _CHECKS != expected:
         print(
             "SELF-TEST BROKEN: " + str(_CHECKS) + " checks executed, expected exactly "

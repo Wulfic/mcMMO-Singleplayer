@@ -14,6 +14,8 @@
     "BredAnimalsCriterionMixin",
     "BrewingStandBlockEntityMixin",
     "BrewingStandBrewTimeAccessor",
+    "BrewingStandIngredientSlotMixin",
+    "BrewingStandMenuMixin",
     "CampfireCookMixin",
     "CowMilkMixin",
     "CraftingResultSlotMixin",

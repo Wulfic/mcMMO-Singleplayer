@@ -350,6 +350,12 @@ def parse_mixin_file(path: Path) -> MixinFile | None:
         raw_value = kv.get("value", "")
         for tok in re.findall(r"([\w.$]+)\s*\.class", raw_value):
             targets.append(_resolve_target(tok, imports, pkg))
+        # `targets = "a.b.Outer$Inner"` (or an array of them): the only way to name a target that is
+        # not accessible from the mixin's package, such as a package-private nested class. Mixin
+        # takes a binary name or an internal name. Before TODO.md §87.C6c this form was not read at
+        # all, so such a mixin parsed with no target and audited as ZERO.
+        for tok in re.findall(r'"([\w.$/]+)"', kv.get("targets", "")):
+            targets.append(tok.replace("/", "."))
 
     injectors: list[Injector] = []
     for m in _INJECTOR_RE.finditer(code):

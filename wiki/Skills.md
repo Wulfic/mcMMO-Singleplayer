@@ -377,7 +377,24 @@ Earn XP by brewing potions.
 | Catalysis | 1 | Increases brewing speed — up to **4× faster** at max level. |
 | Concoctions | 8 | Brew potions with more ingredients. |
 
-> **Concoctions tier gating is not implemented.** The custom-ingredient tree in `potions.yml` loads, but the level gate that should restrict which tier you can brew has no seam to hook — the vanilla method is static and carries no block position.
+**Concoctions tiers (from the 26.x release).** Each Concoctions rank unlocks the next tier of ingredients in `potions.yml`, and every tier keeps the ones below it:
+
+| Tier | Ingredients it adds |
+|---|---|
+| 1 | the vanilla brewing ingredients except phantom membrane and rabbit's foot; also lily pad, though no recipe uses it |
+| 2 | carrot, slime ball, phantom membrane |
+| 3 | quartz, rabbit's foot |
+| 4 | apple, rotten flesh |
+| 5 | brown mushroom, ink sac |
+| 6 | fern |
+| 7 | poisonous potato |
+| 8 | golden apple |
+
+- **By hand**, a brewing stand's ingredient slot takes an mcMMO ingredient (click, right-click or shift-click) once **your** tier includes it.
+- **By hopper**, it takes one up to the tier of **whoever last used that stand**, or tier 1 if nobody has. `Skills.Alchemy.Enabled_for_Hoppers: false` in `config.yml` keeps hoppers to vanilla ingredients.
+- **The brew** is judged at the tier of whoever last used the stand. An ingredient above that tier brews nothing of mcMMO's. Phantom membrane and rabbit's foot are also vanilla ingredients, so below their tier they still brew the vanilla way, for no Alchemy XP.
+
+> **v1.5.2 and older:** mcMMO's own ingredients cannot be put in a brewing stand at all, so most of the tree cannot be brewed, and the tiers are not applied.
 
 ## Cooking
 

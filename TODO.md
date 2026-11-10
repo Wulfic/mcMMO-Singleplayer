@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6b done; 87.C6c next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6b, 87.C6c-1 done; 87.C6c-2 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2013,6 +2013,97 @@ its Smelting row to the parents) → `smelting.no_xp.every_input` only; (e) the 
     fixed, not rolling. **Defects in mcMMO: none.**
   - ⬜ **NEXT:** owner review → 87.C6c (the Concoctions tier fix, ruling 3, then Alchemy's 439 transitions).
 
+### 87.C6c — Alchemy: measured (session 77, 2026-11-10; `javap -c` on all five 26.x merged jars, the NeoForge 26.1.2 / 26.3 and Forge 62.0.9 / 66.1.0 patched jars, `legacy/`, the port)
+
+C6b was accepted ("continue", session 77).
+
+| # | question | answer |
+|---|---|---|
+| C6c-M1 | 🔴 **can a player put an mcMMO ingredient in the stand at all?** | **No, on any version or loader.** `BrewingStandMenu$IngredientsSlot.mayPlace` = `PotionBrewing.isIngredient` (26.1 – 26.2) / `RecipePropertySet.test` (26.3), and `BrewingStandBlockEntity.canPlaceItem` (hoppers) the same; NeoForge and Forge keep both calls. The port overrides neither and registers no recipe. So carrot, slime ball, quartz, apple, rotten flesh, brown mushroom, ink sac, fern, poisonous potato and golden apple can never be placed: **tiers 4 – 8 are wholly unreachable**, tiers 2 – 3 except phantom membrane and rabbit foot. Gate 5 never saw it: `brew-smoke.sh` puts its golden apple in with `data merge`. `wiki/Differences-from-mcMMO.md:120` says the tree "loads and works" |
+| C6c-M2 | legacy's placement rule | `InventoryListener.onInventoryClickEvent` (click, right-click, shift-click via `transferItems`) and `onInventoryDragEvent`: an ingredient the **clicking player's** tier allows goes in (`isValidIngredientByPlayer`; Concoctions disabled → tier 1). Hoppers: vanilla only (Bukkit refused the rest; *"TODO: Update this when we fix loading from hoppers"*) |
+| C6c-M3 | legacy's brew gate | `AlchemyBrewCheckTask`: the **stand owner's** tier (owner = last player to click the stand's inventory), **tier 1 when there is no online owner** |
+| C6c-M4 | the seams | `quickMoveStack` and `moveItemStackTo` both ask `ingredientSlot.mayPlace` (all five), so one HEAD hook on `IngredientsSlot.mayPlace` covers click, right-click and shift-click; the slot has no player, the menu's 4-arg constructor (the 2-arg one delegates) has the `Inventory`. `isBrewable` is called by `BrewingStandBlockEntity.serverTick` only (class census, vanilla + NeoForge + Forge); before 26.3 it gets `(PotionBrewing, NonNullList)`, **no position**; 26.3 passes the stand. `doBrew` has the position on every version. `canPlaceItem` is an instance method (position via `getBlockPos`) |
+| C6c-M5 | potions.yml dead ends (for the sweep, C6c-2) | **TALL_GRASS**: 2 transitions, in no Concoctions tier. **WATER_LILY**: tier 1, no transition. **POTION_OF_WATER_UNCRAFTABLE** (13 transitions) is shadowed: `getPotion(item)` scans file order and `POTION_OF_EMPTY` (same `UNCRAFTABLE` type, no effects) matches first. Measured from the file; the sweep confirms in game |
+| C6c-M6 | the hopper option | config.yml ships `Skills.Alchemy.Enabled_for_Hoppers: true` (*"brew Rank 1 Alchemy potions"*); `GeneralConfig.getEnabledForHoppers()` has no caller. `Prevent_Hopper_Transfer_Ingredients` / `_Bottles` have none either |
+
+**Rulings (owner, session 77, asked before the first edit with a recommendation):**
+4. **mcMMO ingredients go in by hand AND by hopper** (recommendation was hand only, legacy). By hand: the clicking
+   player's tier. By hopper: the stand owner's tier (no owner: tier 1). The brew: the owner's tier.
+5. **An above-tier vanilla ingredient** (phantom membrane, rabbit foot): **vanilla brews it, no Alchemy XP** (legacy;
+   as recommended).
+
+**My calls (decisions.md 2026-11-10 "§87.C6c"):**
+1. **Two stops.** C6c-1 = the fix (ships), proven by unit tests, the mixin audit, gate 5 and gates 3 + 14; STOP.
+   C6c-2 = the harness and the sweep that prove it in game on 21 cells; STOP.
+2. **One tier resolver**, `AlchemyListener.tierOf(owner)`: Concoctions rank when the sub-skill is enabled, else 1;
+   no owner / not loaded → 1 (legacy). Placement by hand passes the clicking player, hopper and brew pass the stand
+   owner.
+3. **The brew gate before 26.3**: `serverTick`'s HEAD hook (already there for Catalysis) records the stand being
+   ticked; `isBrewable` uses it only when that stand's item list IS the list passed (identity), otherwise tier 1 and a
+   warning once. Tier 1 is the strictest answer, so the gate can never let `isBrewable` start a brew that `doBrew`
+   then refuses: `doBrew` runs only after `isBrewable` was true, and a recipe mcMMO refuses falls through to vanilla's
+   own craft. 26.3 reads the stand off the parameter; `doBrew` uses its position on every version.
+4. **The slot decides on the server only.** The client keeps vanilla's prediction (it cannot know the tier without
+   reading server state from the client thread); the server's click places the item and its slot sync corrects the
+   client. Cost: a shift-click of an mcMMO ingredient flickers for a tick. Proven in game at C6c-2 with real clicks.
+5. **`Enabled_for_Hoppers: false`** keeps hoppers vanilla-only; the shipped comment ("Rank 1") is corrected to the
+   owner's tier. The two `Prevent_Hopper_Transfer_*` keys stay unwired: an Open row, not this fix.
+6. **Gate 5 changes scenario, not purpose:** its stand has no owner, so tier 8's golden apple no longer brews there
+   (correct now). New default `POTION_OF_RESISTANCE + REDSTONE → POTION_OF_RESISTANCE_EXTENDED`: a tier-1 ingredient
+   on mcMMO's own potion, which vanilla has no recipe for; the script's vanilla control must still fail.
+
+### 87.C6c-1 — plan, file by file (the fix; ships)
+
+| file | change |
+|---|---|
+| `common/.../skills/alchemy/AlchemyPotionBrewer.java` | `isValidIngredient(item, tier)`, `isValidBrew(slots, tier)`, `finishBrewing(slots, owner, tier)` read `getIngredients(tier)`; the class doc's "deferred tier gating" paragraph replaced by the rule |
+| `common/.../mc/listeners/AlchemyListener.java` | `tierOf(McMMOPlayer)`; `ownerTier(pos)`; `mayPlaceByHand(ServerPlayer, stack)`; `mayPlaceByHopper(pos, stack)` (`Enabled_for_Hoppers`); the ticking-stand record + `tierForSlots(slots)` (call 3); `isValidBrew` / `onBrewCraft` take the tier |
+| `common/.../mc/mixin/BrewingStandBlockEntityMixin.java` | `isBrewable` / `doBrew` pass the tier; `serverTick` HEAD records the stand; new `canPlaceItem` HEAD (slot 3, server level) → `mayPlaceByHopper` |
+| `common/.../mc/mixin/BrewingStandIngredientSlotMixin.java` (new) | `@Mixin(targets = "…BrewingStandMenu$IngredientsSlot")`, a player field set through a duck interface; `mayPlace` HEAD → `mayPlaceByHand` for a `ServerPlayer` |
+| `common/.../mc/mixin/BrewingStandMenuMixin.java` (new) | 4-arg constructor TAIL: hand `inventory.player` to the ingredient slot |
+| `common/src/main/resources/mcmmo.mixins.json` | the two new mixins |
+| `common/src/main/resources/config.yml` | `Enabled_for_Hoppers` comment: the owner's tier |
+| `common/src/test/.../AlchemyPotionBrewerTest.java` | tier gating both sides: a tier-2 ingredient is no brew at tier 1 and brews at tier 2; `finishBrewing` at too low a tier touches nothing and pays nothing |
+| `common/src/test/.../mc/listeners/AlchemyListenerTest.java` (new or extended) | `tierOf`: no owner 1, Concoctions disabled 1, rank N → N; `tierForSlots` identity hit / miss (miss = 1); hopper option off refuses |
+| `scripts/brew-smoke.sh` | call 6: the default scenario and its doc block |
+| `wiki/Differences-from-mcMMO.md`, `wiki/Skills.md` (Alchemy), `wiki/Configuration.md` if it names the hopper key | caveat-expiry pass: grep *Concoctions*, *tier*, *brew*, *ingredient*, *hopper* across README + wiki |
+
+**Proof for C6c-1:** gate 2 (`mixin-allow-audit --check`: Fabric × 3 nodes, NeoForge `--jar` × 3, Forge `--jar` × 5
+pins; every new injector allow 1 computed 1); gate 1 (12 builds, fresh XML, the new tests counted); unit mutations seen
+red (tier forced to 8 → the tier tests; the identity check dropped → its test); gate 5 on Fabric 26.3 with its control;
+gates 3 + 14 on one cell per loader (26.3) + the Fabric dev smoke (the fix ships). The placement and brew gates in a
+running game are C6c-2's first scenarios.
+
+**NOT doing in C6c-1:** `Prevent_Hopper_Transfer_*` (Open row); the potions.yml dead ends of C6c-M5 (measured in game
+at C6c-2, then an owner question if any is a config fix); custom potion names / lore / colour (cosmetic, deferred since
+the port); Catalysis' rate and Concoctions' rank ladder in game (87.E); a client-side tier prediction (call 4).
+
+**87.C6c-1 RESULT (session 77, 2026-11-10): ✅ DONE, the commit after `ef4f7c36f`. STOP for review. NOT PUSHED.**
+  - **Gate 1:** 12 builds exit 0, every JUnit XML fresh: common 2057 / 2053 / 2053 (26.3 / 26.2 / 26.1.2; C6b's
+    2040 / 2036 / 2036 + 17: `AlchemyListenerTest` 11 new, `AlchemyPotionBrewerTest` +5, `MixinApplicationTest` +1),
+    fabric 54, neoforge 16, forge 21 on every node.
+  - **Gate 2:** `mixin-allow-audit --check` exit 0 on Fabric × 3 nodes, NeoForge `--jar` × 3, Forge `--jar` × 5 pins;
+    the three new injectors (`mayPlace` HEAD, `canPlaceItem` HEAD, the menu's `<init>` TAIL) allow 1 computed 1 on all
+    eleven. 🔴 **The audit could not read `@Mixin(targets = "…")`** (only `X.class`), so the slot mixin parsed with no
+    target and audited ZERO; `mixin_parse` now reads string targets (binary or internal names), self-test 51 → 53
+    (F23, Q28), both red with the new parse disabled.
+  - **Unit mutations (26.3), sources restored and `cmp`-checked:** `tierOf` → 8 on every path: 8 red (✅ count; ❌ one
+    name: I predicted `aBrewCheckOnAnyOtherListIsTierOne`, measured `aBrewCheckFromTheTickingStandUsesItsOwnersTier`,
+    because a miss returns tier 1 without asking `tierOf`); a narrower first attempt (only the final `return` → 8)
+    reds 4, the rank-reading tests, as that mutation should; identity check → `true`: exactly
+    `aBrewCheckOnAnyOtherListIsTierOne` ✅; the brewer ignores the tier: exactly the 4 tier tests ✅.
+  - **Gate 5 (`brew-smoke.sh`, Fabric 26.3, the release jar):** self-test exit 0; the new default exit 0: vanilla left
+    the redstone alone, mcMMO brewed `POTION_OF_RESISTANCE` → `_EXTENDED` (450 → 900). And the **tier gate on a real
+    server**: the old default (awkward + golden apple, tier 8) in the same unowned stand, mcMMO side: bottle still
+    awkward, apple still there, fuel 20 untouched, BrewTime 0. Before this fix that run brewed.
+  - **Gates 3 + 14 (the fix ships):** `boot-check --probe` (PASS 11) and `client-world-check` exit 0 on fabric-26.3
+    (0.19.5), quilt-26.3 (0.30.2), neo-26.3 (26.3.0.99), forge-26.3 (66.1.0); both self-tests exit 0.
+    `dev-server-smoke.sh --loader fabric --node 26.3` exit 0, self-test exit 0. Release SHA-256: 26.1 – 26.1.2
+    `55fb1318…`, 26.2 `706246f6…`, 26.3 `69ee47cd…` (the C6c-2 harness must leave them unchanged).
+  - **Not yet proven in a running game, by design (C6c-2's first scenarios):** placement by a real click / shift-click
+    / hopper, at and above the tier, and the owned-stand brew paying XP; the client's one-tick flicker (call 4).
+  - ⬜ **NEXT:** owner review → 87.C6c-2 (the harness: placement + tier scenarios first, then the 439 transitions).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -2082,7 +2173,7 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
       87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71), 87.C4
-      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74), 87.C6a Repair + Salvage (75), 87.C6b Smelting + Cooking (76) done; 87.C6c next, then C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74), 87.C6a Repair + Salvage (75), 87.C6b Smelting + Cooking (76), 87.C6c-1 the Concoctions fix (77) done; 87.C6c-2 next, then C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
       runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
@@ -2144,6 +2235,9 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
+- [ ] ⚠️ **`Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients` / `_Bottles` are read by nothing** (found at 87.C6c,
+      C6c-M6). config.yml now says so in their comments. Legacy cancelled the hopper move; wiring them is a few lines
+      in `BrewingStandBlockEntityMixin`'s `canPlaceItem` hook plus tests. An 87.E row unless the owner wants it sooner.
 - [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
       list, modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
       Sequenced last; re-ask at its start whether any must ship in the first 26.x release.

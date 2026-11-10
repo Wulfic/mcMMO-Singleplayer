@@ -117,7 +117,9 @@ They are listed here for completeness rather than as a warning, because **there 
 
 ## Blocked, not dropped
 
-**Alchemy Concoctions tier gating.** The custom-ingredient tree in `potions.yml` loads and works, but the level gate that should restrict which tier you can brew has no seam to hook — the relevant vanilla method is static and carries no block position, so there is no way to find out whose brewing stand it is. That is a property of the method rather than of any one Minecraft version.
+Nothing at the moment.
+
+**Alchemy Concoctions** was here up to **v1.5.2**: those jars cannot put mcMMO's own ingredients in a brewing stand at all (vanilla's slot refuses them), so most of the `potions.yml` tree cannot be brewed, and the tiers are not applied. **From the 26.x release** both work as upstream, with one addition upstream never had: a hopper can feed mcMMO's ingredients too, up to the tier of whoever last used the stand. See [Skills → Alchemy](Skills#alchemy).
 
 ---
 

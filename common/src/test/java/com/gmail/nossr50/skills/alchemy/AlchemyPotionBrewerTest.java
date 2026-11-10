@@ -40,6 +40,9 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class AlchemyPotionBrewerTest {
 
+    private static final int TIER_1 = 1;
+    private static final int TIER_8 = 8;
+
     @BeforeAll
     static void bootstrap() {
         McTestRegistries.bootstrap();
@@ -85,19 +88,19 @@ class AlchemyPotionBrewerTest {
 
     @Test
     void isValidBrewRecognisesAConfiguredTransition() {
-        assertTrue(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(new ItemStack(Items.SUGAR)))),
+        assertTrue(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(new ItemStack(Items.SUGAR))), TIER_1),
                 "Awkward + Sugar is a shipped brew");
     }
 
     @Test
     void isValidBrewRejectsANonIngredient() {
-        assertFalse(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(new ItemStack(Items.DIRT)))),
+        assertFalse(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(new ItemStack(Items.DIRT))), TIER_8),
                 "dirt is not a brewing ingredient");
     }
 
     @Test
     void isValidBrewRejectsAnEmptyIngredientSlot() {
-        assertFalse(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(ItemStack.EMPTY))),
+        assertFalse(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(ItemStack.EMPTY)), TIER_8),
                 "no ingredient → not a brew");
     }
 
@@ -105,7 +108,7 @@ class AlchemyPotionBrewerTest {
     void finishBrewingTransformsTheBottleAndConsumesTheIngredient() {
         final NonNullList<ItemStack> slots = awkwardStandWith(new ItemStack(Items.SUGAR));
 
-        AlchemyPotionBrewer.finishBrewing(view(slots), null); // unattended brew → no XP, still completes.
+        AlchemyPotionBrewer.finishBrewing(view(slots), null, TIER_1); // unattended → tier 1, no XP.
 
         final AlchemyPotion brewed = potionConfig.getPotion(new PlatformItem(slots.get(0)));
         assertNotNull(brewed, "the brewed bottle is still a recognised potion");
@@ -119,7 +122,7 @@ class AlchemyPotionBrewerTest {
     void finishBrewingDecrementsAStackedIngredient() {
         final NonNullList<ItemStack> slots = awkwardStandWith(new ItemStack(Items.SUGAR, 2));
 
-        AlchemyPotionBrewer.finishBrewing(view(slots), null);
+        AlchemyPotionBrewer.finishBrewing(view(slots), null, TIER_1);
 
         final ItemStack ingredient = slots.get(AlchemyPotionBrewer.INGREDIENT_SLOT);
         assertTrue(ingredient.is(Items.SUGAR), "the ingredient stack survives");
@@ -130,7 +133,7 @@ class AlchemyPotionBrewerTest {
     void finishBrewingLeavesTheStandUntouchedForANonIngredient() {
         final NonNullList<ItemStack> slots = awkwardStandWith(new ItemStack(Items.DIRT));
 
-        AlchemyPotionBrewer.finishBrewing(view(slots), null);
+        AlchemyPotionBrewer.finishBrewing(view(slots), null, TIER_1);
 
         assertEquals("POTION_OF_AWKWARD", potionConfig.getPotion(new PlatformItem(slots.get(0))).getPotionConfigName(),
                 "the potion is unchanged when the ingredient is not a valid brew");
@@ -146,7 +149,7 @@ class AlchemyPotionBrewerTest {
         final AlchemyManager alchemyManager = mock(AlchemyManager.class);
         when(mmoPlayer.getAlchemyManager()).thenReturn(alchemyManager);
 
-        AlchemyPotionBrewer.finishBrewing(view(slots), mmoPlayer);
+        AlchemyPotionBrewer.finishBrewing(view(slots), mmoPlayer, TIER_1);
 
         // Awkward → Swiftness is a stage-2 brew (see PotionConfigTest); one bottle → amount 1.
         verify(alchemyManager).handlePotionBrewSuccesses(PotionStage.TWO, 1);
@@ -158,8 +161,69 @@ class AlchemyPotionBrewerTest {
 
         final McMMOPlayer mmoPlayer = mock(McMMOPlayer.class);
 
-        AlchemyPotionBrewer.finishBrewing(view(slots), mmoPlayer);
+        AlchemyPotionBrewer.finishBrewing(view(slots), mmoPlayer, TIER_1);
 
         verifyNoInteractions(mmoPlayer);
+    }
+
+    // --- Concoctions tiers (TODO.md §87.C6c): potions.yml puts CARROT in tier 2 and GOLDEN_APPLE in
+    // tier 8, and the tiers cascade. Each case has both sides, so a gate that is always open or always
+    // shut fails one of them.
+
+    @Test
+    void anIngredientCountsOnlyFromItsOwnTier() {
+        final NonNullList<ItemStack> slots = awkwardStandWith(new ItemStack(Items.CARROT));
+        assertFalse(AlchemyPotionBrewer.isValidBrew(view(slots), TIER_1),
+                "Awkward + Carrot is a tier-2 brew: no brew at tier 1");
+        assertTrue(AlchemyPotionBrewer.isValidBrew(view(slots), 2),
+                "Awkward + Carrot brews at tier 2");
+    }
+
+    @Test
+    void theTiersCascade() {
+        assertTrue(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(new ItemStack(Items.SUGAR))), TIER_8),
+                "a tier-1 ingredient still brews at tier 8");
+        assertFalse(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(new ItemStack(Items.GOLDEN_APPLE))), 7),
+                "the tier-8 golden apple is no brew at tier 7");
+        assertTrue(AlchemyPotionBrewer.isValidBrew(view(awkwardStandWith(new ItemStack(Items.GOLDEN_APPLE))), TIER_8),
+                "the golden apple brews at tier 8");
+    }
+
+    @Test
+    void anOutOfRangeTierReadsAsTierOne() {
+        // Legacy PotionConfig.getIngredients: anything but 2..8 is tier 1.
+        assertTrue(AlchemyPotionBrewer.isValidIngredient(new PlatformItem(new ItemStack(Items.SUGAR)), 0),
+                "tier 0 still has the tier-1 ingredients");
+        assertFalse(AlchemyPotionBrewer.isValidIngredient(new PlatformItem(new ItemStack(Items.CARROT)), 0),
+                "tier 0 has nothing above tier 1");
+    }
+
+    @Test
+    void finishBrewingBelowTheIngredientsTierTouchesNothingAndPaysNothing() {
+        final NonNullList<ItemStack> slots = awkwardStandWith(new ItemStack(Items.GOLDEN_APPLE));
+        final McMMOPlayer mmoPlayer = mock(McMMOPlayer.class);
+
+        AlchemyPotionBrewer.finishBrewing(view(slots), mmoPlayer, 7);
+
+        assertEquals("POTION_OF_AWKWARD", potionConfig.getPotion(new PlatformItem(slots.get(0))).getPotionConfigName(),
+                "an above-tier ingredient brews nothing");
+        assertTrue(slots.get(AlchemyPotionBrewer.INGREDIENT_SLOT).is(Items.GOLDEN_APPLE),
+                "the above-tier ingredient is not consumed");
+        verifyNoInteractions(mmoPlayer);
+    }
+
+    @Test
+    void finishBrewingAtTheIngredientsTierBrewsAndPays() {
+        final NonNullList<ItemStack> slots = awkwardStandWith(new ItemStack(Items.GOLDEN_APPLE));
+        final McMMOPlayer mmoPlayer = mock(McMMOPlayer.class);
+        final AlchemyManager alchemyManager = mock(AlchemyManager.class);
+        when(mmoPlayer.getAlchemyManager()).thenReturn(alchemyManager);
+
+        AlchemyPotionBrewer.finishBrewing(view(slots), mmoPlayer, TIER_8);
+
+        assertEquals("POTION_OF_RESISTANCE", potionConfig.getPotion(new PlatformItem(slots.get(0))).getPotionConfigName(),
+                "Awkward + Golden Apple brews Resistance at tier 8");
+        assertTrue(slots.get(AlchemyPotionBrewer.INGREDIENT_SLOT).isEmpty(), "the golden apple was consumed");
+        verify(alchemyManager).handlePotionBrewSuccesses(PotionStage.TWO, 1);
     }
 }
