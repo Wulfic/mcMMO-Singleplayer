@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6a done; 87.C6b next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6b done; 87.C6c next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1976,6 +1976,43 @@ its Smelting row to the parents) → `smelting.no_xp.every_input` only; (e) the 
 **NOT doing in 87.C6b:** Second Smelt, Master Chef, Kitchen Efficiency, Understanding the Art, Power Cook (sub-skills,
 87.E); the cap's chat line (unit-tested); hopper-fed furnaces (the owner map does not care who filled it).
 
+**87.C6b RESULT (session 76, 2026-11-09): ✅ DONE.** Commits `6a5babbaf` (C6b-M3 / M4 docs, ships) and the harness commit.
+  - **Commit 1, gate 1:** 12 builds exit 0, fresh XML, common 2040 / 2036 / 2036, fabric 54, neoforge 16, forge 21.
+  - **Gate 15, `--only smelting.,cooking.` (PARTIAL by the owner's per-stop rule), the three release jars, 21 cells, on
+    the final harness: 21 / 21 exit 0, 10 / 10 PASS each, every PASS line byte-identical on every cell** (minus timing),
+    no payment ever booked as a group. Coverage: Smelting **47 stations** (45 owned: every Smelting row in a furnace and
+    a blast furnace wherever vanilla smelts it, 2 unowned twins; `Copper_Nugget` has no recipe), no skill moved, every
+    owned station burned its coal 4x its twin (Fuel Efficiency rank 3 at Smelting 750). Cooking: **10 furnace + 9
+    smoker + 9 campfire cooks**, each paid its own row (Chorus_Fruit 0); the unowned furnace paid nobody, clicked it
+    paid; **12 / 12 Craft rows** paid row x the recipe's count (the five 0 rows nothing); a shift-click of 64 cookie
+    crafts paid 512 items; the 2x2 grid paid; a Crafter's mushroom stew paid nothing, the same by hand paid; **1,536
+    cookies crafted, exactly 1,200 paid**, the next take 0, after the window moved back it paid; creative 0, survival paid.
+  - **Control (`--control`, filtered), Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 on 26.3: 4 / 4
+    held** on the final harness, 10 / 10 FAIL each, none INCONCLUSIVE, each in its positive half (owned furnaces burned
+    the twin's 1,600 ticks; every priced cook and take paid 0; Chorus_Fruit and the 0 Craft rows still passed).
+  - **Mutations (fabric-26.3), all five red on exactly their predicted scenarios**, sources restored and `cmp`-checked,
+    release jars back to commit 1's SHA-256: (a) a cook pays nothing → furnace, campfire, unowned; (b) a craft pays one
+    item → `craft.every_result` (Cookie only), `shift_click` (paid 640 = 64 crafts x 1, so each pass of vanilla's
+    shift-click loop pays: the listener's batch claim holds), `rate_cap`; (c) Fuel Efficiency off → `smelting.no_xp`
+    only; (d) #19 reverted → `smelting.no_xp` only (Mining and Repair +1,322.5 each); (e) the cap ignored → `rate_cap`
+    only (1,536 items paid 15,360). ⚠️ They ran on the harness one step before the final one (the crafter fix below
+    only adds a clean-up between the Crafter's half and the hand half; none predicted `craft.crafter` red).
+  - **Commit 1 ships, so:** gate 3 (`boot-check --probe`, PASS 11) and gate 14 exit 0 on fabric-26.3, quilt-26.3,
+    neo-26.3, forge-26.3, both self-tests exit 0; `dev-server-smoke.sh --loader fabric --node 26.3` exit 0, self-test 0.
+    Release SHA-256 (26.1 – 26.1.2 `4fea1f34…`, 26.2 `d9264e78…`, 26.3 `659c833e…`) unchanged by every harness rebuild.
+  - **Commit 2, gate 1** (final tree): 12 builds exit 0, common 2040 / 2036 / 2036 fresh; the loader tests were
+    UP-TO-DATE (no fresh XML), so they were forced (`test --rerun`, one node per invocation): fabric 54, neoforge 16,
+    forge 21 on every node, fresh XML.
+  - **Found, both harness, neither mcMMO:** (1) 🔴 **a campfire's drop rolls away.** Vanilla drops the result at a
+    random point of the campfire's own block, often inside its 7/16-high collision, and pushes it out: a census caught
+    a cooked chicken going from (0.49, 0.41, 0.65) to (0.54, 0.00, 3.17) in ~20 s. Counted at scoring, 4 of 12 cells
+    reported a drop "missing"; now counted at the poll that sees the cook finish, with a 16-block census on any miss.
+    (2) **The Crafter's thrown result was picked up during the hand half** (forge-26.1.1: the table's take counted 2);
+    it is now discarded before. Both in gotchas.md (2026-11-09).
+  - **Found in the docs (commit 1):** the Smelting table is not inert (it gates Fuel Efficiency); the cap's hour is
+    fixed, not rolling. **Defects in mcMMO: none.**
+  - ⬜ **NEXT:** owner review → 87.C6c (the Concoctions tier fix, ruling 3, then Alchemy's 439 transitions).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -2029,7 +2066,7 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
       87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71), 87.C4
-      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74), 87.C6a Repair + Salvage (75) done; 87.C6b next, then C6c, C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74), 87.C6a Repair + Salvage (75), 87.C6b Smelting + Cooking (76) done; 87.C6c next, then C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
       runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:

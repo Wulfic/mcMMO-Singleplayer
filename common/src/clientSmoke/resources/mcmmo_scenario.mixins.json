@@ -6,12 +6,16 @@
   "mixins": [
     "BlockDropsProbeMixin",
     "BowDrawProbeMixin",
+    "ConfigLoaderProbeAccessor",
+    "ControlCookingProbeMixin",
     "ControlDamageProbeMixin",
     "ControlHusbandryProbeMixin",
     "ControlTamingProbeMixin",
+    "CookingManagerProbeAccessor",
     "FishingCatchProbeMixin",
     "FishingHookProbeAccessor",
     "FishingTreasureProbeMixin",
+    "FurnaceProbeAccessor",
     "HusbandryManagerProbeAccessor",
     "RollDrawProbeMixin"
   ],

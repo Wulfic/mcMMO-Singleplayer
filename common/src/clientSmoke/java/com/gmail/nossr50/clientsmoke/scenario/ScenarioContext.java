@@ -274,6 +274,13 @@ public final class ScenarioContext {
         // Asserted, not assumed (§87.B revised, point 1): mcMMO refuses every XP gain in creative (§87.A M3).
         Verdict.require(player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "the server did not put the "
                 + "player in SURVIVAL (" + player.gameMode.getGameModeForPlayer() + ")");
+        // A kitchen scenario leaves its furnace or crafting menu open (§87.C6b call 6): the cursor and the 2x2 grid are
+        // emptied first, so closing drops nothing into the next arena, and the menu closes on both sides.
+        player.containerMenu.setCarried(ItemStack.EMPTY);
+        player.inventoryMenu.getInputGridSlots().forEach(slot -> slot.set(ItemStack.EMPTY));
+        if (player.containerMenu != player.inventoryMenu) {
+            player.closeContainer();
+        }
         player.getInventory().clearContent();
         player.removeAllEffects();
         player.setHealth(player.getMaxHealth());
