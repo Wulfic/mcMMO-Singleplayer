@@ -2054,6 +2054,22 @@ cell.
 
 ---
 
+## §88 — owner feature requests (session 77, 2026-11-10) — ⬜ NOT STARTED, sequenced last
+
+**Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
+Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
+first 26.x release (that would move it before 85.J). Each is its own stop: measure + plan (Tier 2 for 88.C), then
+code, a test that fails when it breaks, the dev smoke, and a gate 15 scenario where it is in-game behaviour.
+
+| # | request (owner's words, condensed) | what exists today (measured 2026-11-10) | open at its stop |
+|---|---|---|---|
+| 88.A | **`/mining`, `/woodcutting`, … beside `/mcstats mining`**, so players who know the server plugin need not relearn commands | `mc/commands/McMMOCommands` registers `mcmmo`, `mcstats`, `mcability`, `mcrefresh`, `addlevels`, `addxp`. Legacy had one command per skill (`legacy/…/commands/skills/*Command.java`) | one alias per skill (26 incl. children) to the same handler as `/mcstats <skill>`; a name another mod already registers (collision rule: skip + log, never override); disabled / version-gated skills (Spears) answer as `/mcstats` does; the renamed skills (memory *skill-renames*) get the legacy spelling too or not; `wiki/Commands.md` |
+| 88.B | **child skills (Salvage, Smelting) missing from the `/mcstats` list** | the list loops `SkillTools.NON_CHILD_SKILLS` (`McMMOCommands.java:212`); `/mcstats salvage` works (per-skill renderer handles children, `SkillStatsRenderer.java:118`) | show children with their level marked as derived from the parents (no XP bar: a child has no XP of its own); whether the power level counts them (legacy: no); a test over the rendered list against `PrimarySkillType.values()` |
+| 88.C | **modded items and blocks**: sensible defaults for mods nobody configured, and a simple file a mod author ships in their own mod that mcMMO picks up, so their ores / weapons get real XP values | the YAML configs key on registry ids and `platform/Materials` already accepts a namespaced id; nothing reads another mod's file, and nothing gives an unconfigured modded block or item any value. Legacy had per-mod configs (`mods/*.yml`, `datatypes/mods/CustomTool`) edited by the server owner, not shipped by the mod | **Tier 2** (a new data format other mods depend on). Candidate shape, to be decided with the owner: a **data-pack path** (`data/<namespace>/mcmmo/…json`) a mod ships as a plain resource, read on every loader by a reload listener, no compile dependency on mcMMO; precedence user config > mod's file > defaults. Defaults from **tags** (`c:ores`, `minecraft:logs`, `minecraft:mineable/*`, `c:tools/*`, the weapon tags) and from item components (tool, weapon damage). Scope: which tables (XP per skill, bonus drops, repair / salvage, alchemy ingredients, fishing loot?); a published schema + example page for mod authors; a validator that logs every rejected entry (never silent) |
+| 88.D | **a detailed description for every sub-skill**: `/mcstats mining blast-mining` and `/mining blast-mining` | every sub-skill has `<Skill>.SubSkill.<Name>.Name` / `.Description` / `.Stat` locale keys (126 `Description` lines in `locale_en_US.properties`); legacy had `/mmoinfo <subskill>` (`MmoInfoCommand`, `Commands.MmoInfo.*` keys, 9 kept) | the token spelling (`blast-mining` from `BLAST_MINING`, tab-completion per skill); content per sub-skill: description, rank ladder and the player's rank, the current chance / value from `advanced.yml`, what unlocks next; **all 111** (`SubSkillType`), with a test that every one renders non-empty and the version-gated ones say why they are off |
+
+---
+
 ## Open rows — everything not done, in one place
 
 *Collected by §86 from the closed sections they were raised in. Each was checked against the code before it was
@@ -2128,6 +2144,9 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
+- [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
+      list, modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
+      Sequenced last; re-ask at its start whether any must ship in the first 26.x release.
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 
 ---
