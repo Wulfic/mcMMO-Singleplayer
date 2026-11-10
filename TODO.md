@@ -2216,6 +2216,113 @@ Run 2 re-runs all of commit 2's proof on the fixed harness.
 brew takes 100 ticks here); `Prevent_Hopper_Transfer_*` (Open row); custom names / lore / colour; the client's
 one-tick flicker beyond "server and client agree after the sync".
 
+### 87.C7 — Stealth, Flying, Parkour, Swimming: measured (session 79, 2026-11-10, by reading the port)
+
+C6c-2 was accepted ("continue", session 79).
+
+| # | question | answer |
+|---|---|---|
+| C7-M1 | where travel XP is paid | `PlayerMovementTracker.tickPlayer`, on the `endServerTick` forward: horizontal distance since the last tick's sample, a teleport guard (`> 10` blocks or `< 1e-4` is no travel), then `classifyMedium` (passenger or sneaking → none; fall-flying → AIR; in water → WATER; sprinting → LAND; else none) → `MovementManager.onMovementTick`. Sneaking goes to `tickStealth` → `StealthManager.onSneakTick` instead, and only on the ground, out of water, not gliding, not a passenger, **with a movement key held** (`getLastClientInput`, `ExploitFix.Stealth.Require_Movement_Input`, default true) |
+| C7-M2 | the rate | `SpeedNormalisedXp`: per tick `baseline × multiplier × min(d, ref / 20) / ref`, into a per-medium accumulator; whole XP flushed through `beginXpGain` (skill + global multipliers). Travel: baseline 15, ref Land 5.61 / Water 3.16 / Air 30.0, multiplier 1.0 / 1.15 / 0.6. Stealth: baseline 50, ref 1.295. The carried remainder is in `[0, 1)`, so over a window the paid XP is within 1 of the restated sum |
+| C7-M3 | Parkour's other path | fall damage (`allowDamage` forward) → `MovementManager.processFallDamage`: Roll has no ranks, so every fall rolls; a fall that does not roll pays `int(min(20, damage) × Fall)` (600). Exploit guard (on by default): a landing block already in the player's fall history pays 0, as does an ender pearl in hand or riding; and a 3 s Roll-XP cooldown that lengthens on every early retry. Neither the history nor the cooldown is cleared by `ScenarioContext.reset` |
+| C7-M4 | 🔴 **the control does not reach any of it** | `RecordingLoaderEvents` cuts the gameplay forwards but always passes `endServerTick` through (the scheduler rides it), so under the unhooked control the tracker still pays. Fall XP rides `allowDamage`, which IS cut |
+| C7-M5 | the arena | arenas sit 16 blocks apart along +x (`ScenarioRunner.ARENA_SPACING`), so a runway runs along **+z** from its origin. Superflat: grass at origin y − 1, dirt y − 2 / y − 3, bedrock y − 4: a 2-deep channel fits in the ground |
+| C7-M6 | the open owner question this stop answers with numbers | experience.yml calls the Water, Air and sneak reference speeds estimates "to be MEASURED in-game". Ruling 9 below |
+
+**Rulings (owner, session 79, asked before the first edit with a recommendation):**
+8. **Fix legacy's `LINGERING_POTION_WIND_CHARGING` key** (the `OF_` is missing; splash Wind Charging + dragon's breath
+   names `LINGERING_POTION_OF_WIND_CHARGING`, the file's only broken reference) **with a migration** (as recommended).
+   Ships, its own commit, before the C7 harness.
+9. **Measure, ask at the stop** (as recommended): C7 asserts the rate the config states, and records the measured
+   sprint / swim / glide / sneak speeds per cell. Any retune is a separate balance decision.
+10. **The comment-stripping config writer gets its own stop after §87, before 85.J** (as recommended): Open rows.
+
+**My calls:**
+1. **Two commits, one stop.** Commit 1 = ruling 8. Commit 2 = the harness. STOP after both.
+2. **The rate is restated per tick from vanilla's own positions**, not from mcMMO's: a probe mixin at
+   `MinecraftServer.tickServer` TAIL records the player's position and state (sprinting, in water, fall-flying, shift,
+   on ground, passenger, the last client input) every tick. That is the phase every loader's end-tick forward fires in,
+   with no packet handled between, so the samples are mcMMO's. The window's start and end XP and the record are read
+   in one server task each; paid must lie within 1 of the restated sum (C7-M2's remainder). Classification and the
+   clamp are restated in the harness, never called.
+3. **Every action is real client input**: `keyUp` / `keySprint` / `keyShift` / `keyJump` held through `KeyMapping`,
+   the yaw set on the client, a glide started by a real jump press (`START_FALL_FLYING`), a rocket by a real use-item.
+   Server steps only build the arena, teleport, set levels, equip and give effects. Every held key is released by the
+   runner at a scenario's start and verdict, as `keyUse` already is.
+4. **A negative claim always carries a positive half**, so it FAILs under the control (C6b's rule): walking pays
+   nothing, then the same runway sprinted pays.
+5. **The control gets its own seam** (C7-M4): `ControlMovementProbeMixin` (probe jars only) makes
+   `MovementManager.onMovementTick` and `StealthManager.onSneakTick` pay nothing under the control. Cutting
+   `endServerTick` itself would stop mcMMO's scheduler under every scenario.
+6. **Parkour's fall XP is in C7** (it is how legacy's Acrobatics earned, and fall damage is the action); Roll's damage
+   reduction, Graceful Roll and Dodge stay sub-skills (87.E). Rolls OFF, at a level where Roll's chance is below 1, so
+   the forced-off draw cannot roll.
+7. **Not a scenario: the teleport guard.** A teleport mid-sprint is worth at most one clamped tick (< 1 XP at Land),
+   which the ±1 tolerance cannot see; its job is position bookkeeping, covered by unit tests.
+8. **Each PASS line carries the measured mean speed** over the moving ticks (ruling 9).
+
+### 87.C7 — plan, file by file
+
+| file | change |
+|---|---|
+| `common/src/main/resources/potions.yml` | (commit 1) `LINGERING_POTION_WIND_CHARGING:` → `LINGERING_POTION_OF_WIND_CHARGING:` |
+| `common/.../util/skills/SkillRenames.java` | (commit 1) `MovedPath("potions.yml", Potions.LINGERING_POTION_WIND_CHARGING, Potions.LINGERING_POTION_OF_WIND_CHARGING)` with the reason |
+| `common/src/test/.../alchemy/PotionConfigTest.java` | (commit 1) every child the file names is a defined potion (floored at 439); splash Wind Charging + DRAGON_BREATH brews the lingering one; an old file's section (with a player's own edit) moves, the old key gone |
+| `wiki/` + README | (commit 1) caveat-expiry pass: *wind charging*, *lingering* |
+| `common/src/clientSmoke/.../scenario/Travel.java` (new) | the tick record, the restated classification + clamp, runway / channel / glide builders, key helpers |
+| `.../scenario/MovementScenarios.java` (new) | the scenarios below |
+| `.../scenario/mixin/TravelRecordProbeMixin.java` (new) | call 2 |
+| `.../scenario/mixin/ControlMovementProbeMixin.java` (new) | call 5 |
+| `.../scenario/mixin/ControlStealthProbeMixin.java`, `MovementManagerProbeAccessor.java` (new) | call 5 for sneak XP; the fall scenario clears the Roll-XP cooldown (C7-M3) |
+| `mcmmo_scenario.mixins.json`, `ScenarioRunner` (release every movement key, stop the record), `ScenarioRegistry` + test | 76 → 86 |
+
+**Scenarios (survival, rolls OFF, a level that holds the gain, each skill but the one under test must not move):**
+- `parkour.xp.sprint`: sprint along the runway ~6 s: Parkour = restated; the speed noted.
+- `parkour.xp.walk`: walk the same runway: nothing paid; then sprint it: Parkour paid (positive half).
+- `parkour.xp.clamp`: sprint under Speed II: most ticks above the clamp (else INCONCLUSIVE); paid = the clamped sum and
+  below the unclamped sum by more than 1.
+- `parkour.xp.creative`: a creative sprint pays nothing; switched to survival, the same pays.
+- `parkour.fall.xp`: fall 10 blocks onto a fresh block: Parkour = `int(min(20, health lost) × Fall)` scaled; again onto
+  the same block: nothing (history); after the cooldown, onto a fresh block: paid.
+- `swimming.xp.swim`: forward along a 2-deep channel, then sprint-swim it: Swimming = restated; Parkour unchanged.
+- `swimming.xp.crouched`: crouched along the channel: neither Swimming nor Stealth; uncrouched: Swimming paid.
+- `flying.xp.glide`: from 60 blocks up, a real jump starts the glide: Flying = restated, measured before landing.
+- ~~`flying.xp.rocket_clamp`~~ **dropped while writing it (my call):** a rocket reaches only ~10% above Air's 30 b/s
+  reference, so the clamp's effect over a few seconds is about the ±1 XP tolerance and cannot be told apart. The clamp
+  is the same function for every medium, and is shown on land (Speed II, ~40% over) and in water (sprint-swimming,
+  ~75% over Water's 3.16).
+- `stealth.xp.sneak`: shift + forward on the ground: Stealth = restated (baseline 50, ref 1.295); Parkour unchanged.
+- `stealth.xp.no_input`: crouched and shoved by a server-sent velocity with no key held, displaced ≥ 1 block on the
+  ground: nothing paid; then shift + forward: paid.
+
+**Proof:** commit 1: gate 1 (12 builds, fresh XML); gate 15 `--only alchemy.` one cell per loader (26.3), the
+`every_transition` line brewing all 439; gates 3 + 14 one cell per loader (26.3). Commit 2: gate 15 `--only
+parkour.,swimming.,flying.,stealth.` on all 21 cells exit 0; `--control` one cell per loader (26.3), every scenario
+FAIL; gate 1 with the loader tests forced fresh; release SHA unchanged by commit 2. Mutations on fabric-26.3, each
+predicted before it runs (written here before the first): (a) the medium multiplier ignored; (b) the clamp removed;
+(c) the Stealth input gate always true; (d) `classifyMedium` ignores sneaking; (e) the fall-history check removed;
+(f) the Stealth dispatch moved under the medium guard.
+**Predictions (written before the first mutation ran):** (a) Water ×1.15 and Air ×0.6 are lost, Land is 1.0:
+`swimming.xp.swim`, `swimming.xp.crouched` (its upright half), `flying.xp.glide`; every `parkour.` and `stealth.` stays
+green. (b) red exactly where a PASS line's "clamped X of Y raw XP" in the unmutated run shows Y − X > 1: certainly
+`parkour.xp.clamp` and `swimming.xp.swim`; `parkour.xp.sprint` / `walk` / `creative`, `flying.xp.glide` and the
+`stealth.` pair decided from those numbers before (b) runs. (c) `stealth.xp.no_input` only. (d) `swimming.xp.crouched`
+only. (e) `parkour.fall.xp` only (its repeat fall waits out the Roll-XP cooldown first, so the history alone refuses
+it). (f) `stealth.xp.sneak`, `stealth.xp.no_input` (its positive half).
+
+**RESULT, commit 1 (ruling 8; session 79, 2026-11-10):** unit: PotionConfigTest 15/15, ConfigLoaderTest 32/32; reverted
+key reds 4 (every child defined, dragon's breath brew, the migration, the shipped-file moved-path guard), dropped
+MovedPath reds 1 (the migration: the player's edit lost). Gate 1: 12 builds exit 0, 0 failures, fresh XML (common 2063 /
+2059 / 2059). Release SHA `8a3fddd7` / `1494571a` / `8070afc8`. Gates 3 + 14 on fabric / quilt / neo / forge 26.3: run 1
+exit 1 ×8, the one reason `potions.yml changed during the run` (the migration, by design; every file converged on one
+hash), run 2 exit 0 ×8. Gate 15 `--only alchemy.` ×4 (26.3): exit 0, 8/8 each; `every_transition` **439 of 439
+brewed** (C6c-2: 438 + the Wind Charging row skipped).
+
+**NOT doing in 87.C7:** Second Wind and Smoke Bomb (87.D); Fleet Footed, Padfoot, Lead Lungs, Solar Wings, Snow Walker,
+Roll's reduction, Graceful Roll, Dodge (87.E; Fleet Footed and Padfoot may change the speed here, which the per-tick
+restatement absorbs); vehicles (one `isPassenger` check, unit-tested); the teleport guard (call 7); any retune
+(ruling 9).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -2352,7 +2459,9 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       (no temp + replace, so a crash mid-write truncates it). It runs on every `MovedPath`, `Retune` and
       `copyMissingDefaults` back-fill; the TALL_GRASS -> FERN move (304a708af) is the first since the YAML guard to
       reach players' `potions.yml`. The data is right (verified leaf-for-leaf); the formatting is lost. A fix changes
-      how every config is written: owner to prioritise.
+      how every config is written. **Ruled (owner, session 79, ruling 10): its own stop after §87, before 85.J**:
+      a comment-keeping round trip, written to a temp file then moved over, and a test that a migrated file keeps
+      its comments.
 - [ ] ⚠️ **`Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients` / `_Bottles` are read by nothing** (found at 87.C6c,
       C6c-M6). config.yml now says so in their comments. Legacy cancelled the hopper move; wiring them is a few lines
       in `BrewingStandBlockEntityMixin`'s `canPlaceItem` hook plus tests. An 87.E row unless the owner wants it sooner.

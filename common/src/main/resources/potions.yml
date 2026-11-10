@@ -1868,7 +1868,7 @@ Potions:
         Effects: [ "WIND_CHARGED 0 2500" ]
         Children:
             DRAGON_BREATH: LINGERING_POTION_OF_WIND_CHARGING
-    LINGERING_POTION_WIND_CHARGING:
+    LINGERING_POTION_OF_WIND_CHARGING:
         Name: Lingering Potion of Wind Charging
         Material: LINGERING_POTION
         Color: 0xBDC9FF

@@ -331,6 +331,14 @@ public final class SkillRenames {
                     "Potions." + awkward + ".Children.FERN"));
         }
 
+        // 2026-11-10 (TODO.md §87.C7, owner ruling 8): potions.yml (as upstream ships it) defined the
+        // lingering Wind Charging potion as LINGERING_POTION_WIND_CHARGING, without the OF_, while the
+        // splash potion's DRAGON_BREATH child names LINGERING_POTION_OF_WIND_CHARGING. The child
+        // resolved to nothing, so that brew stayed vanilla's and paid no Alchemy XP. The whole section
+        // moves, so a player's own edits to it (a name, a colour, an effect) come along.
+        MOVED_CONFIG_PATHS.add(new MovedPath("potions.yml",
+                "Potions.LINGERING_POTION_WIND_CHARGING", "Potions.LINGERING_POTION_OF_WIND_CHARGING"));
+
         // 2026-08-04 (GitHub #3): Husbandry's anti-exploit gate moved off the BREEDING and onto the
         // XP PAYOUT, which also moved it out of advanced.yml and into experience.yml. The old key is
         // not renamed so much as retired -- there is no longer any cap on how many animals one item

@@ -263,4 +263,72 @@ class PotionConfigTest {
         final String after = Files.readString(dir.resolve(PotionConfig.FILENAME), StandardCharsets.UTF_8);
         assertFalse(after.contains("TALL_GRASS"), "the dead TALL_GRASS keys are gone from the file");
     }
+
+    @Test
+    void everyChildABrewNamesIsADefinedPotion() throws IOException {
+        // TODO.md §87.C7, owner ruling 8. A child name with no section resolves to nothing, so the
+        // brew stays vanilla's and pays no XP: LINGERING_POTION_OF_WIND_CHARGING was one (its section
+        // was spelt LINGERING_POTION_WIND_CHARGING).
+        final YamlConfiguration potions = shippedFile().getConfigurationSection("Potions");
+        assertNotNull(potions, "potions.yml has no Potions section");
+        final Set<String> defined = new HashSet<>(potions.getKeys(false));
+        final List<String> undefined = new ArrayList<>();
+        int transitions = 0;
+        for (String potion : potions.getKeys(false)) {
+            final YamlConfiguration children = potions.getConfigurationSection(potion + ".Children");
+            if (children == null) {
+                continue;
+            }
+            for (String ingredient : children.getKeys(false)) {
+                transitions++;
+                final String child = children.getString(ingredient);
+                if (!defined.contains(child)) {
+                    undefined.add(potion + " + " + ingredient + " -> " + child);
+                }
+            }
+        }
+        assertEquals(439, transitions, "the shipped brewing tree's transition count");
+        assertTrue(undefined.isEmpty(), "brews whose child potion is not defined: " + undefined);
+    }
+
+    @Test
+    void dragonsBreathTurnsSplashWindChargingIntoLingering() {
+        final AlchemyPotion splash = potionConfig.getPotion("SPLASH_POTION_OF_WIND_CHARGING");
+        assertNotNull(splash, "SPLASH_POTION_OF_WIND_CHARGING is in the tree");
+        final AlchemyPotion child = splash.getChild(new PlatformItem(new ItemStack(Items.DRAGON_BREATH)));
+        assertNotNull(child, "DRAGON_BREATH brews a splash Wind Charging potion");
+        assertEquals("LINGERING_POTION_OF_WIND_CHARGING", child.getPotionConfigName());
+        assertTrue(child.isLingering(), "the child is a lingering potion");
+    }
+
+    @Test
+    void aFileWrittenBeforeTheWindChargingFixMovesItsSection(@TempDir Path root) throws IOException {
+        // A player who ran the mod before ruling 8 has the misspelt section on disk, and may have
+        // edited it. The section moves whole: the edit survives, the old key goes.
+        final InputStream in = PotionConfigTest.class.getResourceAsStream("/" + PotionConfig.FILENAME);
+        assertNotNull(in, "potions.yml is not on the test classpath");
+        final String shipped;
+        try (InputStream stream = in) {
+            shipped = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        final String section = "    LINGERING_POTION_OF_WIND_CHARGING:\n        Name: Lingering Potion of Wind Charging";
+        assertEquals(1, shipped.replace("\r\n", "\n").split(section, -1).length - 1,
+                "the shipped lingering Wind Charging section");
+        final String before = shipped.replace("\r\n", "\n").replace(section,
+                "    LINGERING_POTION_WIND_CHARGING:\n        Name: Gusty Brew");
+        final Path dir = Files.createDirectories(root.resolve("before-the-fix"));
+        Files.writeString(dir.resolve(PotionConfig.FILENAME), before, StandardCharsets.UTF_8);
+
+        final PotionConfig migrated = new PotionConfig(dir);
+        McMMOMod.setPotionConfig(migrated);
+
+        final AlchemyPotion child = migrated.getPotion("SPLASH_POTION_OF_WIND_CHARGING")
+                .getChild(new PlatformItem(new ItemStack(Items.DRAGON_BREATH)));
+        assertNotNull(child, "the migrated file brews lingering Wind Charging");
+        assertEquals("LINGERING_POTION_OF_WIND_CHARGING", child.getPotionConfigName());
+        final YamlConfiguration after = YamlConfiguration.loadConfiguration(dir.resolve(PotionConfig.FILENAME));
+        assertEquals("Gusty Brew", after.getString("Potions.LINGERING_POTION_OF_WIND_CHARGING.Name"),
+                "the player's own edit moved with the section");
+        assertFalse(after.contains("Potions.LINGERING_POTION_WIND_CHARGING"), "the misspelt key is gone");
+    }
 }
