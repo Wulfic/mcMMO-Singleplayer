@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6b, 87.C6c-1 done; 87.C6c-2 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6c done; 87.C7 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2181,6 +2181,37 @@ Mutations on fabric-26.3, predicted before any run: (a) `mayPlaceByHand` → fal
 false: `place.hopper`; (d) the brewer pays nothing: `tier.brew_gate`, `brew.unowned`, `brew.three_bottles`,
 `brew.every_transition`, `xp.creative`; (e) ruling 6 reverted in potions.yml: `brew.every_transition` only.
 
+**Proof run 1 (session 78, 2026-11-10) — RED, three harness defects, no mod defect.** Commit 1's gates all exit 0
+(gate 1 12/12 + loader tests fresh; gate 5; gates 3 + 14 ×4 after the one-time migration, gotchas.md). Commit 2:
+1. **Grid 21/21 exit 1, the same one FAIL each:** `three_bottles` booked 1111 XP mid-brew. `tier.brew_gate` leaves its
+   AWKWARD + QUARTZ stand loaded (refused at tier 2, rightly); `three_bottles` raises the same player to tier 8, and that
+   stand starts and pays. Fix: every stand and hopper an Alchemy scenario places is emptied by the next reset
+   (`Brews.emptyPlaced`). The one-off stray in an earlier `every_transition` smoke was the same leak.
+2. **Mutation (d) left `brew.unowned` green:** its REDSTONE extension of POTION_OF_RESISTANCE is a same-stage swap,
+   stage 5, priced 0, so "the clicked brew pays" could not fail. Fix: GLOWSTONE_DUST (stage 3, 1750), and
+   `mcmmoBrew` now refuses a row priced 0. Legacy prices it the same way (not a mod defect).
+3. **Control: `every_transition` INCONCLUSIVE, not FAIL:** at vanilla's 400 ticks a brew, 439 brews over 24 stands
+   overrun the 7200-tick window. Fix: on its last poll `Brews.run` FAILs with the brews already measured wrong;
+   INCONCLUSIVE is left for a timeout where nothing measured is wrong.
+4. Mutation (c)'s client exited 1 at load, with no crash report, and the console log was overwritten by (d): cause
+   unknown. `mut9.sh` now keeps each run's console. Mutations a, b, e matched their predictions apart from item 1.
+Run 2 re-runs all of commit 2's proof on the fixed harness.
+
+**RESULT (proof run 2, session 78, 2026-11-10) — ✅ 87.C6c-2 DONE.** Commit 1 = `304a708af` (proof above). Commit 2
+(the harness, registry 68 → 76):
+- Gate 1: 12 builds exit 0, 0 failures (common 2060 / 2056 / 2056; common's XML is run 1's, same main source: commit 2
+  touches only `clientSmoke`); loader tests forced fresh ×9, 54 / 16 / 21 each, 0 failures. All nine probe jars newer
+  than the newest source.
+- Release SHA after the build and after the mutations = commit 1's (`7b01d4d2` / `553698e3` / `ba9082ff`).
+- Gate 15 `--only alchemy.` on all 21 cells: exit 0, 8/8 each. `every_transition`: 439 transitions, 438 brewed, 15
+  shadowed (named), the one skipped is the SPLASH Wind Charging + DRAGON_BREATH row whose child is not defined in
+  potions.yml (owner question); no ingredient outside every tier (ruling 6 holds).
+- Control ×4 (26.3, every loader): exit 0, 8/8 FAIL each, `every_transition` included (436 failures over the 431
+  brews that ended; the message counts failures, a brew can carry two: wording kept, as `scored()` has it).
+- Mutations on fabric-26.3, each exactly as predicted: (a) `place.click`, `place.shift_click`; (b) those +
+  `place.hopper`, `tier.brew_gate`; (c) `place.hopper`; (d) `tier.brew_gate`, `brew.unowned`, `three_bottles`,
+  `every_transition`, `xp.creative`; (e) `every_transition`. (c) ran clean: run 1's exit 1 was not the mutation.
+
 **NOT doing in 87.C6c-2:** Catalysis' rate and Concoctions' rank ladder as sub-skills (87.E; Catalysis is only why a
 brew takes 100 ticks here); `Prevent_Hopper_Transfer_*` (Open row); custom names / lore / colour; the client's
 one-tick flicker beyond "server and client agree after the sync".
@@ -2316,6 +2347,12 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
+- [ ] ⚠️ **A config migration strips the player's comments** (found at 87.C6c-2). `YamlConfiguration.save` re-dumps
+      the whole file through snakeyaml: every comment and the original indent are gone, and it writes the file in place
+      (no temp + replace, so a crash mid-write truncates it). It runs on every `MovedPath`, `Retune` and
+      `copyMissingDefaults` back-fill; the TALL_GRASS -> FERN move (304a708af) is the first since the YAML guard to
+      reach players' `potions.yml`. The data is right (verified leaf-for-leaf); the formatting is lost. A fix changes
+      how every config is written: owner to prioritise.
 - [ ] ⚠️ **`Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients` / `_Bottles` are read by nothing** (found at 87.C6c,
       C6c-M6). config.yml now says so in their comments. Legacy cancelled the hopper move; wiring them is a few lines
       in `BrewingStandBlockEntityMixin`'s `canPlaceItem` hook plus tests. An 87.E row unless the owner wants it sooner.

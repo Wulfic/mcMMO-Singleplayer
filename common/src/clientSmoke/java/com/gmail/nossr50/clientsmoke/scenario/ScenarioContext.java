@@ -263,6 +263,10 @@ public final class ScenarioContext {
      */
     void reset() {
         Rolls.set(Rolls.Mode.NATURAL);
+        // An Alchemy scenario that switched Enabled_for_Hoppers off and ended before switching it back (§87.C6c-2).
+        Brews.restoreHopperOption();
+        // A stand an Alchemy scenario left loaded brews once its owner reaches its tier in a later one (§87.C6c-2).
+        Brews.emptyPlaced(this);
         final ServerPlayer player = player();
         // 🔴 A superflat world sits at y = -60, where slimes spawn in slime chunks whatever the spawn rules say once one
         // is there, and a slime killed the player mid-sweep on two cells (measured, §87.B). PEACEFUL removes every

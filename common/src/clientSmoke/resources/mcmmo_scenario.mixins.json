@@ -6,6 +6,7 @@
   "mixins": [
     "BlockDropsProbeMixin",
     "BowDrawProbeMixin",
+    "ControlAlchemyProbeMixin",
     "ConfigLoaderProbeAccessor",
     "ControlCookingProbeMixin",
     "ControlDamageProbeMixin",
