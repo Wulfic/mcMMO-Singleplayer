@@ -431,9 +431,9 @@ clean, but it is **young** — expect rough edges and please [file issues](https
 > maintains the Bukkit/Spigot plugin and cannot act on a single‑player Fabric bug.
 
 > ⚠️ **The five new skills are code‑complete but lightly play‑tested.** Parkour, Swimming, Flying,
-> Stealth and Unarmored all pass the unit suite and boot clean, but their XP rates and reference
-> speeds are **starting estimates, not measured numbers** — the tuning
-> comments in `experience.yml` say so explicitly. Balance feedback on these is especially welcome.
+> Stealth and Unarmored all pass the unit suite and boot clean, but their XP rates are **starting
+> estimates, not measured numbers**. Their reference speeds were measured in game on every
+> loader (2026‑11); `experience.yml` records the figures. Balance feedback on these is especially welcome.
 > The in‑game verification plan lives in [`plans/PLAYTEST_G.md`](plans/PLAYTEST_G.md).
 
 > ⚠️ **Existing Acrobatics or Agility progress does not carry over.** Movement is three skills now —

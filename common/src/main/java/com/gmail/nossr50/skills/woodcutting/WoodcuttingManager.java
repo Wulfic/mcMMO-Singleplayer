@@ -9,6 +9,7 @@ import com.gmail.nossr50.util.Permissions;
 import com.gmail.nossr50.util.random.ProbabilityUtil;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import java.util.function.IntUnaryOperator;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -169,5 +170,31 @@ public class WoodcuttingManager extends SkillManager {
         }
 
         return rawXP;
+    }
+
+    /**
+     * The damage a Tree Feller <b>splinter</b> deals the player (the axe could not survive the fell):
+     * legacy {@code processTreeFeller}'s {@code getRandom().nextInt((int) (health - 1))}, so a draw in
+     * {@code [0, (int) (health - 1))}. That leaves the player at least 2 health whatever the draw: painful,
+     * never lethal (owner ruling 13, TODO.md §87.D).
+     *
+     * <p>⚠️ Legacy guarded only {@code health > 1}, so a player on 1 to just under 2 health reached
+     * {@code nextInt(0)}, which throws. The bound is checked instead: below 1, no damage.
+     *
+     * @param health the player's health before the splinter
+     * @param draw a uniform draw in {@code [0, bound)} for the bound it is given
+     * @return the damage to deal, never enough to leave the player below 2 health
+     * @throws IllegalStateException if {@code draw} answers outside {@code [0, bound)}
+     */
+    public static int splinterDamage(double health, @NotNull IntUnaryOperator draw) {
+        final int bound = (int) (health - 1);
+        if (bound < 1) {
+            return 0;
+        }
+        final int damage = draw.applyAsInt(bound);
+        if (damage < 0 || damage >= bound) {
+            throw new IllegalStateException("splinter draw " + damage + " is outside [0, " + bound + ")");
+        }
+        return damage;
     }
 }

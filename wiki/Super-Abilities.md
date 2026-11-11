@@ -15,7 +15,7 @@ Most abilities use mcMMO's traditional **ready → activate** gesture:
 |---|---|---|---|
 | **Super Breaker** | Mining | Pickaxe | Speed boost, **double** bonus-drop chance, and every bonus drop is a triple. |
 | **Giga Drill Breaker** | Excavation | Shovel | 3× drop rate, 3× XP, speed boost. |
-| **Tree Feller** | Woodcutting | Axe | Fells a whole tree at once. |
+| **Tree Feller** | Woodcutting | Axe | Fells a whole tree at once. An axe too worn for the whole tree **splinters**: the fell stops, the durability is still spent, and you take random damage that never leaves you below 1 heart. |
 | **Green Terra** | Herbalism | Hoe | Triple drops, boosts Green Thumb. |
 | **Berserk** | Unarmed | Empty hand | +50 % damage, breaks weak materials. |
 | **Serrated Strikes** | Swords | Sword | AoE damage with a chance to apply Rupture. |
@@ -144,7 +144,7 @@ Abilities:
 | `Max_Seconds.<Ability>` | Caps how long it can run. **0 = uncapped**, duration scales with skill level. |
 | `Only_Activate_When_Sneaking` | Require sneaking to ready an ability. Handy if you keep firing Super Breaker while building. |
 | `Offhand_Blocks_Readying` | Upstream's rule: an occupied off hand blocks readying (so it blocks **every** super ability). **Ships `false`** — see the note above. |
-| `Tree_Feller_Threshold` | Maximum logs a single Tree Feller will drop. |
+| `Tree_Feller_Threshold` | Cap on the blocks one Tree Feller walks, **logs and leaves together**; a bigger tree is felled only that far. |
 | `Tools.Durability_Loss` | Extra durability consumed while an ability is active. |
 
 **Unlock levels** live in `skillranks.yml`. With RetroMode on (the default) they're all ×10, so **rank 1 of most super abilities is skill level 50**, not 5.

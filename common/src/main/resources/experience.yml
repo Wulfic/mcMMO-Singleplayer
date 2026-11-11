@@ -529,8 +529,12 @@ Experience_Values:
             Baseline_Xp_Per_Second: 15.0
 
             # Blocks per second each medium pays full rate at. Travel faster than this is clamped.
-            # Land is the well-known vanilla sprint speed (walk 4.317 x 1.3). Water and Air are
-            # starting estimates and should be MEASURED in-game and corrected here.
+            # Measured in-game (2026-11-10, every loader, 26.1 - 26.3): a sprint runs 5.65 b/s
+            # (walk 3.97), so Land sits at vanilla's sprint. Sprint-swimming runs 3.14 - 3.20, at
+            # Water's reference; walking a pool floor runs ~1.7 and earns ~55% of the full rate. An
+            # unpowered glide at a 20-degree dip runs 21.3 - 21.7, ~72% of Air's reference; rocket
+            # flight passes 30 and is clamped. Kept as they are by choice: full rate for the way each
+            # medium is normally travelled fast.
             Reference_Speed:
                 Land: 5.61
                 Water: 3.16
@@ -1105,7 +1109,7 @@ Experience_Values:
             # Padfoot, or a Speed potion -- is clamped and pays no more.
             #
             # Derived as vanilla walk speed (4.317) x the sneaking_speed attribute default (0.3).
-            # The 0.3 is exact; the walk speed should be MEASURED in-game and corrected here.
+            # Measured in-game (2026-11-10, every loader, 26.1 - 26.3): sneaking runs 1.29 b/s.
             # Yields ~19.3 XP per block at the default baseline -- a DERIVED number, do not tune it.
             Reference_Speed: 1.295
     Taming:

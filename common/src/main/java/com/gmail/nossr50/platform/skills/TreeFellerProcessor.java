@@ -9,11 +9,13 @@ import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.BlockDrops;
 import com.gmail.nossr50.platform.BlockUtils;
+import com.gmail.nossr50.platform.CombatUtils;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.woodcutting.TreeFellerTraversal;
 import com.gmail.nossr50.skills.woodcutting.TreeFellerTraversal.FelledBlock;
 import com.gmail.nossr50.skills.woodcutting.TreeFellerTraversal.TreeBlockType;
 import com.gmail.nossr50.skills.woodcutting.WoodcuttingManager;
+import com.gmail.nossr50.util.LogUtils;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.random.ProbabilityUtil;
 import com.gmail.nossr50.util.skills.RankUtils;
@@ -47,12 +49,9 @@ import org.jetbrains.annotations.NotNull;
  * it (this runs from {@code PlayerBlockBreakEvents.AFTER}), matching legacy where the triggering
  * break is handled by the normal path and {@code processTree} only walks the neighbours.
  *
- * <p>PORT (deferred, breadcrumbs):
- * <ul>
- *   <li>the Tree Feller "fizz" activation sound (needs the block-position sound overload);</li>
- *   <li>the random self-damage legacy deals when the axe can't survive the fell — there's no
- *       self-harm adapter yet, so a splinter just aborts the fell (the durability was still spent).</li>
- * </ul>
+ * <p>An axe that cannot survive the fell <b>splinters</b>, as in legacy: the durability is spent, the
+ * fell aborts, and the player takes {@link WoodcuttingManager#splinterDamage} (owner ruling 13, TODO.md
+ * §87.D). The "fizz" sound is {@code BlockBreakListener}'s, once per fell.
  */
 public final class TreeFellerProcessor {
 
@@ -88,8 +87,11 @@ public final class TreeFellerProcessor {
             NotificationManager.sendPlayerInformation(mmoPlayer,
                     NotificationType.SUBSKILL_MESSAGE_FAILED,
                     "Woodcutting.Skills.TreeFeller.Splinter");
-            // PORT: legacy also deals random self-damage on a splinter; no self-harm adapter yet, so
-            // the fell just aborts (the durability was already spent, matching legacy ordering).
+            final int damage = WoodcuttingManager.splinterDamage(breaker.getHealth(),
+                    bound -> ThreadLocalRandom.current().nextInt(bound));
+            LogUtils.debug(McMMOMod.LOGGER, "Tree Feller splinter: " + breaker.getScoreboardName() + " takes "
+                    + damage + " of " + breaker.getHealth() + " health");
+            CombatUtils.dealSelfDamage(breaker, damage);
             return;
         }
 

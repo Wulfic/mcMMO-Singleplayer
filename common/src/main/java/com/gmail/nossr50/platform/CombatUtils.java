@@ -98,13 +98,40 @@ public final class CombatUtils {
     }
 
     /**
+     * Hurt {@code player} with damage nobody dealt, without mcMMO processing it: legacy's no-attacker
+     * {@code safeDealDamage(target, amount)}, Bukkit's generic damage marked as mcMMO's own. Its one
+     * caller is Tree Feller's splinter (TODO.md §87.D ruling 13). Generic, not a player attack: the
+     * damage is the axe's, and attributing it to the player would run mcMMO's own combat path on it.
+     * Inside {@link #IN_MCMMO_DAMAGE}, so the damage hook passes it straight through (no Unarmored XP,
+     * no Dodge), as legacy's custom-damage marker did.
+     *
+     * @param player the player to hurt
+     * @param amount the damage; nothing happens at 0 or below
+     */
+    public static void dealSelfDamage(@NotNull ServerPlayer player, float amount) {
+        if (amount <= 0F || IN_MCMMO_DAMAGE.get() || !player.isAlive()) {
+            return;
+        }
+        if (!(player.level() instanceof ServerLevel level)) {
+            McMMOMod.LOGGER.warn("mcMMO: {} damage for {} was not dealt: the player is not in a server level",
+                    amount, player.getScoreboardName());
+            return;
+        }
+        try {
+            IN_MCMMO_DAMAGE.set(true);
+            player.hurtServer(level, level.damageSources().generic(), amount);
+        } finally {
+            IN_MCMMO_DAMAGE.set(false);
+        }
+    }
+
+    /**
      * Deal damage to {@code target} on {@code attacker}'s behalf, without mcMMO re-processing it as a
      * player swing. Ports legacy {@code CombatUtils#safeDealDamage}.
      *
-     * <p>Legacy's no-attacker overload ({@code safeDealDamage(target, amount)} → Bukkit's generic
-     * {@code CUSTOM} damage) is deliberately not ported: every mcMMO body that deals damage —
-     * this AoE, and Counter Attack when it lands — attributes it to the player. Porting an
-     * unreachable overload is how dead branches get in (CONVERSION_TODO §F).
+     * <p>Legacy's no-attacker overload is {@link #dealSelfDamage}: its only caller hurts the player
+     * themself. Every other mcMMO body that deals damage — this AoE, and Counter Attack when it
+     * lands — attributes it to the player.
      *
      * @param target the entity to damage
      * @param amount the damage to deal

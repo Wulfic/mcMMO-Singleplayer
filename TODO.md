@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C7 done; 87.D next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.C7 done; 87.D1 in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2379,6 +2379,128 @@ Roll's reduction, Graceful Roll, Dodge (87.E; Fleet Footed and Padfoot may chang
 restatement absorbs); vehicles (one `isPassenger` check, unit-tested); the teleport guard (call 7); any retune
 (ruling 9).
 
+**Ruling 9 answered (owner, session 80, 2026-11-11): no retune.** The four reference speeds stay; experience.yml's
+"starting estimates, should be MEASURED" comments are replaced with the measured numbers above (87.D1 commit 1, with
+README / wiki lines that call the reference speeds estimates).
+
+### 87.D — super abilities: measured (session 80, 2026-11-11, by reading the port and `legacy/`)
+
+87.C7 was accepted ("continue", session 80).
+
+| # | question | answer |
+|---|---|---|
+| D-M1 | how many abilities have behaviour | **11 of 16.** `EXPLOSIVE_SHOT`, `SUPER_SHOTGUN`, `TRIDENTS_SUPER_ABILITY`, `MACES_SUPER_ABILITY`, `SPEARS_SUPER_ABILITY` are referenced only by `SkillTools`' parent map (grep over `common/src/main`), have no `SubSkillType` (`PlaceholderSuperAbilityTest`), and legacy references them only in tests. The scenario table below promised them; it was written before this was measured |
+| D-M2 | the ready → strike flow | right-click (`SuperAbilityListener` use-block / use-item forwards) → `processAbilityActivation`: refused when the skill is off (`SkillGating`), `Only_Activate_When_Sneaking` and not sneaking, `/mcability` off (`getAbilityUse`), **any** ability already on, or (not Axes / Woodcutting) on cooldown; else the tool readies and `ToolLowerTask` lowers it **4 s** later. The use-block arm also needs `Abilities.Enabled`, a block that `canActivateTools`, not a till, and the off-hand rule (`Offhand_Blocks_Readying`, ships false; sneaking or riding exempts). Strike (attack-block forward) → `checkAbilityActivation`: refused when the skill is off, already on, **below the unlock rank** (message), on cooldown; else on, stamped, tool lowered, `AbilityDisableTask` scheduled |
+| D-M3 | duration | seconds = `min(2 + min(CapLevel, level) / IncreaseLevel, Max_Seconds.<ability>)`, `Max_Seconds` 0 = uncapped (`calculateAbilityActivationTicks` + `PerksUtils.handleActivationPerks`; advanced.yml RetroMode IncreaseLevel 50, CapLevel 500). Cooldown + deactivation are wall-clock stamps (87.A M5) |
+| D-M4 | Giga Drill Breaker | the break runs `awardBlockXp` + `awardExcavationTreasures` **twice more** (3× XP and 3 independent treasure rolls), Efficiency = `EnchantBuff` on the shovel while on (as Super Breaker), and the shovel takes `Durability_Loss` extra per break |
+| D-M5 | Tree Feller | breaking a log with it on walks the tree (`TreeFellerTraversal`, cap `Tree_Feller_Threshold` = blocks incl. leaves, unit-tested); a player-placed log or leaf is excluded (classified OTHER: not felled, not walked through); each felled log drops its stacks + Harvest Lumber rounds, XP per log (`processTreeFellerXPGains`, minus 5 per log when `isTreeFellerXPReduced`); leaves drop loot 24% of the time; the axe takes logs × `Durability_Loss`, and an axe that cannot take it **splinters**: the fell aborts (the durability is still spent). 🔴 **Legacy then deals random damage `nextInt((int)(health − 1))`; the port deals none** (`TreeFellerProcessor` PORT note; the wiki does not say). ⚠️ Legacy's draw throws for 1 ≤ health < 2 (`nextInt(0)`) |
+| D-M6 | the threshold cache | `WoodcuttingManager` copies `Tree_Feller_Threshold` at construction. **Not stale in play:** configs and the settings overlay load once per world session (`ConfigBootstrap.loadAll` at server start, `SettingsOverlay` javadoc) and managers are built at join, after. So gate 15 cannot vary it without rebuilding the manager: the cap stays unit-tested (`TreeFellerTraversalTest#thresholdStopsRunawayPropagation`) |
+| D-M7 | Green Terra | ready a hoe (not on a tillable block: GitHub #1), strike a block `affectedByGreenTerra` or `canMakeMossy` → on, **and the same strike converts it** (cobblestone → mossy, …) for one `wheat_seeds` from the inventory (none: no conversion, a message). While on: Herbalism bonus drops are 2 extra rounds (triple), Green Thumb replant always succeeds |
+| D-M8 | Berserk's block half | bare-fisted ready (use-block with an empty hand: the client sends no use-item packet for an empty hand), strike dirt / gravel / sand / snow / glass → on, and that strike insta-breaks it (`destroyBlock`, so a normal break with drops); later strikes insta-break too. Block Cracker (bricks crack) is a sub-skill: 87.E. Berserk's damage is 87.D2 |
+
+**Rulings (owner, session 80, asked before the first edit with a recommendation):**
+11. **Ruling 9: no retune** (as recommended). Above.
+12. **The five placeholder abilities get designed and implemented** (not the recommendation, which was "assert inert").
+    New gameplay, so **not inside §87**: a new §88.E, Tier 2, its own design stop. 87.D tests the 11 that have behaviour.
+13. **Tree Feller's splinter deals legacy's damage** (as recommended): random, never lethal. Ships in 87.D1 commit 1.
+
+**My calls (the split):** 87.D is three stops, each like an 87.C stop (rolls pinned, a twin per effect, the control,
+mutations seen red, gate 15 `--only` on 21 cells):
+
+| stop | abilities | why grouped |
+|---|---|---|
+| **87.D1** | the shared ready / strike / duration / cooldown machinery, Giga Drill Breaker, Tree Feller (+ splinter fix), Green Terra, Berserk's block half | block strikes; one listener (`SuperAbilityListener`) |
+| 87.D2 | Serrated Strikes, Skull Splitter, Berserk's damage | combat: a readied weapon, a hit, a second mob in range |
+| 87.D3 | Blast Mining, Second Wind (land / water / air), Smoke Bomb, Herdsman's Call | detonator + the three item-triggered abilities. ⚠️ Caveat found in D1: wiki Super-Abilities' Second Wind table says "Parkour 250", Movement-Skills.md:104 says #17.4 moved it to 50: measure skillranks.yml, fix the stale one |
+
+### 87.D1 — plan, file by file
+
+**Commit 1 (ships): ruling 13 + ruling 11's comments.**
+
+| file | change |
+|---|---|
+| `common/.../platform/skills/TreeFellerProcessor.java` | on a splinter, after the message: `CombatUtils.dealSplinterDamage(breaker)`; the PORT note goes |
+| `common/.../platform/CombatUtils.java` | `splinterDamage(health, IntUnaryOperator draw)` (MC-free: 0 when `(int)(health − 1) < 1`, else `draw(n)` with n = `(int)(health − 1)`), and `dealSplinterDamage(ServerPlayer)`: generic damage under `IN_MCMMO_DAMAGE` (legacy's no-attacker `safeDealDamage` marked its damage as mcMMO's own, so mcMMO's listeners skip it: no Unarmored XP, no Roll / Dodge). Logs the amount at debug |
+| `common/src/test/.../CombatUtilsSplinterTest.java` (new) | the draw's bound is `(int)(health − 1)`; never lethal over every health 1 – 40 in 0.5 steps (worst draw); 0 below 2 health (legacy's throw, guarded); a draw outside the bound is refused |
+| `common/src/main/resources/experience.yml` | the Land / Water / Air and Stealth reference-speed comments: measured numbers (87.C7) replace "estimates, should be MEASURED" |
+| README + `wiki/` | caveat pass: *splinter* (Woodcutting / Super-Abilities pages say the damage), *reference speeds … estimates* (README:435, Home.md:50, Building-from-Source.md:126), and `Tree_Feller_Threshold` = blocks incl. leaves |
+
+**Commit 2 (harness only): 15 scenarios, registry 86 → 101** (the list below named 16; `skill_disabled` dropped).
+
+| file | change |
+|---|---|
+| `.../scenario/Abilities.java` (new) | ready / strike / wait-for-end helpers for any `SuperAbilityType`; the duration restatement (D-M3) from advanced.yml + config.yml; `ConfigOverrides` (in-memory set of a loaded YAML key through `ConfigLoaderProbeAccessor`, every one restored by `reset()`) |
+| `.../scenario/AbilityScenarios.java` (new) | the scenarios below |
+| `Actions.java` | `strike(...)`: START_DESTROY_BLOCK only (an insta-break needs no STOP); `command(...)`: a real chat-command packet (`/mcability`) |
+| `ScenarioContext.reset()` | restore every config override; `/mcability` back on |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 86 → 101 |
+
+**Scenarios (survival, rolls OFF unless named, a level that holds the ability, each skill but the one under test must not
+move):**
+- `abilities.duration`: Giga Drill Breaker at its unlock level and at unlock + 2 × IncreaseLevel: the stamped length =
+  D-M3's seconds, and it really ends within 1 s of the stamp; with `Max_Seconds.Giga_Drill_Breaker` set below the
+  formula, the length is the cap.
+- `abilities.rank_locked`: Excavation one level below the unlock: the shovel readies (legacy: no rank gate on readying),
+  the strike activates nothing; at the unlock it does (positive half).
+- `abilities.tool_lowers`: a readied shovel with no strike is lowered after 4 s (80 ticks ± 5), and a strike then
+  activates nothing; readied again and struck at once: on.
+- `abilities.one_at_a_time`: Giga Drill Breaker on, a pickaxe in hand: right-click readies nothing; after it ends and the
+  stamp moves: readies.
+- `abilities.mcability`: `/mcability` from the client: right-click readies nothing; `/mcability` again: readies.
+- `abilities.sneak_only`: `Only_Activate_When_Sneaking` on: an upright right-click readies nothing; with Shift held:
+  readies.
+- `abilities.offhand`: a torch in the off hand readies (ships false); `Offhand_Blocks_Readying` on: refused; on + Shift:
+  readies (the exemption).
+- `abilities.globally_off`: `Abilities.Enabled` false: readies nothing; true: readies.
+- ~~`abilities.skill_disabled`~~ **dropped while writing it (my call):** `CoreSkillsConfig` copies the disabled set at
+  load, so a skill cannot be switched off mid-world (correct in play: per world session, which gate 14's world 2 proves);
+  the two gates are unit-tested (`SkillGatingTest#aDisabledSkillReadiesNoTool`, `#aDisabledSkillCannotActivateItsSuperAbility`).
+- `excavation.giga_drill`: shovel readied on sand, strike-break sand: on; that break paid 3 × one break's Excavation XP
+  (measured by a break before the ready); Efficiency = `EnchantBuff` while on, gone after; the shovel lost 1 +
+  `Durability_Loss`; cooldown refuses, moved stamp readies.
+- `excavation.giga_drill.treasures`: rolls ON at a level every sand treasure allows: treasures from one break under Giga
+  Drill Breaker = 3 × one break without it.
+- `woodcutting.tree_feller`: a 5-log oak + crown built by the server; axe readied on the grass, strike-break the bottom
+  log: 5 oak logs on the ground, no log or leaf left, Woodcutting XP = the first log's + Σ `processTreeFellerXPGains`
+  restated from experience.yml, the axe lost 1 + 4 × `Durability_Loss`.
+- `woodcutting.tree_feller.player_placed`: 3 server logs + 1 log the player placed by a real packet on top: the placed
+  log stands, the logs below it fell.
+- `woodcutting.tree_feller.splinter`: an axe with less durability left than the fell needs, regeneration off: the fell
+  aborts (the logs stand), the axe's durability was spent, the player alive with damage in `[0, (int)(h − 1) − 1]`;
+  three trees in one activation, at least one splinter dealt damage (all-zero = (1/19)³; INCONCLUSIVE, not FAIL).
+- `herbalism.green_terra`: a hoe readied on cobblestone, one wheat seed: the strike turns Green Terra on and that
+  cobblestone mossy, the seed gone; a second cobblestone with no seed stays; mature wheat broken with rolls ON drops 3
+  wheat (1 + 2 rounds), with rolls OFF 1 wheat and the crop replanted (Green Thumb's bypass).
+- `unarmed.berserk.blocks`: an empty hand readied on dirt, one strike (no STOP): Berserk on, the dirt gone at once and
+  dropped; glass: shattered at once; stone: still there.
+
+**Proof:** commit 1: unit (the new test, mutations: bound +1, the `< 2` guard removed, the damage call removed, each red);
+gate 1 (12 builds, fresh XML); gates 3 + 14 on 26.3 ×4 (the release jar changed). Commit 2: gate 1 with the loader tests
+forced fresh; release SHA = commit 1's; gate 15 `--only abilities.,excavation.giga_drill,woodcutting.tree_feller,
+herbalism.green_terra,unarmed.berserk` ×21 exit 0; the control ×4, every scenario FAIL / INCONCLUSIVE.
+**Mutations, my call: batched** by disjoint predictions (one build + one fabric-26.3 run per batch; a batch whose run
+aborts is split and re-run): **B1** (a) Giga Drill's two bonus rounds removed → `giga_drill`, `giga_drill.treasures`;
+(b) the placed-block exclusion removed → `tree_feller.player_placed`; (c) the Green Terra seed check skipped →
+`green_terra`; (d) Berserk's insta-break removed → `berserk.blocks`. **B2** (e) the sneak-only read ignored →
+`sneak_only`; (f) `ToolLowerTask` 4 s → 40 s → `tool_lowers`; (g) the rank gate removed → `rank_locked`; (h) the
+any-ability-on loop removed → `one_at_a_time`. **B3** (i) `getAbilityUse` ignored → `mcability`; (j) the
+`Abilities.Enabled` gate removed from use-block → `globally_off`; (k) the off-hand sneak exemption removed → `offhand`;
+**B4** (m) the duration's `2 +` → `3 +` → `duration`;
+(n) the splinter damage call removed → `splinter`; (o) Tree Feller's durability cost removed → `tree_feller` (axe) and
+`splinter` (never splinters). Predictions are written here before any runs; a scenario red in a batch it was not
+predicted for is investigated, never waved through.
+
+**RESULT, commit 1 (rulings 11 + 13; session 80, 2026-11-11):** unit: `SplinterDamageTest` 4/4; mutations: the bound
++1 → 3 red (`theDrawIsAskedForLegacysBound`, `neverLethalAtAnyHealth`, `noDamageAndNoDrawBelowTwoHealth`), the `< 1`
+guard removed → `noDamageAndNoDrawBelowTwoHealth`, the refusal removed → `aDrawOutsideTheBoundIsRefused`; source
+restored byte-exact. (The plan's third unit mutation, the damage call removed, is not visible to a unit test: it is
+B4 (n) in gate 15.) Gate 1: 12 builds exit 0, 0 failures, fresh XML (common 2067 / 2063 / 2063 = C7's + 4). Release SHA
+`2543ec19` / `c8f9aebf` / `8414afd3`. Gates 3 + 14 on fabric / quilt / neo / forge 26.3: self-tests exit 0, **exit 0 ×8**.
+The in-game proof of the damage is gate 15's `woodcutting.tree_feller.splinter` (commit 2).
+
+**NOT doing in 87.D1:** Block Cracker, Leaf Blower, Harvest Lumber's rate, Knock on Wood, Green Thumb's rank rate
+(87.E); the threshold in game (D-M6); Super Breaker again (87.B); the five placeholders (§88.E); Tree Feller's sound.
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -2389,9 +2511,9 @@ Entries marked ⚠️ have a measurement left for their milestone, named in the 
 | Woodcutting | break a log, axe [Mining] | Tree Feller: a 5-log tree falls, all logs drop |
 | Excavation | break dirt, shovel [Mining] | Giga Drill Breaker |
 | Herbalism | break mature wheat (age 7), and that age 0 gives none [Mining] | Green Terra: cobble → mossy on use |
-| Swords / Axes / Unarmed / Maces / Spears | attack a zombie with the weapon; XP per hit (memory *combat-xp-model*) [each other] | Serrated Strikes / Skull Splitter / Berserk / Maces' / Spears' super ability: area damage to a second zombie |
-| Archery / Crossbows | bow drawn the real number of ticks and released / crossbow loaded + fired, at a zombie [Swords] | Explosive Shot (Archery); Super Shotgun (Crossbows) |
-| Tridents | thrown trident hits a zombie [Swords] | Tridents' super ability |
+| Swords / Axes / Unarmed / Maces / Spears | attack a zombie with the weapon; XP per hit (memory *combat-xp-model*) [each other] | Serrated Strikes / Skull Splitter / Berserk: area damage to a second zombie. Maces' / Spears': placeholders, §88.E (D-M1) |
+| Archery / Crossbows | bow drawn the real number of ticks and released / crossbow loaded + fired, at a zombie [Swords] | Explosive Shot / Super Shotgun: placeholders, §88.E (D-M1) |
+| Tridents | thrown trident hits a zombie [Swords] | Tridents': placeholder, §88.E (D-M1) |
 | Taming | tame a wolf with bones (interact packet) [Husbandry] | — (Call of the Wild is a sub-skill, 87.E) |
 | Husbandry | breed two cows (two interact packets), shear a sheep [Taming] | Herdsman's Call |
 | Fishing | cast, wait for the bite, reel in ⚠️ the wait: Master Angler's mixin shortens it; measure the real wait at 87.C [Mining] | — |
@@ -2406,7 +2528,8 @@ Entries marked ⚠️ have a measurement left for their milestone, named in the 
 | Flying | glide with an elytra ⚠️ the client has to fly: measure how far a scripted glide gets at 87.C | Second Wind (Flying's) |
 | Parkour / Swimming | the movement each pays for (`MovementManager`) ⚠️ which movement the client can script reliably | Second Wind (Parkour's / Swimming's) |
 
-That covers all 26 skills and all 16 super abilities (Second Wind is one ability reached through three sub-skills). **87.E (sub-skills, 111):** first those behind a mixin or a loader
+That covers all 26 skills and the 11 super abilities with behaviour (Second Wind is one ability reached through three
+sub-skills; the other five are placeholders, ruling 12 → §88.E). **87.E (sub-skills, 111):** first those behind a mixin or a loader
 difference (fishing wait, furnace / smelt, shears, explosions, growth, hunger, egg hatch, horse breeding, bow shot,
 lava), then the chance sub-skills (ON + OFF each), then passives (Fleet Footed speed, Iron Skin damage reduction, …)
 asserted from the attribute / damage number. 87.E starts with a list of all 111, each marked *scenario*, *covered by
@@ -2433,6 +2556,7 @@ code, a test that fails when it breaks, the dev smoke, and a gate 15 scenario wh
 | 88.B | **child skills (Salvage, Smelting) missing from the `/mcstats` list** | the list loops `SkillTools.NON_CHILD_SKILLS` (`McMMOCommands.java:212`); `/mcstats salvage` works (per-skill renderer handles children, `SkillStatsRenderer.java:118`) | show children with their level marked as derived from the parents (no XP bar: a child has no XP of its own); whether the power level counts them (legacy: no); a test over the rendered list against `PrimarySkillType.values()` |
 | 88.C | **modded items and blocks**: sensible defaults for mods nobody configured, and a simple file a mod author ships in their own mod that mcMMO picks up, so their ores / weapons get real XP values | the YAML configs key on registry ids and `platform/Materials` already accepts a namespaced id; nothing reads another mod's file, and nothing gives an unconfigured modded block or item any value. Legacy had per-mod configs (`mods/*.yml`, `datatypes/mods/CustomTool`) edited by the server owner, not shipped by the mod | **Tier 2** (a new data format other mods depend on). Candidate shape, to be decided with the owner: a **data-pack path** (`data/<namespace>/mcmmo/…json`) a mod ships as a plain resource, read on every loader by a reload listener, no compile dependency on mcMMO; precedence user config > mod's file > defaults. Defaults from **tags** (`c:ores`, `minecraft:logs`, `minecraft:mineable/*`, `c:tools/*`, the weapon tags) and from item components (tool, weapon damage). Scope: which tables (XP per skill, bonus drops, repair / salvage, alchemy ingredients, fishing loot?); a published schema + example page for mod authors; a validator that logs every rejected entry (never silent) |
 | 88.D | **a detailed description for every sub-skill**: `/mcstats mining blast-mining` and `/mining blast-mining` | every sub-skill has `<Skill>.SubSkill.<Name>.Name` / `.Description` / `.Stat` locale keys (126 `Description` lines in `locale_en_US.properties`); legacy had `/mmoinfo <subskill>` (`MmoInfoCommand`, `Commands.MmoInfo.*` keys, 9 kept) | the token spelling (`blast-mining` from `BLAST_MINING`, tab-completion per skill); content per sub-skill: description, rank ladder and the player's rank, the current chance / value from `advanced.yml`, what unlocks next; **all 111** (`SubSkillType`), with a test that every one renders non-empty and the version-gated ones say why they are off |
+| 88.E | **design and implement the five placeholder super abilities** (owner ruling 12, session 80, 2026-11-11; asked during 87.D with "assert inert" recommended): Explosive Shot (Archery), Super Shotgun (Crossbows), Tridents', Maces', Spears' | registered `SuperAbilityType` constants with no behaviour, no `SubSkillType`, no rank ladder, no config, no `/mcstats` line; upstream never shipped any (87.D D-M1; `PlaceholderSuperAbilityTest` pins the set; wiki Super-Abilities "Not implemented") | **Tier 2**, a design stop first: what each does (no upstream design exists to port), the ready gesture per weapon (a bow / crossbow / trident right-click is already the weapon's own use), unlock ranks, cooldown + `Max_Seconds` keys, locale, `/mcstats` + plaques, Spears' version gate; then one gate 15 scenario per ability (as 87.D); `PlaceholderSuperAbilityTest` shrinks deliberately; the wiki's "Not implemented" sections |
 
 ---
 
