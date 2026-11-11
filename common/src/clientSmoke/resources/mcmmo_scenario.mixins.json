@@ -22,6 +22,8 @@
     "HusbandryManagerProbeAccessor",
     "MovementManagerProbeAccessor",
     "RollDrawProbeMixin",
+    "TickSchedulerEntryProbeAccessor",
+    "TickSchedulerProbeAccessor",
     "TravelRecordProbeMixin"
   ],
   "injectors": {

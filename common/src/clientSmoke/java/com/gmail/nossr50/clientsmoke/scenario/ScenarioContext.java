@@ -268,6 +268,8 @@ public final class ScenarioContext {
         Brews.restoreHopperOption();
         // A stand an Alchemy scenario left loaded brews once its owner reaches its tier in a later one (§87.C6c-2).
         Brews.emptyPlaced(this);
+        // An ability scenario's in-memory config.yml change (§87.D1), and its /mcability.
+        ConfigOverrides.restoreAll();
         final ServerPlayer player = player();
         // 🔴 A superflat world sits at y = -60, where slimes spawn in slime chunks whatever the spawn rules say once one
         // is there, and a slime killed the player mid-sweep on two cells (measured, §87.B). PEACEFUL removes every
@@ -302,6 +304,9 @@ public final class ScenarioContext {
             mmoPlayer.setToolPreparationMode(tool, false);
         }
         mmoPlayer.resetCooldowns();
+        if (!mmoPlayer.getAbilityUse()) {
+            mmoPlayer.toggleAbilityUse();
+        }
         // Facing +x, where the arena's blocks go. The client confirms the move before any packet is sent.
         player.connection.teleport(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, -90.0F, 0.0F);
     }

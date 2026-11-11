@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
@@ -244,6 +245,34 @@ public final class Actions {
                 return what + " (interact " + attempts + " of " + USE_ATTEMPTS + ")";
             }
         };
+    }
+
+    /**
+     * One left-click on the block at {@code pos}, as a super-ability strike (TODO.md §87.D1): START_DESTROY_BLOCK, then,
+     * once the {@code attackBlock} forward has moved (INCONCLUSIVE when it never does), ABORT_DESTROY_BLOCK, so vanilla
+     * mines nothing more. A block gone afterwards was taken by the strike itself: an insta-break, or a tool fast enough
+     * to break it on the first tick.
+     */
+    public static Step strike(String what, Function<ScenarioContext, BlockPos> pos, Direction face) {
+        final int[] attacks = new int[1];
+        return Step.sequence(what, List.of(
+                Step.client("send START_DESTROY_BLOCK", ctx -> {
+                    attacks[0] = ctx.forwards("attackBlock");
+                    send(ctx, new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                            pos.apply(ctx), face, 0));
+                }),
+                Step.untilServer("the strike reached mcMMO", ctx -> ctx.forwards("attackBlock") > attacks[0],
+                        HIT_TIMEOUT_TICKS, Verdict.Kind.INCONCLUSIVE),
+                Step.client("send ABORT_DESTROY_BLOCK", ctx -> send(ctx, new ServerboundPlayerActionPacket(
+                        ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, pos.apply(ctx), face, 0)))));
+    }
+
+    /**
+     * A command the player types ({@code command} without its slash): a real unsigned command packet, through the
+     * server's own chat-command handler (TODO.md §87.D1).
+     */
+    public static Step command(String what, String command) {
+        return Step.client(what, ctx -> send(ctx, new ServerboundChatCommandPacket(command)));
     }
 
     private static void send(ScenarioContext ctx, Packet<?> packet) {

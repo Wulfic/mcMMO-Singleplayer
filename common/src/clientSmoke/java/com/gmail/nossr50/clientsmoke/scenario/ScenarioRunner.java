@@ -298,6 +298,8 @@ public final class ScenarioRunner implements ClientDriver {
         final BlockPos origin = base.offset(ARENA_SPACING * (index + 1), 0, 0);
         context = new ScenarioContext(minecraft, server(minecraft), playerId, origin, forwardCount);
         final List<Step> steps = new ArrayList<>();
+        // A scenario that ended early never reached its settle: its ability and lower tasks run out first (§87.D1).
+        steps.add(Abilities.quiet());
         steps.add(Step.server("reset the player and move them to the arena", ScenarioContext::reset));
         steps.add(Step.untilClient("the client applies the arena teleport", ScenarioContext::clientAtOrigin,
                 TELEPORT_TIMEOUT_TICKS, Verdict.Kind.INCONCLUSIVE));

@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.C7 done; 87.D1 in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D1 done; next 87.D2)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2481,14 +2481,64 @@ herbalism.green_terra,unarmed.berserk` ×21 exit 0; the control ×4, every scena
 **Mutations, my call: batched** by disjoint predictions (one build + one fabric-26.3 run per batch; a batch whose run
 aborts is split and re-run): **B1** (a) Giga Drill's two bonus rounds removed → `giga_drill`, `giga_drill.treasures`;
 (b) the placed-block exclusion removed → `tree_feller.player_placed`; (c) the Green Terra seed check skipped →
-`green_terra`; (d) Berserk's insta-break removed → `berserk.blocks`. **B2** (e) the sneak-only read ignored →
+`green_terra`; (d) Berserk's insta-break removed → `berserk.blocks`; (o) Tree Feller's durability cost removed →
+`tree_feller` (axe) and `splinter` (never splinters) (moved here from B4 before any run, so B4's predictions stay
+disjoint). **B2** (e) the sneak-only read ignored →
 `sneak_only`; (f) `ToolLowerTask` 4 s → 40 s → `tool_lowers`; (g) the rank gate removed → `rank_locked`; (h) the
 any-ability-on loop removed → `one_at_a_time`. **B3** (i) `getAbilityUse` ignored → `mcability`; (j) the
 `Abilities.Enabled` gate removed from use-block → `globally_off`; (k) the off-hand sneak exemption removed → `offhand`;
+(p, added after run 1, before it ran) `AbilityDisableTask`'s delay + 20 ticks, the stored deactivation untouched →
+`duration` (only the tick bracket can see it: (m) moves the stamp too, and the stamp check catches (m) first).
 **B4** (m) the duration's `2 +` → `3 +` → `duration`;
-(n) the splinter damage call removed → `splinter`; (o) Tree Feller's durability cost removed → `tree_feller` (axe) and
-`splinter` (never splinters). Predictions are written here before any runs; a scenario red in a batch it was not
-predicted for is investigated, never waved through.
+(n) the splinter damage call removed → `splinter` (INCONCLUSIVE "all three drew 0" predicted). Predictions are written
+here before any runs; a scenario red in a batch it was not predicted for is investigated, never waved through.
+
+**Run 1 (session 80, 2026-11-11): two harness defects, found by B1's three unpredicted reds.** Gate 1 green, grid ×21
+exit 0, control ×4 every scenario FAIL; B3 / B4 red exactly as predicted (B4 (n) INCONCLUSIVE as predicted). B2 was
+**not**: `offhand`, predicted under (f), PASSED (first read as "as predicted": wrong, caught in run 2). B1 was red on its
+7 predicted **and** on `abilities.duration`, `rank_locked`, `tool_lowers`, none of which its edits touch.
+(1) `duration` measured the length as the difference of two **client-paced polls** (`ServerStep` posts once per client
+tick): every run on record read 57 – 58 ticks for 60, 97 – 98 for 100 (108 samples), a −2/−3 bias against a ±3
+tolerance, and B1's run, scenario 1 straight after the world join, read 56. A latent flake, not a B1 effect. Fixed: the
+true length is bracketed, activation in [tick before the strike, first poll on], end in (last poll on, first poll off],
+±1 tick; FAIL only when the restated length is outside, INCONCLUSIVE when the bracket is wider than 10 ticks (a 20-tick
+error could hide inside it). Measured: 56 .. 62 around 60, 96 .. 102 around 100. (2) A FAILed scenario never reaches its
+`settle()`, and the scenario context (where the last ready's tick lived) is rebuilt per scenario, so its live
+`ToolLowerTask` lowered the **next** scenario's tool 19 ticks early, and its disable task could end the next ability
+early: one FAIL cascaded into two. `reset()` cannot cancel a scheduled task. Fixed: the ready tick is a static horizon,
+and the runner's first step for **every** scenario waits until no ability is on, no tool is ready and the horizon is
+past (INCONCLUSIVE past 1200 ticks). Because that step runs before all 101 scenarios, run 2 adds the full registry on
+fabric-26.3 once.
+
+**Run 2 (session 80): green, and it exposed run 1's B2 miss; the horizon fix was itself unsound.** Gate 1 green, grid
+×21 exit 0, **full registry 101/101 on fabric-26.3**, control ×4 every scenario FAIL; B1 exactly its 7, B3 exactly its 4
+with (p) caught by the bracket alone ("lasted 74 .. 82 server ticks, which cannot be 60"), B4 as predicted, B2 its 5
+**including `offhand`**. Run 1's B2 timeline explains the miss: under (f) (40 s lower) `duration`'s three readies were
+each consumed by a strike, so settle saw no tool ready and the restated 85-tick horizon past, while three 40 s lower
+tasks were still scheduled; one fired inside `offhand`'s 120-tick wait and lowered its shovel: a **false PASS**. The
+horizon restates the delay the mutation changes, so it could not see it; run 2's red was timing luck. Fixed: settle and
+the runner's quiet step wait until no `ToolLowerTask` / `AbilityDisableTask` is left in mcMMO's `TickScheduler` (two
+probe-only accessors, `TickSchedulerProbeAccessor` + `TickSchedulerEntryProbeAccessor`; the release jar is untouched),
+and `tool_lowers` now (1) requires the probe to see the task its ready scheduled, so a settle can never be vacuous, and
+(2) judges the 4 s in the same bracket (`Abilities.within`), not a −5 / +2 poll difference. Harness mutation **(q)**:
+`abilityTasks()` returns 0 → predicted `tool_lowers` INCONCLUSIVE. Run 3 = run 2 + (q).
+
+**RESULT, commit 2 = run 3 (session 80, 2026-11-11):** gate 1: 12 builds exit 0, 0 failures (common 2067 / 2063 /
+2063), loader tests forced fresh ×9 exit 0. Release SHA = commit 1's (`2543ec19` / `c8f9aebf` / `8414afd3`) before and
+after the mutations: the harness never reaches the release jar. Gate 15 `--only abilities.,excavation.giga_drill,
+woodcutting.tree_feller,herbalism.green_terra,unarmed.berserk`: **exit 0 ×21, 15/15 on every cell**. **Full registry
+101/101 on fabric-26.3** (the quiet step runs before every scenario). Control ×4: every scenario FAIL (15/15 ×4).
+Mutations on fabric-26.3, each red exactly as predicted and nowhere else: B1 7 (`giga_drill`, `giga_drill.treasures`,
+`tree_feller`, `tree_feller.player_placed`, `splinter`, `green_terra`, `berserk.blocks`); B2 5 (`rank_locked`,
+`tool_lowers`, `one_at_a_time`, `sneak_only`, `offhand`); B3 4 (`duration` by the bracket alone: "lasted 74 .. 83 server
+ticks, which cannot be 60", `mcability`, `offhand`, `globally_off`); B4 `duration` (the stamp) + `splinter`
+INCONCLUSIVE "all three drew 0 [0, 0, 0]"; (q) `tool_lowers` INCONCLUSIVE "a ready scheduled no ToolLowerTask the probe
+can see". Sources restored byte-exact (cmp) after every batch. (q) also read `duration` INCONCLUSIVE: its first
+bracket was 52 .. 63, 11 wide, over the then-limit 10, the first activation after the world join (client stall; (q)
+does not touch that path). Every bracket on record: 5 – 9 wide, that one 11. `MAX_BRACKET_TICKS` 10 → 15 (any error
+over 0.75 s still falls outside; it only narrows the INCONCLUSIVE branch, so no recorded PASS / FAIL changes); after it,
+smoke 15/15 on fabric-26.3 and the probe jars of every node and loader compile. Measured: 3 s = 55 .. 62, 5 s = 96 ..
+102, 4 s = 76 .. 82, the 4 s lower 76 .. 82; splinter damage e.g. [13, 1, 0], [14, 2, 2].
 
 **RESULT, commit 1 (rulings 11 + 13; session 80, 2026-11-11):** unit: `SplinterDamageTest` 4/4; mutations: the bound
 +1 → 3 red (`theDrawIsAskedForLegacysBound`, `neverLethalAtAnyHealth`, `noDamageAndNoDrawBelowTwoHealth`), the `< 1`
