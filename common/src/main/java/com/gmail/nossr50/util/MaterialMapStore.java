@@ -1470,6 +1470,39 @@ public class MaterialMapStore {
         return tierValue.getOrDefault(id, 1); //1 for unknown items
     }
 
+    /**
+     * How many other creatures a Serrated Strikes / Skull Splitter swing with this tool may strike (legacy
+     * {@code CombatUtils#getTier}). Not {@link #getTier}, which is the armour-quality table.
+     *
+     * <p>Gold ranks with wood at 1, below stone: upstream's, and intentional. <b>Copper is 2, stone's tier</b> (owner
+     * ruling 14, TODO.md §87.D2): legacy's ladder predates copper tools and scored them 0, so a copper weapon's AoE
+     * struck nobody; vanilla gives copper stone's damage bonus. Anything else (a bare fist, an unknown id) is 0: no AoE.
+     *
+     * @param id the item's registry-id path
+     * @return the number of extra creatures the AoE may strike
+     */
+    public int getWeaponTier(@NotNull String id) {
+        if (isWoodTool(id) || isGoldTool(id)) {
+            return 1;
+        } else if (isStoneTool(id) || isCopperTool(id)) {
+            return 2;
+        } else if (isIronTool(id)) {
+            return 3;
+        } else if (isDiamondTool(id)) {
+            return 4;
+        } else if (isNetheriteTool(id)) {
+            return 5;
+        }
+        return 0;
+    }
+
+    /** Every sword and axe id this store knows: the weapons whose super ability cleaves. For the tier test. */
+    @NotNull Set<String> weaponIds() {
+        final Set<String> ids = new HashSet<>(swords);
+        ids.addAll(axes);
+        return Collections.unmodifiableSet(ids);
+    }
+
     private void addToHashSet(@NotNull String string, @NotNull HashSet<String> stringHashSet) {
         stringHashSet.add(string.toLowerCase(Locale.ENGLISH));
     }

@@ -23,6 +23,22 @@ Most abilities use mcMMO's traditional **ready → activate** gesture:
 
 The three **combat** abilities (Serrated Strikes, Skull Splitter, Berserk) also arm on a right-click, then fire on your **next hit** rather than on a block.
 
+### Serrated Strikes and Skull Splitter: who else gets hit
+
+While one is running, each hit on a creature also strikes others within **2.5 blocks** of it. The hit that turns the ability on counts too.
+
+- **Damage to each:** the hit's own damage before mcMMO's bonuses, divided by `DamageModifier` in `advanced.yml`: **÷ 4** for Serrated Strikes, **÷ 2** for Skull Splitter (also scaled by how charged the swing was). Never less than 1. Serrated Strikes also rolls Rupture on each one.
+- **How many**, by the weapon's material:
+
+  | Wood | Gold | Stone | Copper | Iron | Diamond | Netherite |
+  |---|---|---|---|---|---|---|
+  | 1 | 1 | 2 | 2 | 3 | 4 | 5 |
+
+- **Never** you, and never your own pets.
+- Only the creature you struck pays XP; the others pay nothing.
+
+> **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From mcMMO's first 26.x release, copper counts as stone (vanilla gives the two the same damage bonus).
+
 > **Your off hand does not stop you (a deliberate difference from upstream).**
 > Upstream mcMMO refuses to ready a tool while you're holding *anything* in your off hand, unless
 > you're sneaking or riding something. Because readying is step 1 of 2, that one rule switches off

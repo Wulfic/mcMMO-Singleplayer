@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D1 done; next 87.D2)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D1 done; 87.D2 in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2550,6 +2550,75 @@ The in-game proof of the damage is gate 15's `woodcutting.tree_feller.splinter` 
 
 **NOT doing in 87.D1:** Block Cracker, Leaf Blower, Harvest Lumber's rate, Knock on Wood, Green Thumb's rank rate
 (87.E); the threshold in game (D-M6); Super Breaker again (87.B); the five placeholders (§88.E); Tree Feller's sound.
+
+### 87.D2 — Serrated Strikes, Skull Splitter, Berserk's damage: measured (session 81, 2026-11-11, by reading the port, `legacy/` and the 26.1 / 26.3 jars)
+
+87.D1 was accepted ("continue", session 81).
+
+| # | question | answer |
+|---|---|---|
+| D2-M1 | the combat activation | a readied sword / axe / empty hand plus a melee hit on a living creature → `EntityDamageListener#maybeActivateSuperAbility` → `checkAbilityActivation` (the D1 gates), **before** the damage bonus, so the activating hit is itself buffed and itself cleaves (legacy's order). The ready is D1's: `readyToolSkills` on a use-block, which readies Swords and Unarmed too |
+| D2-M2 | the AoE (`CombatUtils#applyAbilityAoE`) | every other `LivingEntity` whose box touches the struck one's box inflated by **2.5**, up to `weaponTier(main hand)` of them, each takes `max(damage, 1)` through `safeDealDamage` (a player-attack source under `IN_MCMMO_DAMAGE`: no mcMMO bonus, **no XP**). Never the player, never the player's own pet (`shouldBeAffected`). Swords' AoE also rolls Rupture on each one struck. `damage` = the **unboosted** post-armor hit (`amount`, before Stab / Axe Mastery / crits) ÷ `SerratedStrikes.DamageModifier` (4.0); Skull Splitter ÷ `SkullSplitter.DamageModifier` (2.0) × the swing's charge. Both match legacy 2.2.050 line for line |
+| D2-M3 | how many it strikes | `weaponTier`: wood 1, stone 2, iron 3, gold 1, diamond 4, netherite 5, **anything else 0**. 🔴 **Copper is "anything else"**: a copper sword's or axe's AoE strikes nobody. Legacy 2.2.050's `CombatUtils#getTier` has the same gap (copper tools came after it was written; `MaterialMapStore` does list copper tools, and Repair / Salvage tier them). Vanilla `ToolMaterial.COPPER` (26.1 + 26.3 `javap -c`): durability 190 (stone 131, iron 250), speed 5.0, **damage bonus 1.0 = stone's**. `weaponTier` is the only tool ladder in the port without a copper arm |
+| D2-M4 | Berserk's damage | `MeleeDamageBonus` Unarmed arm: `boosted = amount + SteelArm × s`, then `boosted += ((boosted × 1.5) × s − boosted) × s` (charge `s` applied twice: legacy's, preserved), Limit Break after (off by default: `canApplyLimitBreakPVE`). At a full charge: ×1.5 of the fist's damage plus Steel Arm |
+| D2-M5 | vanilla's sweep | a full-charge sword hit on the ground also sweeps creatures inside the struck box inflated (1.0, 0.25, 1.0). A creature 1.0 – 2.5 blocks from the struck one's box is in the AoE and out of the sweep; the scenarios place them there, so a sweep can never be read as the AoE |
+
+**Ruling (owner, session 81, asked before the first edit with a recommendation):**
+14. **Copper = 2, stone's tier** (as recommended). Ships in 87.D2 commit 1.
+
+**My calls:** one stop (87.D2), two commits, as D1. The ladder moves into `MaterialMapStore` (MC-free, beside the material
+lists it reads), so the unit test sees every material list, and a future tool material with no tier fails a test.
+
+### 87.D2 — plan, file by file
+
+**Commit 1 (ships): ruling 14.**
+
+| file | change |
+|---|---|
+| `common/.../util/MaterialMapStore.java` | `getWeaponTier(id)`: legacy's ladder + copper 2, 0 for anything else; a package-private `weaponIds()` (the sword + axe lists), for the test |
+| `common/.../platform/CombatUtils.java` | `weaponTier` delegates to it; javadoc says copper and why |
+| `common/src/test/.../util/MaterialMapStoreTest.java` | the ladder per material for sword and axe; copper = stone; every id in the sword and axe lists has a tier above 0 (the guard that would have caught copper); an unknown id is 0 |
+| `wiki/Super-Abilities.md` (+ README if it says it) | the AoE: radius, damage ÷ 4 / ÷ 2, how many per material (copper included), never you or your own pets, no XP for the cleaved |
+
+**Commit 2 (harness only): 5 scenarios, registry 101 → 106, new `CombatAbilityScenarios.java`.** Every creature: no AI,
+armour attribute 0 (so a hit's damage is the attack's), 100 health (nothing dies: no Hunter), fire resistance. Rolls OFF
+unless named. The expected cleave damage is restated from the player's `ATTACK_DAMAGE` attribute (vanilla's figure for a
+full-charge, non-crit hit on an unarmoured target) and advanced.yml's modifier.
+- `swords.serrated_strikes`: a netherite sword, a struck zombie, three zombies and the player's own wolf around it (D2-M5
+  spacing). (1) No ready: the swing cleaves nobody, Swords pays only the struck zombie's legacy figure. (2) Readied on
+  the floor, the same swing: Serrated Strikes on, each of the three lost exactly `max(attack ÷ 4, 1)`, the wolf and the
+  player untouched, Swords paid only the struck zombie's figure, no Rupture on any (rolls OFF). (3) Ended, cooldown
+  moved, rolls ON: readied again, swing: each of the three carries a Rupture, the wolf none.
+- `axes.skull_splitter`: the same (1) + (2) with a netherite axe, ÷ 2; Woodcutting does not move.
+- `swords.serrated_strikes.tiers` / `axes.skull_splitter.tiers`: every sword / axe this Minecraft tags (`ItemTags`),
+  one activation each, a struck zombie with seven around it: exactly the restated count are struck (wood / gold 1,
+  stone / copper 2, iron 3, diamond 4, netherite 5); a tagged material with no restated count is a FAIL (a new material
+  must be ruled, not defaulted).
+- `unarmed.berserk.damage`: bare-fisted at Berserk's unlock. (1) Not readied: a punch loses `d0`. (2) Readied on the
+  floor, a punch: Berserk on, that punch lost `1.5 × d0` (Limit Break off is required). (3) After it ends: `d0` again.
+  Unarmed pays legacy's figure for what each punch took.
+
+**Proof:** commit 1: unit (mutations: the copper arm removed → red; stone ↔ iron swapped → red); gate 1 (12 builds);
+gates 3 + 14 on 26.3 ×4 (the release jar changed). Commit 2: gate 1, loader tests forced fresh; release SHA = commit 1's;
+gate 15 `--only swords.serrated_strikes,axes.skull_splitter,unarmed.berserk.damage` ×21 exit 0; control ×4, every scenario
+FAIL / INCONCLUSIVE. **Mutations, batched by disjoint predictions, written before any run:** **B1** (a) copper's arm
+removed → both `.tiers`; (b) Serrated Strikes' modifier read → `/ 2.0` → `swords.serrated_strikes`; (c) Skull Splitter's
+`× attack strength` → `× 0.5` → `axes.skull_splitter`; (d) Berserk 1.5 → 2.0 → `unarmed.berserk.damage`. **B2** (e) the
+own-pet arm of `shouldBeAffected` removed → `swords.serrated_strikes`, `axes.skull_splitter` (the wolf struck); (f) wood
+1 → 2 → both `.tiers`. **B3** (g) `maybeActivateSuperAbility`'s call removed → all five. **B4** (h) the Rupture roll in
+the AoE removed → `swords.serrated_strikes`.
+
+**RESULT, commit 1 (ruling 14; session 81, 2026-11-11):** unit: `MaterialMapStoreTest` 13/13 (3 new); mutations:
+copper's arm removed → `weaponTierLadderPerMaterial` + `everySwordAndAxeHasAWeaponTier` red, stone ↔ iron →
+`weaponTierLadderPerMaterial` red; source restored byte-exact (cmp). Gate 1: 12 builds exit 0, 0 failures, fresh XML
+(common 2070 / 2066 / 2066 = D1's + 3). Release SHA `36e7fa58` / `cf643c91` / `da4a9310`. Gates 3 + 14 on fabric /
+quilt / neo / forge 26.3: self-tests exit 0, **exit 0 ×8** (probe PASS 11 each, as D1). The in-game proof of the copper
+count is gate 15's `.tiers` scenarios (commit 2).
+
+**NOT doing in 87.D2:** Rupture's bleed numbers, Counter Attack, Stab, Steel Arm, crits, Greater Impact, Armor Impact,
+Limit Break (87.E); a partial-charge swing (Berserk's double charge scaling and Skull Splitter's charge are
+unit-tested, `UnarmedManagerTest`, `MeleeDamageBonusTest`, `AxesManagerTest`; a timed partial swing would be a flake); the AoE on armour stands; the post-armor
+seam (`TUNING`, CONVERSION_TODO §F).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

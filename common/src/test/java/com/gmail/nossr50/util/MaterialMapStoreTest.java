@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +81,53 @@ class MaterialMapStoreTest {
         // Tools aren't in the tier map, and unknown ids fall back to tier 1.
         assertEquals(1, store.getTier("diamond_axe"));
         assertEquals(1, store.getTier("not_a_real_item"));
+    }
+
+    /**
+     * How many creatures a Serrated Strikes / Skull Splitter swing cleaves, per material, for a sword and an axe:
+     * legacy's ladder, plus copper at stone's 2 (owner ruling 14, TODO.md §87.D2).
+     */
+    @Test
+    void weaponTierLadderPerMaterial() {
+        final Map<String, Integer> ladder = new LinkedHashMap<>();
+        ladder.put("wooden", 1);
+        ladder.put("golden", 1);
+        ladder.put("stone", 2);
+        ladder.put("copper", 2);
+        ladder.put("iron", 3);
+        ladder.put("diamond", 4);
+        ladder.put("netherite", 5);
+        for (Map.Entry<String, Integer> rung : ladder.entrySet()) {
+            for (String kind : new String[] {"_sword", "_axe"}) {
+                final String id = rung.getKey() + kind;
+                assertEquals((int) rung.getValue(), store.getWeaponTier(id), id);
+            }
+        }
+        assertEquals(store.getWeaponTier("stone_sword"), store.getWeaponTier("copper_sword"),
+                "copper cleaves as many as stone");
+    }
+
+    /**
+     * 🔑 Every sword and axe the store knows cleaves someone. Legacy's hand-written ladder missed copper, so a copper
+     * weapon's AoE struck nobody; this walks the store's own lists, so the next material missed fails here.
+     */
+    @Test
+    void everySwordAndAxeHasAWeaponTier() {
+        final Set<String> weapons = store.weaponIds();
+        assertTrue(weapons.size() >= 14, "the sword + axe lists hold " + weapons.size() + " ids, expected 7 materials"
+                + " x 2 at least");
+        for (String id : weapons) {
+            assertTrue(store.getWeaponTier(id) > 0, id + " has no weapon tier: its AoE would strike nobody");
+        }
+    }
+
+    /** A bare fist, a non-tool and an unknown id cleave nobody; the armour table is a different ladder. */
+    @Test
+    void anythingElseHasWeaponTierZero() {
+        assertEquals(0, store.getWeaponTier("air"));
+        assertEquals(0, store.getWeaponTier("stick"));
+        assertEquals(0, store.getWeaponTier("not_a_real_item"));
+        assertEquals(0, store.getWeaponTier("diamond_chestplate"));
     }
 
     @Test

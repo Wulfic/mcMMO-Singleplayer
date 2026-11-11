@@ -48,7 +48,7 @@ The mod is the same on every band. Only two features depend on what your Minecra
 | Feature | Needs | On older bands |
 |---|---|---|
 | **The [Spears](Skills#spears) skill** | **1.21.11+** | Spear items don't exist below 1.21.11, so the skill is **switched off** — no XP, no procs, no XP bar and no `/mcstats` line. `/mcstats spears` tells you it's the Minecraft version rather than a config setting, so you aren't sent to edit a `coreskills.yml` key that cannot help. |
-| **Copper gear** — [Repair](Skills#repair) and [Salvage](Skills#salvage-child) of copper equipment, copper gear as [Fishing](Skills#fishing) treasure, `copper_nugget` from Hylian Luck, and [Smelting](Skills#smelting-child)'s copper nugget XP row | **1.21.9+** | Those config rows find nothing to match and sit inert. Everything else in Repair, Salvage, Fishing and Smelting works normally. |
+| **Copper gear** — [Repair](Skills#repair) and [Salvage](Skills#salvage-child) of copper equipment, copper gear as [Fishing](Skills#fishing) treasure, `copper_nugget` from Hylian Luck, [Smelting](Skills#smelting-child)'s copper nugget XP row, and copper swords and axes in [Serrated Strikes / Skull Splitter](Super-Abilities#serrated-strikes-and-skull-splitter-who-else-gets-hit) | **1.21.9+** | Those config rows find nothing to match and sit inert. Everything else in Repair, Salvage, Fishing and Smelting works normally. |
 
 Nothing else is version-gated. mcMMO asks the game's own registries what exists rather than carrying a table of version numbers, so no band has to be told what it can furnish — which is also why a skill that *is* available never needs a per-version config tweak.
 

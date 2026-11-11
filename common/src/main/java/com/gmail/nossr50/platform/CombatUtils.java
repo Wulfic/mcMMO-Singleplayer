@@ -10,7 +10,6 @@ import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.skills.CombatXp;
-import com.gmail.nossr50.platform.ItemUtils;
 import com.gmail.nossr50.platform.MobOrigins;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -403,27 +402,12 @@ public final class CombatUtils {
 
     /**
      * The upgrade tier of the item in hand, which is how many entities an ability AoE may strike.
-     * Ports legacy {@code CombatUtils#getTier}.
-     *
-     * <p>Gold ranking alongside wood at 1 (below stone) is upstream's, and intentional — gold tools
-     * are fast and cheap but weak — not a transcription slip. Anything unrecognised (including a
-     * bare fist) is tier 0, i.e. no AoE at all.
+     * Ports legacy {@code CombatUtils#getTier}, plus copper (owner ruling 14, TODO.md §87.D2): the
+     * ladder lives MC-free in {@link com.gmail.nossr50.util.MaterialMapStore#getWeaponTier}, where a
+     * test walks every sword and axe the store knows.
      */
     private static int weaponTier(@NotNull ItemStack inHand) {
-        if (ItemUtils.isWoodTool(inHand)) {
-            return 1;
-        } else if (ItemUtils.isStoneTool(inHand)) {
-            return 2;
-        } else if (ItemUtils.isIronTool(inHand)) {
-            return 3;
-        } else if (ItemUtils.isGoldTool(inHand)) {
-            return 1;
-        } else if (ItemUtils.isDiamondTool(inHand)) {
-            return 4;
-        } else if (ItemUtils.isNetheriteTool(inHand)) {
-            return 5;
-        }
-
-        return 0;
+        return McMMOMod.getMaterialMapStore().getWeaponTier(
+                BuiltInRegistries.ITEM.getKey(inHand.getItem()).getPath());
     }
 }
