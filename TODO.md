@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C6c done; 87.C7 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A, 87.B, 87.C1 – 87.C7 done; 87.D next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2306,9 +2306,21 @@ predicted before it runs (written here before the first): (a) the medium multipl
 `swimming.xp.swim`, `swimming.xp.crouched` (its upright half), `flying.xp.glide`; every `parkour.` and `stealth.` stays
 green. (b) red exactly where a PASS line's "clamped X of Y raw XP" in the unmutated run shows Y − X > 1: certainly
 `parkour.xp.clamp` and `swimming.xp.swim`; `parkour.xp.sprint` / `walk` / `creative`, `flying.xp.glide` and the
-`stealth.` pair decided from those numbers before (b) runs. (c) `stealth.xp.no_input` only. (d) `swimming.xp.crouched`
+`stealth.` pair decided from those numbers before (b) runs. **(b), decided from smoke 3 (fabric-26.3, 20.0 TPS), before (b) ran:**
+red `parkour.xp.sprint` (clamp took 3.1), `parkour.xp.walk` and `parkour.xp.creative` (their sprint halves, ~2.5 / ~2),
+`parkour.xp.clamp` (29.1), `swimming.xp.swim` (sprint-swim 15.8); green `flying.xp.glide` (0.7), `stealth.xp.sneak`
+(0.6), `stealth.xp.no_input`, `swimming.xp.crouched` (its upright floor walk is below the reference), `parkour.fall.xp`.
+⚠️ The margins are per-tick: a run whose server dips below 20 TPS lengthens each step (smoke 1 measured exactly that)
+and can push glide / sneak over 1. (c) `stealth.xp.no_input` only. (d) `swimming.xp.crouched`
 only. (e) `parkour.fall.xp` only (its repeat fall waits out the Roll-XP cooldown first, so the history alone refuses
 it). (f) `stealth.xp.sneak`, `stealth.xp.no_input` (its positive half).
+**Added after run 1 (session 79), written before either ran:** (a)–(f) leave the two twin halves that pay nothing (a
+walk; a creative sprint) without a mutation of their own: (b) was meant to hold them through their sprint halves and did
+not (run 1 below). (g) `classifyMedium` returns LAND for any ground movement, not only a sprint → red
+`parkour.xp.walk` (its walk half: ~87 ticks at 3.97 b/s, ~16 raw Parkour); possibly any sprint window (its
+deceleration after the keys go up, ~0.9 raw, at the tolerance), `parkour.fall.xp` (the teleport tick over the next
+landing block) and `stealth.xp.sneak` (the drift after Shift goes up, ~0.2 raw). (h) `beginUnsharedXpGain`'s creative
+refusal removed → `parkour.xp.creative` only. (e′) (e) again on the fall fix → `parkour.fall.xp` only, at "fall again".
 
 **RESULT, commit 1 (ruling 8; session 79, 2026-11-10):** unit: PotionConfigTest 15/15, ConfigLoaderTest 32/32; reverted
 key reds 4 (every child defined, dragon's breath brew, the migration, the shipped-file moved-path guard), dropped
@@ -2317,6 +2329,50 @@ MovedPath reds 1 (the migration: the player's edit lost). Gate 1: 12 builds exit
 exit 1 ×8, the one reason `potions.yml changed during the run` (the migration, by design; every file converged on one
 hash), run 2 exit 0 ×8. Gate 15 `--only alchemy.` ×4 (26.3): exit 0, 8/8 each; `every_transition` **439 of 439
 brewed** (C6c-2: 438 + the Wind Charging row skipped).
+
+**Commit 2, run 1 (session 79): RED, a harness defect; fixed, re-run below.** Gate 1: 12 builds exit 0, 0 failures
+(common 2063 / 2059 / 2059), loader tests forced fresh 9/9; release SHA = commit 1's. Grid ×21: 9 cells 10/10, **12
+cells red on `parkour.fall.xp` alone**, every one `7 damage` paid as 4200 while the harness read `6.0 damage` (3600).
+Cause (**WRONG, see run 2**; kept as diagnosed then): the scenario reset leaves food 20 + saturation 5, which heals 1 HP every 10 ticks, and the read comes up to 3
+ticks after the landing, so the health lost understated the damage on about one paying fall in three. mcMMO was right
+every time. Fix: food 17 / saturation 0 for the falls (vanilla regenerates at 18+), and the read is INCONCLUSIVE unless
+the health lost is the 7 a 10-block fall deals. 17 cells also exited 1 on `potions.yml changed during the run`: commit
+1's one-time migration reaching cells gates 3 + 14 had not run (each of them converged on `5116ee38`). Control ×4: 0/10
+each, exit 0. Mutations: (a) exactly as predicted. **(b) missed both ways:** `walk` and `creative` stayed green (their
+sprint halves' clamp margin in that run was under 1) while `crouched`, `glide`, `sneak` and `no_input` went red (sneak's
+window restated 205 against 297 in other runs: the server applied the client's moves unevenly, so many ticks sat over
+the clamp). The clamp margin is a per-run quantity set by how evenly the server applies moves, not a property of the
+scenario; `parkour.xp.clamp` (which requires unclamped − clamped ≥ 3, else INCONCLUSIVE) and `parkour.xp.sprint` carry
+(b). (c) and (f) exactly. (d) and (e) exactly, plus the fall flake above. Mutations (g) and (h) were added (above) for
+the walk and creative halves that pay nothing, which nothing had yet falsified.
+
+**Commit 2, run 2 (session 79): the food diagnosis was WRONG.** Gate 1 green again, release SHA = commit 1. Grid ×21: 7
+cells 10/10 and **14 INCONCLUSIVE on the new damage check** (`took 6.0 health, not the 7.0`), with food 17 and no
+saturation. The Forge control hit it too, with mcMMO unhooked, so this is vanilla. Re-diagnosed from the bytecode
+(attempt 3, from scratch): every scenario runs in PEACEFUL (`ScenarioContext.reset`), and `ServerPlayer.tick` heals 1 HP
+every 20 ticks in peaceful **whatever the food**, gated only on `GameRules.NATURAL_HEALTH_REGENERATION`, which
+`FoodData.tick` obeys too. Fix: the fall turns that rule off, and `reset()` turns it back on (vanilla's default) for every
+scenario. Smoke on fabric + quilt 26.3: 6 falls, all 7 damage, PASS. Control ×4: fabric / quilt / neo 0/10 exit 0; forge
+9 FAIL + the 1 INCONCLUSIVE (exit 1). Mutations: (e′) INCONCLUSIVE on the same read, so it is re-run on the fix. **(g)
+as predicted:** `walk` red (its walk paid 46 Parkour); of the "possibly" list, `clamp` (75 vs 73.2: the deceleration
+after the keys go up), `fall` (4201: the teleport tick over the landing block) and `sneak` (Parkour +52) went red;
+`sprint` and `creative`'s survival half stayed inside 1. **(h) exactly:** `creative` red (+44 Parkour in creative), plus
+the fall INCONCLUSIVE above.
+
+**RESULT, commit 2 (run 3, session 79, 2026-11-10): ✅ 87.C7 done.** Gate 1: 12 builds exit 0, 0 failures (common 2063 /
+2059 / 2059, fabric 54, neoforge 16, forge 21 per node), loader tests forced fresh 9/9. Release SHA = commit 1's
+(`8a3fddd7` / `1494571a` / `8070afc8`; commit 2 is harness only), and again after the mutations. **Gate 15 `--only
+parkour.,swimming.,flying.,stealth.` on all 21 cells: exit 0 ×21, 10/10 each (210 of 210).** Control on fabric / quilt /
+neo / forge 26.3: exit 0 ×4, 0/10 each. **(e″) exactly:** `parkour.fall.xp` red at "fall again" (7 damage paid 4200,
+expected 0). Every scenario is now shown able to fail by at least one mutation: sprint (b), walk (g), clamp (b, g),
+creative (h), fall (e, g), swim (a, b), crouched (a, d), glide (a), sneak (f, g), no_input (c, f).
+**Measured speeds (ruling 9; real b/s, at 19.9 – 20.4 TPS):** on the clean cells (half of them, e.g. fabric-26.3) sprint
+5.65, walk 3.97, Speed II sprint 7.76, channel floor 1.70 – 1.73, sprint-swim 3.14 – 3.20, crouched in water 0.53, glide
+(pitch 20°) 21.3 – 21.7, sneak 1.29. Against the references: **Land 5.61** (sprint ~1% over), **Water 3.16** (sprint-swim
+at it; walking the floor pays at ~55% of it), **Air 30** (a 20° glide reaches ~72% of it), **Sneak 1.295** (at it). On
+the other ~10 cells some windows read above vanilla's own maxima (walk to 5.23, sneak to 2.30, glide to 37.8, all at a
+20.0 TPS average): moves delivered unevenly, not a faster player. The payment checks hold on them because mcMMO and the
+restatement read the same positions. No retune made (ruling 9): the owner decides at the stop.
 
 **NOT doing in 87.C7:** Second Wind and Smoke Bomb (87.D); Fleet Footed, Padfoot, Lead Lungs, Solar Wings, Snow Walker,
 Roll's reduction, Graceful Roll, Dodge (87.E; Fleet Footed and Padfoot may change the speed here, which the per-tick
@@ -2392,7 +2448,7 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66): today no skill feature is
       checked in a running game on 20 of 21 cells. Plan + milestones in §87: 87.A (session 67), 87.B Mining (68),
       87.C1 Woodcutting + Excavation + the gathering rule (69), 87.C2 Herbalism (70), 87.C3 melee combat (71), 87.C4
-      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74), 87.C6a Repair + Salvage (75), 87.C6b Smelting + Cooking (76), 87.C6c-1 the Concoctions fix (77) done; 87.C6c-2 next, then C7, 87.D – F. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
+      projectiles (72), 87.C5a Taming + Fishing (73), 87.C5b Husbandry (74), 87.C6a Repair + Salvage (75), 87.C6b Smelting + Cooking (76), 87.C6c-1 the Concoctions fix (77), 87.C6c-2 Alchemy's 439 brews (78), 87.C7 the movement skills (79) done; 87.D – F next. Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J
       runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:

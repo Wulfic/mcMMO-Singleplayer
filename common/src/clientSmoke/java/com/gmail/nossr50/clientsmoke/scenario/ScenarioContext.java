@@ -33,6 +33,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -272,6 +273,8 @@ public final class ScenarioContext {
         // is there, and a slime killed the player mid-sweep on two cells (measured, §87.B). PEACEFUL removes every
         // hostile; a scenario that needs one (combat, 87.C) raises the difficulty for itself.
         server.setDifficulty(Difficulty.PEACEFUL, true);
+        // Vanilla's default, back on: a fall scenario turns it off so the health it reads is the damage (§87.C7).
+        server.getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, true, server);
         Verdict.require(player.isAlive(), "the player is dead (" + (player.getLastDamageSource() == null ? "no damage "
                 + "source" : player.getLastDamageSource().getLocalizedDeathMessage(player).getString()) + ")");
         player.setGameMode(GameType.SURVIVAL);

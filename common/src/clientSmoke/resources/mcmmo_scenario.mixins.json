@@ -11,6 +11,8 @@
     "ControlCookingProbeMixin",
     "ControlDamageProbeMixin",
     "ControlHusbandryProbeMixin",
+    "ControlMovementProbeMixin",
+    "ControlStealthProbeMixin",
     "ControlTamingProbeMixin",
     "CookingManagerProbeAccessor",
     "FishingCatchProbeMixin",
@@ -18,7 +20,9 @@
     "FishingTreasureProbeMixin",
     "FurnaceProbeAccessor",
     "HusbandryManagerProbeAccessor",
-    "RollDrawProbeMixin"
+    "MovementManagerProbeAccessor",
+    "RollDrawProbeMixin",
+    "TravelRecordProbeMixin"
   ],
   "injectors": {
     "defaultRequire": 1
