@@ -95,15 +95,17 @@ The three Pass-2 abilities are **not gated on holding a tool**. They fire immedi
 
 | While… | You get | Unlocks at (RetroMode) |
 |---|---|---|
-| sprinting | a forward **lunge** — 6 blocks, 6 damage, 1.5 knockback | **Parkour** 250 |
-| in water | a **water buff** (amplifier 1) | **Swimming** 250 |
-| gliding | a **1.2× speed burst** | **Flying** 250 |
+| sprinting | a forward **lunge** — 6 blocks, 6 damage, 1.5 knockback | **Parkour** 50 |
+| in water | **Strength II, Regeneration II, Night Vision and Dolphin's Grace** for the ability's whole length | **Swimming** 50 |
+| gliding | an instant **burst**: 1.2 blocks/tick along your look, plus a lift | **Flying** 50 |
+
+> **Fixed (TODO.md §87.D3).** The water body's effects used to last as many *ticks* as the ability lasts *seconds*: 3 ticks of a 3-second ability at Swimming 50, which looked like nothing happened. They now last the whole ability. This table also said Second Wind unlocks at 250; it has been 50 since GitHub #17.4.
 
 Each body is gated on its own skill and nothing else, so they arrive in whatever order you actually travel in. The strength and duration you get follow the medium's own skill. There is no shared ladder and no ordering: this used to be ranks 1/2/3 of one sub-skill read against the average of all three skills, which made the air body unreachable for a player who only flew. [Why it changed](Movement-Skills#why-every-perk-sits-on-the-skill-that-earns-it).
 
 ### Smoke Bomb
 
-Vanilla **Invisibility for 100 ticks (5 s)**, no firework, no particle burst. Unlocks at Stealth 1000 — Stealth's capstone.
+Vanilla **Invisibility** for the ability's length: **12 s** at the shipped settings (2 s plus 1 s per 50 Stealth levels, counted up to level 500), never less than `SmokeBomb.DurationTicks` (100 ticks), no firework, no particle burst. The ability and the invisibility end together. Unlocks at Stealth 1000 — Stealth's capstone.
 
 Remember that vanilla invisibility does **not** hide armour or held items.
 

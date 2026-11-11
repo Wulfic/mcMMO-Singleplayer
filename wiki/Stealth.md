@@ -80,7 +80,7 @@ The 5-second window is tuned so you **cannot trade blows and keep stabbing**, bu
 
 **Vanish in a puff of nothing at all.** Stealth's super ability.
 
-Right-click while holding **gunpowder** (`Skills.Stealth.Smoke_Bomb_Item`, never consumed). Applies vanilla **Invisibility for 100 ticks (5 s)**, with no firework and no particle burst. Cooldown **240 s**.
+Right-click while holding **gunpowder** (`Skills.Stealth.Smoke_Bomb_Item`, never consumed). Applies vanilla **Invisibility** for the ability's length: **12 s** at the shipped settings (2 s plus 1 s per 50 Stealth levels, counted up to level 500), never less than `SmokeBomb.DurationTicks` (100 ticks), with no firework and no particle burst. The ability and the invisibility end together. Cooldown **240 s**.
 
 > **Vanilla Invisibility does not hide armour or held items.** A fully armoured player using this is still very visible. That is vanilla behaviour, not a bug — and since you'll often be using Stealth alongside [Unarmored](Unarmored), it may not come up.
 

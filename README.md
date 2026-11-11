@@ -235,8 +235,8 @@ holding a configured item, which is **never consumed**:
 
 | Ability | Skill | Trigger item | Effect |
 |---|---|---|---|
-| **Second Wind** | Parkour / Swimming / Flying | `FEATHER` | One ability, three bodies, chosen by how you are moving — a forward **lunge** on land, a **water buff** while swimming, a **speed burst** while gliding. One cooldown shared across all three. Each medium unlocks its own body at level **50** in that skill, independently of the other two. |
-| **Smoke Bomb** | Stealth | `GUNPOWDER` | Vanilla Invisibility for 5 s. Note that vanilla invisibility does **not** hide armour or held items. |
+| **Second Wind** | Parkour / Swimming / Flying | `FEATHER` | One ability, three bodies, chosen by how you are moving — a forward **lunge** on land, Strength, Regeneration, Night Vision and Dolphin's Grace while swimming, an instant **burst** while gliding. One cooldown shared across all three. Each medium unlocks its own body at level **50** in that skill, independently of the other two. |
+| **Smoke Bomb** | Stealth | `GUNPOWDER` | Vanilla Invisibility for the ability's length (12 s at the shipped settings). Note that vanilla invisibility does **not** hide armour or held items. |
 
 Both items are configurable in `config.yml` (`Skills.Movement.Second_Wind_Item`,
 `Skills.Stealth.Smoke_Bomb_Item`) and **must differ from each other** — they listen on the same

@@ -4,11 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
 import com.gmail.nossr50.skills.movement.Medium;
+import com.gmail.nossr50.skills.movement.MovementManager;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -47,11 +50,11 @@ class SecondWindListenerTest {
     void eachMediumScalesItsDurationOnItsOwnSkill() {
         final McMMOPlayer mmoPlayer = playerWithLengths(10, 20, 30);
 
-        assertEquals(10, SecondWindListener.durationTicks(mmoPlayer, Medium.LAND),
+        assertEquals(10, SecondWindListener.durationSeconds(mmoPlayer, Medium.LAND),
                 "sprinting on land must scale Dart on PARKOUR");
-        assertEquals(20, SecondWindListener.durationTicks(mmoPlayer, Medium.WATER),
+        assertEquals(20, SecondWindListener.durationSeconds(mmoPlayer, Medium.WATER),
                 "swimming must scale Aquaman on SWIMMING");
-        assertEquals(30, SecondWindListener.durationTicks(mmoPlayer, Medium.AIR),
+        assertEquals(30, SecondWindListener.durationSeconds(mmoPlayer, Medium.AIR),
                 "gliding must scale Limitless on FLYING");
     }
 
@@ -67,7 +70,7 @@ class SecondWindListenerTest {
         // Lengths as the super-ability formula would yield them: 900 -> 47 s, the mean 300 -> 17 s.
         final McMMOPlayer swimmer = playerWithLengths(2, 47, 2);
 
-        assertEquals(47, SecondWindListener.durationTicks(swimmer, Medium.WATER),
+        assertEquals(47, SecondWindListener.durationSeconds(swimmer, Medium.WATER),
                 "a Swimming-900 specialist must get the Swimming-900 duration, not the 17 s their "
                         + "Agility mean of 300 used to buy");
     }
@@ -80,10 +83,28 @@ class SecondWindListenerTest {
     void everyMediumResolvesToAMovementSkill() {
         final McMMOPlayer mmoPlayer = playerWithLengths(10, 20, 30);
         for (Medium medium : Medium.values()) {
-            final int ticks = SecondWindListener.durationTicks(mmoPlayer, medium);
-            assertTrue(ticks == 10 || ticks == 20 || ticks == 30,
-                    medium + " resolved to a skill this test did not stub (got " + ticks
+            final int seconds = SecondWindListener.durationSeconds(mmoPlayer, medium);
+            assertTrue(seconds == 10 || seconds == 20 || seconds == 30,
+                    medium + " resolved to a skill this test did not stub (got " + seconds
                             + "); every medium must name one of PARKOUR/SWIMMING/FLYING");
         }
+    }
+
+    /**
+     * Ruling 15 (TODO.md §87.D3): the body's timed effect gets the ability's length in <b>ticks</b>.
+     *
+     * <p>The length arrives in seconds. Until 2026-11-11 it was handed on unconverted, so Aquaman's
+     * Strength, Regeneration, Night Vision and Dolphin's Grace lasted 3 ticks of a 3 s ability. This
+     * reads the number {@code computeSecondWind} receives, which it stores as the result's
+     * {@code durationTicks} and the effect is built from ({@code MovementTravelTest} pins that half).
+     */
+    @Test
+    void theTimedBodyLastsTheAbilitysLengthInTicks() {
+        final MovementManager agility = mock(MovementManager.class);
+        for (Medium medium : Medium.values()) {
+            SecondWindListener.resolve(agility, medium, 3);
+            verify(agility).computeSecondWind(medium, 60);
+        }
+        verifyNoMoreInteractions(agility);
     }
 }

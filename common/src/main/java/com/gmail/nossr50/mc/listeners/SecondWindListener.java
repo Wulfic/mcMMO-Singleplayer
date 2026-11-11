@@ -29,6 +29,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Agility's super ability, <b>Second Wind</b> — one cooldowned active with three bodies, dispatched
@@ -114,10 +115,30 @@ public final class SecondWindListener {
      * <p>Package-visible and pure over {@code (McMMOPlayer, Medium)} so the mapping from medium to
      * skill is testable without a world: mock a different length per skill and the answer names which
      * one was asked.
+     *
+     * <p>🔴 <b>Seconds, not ticks</b>, whatever {@code calculateAbilityActivationTicks}' name says: the
+     * core activation path multiplies the same number by 1000 for the stamp and by 20 for the disable
+     * task. This method used to be called {@code durationTicks}, and that name is how Aquaman came to
+     * hand the seconds to {@code MobEffectInstance} as ticks: 3 ticks of buffs on a 3 s ability
+     * (TODO.md §87.D3, ruling 15). {@link #resolve} is the one place the seconds become ticks.
      */
-    static int durationTicks(@NotNull McMMOPlayer mmoPlayer, @NotNull Medium medium) {
+    static int durationSeconds(@NotNull McMMOPlayer mmoPlayer, @NotNull Medium medium) {
         return mmoPlayer.calculateAbilityActivationTicks(medium.primarySkill(),
                 SuperAbilityType.SECOND_WIND);
+    }
+
+    /**
+     * The body this press fires, with its timed effect lasting the ability's whole length: the
+     * {@code seconds} converted to ticks here, once, so the effect and the ability end together.
+     * {@code null} when the medium's rank is not unlocked.
+     *
+     * <p>Package-visible so a test reads the duration the effect actually receives (ruling 15: the
+     * tests that existed fed {@code computeSecondWind} a literal or mocked the length, so none of them
+     * could see the units).
+     */
+    static @Nullable SecondWindResult resolve(@NotNull MovementManager agility,
+            @NotNull Medium medium, int seconds) {
+        return agility.computeSecondWind(medium, seconds * Misc.TICK_CONVERSION_FACTOR);
     }
 
     private static void tryActivate(@NotNull McMMOPlayer mmoPlayer,
@@ -150,8 +171,8 @@ public final class SecondWindListener {
             return;
         }
 
-        final int ticks = durationTicks(mmoPlayer, medium);
-        final SecondWindResult result = agility.computeSecondWind(medium, ticks);
+        final int seconds = durationSeconds(mmoPlayer, medium);
+        final SecondWindResult result = resolve(agility, medium, seconds);
         if (result == null) {
             // This medium's rank is not unlocked — the player has Second Wind but not, say, its
             // water body yet. Also a free refusal.
@@ -160,11 +181,11 @@ public final class SecondWindListener {
             return;
         }
 
-        activate(mmoPlayer, player, result, ticks);
+        activate(mmoPlayer, player, result, seconds);
     }
 
     private static void activate(@NotNull McMMOPlayer mmoPlayer, @NotNull ServerPlayer player,
-            @NotNull SecondWindResult result, int ticks) {
+            @NotNull SecondWindResult result, int seconds) {
         if (mmoPlayer.useChatNotifications()) {
             NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.SUPER_ABILITY,
                     SuperAbilityType.SECOND_WIND.getAbilityOn());
@@ -172,11 +193,11 @@ public final class SecondWindListener {
         SoundManager.worldSendSound(mmoPlayer.getPlayer(), SoundType.ABILITY_ACTIVATED_GENERIC);
 
         mmoPlayer.setAbilityDATS(SuperAbilityType.SECOND_WIND,
-                System.currentTimeMillis() + ((long) ticks * Misc.TIME_CONVERSION_FACTOR));
+                System.currentTimeMillis() + ((long) seconds * Misc.TIME_CONVERSION_FACTOR));
         mmoPlayer.setAbilityMode(SuperAbilityType.SECOND_WIND, true);
         McMMOMod.getScheduler().runLater(
                 new AbilityDisableTask(mmoPlayer, SuperAbilityType.SECOND_WIND),
-                (long) ticks * Misc.TICK_CONVERSION_FACTOR);
+                (long) seconds * Misc.TICK_CONVERSION_FACTOR);
 
         switch (result.medium()) {
             case LAND -> dart(player, result);

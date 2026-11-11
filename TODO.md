@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D2 done)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D2 done; 87.D3 planned)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2641,6 +2641,98 @@ the two `.tiers` only, **1 of 7** each, copper, "struck 0 of the 7 … not 2"; *
 Limit Break (87.E); a partial-charge swing (Berserk's double charge scaling and Skull Splitter's charge are
 unit-tested, `UnarmedManagerTest`, `MeleeDamageBonusTest`, `AxesManagerTest`; a timed partial swing would be a flake); the AoE on armour stands; the post-armor
 seam (`TUNING`, CONVERSION_TODO §F).
+
+### 87.D3 — Blast Mining, Second Wind, Smoke Bomb, Herdsman's Call: measured (session 82, 2026-11-11, by reading the port and the NeoForge 26.2 patched source)
+
+87.D2 was accepted ("continue", session 82).
+
+| # | question | answer |
+|---|---|---|
+| D3-M1 | Blast Mining's trigger | `SuperAbilityListener#onUseItem` → `canDetonate()` (Blast Mining rank 1 = Mining **100** RetroMode, **sneaking**, a pickaxe or `Detonator_Item` in the main hand) → `BlastMiningListener#remoteDetonation`: cooldown first (`Skills.TooTired`, upstream's order), then `player.pick(100)` must hit a TNT block; a `PrimedTnt` with **fuse 0** is spawned there, tagged `mcmmo:tracked_tnt` = the player's UUID in `MetadataStore` (the vanilla owner is NOT the test: a hand-lit TNT has one too), the TNT block set to air, cooldown stamped (`Cooldowns.Blast_Mining` 60 s; no duration, no ability mode). Within reach the client sends use-ON the TNT instead, which `onUseBlock` refuses while `canDetonate()` (legacy's "don't light it at your feet"), so a scenario detonates from outside reach |
+| D3-M2 | Blast Mining's payout | `ExplosionDropsMixin` (HEAD of `ServerExplosion#interactWithBlocks`) → `processBlastDrops`, only for a tracked TNT whose detonator is online and has the sub-skill. Per destroyed block: a player-placed one is skipped (no XP, no drop; flag cleared); spawner / budding amethyst / infested skipped; an **ore** (Mining XP ≠ 0 and `BlockUtils.isOre`) adds its experience.yml XP and drops its pickaxe loot once per `rollOreDropRounds(min(1/r × (1 + OreBonus), 3))` round (+ `DropMultiplier − 1` extra copies on a coin flip); anything else drops **its own block** on a flat 10 % roll (`rollDebrisDrop`). Vanilla's drops are suppressed (the drop-collector `@ModifyArg`). XP is paid once, `PVE`, whatever the rolls. Every roll draws through `RollDraw` (the harness's pin). At rank 1 with rolls ON: `oreYield` < 1, so exactly **1 round** and **0 extras** (`DropMultiplier` rank 1 = 1): each destroyed ore drops its loot once, each destroyed stone drops one stone; rolls OFF: **nothing drops** |
+| D3-M3 | Second Wind | `SecondWindListener` on the use-item forward with `Second_Wind_Item` (`FEATHER`): refused without touching the cooldown when already on, `/mcability` off, **not moving** (`classifyMedium` null: standing, walking, sneaking, riding → `NotMoving`), on cooldown (`TooTired`), or the medium's own skill below **50** (`Locked`; one rank per skill since #17.4). Else on, stamped, `AbilityDisableTask` after the length (D-M3, scaled on the medium's skill). Bodies: **land** (sprinting) Dart: the player lunges along the look vector (`DartKnockback` 1.5), every living thing in the path box (6 blocks, ±1.5) takes `DartDamage` **6.0** as a player attack plus knockback; **water** Aquaman: Strength + Regeneration at `AquamanAmplifier` 1, Night Vision + Dolphin's Grace; **air** (gliding) Limitless: velocity += look × `LimitlessBoost` 1.2 + (0, 0.5, 0), sent to the client explicitly (`ClientboundSetEntityMotionPacket`). A feather is `OTHER` to `classifyMainHand` (`Unarmed_Items_As_Unarmed` ships false), so the Dart's hits pay no combat XP and get no bonus |
+| D3-M4 | 🔴 **Aquaman's effects last 3 ticks** | `durationTicks(…)` returns `calculateAbilityActivationTicks`, which is **seconds** (D-M3; the core path multiplies it by 1000 for the stamp and by 20 for the task, as Second Wind's own stamp and task do). `computeSecondWind(medium, seconds)` stores it as `durationTicks`, and `aquaman` hands it to `MobEffectInstance` as **ticks**: at Swimming 50 the buffs last 3 ticks of a 3 s ability, at 1000 12 ticks of 12 s. `MovementTravelTest` feeds `computeSecondWind` 100 directly and `SecondWindListenerTest` mocks the length, so neither sees the units. Dart and Limitless are instant and unaffected |
+| D3-M5 | Smoke Bomb | `SmokeBombListener`, `Smoke_Bomb_Item` (`GUNPOWDER`, not consumed): silent refusal below Stealth **1000** (`canSmokeBomb`), `TooTired` on cooldown; else on, and **Invisibility** for `max(seconds × 20, SmokeBomb.DurationTicks 100)` ticks, amplifier 0, no particles, icon shown; the ability's stamp and disable task use the **same** tick count (so the two end together). At 1000: 12 s → **240** ticks |
+| D3-M6 | Herdsman's Call | `HerdsmansCallListener`, `Herdsmans_Call_Item` (`GOAT_HORN`, not consumed; vanilla still toots): silent refusal below Husbandry **100**, `TooTired` on cooldown; else on for `max(seconds × 20, HerdsmansCall.DurationTicks 200)` (at 100: 4 s = 80 → **200**). While on, three effects read `getAbilityMode`: (1) every harvest skips `harvestCooldownElapsed` **without stamping** (so after the call the animal's old cooldown, default 300 s, still runs); (2) `rollBonusHarvestDrop` always wins (each shear / brush drop spawned twice; Bountiful Harvest's own rank not required); (3) each tick, every `Animal` within `Radius` 16 of the player whose navigation is done is sent `moveTo(player, 1.25)` (`PlayerMovementTracker#callTheHerd`) |
+| D3-M7 | ⚠️ the horn's vanilla cooldown | a goat horn puts itself on a 140-tick item cooldown. NeoForge 26.2.0.93's patched `ServerPlayerGameMode#useItem` returns PASS on an item cooldown **before** `CommonHooks.onItemRightClick` (the use-item forward), so a second horn press inside 7 s reaches no mcMMO listener there. Herdsman's Call's own cooldown is 240 s, so no player sees it; a scenario that presses twice must clear the item cooldown first (setup, not judged) |
+| D3-M8 | the caveat (D1) | `skillranks.yml`: Parkour / Swimming / Flying `SecondWind` RetroMode **50** (Standard 5). `Movement-Skills.md` says 50 (#17.4) and is right; **`wiki/Super-Abilities.md`'s Second Wind table says 250 ×3 and is stale** |
+
+**Ruling (owner, session 82, asked before the first edit with a recommendation):**
+15. **Aquaman's buffs last the ability's full length** (seconds × 20), as recommended. Ships in 87.D3 commit 1.
+
+**My calls:** one stop, two commits, as D1 / D2. Bigger Bombs' radius and Demolitions Expertise' self-damage cut are
+sub-skills riding their own mixin / damage path: **87.E** (first tier, mixin-driven). Blast Mining's higher-rank extras
+(more rounds, `DropMultiplier`) stay unit-tested (`MiningManagerTest`); gate 15 pins rank 1's exact counts.
+
+### 87.D3 — plan, file by file
+
+**Commit 1 (ships): ruling 15 + the caveat.**
+
+| file | change |
+|---|---|
+| `common/.../mc/listeners/SecondWindListener.java` | `durationTicks` → `durationSeconds` (it is seconds; the name was the bug's cover); `activate` passes `seconds × TICK_CONVERSION_FACTOR` to `computeSecondWind`, stamps `seconds × 1000` ms and schedules the task at `seconds × 20` ticks (unchanged numbers); javadoc says why |
+| `common/src/test/.../mc/listeners/SecondWindListenerTest.java` | the renamed method; a new test that the resolved Aquaman result's `durationTicks` is the length in seconds × 20 (through a package-private `resolve(mmoPlayer, medium)` that `activate` uses, so the test reads what the effect gets) |
+| `wiki/Super-Abilities.md` | Second Wind unlocks: 250 → **50** ×3 (D3-M8), and the water body's buffs last the ability's length |
+| `wiki/Movement-Skills.md`, `wiki/Stealth.md`, README | the caveat pass found two more stale claims, fixed here: the gliding body is an **instant** impulse (look × 1.2 + lift), not "a 1.2× burst for the ability's duration" (Movement-Skills, Super-Abilities, README); Smoke Bomb lasts the ability's length, **12 s** at its unlock (Stealth 1000, counted to 500), not "100 ticks (5 s)", which is only the floor (Super-Abilities, Stealth, README) |
+
+**Commit 2 (harness only): 6 scenarios, registry 106 → 112, new `ItemAbilityScenarios.java`.** Survival, rolls OFF
+unless named, every skill but the one under test must not move (Parkour also pays the sprint in `parkour.second_wind`,
+so it is excluded there and its XP is not judged). Each item press is a real use-item packet (`Ranged.holdUse`), and its
+`useItem` forward must move or the step is INCONCLUSIVE.
+- `mining.blast_mining`: an arena 12 blocks out along +x: a TNT block with iron ore and stone around it, one iron ore
+  placed by the player's own use-on packet. Mining 99, sneaking, iron pickaxe, aimed at the TNT: the press detonates
+  nothing (the TNT stands). Mining 100 (rank 1), rolls OFF: the TNT block is gone and a blast happened; Mining XP = Σ
+  experience.yml `Iron_Ore` over the destroyed **natural** ores (the placed one, destroyed, pays nothing); **no item** on
+  the ground. Press again at once, a fresh TNT: refused (`TooTired`, the TNT stands); cooldown moved, rolls ON: each
+  destroyed natural ore dropped exactly one `raw_iron` and each destroyed stone one `stone` (D3-M2), the placed ore
+  nothing. Twin: an untracked `PrimedTnt` the server primes with the player as its owner (a hand-lit one's shape) pays no
+  XP (vanilla's drops are not judged).
+- `parkour.second_wind`: feather, Parkour 50. Standing: the press is refused, ability off, no cooldown. Parkour 49,
+  sprinting: refused (`Locked`), no cooldown. Parkour 50, sprinting at a zombie in the path (no AI, armour 0, 100 health,
+  as D2): on; the zombie lost exactly **6.0**; no combat skill moved. Ends in the bracket of `seconds(50) × 20`. Pressed
+  again sprinting: `TooTired`, off; cooldown moved: on.
+- `swimming.second_wind`: feather, Swimming 50, moving in the channel: on; Strength amp 1, Regeneration amp 1, Night
+  Vision, Dolphin's Grace, each with **> 3 s** left at the first read and within the bracket of `seconds(50) × 20`
+  (ruling 15: before the fix, 3 ticks); the ability ends in the same bracket, and the effects are gone within 20 ticks of it.
+- `flying.second_wind`: feather, Flying 50, gliding: on; the **client's** velocity jumps by at least 80 % of the restated
+  burst (look × 1.2 + (0, 0.5, 0)) within 3 ticks of the forward (no jump = the server-only velocity bug the javadoc
+  names). Flying 49: refused, no jump.
+- `stealth.smoke_bomb`: gunpowder. Stealth 999: refused silently, no effect, no cooldown. 1000: on; Invisibility amp 0,
+  particles **off**, icon on, **240** ticks at the first read minus the ticks since the forward (± slack); the gunpowder
+  count unchanged; the ability ends in the bracket of 240, and Invisibility is gone within 20 ticks of it. Pressed again:
+  `TooTired`; cooldown moved: on.
+- `husbandry.herdsmans_call`: goat horn. An armadillo; a cow with AI 10 blocks away; a cow 24 blocks away (outside 16).
+  Husbandry 99: horn → refused. Before any call: brush the armadillo → pays Brush, 1 scute; again → pays nothing, 1
+  scute (its cooldown). Husbandry 100, horn (item cooldown cleared, D3-M7): on, for **200** ticks (the floor); the near
+  cow's navigation now ends within 2 blocks of the player, the far cow's does not; brush twice → each pays Brush and
+  drops **2** scutes (rolls OFF, so not Bountiful Harvest). After it ends: brush → pays nothing (the call did not stamp).
+
+| file | change |
+|---|---|
+| `.../scenario/ItemAbilityScenarios.java` (new) | the six scenarios |
+| `.../scenario/Abilities.java` | `press(what, item)`: hold use one tick with `item` in the main hand, wait for its `useItem` forward (INCONCLUSIVE when none) |
+| `ScenarioRegistry` + `ScenarioRegistryTest` | 106 → 112 |
+
+**Proof:** commit 1: unit (mutation: `resolve` back to seconds → the new test red); gate 1 (12 builds); gates 3 + 14 on
+26.3 ×4 (the release jar changed). Commit 2: gate 1, loader tests forced fresh; release SHA = commit 1's; gate 15
+`--only` the six ×21 exit 0; control ×4, every scenario FAIL / INCONCLUSIVE. **Mutations, batched by disjoint
+predictions, written before any run (fabric 26.3):** **B1**, each reddens exactly its one scenario: (a) ruling 15
+reverted (Aquaman gets seconds) → `swimming.second_wind`; (b) Smoke Bomb's `addEffect` removed → `stealth.smoke_bomb`;
+(c) `harvestCooldownElapsed`'s call bypass removed → `husbandry.herdsmans_call`; (d) `processBlastDrops`' `applyXpGain`
+removed → `mining.blast_mining`; (e) the Dart's `hurtServer` removed → `parkour.second_wind`; (f) Limitless' boost and
+lift × 0 → `flying.second_wind`. **B2:** (g) `rollBonusHarvestDrop`'s call arm removed → `husbandry.herdsmans_call`;
+(h) `rollDebrisDrop` always false → `mining.blast_mining`; (i) Second Wind's cooldown check removed →
+`parkour.second_wind`; (j) `canSmokeBomb` gate removed → `stealth.smoke_bomb`. **B3:** (k) `startBlastMiningCooldown`
+removed → `mining.blast_mining`; (l) `callTheHerd`'s `moveTo` removed → `husbandry.herdsmans_call`. **B4:** (m) the
+placed-ore guard in `processBlastDrops` removed → `mining.blast_mining`.
+
+**RESULT, commit 1 (ruling 15; session 82, 2026-11-11):** unit: `SecondWindListenerTest` 4/4 (1 new), `MovementTravelTest` 35/35; mutation: `resolve` back to seconds -> `theTimedBodyLastsTheAbilitysLengthInTicks` red (1 of 4, `computeSecondWind(LAND, 3)` not 60); source restored byte-exact (cmp). Gate 1: 12 builds exit 0, 0 failures, fresh XML (common 2071 / 2067 / 2067 = D2's + 1). Release SHA `5f9c2967` / `03ee0d3b` / `c7ad221a`. Gates 3 + 14 on fabric / quilt / neo / forge 26.3: self-tests exit 0, **exit 0 x8** (probe PASS 11 each). The caveat pass found two more stale doc claims (Soar's duration, Smoke Bomb's 5 s), fixed in this commit.
+
+**NOT doing in 87.D3:** Bigger Bombs, Demolitions Expertise (87.E); Blast Mining above rank 1 (unit-tested); the Dart's
+knockback number and Limitless' exact trajectory (vanilla physics after the impulse); Smoke Bomb's effect on mob
+targeting (vanilla Invisibility's); the herd reaching the player through terrain (vanilla navigation); milk / shear /
+hive under the call (one verb proves the shared bypass and doubling seams; the four verbs share them by construction,
+`HusbandryListener` + `rollBonusHarvestDrop`).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

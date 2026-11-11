@@ -132,8 +132,8 @@ Four things follow from that, and all of them are live:
 | Movement state | Body | Effect |
 |---|---|---|
 | Sprinting | **Lunge** | A forward dart — 6 blocks range, 6 damage, 1.5 knockback. Instantaneous, so it has no duration. |
-| In water | **Surge** | A water buff (amplifier 1) for the ability's duration. |
-| Gliding | **Soar** | A 1.2× forward speed burst for the ability's duration. |
+| In water | **Surge** | Strength II, Regeneration II (`AquamanAmplifier` 1), Night Vision and Dolphin's Grace, for the ability's whole length. Until §87.D3 they lasted as many ticks as the ability lasts seconds. |
+| Gliding | **Soar** | An instant burst: 1.2 blocks/tick along your look (`LimitlessBoost`), plus a lift. Instantaneous, like the lunge. |
 
 Each body unlocks at **50** in its own skill, independently of the other two — reach Swimming 50 and you have the water body whether or not you have ever flown.
 
