@@ -48,7 +48,7 @@ final class CombatScenarios {
 
     /** A sweep over every living type this Minecraft registers. */
     private static final int SWEEP_TIMEOUT_TICKS = 20 * 60 * 8;
-    private static final String HIT = "hit";
+    static final String HIT = "hit";
     private static final Set<PrimarySkillType> NOTHING = EnumSet.noneOf(PrimarySkillType.class);
 
     private CombatScenarios() {
@@ -70,7 +70,7 @@ final class CombatScenarios {
     // --- shared ---------------------------------------------------------------------------------------------------
 
     /** Server thread, once per scenario: hostile creatures stay (PEACEFUL removes them), and gains are not throttled. */
-    private static void arena(ScenarioContext ctx) {
+    static void arena(ScenarioContext ctx) {
         requireUnthrottledXp();
         ctx.server().setDifficulty(Difficulty.NORMAL, true);
         // A zombie burning in daylight sets what it strikes on fire; fire on the player is damage no scenario scores.
@@ -96,7 +96,7 @@ final class CombatScenarios {
     }
 
     /** The PVE switch for {@code skill} is on (the shipped default): a scenario that needs it off belongs to 87.E. */
-    private static void requirePve(PrimarySkillType skill) {
+    static void requirePve(PrimarySkillType skill) {
         require(McMMOMod.getSkillTools().getPVEEnabled(skill), skill + " is switched off for PVE in config.yml");
     }
 
@@ -138,7 +138,7 @@ final class CombatScenarios {
                 })));
     }
 
-    private static void scoreHit(ScenarioContext ctx, LivingEntity target, EntitySpawnReason reason,
+    static void scoreHit(ScenarioContext ctx, LivingEntity target, EntitySpawnReason reason,
             @Nullable PrimarySkillType skill, Map<PrimarySkillType, String> before, Set<PrimarySkillType> alsoMay) {
         final float healthBefore = ctx.recallFloat(HIT + ".before");
         final float healthAfter = ctx.recallFloat(HIT + ".after");

@@ -1,0 +1,455 @@
+package com.gmail.nossr50.clientsmoke.scenario;
+
+import static com.gmail.nossr50.clientsmoke.scenario.Verdict.check;
+import static com.gmail.nossr50.clientsmoke.scenario.Verdict.require;
+
+import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
+import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.platform.MetadataStore;
+import com.gmail.nossr50.runnables.skills.RuptureTask;
+import com.gmail.nossr50.util.skills.RankUtils;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * 87.D2 (TODO.md §87.D2): the three combat super abilities. A readied sword / axe / empty hand turns its ability on by
+ * hitting a creature (D2-M1). Serrated Strikes and Skull Splitter then strike up to the weapon's tier of creatures near
+ * the one hit, each for the hit's unboosted damage divided by advanced.yml's modifier (D2-M2, D2-M3); Berserk adds half
+ * again to a punch (D2-M4). Every creature has no AI, no armour (so a hit deals the attack's own damage), 100 health (no
+ * kill, so no Hunter) and fire resistance. The others stand 1.0 - 2.5 blocks from the struck one's box: inside the AoE,
+ * outside vanilla's sword sweep (D2-M5). Rolls OFF unless a step forces them ON. Each scenario's first claim about mcMMO
+ * is a FAIL, so none passes under the unhooked control. Each ends with {@link Abilities#settle}.
+ */
+final class CombatAbilityScenarios {
+
+    private static final SuperAbilityType SERRATED = SuperAbilityType.SERRATED_STRIKES;
+    private static final SuperAbilityType SKULL = SuperAbilityType.SKULL_SPLITTER;
+    private static final SuperAbilityType BERSERK = SuperAbilityType.BERSERK;
+    /** Air between the struck creature's box and each other's: over the sweep's 1.0, under the AoE's 2.5 (D2-M5). */
+    private static final double AOE_GAP = 1.7D;
+    /** Where the others stand around the struck one, as multiples of the centre distance; never toward the player. */
+    private static final double[][] RING = {{1.0D, 0.0D}, {0.0D, 1.0D}, {0.0D, -1.0D}, {1.0D, 1.0D}, {1.0D, -1.0D},
+            {1.0D, 0.5D}, {1.0D, -0.5D}};
+    /** The main scenarios' others: fewer than a netherite weapon's 5, so every one of them must be struck. */
+    private static final int FEW = 3;
+    /** The tier sweeps' others: more than the highest tier, so the cap shows. */
+    private static final int MANY = RING.length;
+    private static final float STURDY_HEALTH = 100.0F;
+    private static final double DAMAGE_TOLERANCE = 1.0E-3D;
+    /** A tier sweep: one activation per weapon, each a ready, a swing, the ability's length and the lower task. */
+    private static final int TIERS_TIMEOUT_TICKS = 20 * 60 * 5;
+    private static final String HIT = CombatScenarios.HIT;
+
+    private CombatAbilityScenarios() {
+    }
+
+    static List<Scenario> all() {
+        return List.of(serratedStrikes(), serratedStrikesTiers(), skullSplitter(), skullSplitterTiers(),
+                berserkDamage());
+    }
+
+    // --- the arena ------------------------------------------------------------------------------------------------
+
+    /** A grass block of the floor, beside the player: a sword, an axe and an empty hand ready on it and do nothing. */
+    private static BlockPos ground(ScenarioContext ctx) {
+        return ctx.at(1, -1, 1);
+    }
+
+    /** Server thread: no AI, no armour, 100 health, fire resistance. */
+    private static LivingEntity sturdy(LivingEntity living) {
+        if (living instanceof Mob mob) {
+            mob.setNoAi(true);
+            mob.setPersistenceRequired();
+        }
+        require(living.getAttribute(Attributes.MAX_HEALTH) != null, Mobs.name(living.getType()) + " has no health");
+        living.getAttribute(Attributes.MAX_HEALTH).setBaseValue(STURDY_HEALTH);
+        living.setHealth(STURDY_HEALTH);
+        if (living.getAttribute(Attributes.ARMOR) != null) {
+            living.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        }
+        living.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 60 * 60, 0, false, false));
+        return living;
+    }
+
+    /** Server thread: a natural {@code type} standing at {@code ring} around {@code struck}, {@link #AOE_GAP} apart. */
+    private static LivingEntity around(ScenarioContext ctx, LivingEntity struck, EntityType<?> type, double[] ring) {
+        final Entity entity = type.create(ctx.level(), EntitySpawnReason.NATURAL);
+        require(entity instanceof LivingEntity, "this world creates no living " + Mobs.name(type));
+        final LivingEntity living = (LivingEntity) entity;
+        final double apart = struck.getBbWidth() / 2.0D + AOE_GAP + living.getBbWidth() / 2.0D;
+        living.snapTo(struck.getX() + ring[0] * apart, struck.getY(), struck.getZ() + ring[1] * apart, 90.0F, 0.0F);
+        require(ctx.level().addFreshEntity(living), "the world refused to add " + Mobs.name(type));
+        return sturdy(living);
+    }
+
+    /** One swing's creatures: the one struck, the others around it, and the player's own wolf (or none). */
+    private record Ring(LivingEntity struck, List<LivingEntity> others, @Nullable Wolf pet) {
+    }
+
+    /** Server thread: the arena emptied, a struck zombie at melee reach and {@code count} zombies (+ a pet) around it. */
+    private static Ring ring(ScenarioContext ctx, int count, boolean pet) {
+        Mobs.clear(ctx);
+        final LivingEntity struck = sturdy(Mobs.spawn(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL));
+        final List<LivingEntity> others = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            others.add(around(ctx, struck, Mobs.type("zombie"), RING[i]));
+        }
+        Wolf wolf = null;
+        if (pet) {
+            final LivingEntity living = around(ctx, struck, Mobs.type("wolf"), RING[count]);
+            require(living instanceof Wolf, "a wolf is not a Wolf here");
+            wolf = (Wolf) living;
+            wolf.tame(ctx.player());
+            require(wolf.isOwnedBy(ctx.player()), "the wolf did not take the player as its owner");
+            // Taming sets a wolf's health (vanilla's side effects); sturdy again after it.
+            sturdy(wolf);
+        }
+        return new Ring(struck, others, wolf);
+    }
+
+    /** Health each of {@code others} lost, in order. */
+    private static List<Float> losses(List<LivingEntity> others) {
+        final List<Float> lost = new ArrayList<>();
+        for (LivingEntity other : others) {
+            lost.add(STURDY_HEALTH - other.getHealth());
+        }
+        return lost;
+    }
+
+    /**
+     * Server thread, after the swing: what each struck other must have lost, restated (D2-M2): the attack's damage (the
+     * player's {@code ATTACK_DAMAGE}: vanilla's figure for a full-charge hit on an unarmoured creature, before any of
+     * mcMMO's bonuses) divided by advanced.yml's modifier, times the swing's charge for Skull Splitter, never under 1.
+     */
+    private static double cleave(ScenarioContext ctx, SuperAbilityType ability) {
+        final double attack = ctx.player().getAttributeValue(Attributes.ATTACK_DAMAGE);
+        if (ability == SERRATED) {
+            return Math.max(attack / McMMOMod.getAdvancedConfig().getSerratedStrikesModifier(), 1.0D);
+        }
+        final double charge = ctx.mmo().getAttackStrength();
+        require(charge >= 0.999D, "the swing was not at a full charge (" + charge + ")");
+        return Math.max(attack / McMMOMod.getAdvancedConfig().getSkullSplitterModifier() * charge, 1.0D);
+    }
+
+    /** The skill whose ability {@code ability} is, and the tool that readies it. */
+    private static PrimarySkillType skillOf(SuperAbilityType ability) {
+        return ability == SERRATED ? PrimarySkillType.SWORDS
+                : ability == SKULL ? PrimarySkillType.AXES : PrimarySkillType.UNARMED;
+    }
+
+    private static ToolType toolOf(SuperAbilityType ability) {
+        return ability == SERRATED ? ToolType.SWORD : ability == SKULL ? ToolType.AXE : ToolType.FISTS;
+    }
+
+    /**
+     * Server thread, once per scenario: hostile creatures stay, gains are not throttled, the skill at the ability's
+     * unlock (or the lowest level above it where one hit of {@code weapon} on a zombie completes no level), rolls OFF.
+     */
+    /** Server thread: no ability on, no tool readied, no cooldown: what {@link ScenarioContext#reset} leaves. */
+    private static void fresh(ScenarioContext ctx) {
+        ctx.mmo().resetAbilityMode();
+        for (ToolType tool : ToolType.values()) {
+            ctx.mmo().setToolPreparationMode(tool, false);
+        }
+        ctx.mmo().resetCooldowns();
+    }
+
+    private static void setUp(ScenarioContext ctx, SuperAbilityType ability, ItemStack weapon) {
+        CombatScenarios.arena(ctx);
+        final PrimarySkillType skill = skillOf(ability);
+        CombatScenarios.requirePve(skill);
+        ctx.holdInMainHand(weapon);
+        final LivingEntity probe = sturdy(Mobs.spawn(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL));
+        Abilities.levelHolding(ctx, skill, Abilities.unlock(ability), Mobs.mostOneHitPays(skill, probe));
+        probe.discard();
+        Rolls.set(Rolls.Mode.OFF);
+    }
+
+    /**
+     * One scored swing at {@code ring}'s struck creature (the {@link Actions#attack} packet, at a full charge): the
+     * skill gains legacy's figure for the health the struck one lost and nothing else moves
+     * ({@link CombatScenarios#scoreHit}: the cleaved pay nothing), and the player took no damage.
+     */
+    private static Step scoredSwing(String what, Ring[] ring, SuperAbilityType ability) {
+        final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
+        final float[] health = new float[1];
+        return Step.sequence(what, List.of(
+                Step.server(what + ": no XP into the level, the skills and the player's health before", ctx -> {
+                    // ctx.xp is the XP into the current level: an earlier swing's must not count as this one's.
+                    ctx.setLevel(skillOf(ability), ctx.skillLevel(skillOf(ability)));
+                    before.clear();
+                    before.putAll(ctx.skillSnapshot());
+                    health[0] = ctx.player().getHealth();
+                }),
+                Actions.attack(what + ": swing", HIT, ctx -> ring[0].struck()),
+                Step.server(what + ": paid for the struck one only; the player untouched", ctx -> {
+                    CombatScenarios.scoreHit(ctx, ring[0].struck(), EntitySpawnReason.NATURAL, skillOf(ability), before,
+                            EnumSet.noneOf(PrimarySkillType.class));
+                    check(ctx.player().getHealth() == health[0], what + ": the player went from " + health[0] + " to "
+                            + ctx.player().getHealth() + " health");
+                })));
+    }
+
+    /** Server: none of {@code ring}'s others (nor its pet) lost any health. */
+    private static Step nobodyCleaved(String what, Ring[] ring) {
+        return Step.server(what + ": nobody else struck", ctx -> {
+            check(losses(ring[0].others()).stream().allMatch(lost -> lost == 0.0F), what + ": the others lost "
+                    + losses(ring[0].others()));
+            if (ring[0].pet() != null) {
+                check(ring[0].pet().getHealth() == STURDY_HEALTH, what + ": the player's own wolf lost "
+                        + (STURDY_HEALTH - ring[0].pet().getHealth()));
+            }
+        });
+    }
+
+    /**
+     * Server: {@code ability} is on, exactly {@code count} of the others lost the restated cleave and the rest nothing,
+     * and the player's own wolf nothing.
+     */
+    private static void cleaved(ScenarioContext ctx, String what, Ring ring, SuperAbilityType ability, int count) {
+        check(ctx.mmo().getAbilityMode(ability), what + ": the readied swing did not turn " + ability + " on");
+        final double expected = cleave(ctx, ability);
+        final List<Float> lost = losses(ring.others());
+        int struck = 0;
+        for (float one : lost) {
+            if (one != 0.0F) {
+                struck++;
+                check(Math.abs(one - expected) <= DAMAGE_TOLERANCE, what + ": a creature struck by " + ability + " lost "
+                        + one + ", not the restated " + expected + " (all: " + lost + ")");
+            }
+        }
+        check(struck == count, what + ": " + ability + " struck " + struck + " of the " + lost.size()
+                + " creatures around the one hit, not " + count + " (" + lost + ", each should lose " + expected + ")");
+        if (ring.pet() != null) {
+            check(ring.pet().getHealth() == STURDY_HEALTH, what + ": " + ability + " struck the player's own wolf ("
+                    + (STURDY_HEALTH - ring.pet().getHealth()) + ")");
+        }
+        ctx.note(what + ": " + struck + " struck, " + expected + " each");
+    }
+
+    // --- Serrated Strikes and Skull Splitter ----------------------------------------------------------------------
+
+    /**
+     * (1) Not readied: a netherite swing at a zombie with three zombies and the player's own wolf around it cleaves
+     * nobody, and pays only the struck one's figure. (2) Readied on the floor, the same swing turns the ability on and
+     * strikes all three for the restated cleave, never the wolf, and still pays only the struck one. For Serrated
+     * Strikes, (3) rolls ON, readied again: each of the three carries a Rupture, the wolf none.
+     */
+    private static Scenario cleaver(String id, SuperAbilityType ability, Supplier<ItemStack> weapon) {
+        final Ring[] ring = new Ring[1];
+        final List<Step> steps = new ArrayList<>(List.of(
+                Step.server("set up: the arena, the weapon, the level", ctx -> setUp(ctx, ability, weapon.get())),
+                Step.server("(1) a struck zombie, three around it, the player's own wolf", ctx -> ring[0] =
+                        ring(ctx, FEW, true)),
+                scoredSwing("(1) not readied", ring, ability),
+                Step.server("(1) nothing on", ctx -> check(!ctx.mmo().getAbilityMode(ability), "(1) a swing with no "
+                        + "ready turned " + ability + " on")),
+                nobodyCleaved("(1) not readied", ring),
+                Step.server("(2) the same again, fresh", ctx -> ring[0] = ring(ctx, FEW, true)),
+                Abilities.readies("(2) ready the " + toolOf(ability) + " on the floor", CombatAbilityScenarios::ground,
+                        Direction.UP, toolOf(ability)),
+                scoredSwing("(2) readied", ring, ability),
+                Step.server("(2) on, all three struck, the wolf not", ctx -> cleaved(ctx, "(2)", ring[0], ability,
+                        FEW)),
+                Step.server("(2) no Rupture with rolls OFF", ctx -> {
+                    for (LivingEntity other : ring[0].others()) {
+                        check(MetadataStore.get(other, RuptureTask.RUPTURE_KEY) == null, "(2) a creature "
+                                + ability + " struck bleeds with every roll OFF");
+                    }
+                }),
+                Abilities.ends(ability)));
+        if (ability == SERRATED) {
+            steps.addAll(List.of(
+                    Abilities.cooldownPassed(ability),
+                    Abilities.settle(),
+                    Step.server("(3) rolls ON, Rupture unlocked, fresh creatures", ctx -> {
+                        final int rupture = RankUtils.getRankUnlockLevel(SubSkillType.SWORDS_RUPTURE, 1);
+                        require(rupture >= 0, "Rupture has no rank 1 in skillranks.yml");
+                        if (ctx.skillLevel(PrimarySkillType.SWORDS) < rupture) {
+                            ctx.setLevel(PrimarySkillType.SWORDS, rupture);
+                        }
+                        ring[0] = ring(ctx, FEW, true);
+                        Rolls.set(Rolls.Mode.ON);
+                    }),
+                    Abilities.readies("(3) ready the sword again", CombatAbilityScenarios::ground, Direction.UP,
+                            ToolType.SWORD),
+                    Actions.attack("(3) swing", HIT, ctx -> ring[0].struck()),
+                    Step.server("(3) every one struck bleeds, the wolf does not", ctx -> {
+                        Rolls.set(Rolls.Mode.NATURAL);
+                        check(ctx.mmo().getAbilityMode(SERRATED), "(3) the readied swing did not turn Serrated "
+                                + "Strikes on");
+                        int bleeding = 0;
+                        for (LivingEntity other : ring[0].others()) {
+                            if (MetadataStore.get(other, RuptureTask.RUPTURE_KEY) != null) {
+                                bleeding++;
+                            }
+                        }
+                        check(bleeding == FEW, "(3) with every roll ON, " + bleeding + " of the " + FEW + " creatures "
+                                + "Serrated Strikes struck bleed, not all of them");
+                        check(MetadataStore.get(ring[0].pet(), RuptureTask.RUPTURE_KEY) == null, "(3) the player's "
+                                + "own wolf bleeds");
+                        Mobs.clear(ctx);
+                    }),
+                    Abilities.ends(ability)));
+        }
+        steps.add(Abilities.settle());
+        return new Scenario(id, "the unhooked control: a swing nobody hooks pays nothing and turns nothing on", steps);
+    }
+
+    static Scenario serratedStrikes() {
+        return cleaver("swords.serrated_strikes", SERRATED, () -> new ItemStack(Items.NETHERITE_SWORD));
+    }
+
+    static Scenario skullSplitter() {
+        return cleaver("axes.skull_splitter", SKULL, () -> new ItemStack(Items.NETHERITE_AXE));
+    }
+
+    // --- how many, per material ------------------------------------------------------------------------------------
+
+    /**
+     * D2-M3 restated: how many creatures a weapon of each material cleaves (legacy's ladder; copper = stone, owner ruling
+     * 14). By the item's own path, so a material Minecraft adds has no row here and FAILs: it must be ruled, never
+     * defaulted.
+     */
+    private static int restatedTier(Item item, String kind) {
+        final String path = BuiltInRegistries.ITEM.getKey(item).getPath();
+        check(path.endsWith(kind), path + " is tagged as a " + kind.substring(1) + " but is not named like one");
+        return switch (path.substring(0, path.length() - kind.length())) {
+            case "wooden", "golden" -> 1;
+            case "stone", "copper" -> 2;
+            case "iron" -> 3;
+            case "diamond" -> 4;
+            case "netherite" -> 5;
+            default -> {
+                check(false, path + ": a material with no ruled cleave count (TODO.md §87.D2, D2-M3)");
+                yield 0;
+            }
+        };
+    }
+
+    /** Every item this Minecraft tags {@code tag}: the weapons the sweep tries. */
+    private static List<Item> tagged(TagKey<Item> tag) {
+        final List<Item> items = new ArrayList<>();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (new ItemStack(item).is(tag)) {
+                items.add(item);
+            }
+        }
+        return items;
+    }
+
+    /**
+     * Every sword (axe) this Minecraft tags, one activation each: a struck zombie with seven around it, and exactly the
+     * restated count of them struck for the restated cleave. Seven is over the highest tier, so the cap shows.
+     */
+    private static Scenario tiers(String id, SuperAbilityType ability, TagKey<Item> tag, String kind) {
+        final Ring[] ring = new Ring[1];
+        return new Scenario(id, "the unhooked control: no ready, so nothing turns on", TIERS_TIMEOUT_TICKS, List.of(
+                Step.server("set up: the arena, the level", ctx -> setUp(ctx, ability, new ItemStack(Items.STICK))),
+                Step.each(kind.substring(1), ctx -> {
+                    final List<Item> items = tagged(tag);
+                    require(items.size() >= 7, "only " + items.size() + " items are tagged " + tag.location());
+                    return items;
+                }, item -> BuiltInRegistries.ITEM.getKey(item).getPath(), item -> {
+                    final String name = BuiltInRegistries.ITEM.getKey(item).getPath();
+                    return Step.sequence(name, List.of(
+                            Step.server(name + ": in hand, a struck zombie and seven around it", ctx -> {
+                                // A material that failed never reached its cooldownPassed: without this, every
+                                // material after the first red reads "did not ready" and goes unmeasured (§87.D2).
+                                fresh(ctx);
+                                ctx.holdInMainHand(new ItemStack(item));
+                                ring[0] = ring(ctx, MANY, false);
+                            }),
+                            Abilities.readies(name + ": ready", CombatAbilityScenarios::ground, Direction.UP,
+                                    toolOf(ability)),
+                            Actions.attack(name + ": swing", HIT, ctx -> ring[0].struck()),
+                            Step.server(name + ": the restated count struck", ctx -> cleaved(ctx, name, ring[0],
+                                    ability, restatedTier(item, kind))),
+                            Abilities.ends(ability),
+                            Abilities.cooldownPassed(ability),
+                            Abilities.settle()));
+                }),
+                Abilities.settle()));
+    }
+
+    static Scenario serratedStrikesTiers() {
+        return tiers("swords.serrated_strikes.tiers", SERRATED, ItemTags.SWORDS, "_sword");
+    }
+
+    static Scenario skullSplitterTiers() {
+        return tiers("axes.skull_splitter.tiers", SKULL, ItemTags.AXES, "_axe");
+    }
+
+    // --- Berserk's damage ------------------------------------------------------------------------------------------
+
+    /**
+     * D2-M4: bare-fisted at Berserk's unlock, with Limit Break off. (1) Not readied, a punch loses {@code d0}. (2)
+     * Readied on the floor, a punch turns Berserk on and that punch loses 1.5 x {@code d0} (the activating punch is
+     * itself buffed, legacy's order). (3) After it ends, a punch loses {@code d0} again. Unarmed pays legacy's figure for
+     * each.
+     */
+    static Scenario berserkDamage() {
+        final Ring[] ring = new Ring[1];
+        final float[] plain = new float[1];
+        return new Scenario("unarmed.berserk.damage", "the unhooked control: a punch nobody hooks pays nothing", List.of(
+                Step.server("set up: the arena, empty hands, the level, Limit Break off", ctx -> {
+                    setUp(ctx, BERSERK, ItemStack.EMPTY);
+                    require(!McMMOMod.getAdvancedConfig().canApplyLimitBreakPVE(), "advanced.yml applies Limit Break "
+                            + "to mobs: its flat bonus lands after Berserk's, so the 1.5 ratio is not the restatement");
+                    require(ctx.mainHand().isEmpty(), "the main hand is not empty");
+                    ring[0] = ring(ctx, 0, false);
+                }),
+                scoredSwing("(1) not readied", ring, BERSERK),
+                Step.server("(1) d0", ctx -> {
+                    check(!ctx.mmo().getAbilityMode(BERSERK), "(1) a punch with no ready turned Berserk on");
+                    plain[0] = ctx.recallFloat(HIT + ".before") - ctx.recallFloat(HIT + ".after");
+                    require(plain[0] > 0.0F, "(1) the punch landed no damage");
+                    ring[0] = ring(ctx, 0, false);
+                }),
+                Abilities.readies("(2) ready the fists on the floor", CombatAbilityScenarios::ground, Direction.UP,
+                        ToolType.FISTS),
+                scoredSwing("(2) readied", ring, BERSERK),
+                Step.server("(2) on, and that punch took half again", ctx -> {
+                    check(ctx.mmo().getAbilityMode(BERSERK), "(2) the readied punch did not turn Berserk on");
+                    final float lost = ctx.recallFloat(HIT + ".before") - ctx.recallFloat(HIT + ".after");
+                    check(Math.abs(lost - 1.5F * plain[0]) <= DAMAGE_TOLERANCE, "(2) the punch that turned Berserk on "
+                            + "took " + lost + ", not 1.5 x " + plain[0]);
+                    ctx.note("punch " + plain[0] + ", under Berserk " + lost);
+                }),
+                Abilities.ends(BERSERK),
+                Step.server("(3) a fresh zombie", ctx -> ring[0] = ring(ctx, 0, false)),
+                scoredSwing("(3) after it ended", ring, BERSERK),
+                Step.server("(3) d0 again", ctx -> {
+                    final float lost = ctx.recallFloat(HIT + ".before") - ctx.recallFloat(HIT + ".after");
+                    check(Math.abs(lost - plain[0]) <= DAMAGE_TOLERANCE, "(3) a punch after Berserk ended took " + lost
+                            + ", not " + plain[0]);
+                    Mobs.clear(ctx);
+                }),
+                Abilities.settle()));
+    }
+}

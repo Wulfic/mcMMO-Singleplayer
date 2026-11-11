@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D1 done; 87.D2 in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D2 done)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2614,6 +2614,28 @@ copper's arm removed → `weaponTierLadderPerMaterial` + `everySwordAndAxeHasAWe
 (common 2070 / 2066 / 2066 = D1's + 3). Release SHA `36e7fa58` / `cf643c91` / `da4a9310`. Gates 3 + 14 on fabric /
 quilt / neo / forge 26.3: self-tests exit 0, **exit 0 ×8** (probe PASS 11 each, as D1). The in-game proof of the copper
 count is gate 15's `.tiers` scenarios (commit 2).
+
+**Run 1 of commit 2 (session 81) found two things in my own proof, before any commit.** (1) **The batches were not
+disjoint.** (b) and (c) change the cleave every material deals, so B1's `.tiers` went red on **wooden**, the first
+material, and (a) was never what failed: B1 did not prove that gate 15 sees the copper count. (2) **A red material
+poisoned the rest.** A material's sequence that fails never reaches its `cooldownPassed`, so every later material
+read "ready did not ready the SWORD" and went unmeasured (B1, B2: "7 of 7 failed", six of them on the ready). Fix:
+each material starts from `fresh(ctx)` (no ability, no readied tool, no cooldown, as `ScenarioContext#reset`).
+**Re-run, predicted before it ran:** gate 1 (12 builds, the probe jars fresh); `.tiers` ×21 exit 0 and the control ×4
+every scenario FAIL; **B1a** (a) alone → `swords.serrated_strikes.tiers` and `axes.skull_splitter.tiers` red with
+**1 of 7** failed in each, the copper one, on its count (struck 0, not 2); the other three pass. **B1b** (b) alone →
+`swords.serrated_strikes` red, and `swords.serrated_strikes.tiers` red with **7 of 7** failed **each on its cleave**
+(none on the ready); the axe two and Berserk pass.
+
+**RESULT, commit 2 (session 81, 2026-11-11): ✅ 87.D2 done.** Run 1 (harness without `fresh`): gate 1 12 builds exit 0,
+0 failures, loader tests forced fresh (common 2070 / 2066 / 2066); release SHA = commit 1's; gate 15 `--only` the five
+×21 **exit 0, 5/5 each**; control ×4 every scenario FAIL; B1 red ×5, B2 red ×4 (Berserk passes: the wolf struck,
+wood struck 2 not 1), B3 red ×5 ("the readied swing did not turn … on"), B4 red ×1 (0 of 3 bleed); each as predicted,
+with B1's `.tiers` reds not attributable to (a) (above). Re-run (with `fresh`): gate 1 12 builds exit 0, 0 failures,
+probe jars 9 fresh; release SHA = commit 1's; `.tiers` ×21 **exit 0, 2/2 each**; control ×4 both FAIL; **B1a** red on
+the two `.tiers` only, **1 of 7** each, copper, "struck 0 of the 7 … not 2"; **B1b** red on `swords.serrated_strikes`
+(4.0 not 2.0) and `.tiers` **7 of 7, each on its cleave** (wooden 2.0 not 1.0 … netherite 4.0 not 2.0, the struck counts
+1/2/2/1/3/4/5 = the ladder); every mutation restored byte-exact (cmp); release SHA = commit 1's after the mutations.
 
 **NOT doing in 87.D2:** Rupture's bleed numbers, Counter Attack, Stab, Steel Arm, crits, Greater Impact, Armor Impact,
 Limit Break (87.E); a partial-charge swing (Berserk's double charge scaling and Skull Splitter's charge are
