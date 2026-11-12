@@ -15,6 +15,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>{@link #cycle(double...)} hands out a repeating PATTERN (TODO.md §87.E2b): one constant draw cannot make a roll
  * of chance a succeed and the next roll, of a larger chance b, fail, and Arcane Forging's "kept, one level lower" and
  * Arcane Salvage's "one level lower" both need exactly that (E2b-M6).
+ *
+ * <p>{@link #sequence(double, double...)} hands out a PREFIX, then one draw for ever after (TODO.md §87.E3a): a catch
+ * draws the treasure roll, the bucket, then Magic Hunter's rarity and a halving walk whose length depends on the
+ * enchantments, so only the leading draws can be placed and the rest must all be one thing.
  */
 public final class Rolls {
 
@@ -41,13 +45,19 @@ public final class Rolls {
     private static final AtomicInteger FORCED = new AtomicInteger();
     /** Null = no pattern; otherwise every draw is the next element of it, wrapping, until the next set / force. */
     private static volatile double[] pattern;
+    /** Null = no sequence; otherwise its draws in order, then its tail, until the next set / force / cycle. */
+    private static volatile Sequence sequence;
     private static final AtomicInteger NEXT = new AtomicInteger();
+
+    private record Sequence(double[] draws, double tail) {
+    }
 
     private Rolls() {
     }
 
     public static void set(Mode mode) {
         pattern = null;
+        sequence = null;
         draw = mode.draw;
     }
 
@@ -55,7 +65,22 @@ public final class Rolls {
     public static void force(double value) {
         requireDraw(value);
         pattern = null;
+        sequence = null;
         draw = value;
+    }
+
+    /**
+     * Roll i draws {@code draws[i]} while there is one, and {@code tail} from then on, from the first roll after this
+     * call until the next {@link #set}, {@link #force} or {@link #cycle}.
+     */
+    public static void sequence(double tail, double... draws) {
+        requireDraw(tail);
+        for (double value : draws) {
+            requireDraw(value);
+        }
+        pattern = null;
+        NEXT.set(0);
+        sequence = new Sequence(draws.clone(), tail);
     }
 
     /**
@@ -69,6 +94,7 @@ public final class Rolls {
         for (double value : draws) {
             requireDraw(value);
         }
+        sequence = null;
         NEXT.set(0);
         pattern = draws.clone();
     }
@@ -79,14 +105,6 @@ public final class Rolls {
         }
     }
 
-    /**
-     * Whether every roll is OFF. Also read by {@code FishingTreasureProbeMixin}: the Treasure Hunter roll draws from
-     * the JVM's own random, not {@code RollDraw}, so OFF pins it to "no treasure" there (TODO.md §87.C5a, call 4).
-     */
-    public static boolean isOff() {
-        return pattern == null && draw == Mode.OFF.draw;
-    }
-
     /** How many draws were forced in this JVM: a scenario that expects a roll reads it before and after. */
     public static int forcedDraws() {
         return FORCED.get();
@@ -94,6 +112,12 @@ public final class Rolls {
 
     /** The mixin's question: the forced draw, or empty to let the natural one through. */
     public static OptionalDouble forcedDraw() {
+        final Sequence placed = sequence;
+        if (placed != null) {
+            FORCED.incrementAndGet();
+            final int index = NEXT.getAndIncrement();
+            return OptionalDouble.of(index < placed.draws().length ? placed.draws()[index] : placed.tail());
+        }
         final double[] cycle = pattern;
         if (cycle != null) {
             FORCED.incrementAndGet();

@@ -139,9 +139,12 @@ tasks.withType(Test).configureEach {
     // On a non-active node that dir is Stonecutter's generated copy, and nothing else on the test's path makes it.
     dependsOn 'stonecutterGenerateClientSmoke'
     def clientSmokeJavaDirs = sourceSets.clientSmoke.java.srcDirs.collect { it.absolutePath }.join(File.pathSeparator)
+    // MixinAnnotationShapeTest reads the probe mixins' class files too (TODO.md §87.E3a); on the test classpath already.
+    def clientSmokeClasses = sourceSets.clientSmoke.java.destinationDirectory.get().asFile.absolutePath
     // Absolute, so set in doFirst like mcmmo.mainJava (gradle/node-shared.gradle) to keep it out of the cache key.
     doFirst {
         systemProperty 'mcmmo.clientSmokeJava', clientSmokeJavaDirs
+        systemProperty 'mcmmo.clientSmokeClasses', clientSmokeClasses
     }
 }
 

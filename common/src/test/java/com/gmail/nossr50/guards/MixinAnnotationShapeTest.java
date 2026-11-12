@@ -66,8 +66,33 @@ class MixinAnnotationShapeTest {
 
     @Test
     void noWidenedInjectorIsCompiledArrayShaped() {
+        assertSingleShaped(NodePaths.mainClasses());
+    }
+
+    /**
+     * The scenario probe's mixins as common compiles them (TODO.md §87.E3a). Measured: this compile was already
+     * single-shaped; the copy that crashed the NeoForge 26.1 / 26.1.1 betas is NeoForge's own recompile of the same
+     * source on {@code gametestCompileClasspath}, which {@code NeoForgeProbeMixinShapeTest} guards. This keeps common's
+     * copy from drifting the other way.
+     */
+    @Test
+    void noScenarioProbeInjectorIsCompiledArrayShaped() {
+        assertSingleShaped(NodePaths.clientSmokeClasses());
+    }
+
+    @Test
+    void theProbeBytecodeScanFoundEveryInjectorTheProbeSourceDeclares() {
+        final int compiled = compiledInjectors(NodePaths.clientSmokeClasses()).size();
+        final int declared = sourceInjectorCount(NodePaths.clientSmokeJava());
+        assertTrue(declared >= 1, () -> "the probe source declares no widened injector under "
+                + NodePaths.clientSmokeJava() + ": the shape check over it would pass on nothing");
+        assertEquals(declared, compiled, () -> "the probe source declares " + declared + " widened injectors and "
+                + NodePaths.clientSmokeClasses() + " carries " + compiled);
+    }
+
+    private static void assertSingleShaped(Path classesRoot) {
         final List<String> arrayShaped = new ArrayList<>();
-        for (Injector injector : compiledInjectors()) {
+        for (Injector injector : compiledInjectors(classesRoot)) {
             for (String member : WIDENED_MEMBERS) {
                 final Object value = injector.value(member);
                 if (value instanceof List<?>) {
@@ -80,13 +105,13 @@ class MixinAnnotationShapeTest {
                 + "\n\nMixinExtras 0.5.3 / 0.5.4, which NeoForge 26.1 / 26.1.1 and every Forge pin bundle, crash the game "
                 + "at bootstrap on that shape (TODO.md 85.I M28). The compile classpath resolved a Mixin API whose "
                 + "at() / slice() are arrays (net.fabricmc:sponge-mixin 0.17.4 or newer). gradle/node-keys.gradle pins "
-                + "it to 0.17.3 for compileClasspath: check that the pin still applies to this project.");
+                + "it to 0.17.3 for every *CompileClasspath: check that the pin still applies to this project.");
     }
 
     @Test
     void theBytecodeScanFoundEveryInjectorTheSourceDeclares() {
-        final int compiled = compiledInjectors().size();
-        final int declared = sourceInjectorCount();
+        final int compiled = compiledInjectors(NodePaths.mainClasses()).size();
+        final int declared = sourceInjectorCount(NodePaths.mainJava());
         assertTrue(declared >= FLOOR, () -> "the source count found only " + declared + " widened injectors under "
                 + NodePaths.mainJava() + ", below the floor of " + FLOOR + ". A count of the wrong tree makes the "
                 + "shape check pass on nothing.");
@@ -117,9 +142,9 @@ class MixinAnnotationShapeTest {
         }
     }
 
-    private static List<Injector> compiledInjectors() {
+    private static List<Injector> compiledInjectors(Path classesRoot) {
         final List<Injector> out = new ArrayList<>();
-        for (Path file : classFiles()) {
+        for (Path file : classFiles(classesRoot)) {
             final ClassNode node = new ClassNode();
             new ClassReader(readBytes(file)).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
             if (!annotated(node.visibleAnnotations, node.invisibleAnnotations, MIXIN)) {
@@ -148,8 +173,7 @@ class MixinAnnotationShapeTest {
         return list == null ? List.of() : list;
     }
 
-    private static List<Path> classFiles() {
-        final Path root = NodePaths.mainClasses();
+    private static List<Path> classFiles(Path root) {
         try (Stream<Path> walk = Files.walk(root)) {
             return walk.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".class")).sorted().toList();
         } catch (IOException e) {
@@ -157,8 +181,7 @@ class MixinAnnotationShapeTest {
         }
     }
 
-    private static int sourceInjectorCount() {
-        final Path root = NodePaths.mainJava();
+    private static int sourceInjectorCount(Path root) {
         try (Stream<Path> walk = Files.walk(root)) {
             int count = 0;
             for (Path p : walk.filter(Files::isRegularFile).filter(f -> f.toString().endsWith(".java")).toList()) {

@@ -264,6 +264,8 @@ public final class ScenarioContext {
      */
     void reset() {
         Rolls.set(Rolls.Mode.NATURAL);
+        // A Fishing scenario that ended between pinning the wait and its score (§87.E3a).
+        Fishing.pinWait(Fishing.WaitPin.NATURAL);
         // An Alchemy scenario that switched Enabled_for_Hoppers off and ended before switching it back (§87.C6c-2).
         Brews.restoreHopperOption();
         // A stand an Alchemy scenario left loaded brews once its owner reaches its tier in a later one (§87.C6c-2).

@@ -13,4 +13,8 @@ public interface FishingHookProbeAccessor {
 
     @Accessor("nibble")
     int mcmmoScenario$nibble();
+
+    /** The countdown Master Angler shortens (TODO.md §87.E3a, E3-M2): same name and type on 26.1, 26.2 and 26.3. */
+    @Accessor("timeUntilLured")
+    int mcmmoScenario$timeUntilLured();
 }

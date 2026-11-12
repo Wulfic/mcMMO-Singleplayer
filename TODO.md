@@ -2808,7 +2808,8 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Cooking | Power Cook, Master Chef, Kitchen Efficiency | ✅ | `cooking.power_cook`, `cooking.master_chef.*`, `cooking.kitchen_efficiency` (E2a; Master Chef gated at rank 1, ruling 17) |
 | Alchemy | Concoctions | ✅ | `alchemy.tier.brew_gate` |
 | | Catalysis | ✅ | `alchemy.catalysis` (E2b) |
-| Fishing | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing, Fisherman's Diet | 🆕 | E3 (+ E-M6 seam) |
+| Fishing | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing | ✅ | `fishing.master_angler`, `fishing.treasure_hunter*`, `fishing.magic_hunter*`, `fishing.shake*`, `fishing.ice_fishing` (E3a; the six decision draws through `RollDraw`) |
+| | Fisherman's Diet | 🆕 | E3b |
 | Swimming | Second Wind | ✅ | `swimming.second_wind` |
 | | Lake Raider | 🆕 | E3 |
 | | Lead Lungs, Fleet Footed | 🆕 | E5 |
@@ -2841,7 +2842,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E2b: ✅ **37**, 🔇 **1**, 🆕 **73** = 111, + Mob Mastery 🆕 (E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E3a: ✅ **42**, 🔇 **1**, 🆕 **68** = 111, + Mob Mastery 🆕 (E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -3220,7 +3221,7 @@ Scenarios (each round resets the Fishing level, so an XP gain never moves a tier
   and with 1.0 last → the last enchantment at its max level; the orb: Fishing 0 → vanilla's amount, a tier with a
   multiplier > 1 → amount × it, the player's experience moves by exactly that.
 - `fishing.treasure_hunter.rate`: every tier at its unlock: (total − ε, MIN) → COMMON[0]; total + ε → no treasure; tier 8:
-  each band's upper bound − ε → that band's [0]; (total − ε, 1.0) → COMMON's last. 23 catches.
+  each band's upper bound − ε → that band's [0]; (total − ε, 1.0) → COMMON's last. 22 catches.
 - `fishing.magic_hunter`: Fishing 199 (unlock − 1), (tier total − ε, MIN), tail MIN → boots, unenchanted; Fishing 200,
   (…, enchant COMMON bound − ε), tail MIN → boots with a maximal set of pairwise-compatible COMMON-band enchantments
   vanilla allows on boots, each at its configured level; tail 1.0 → exactly one; enchant total + ε → none; lapis
@@ -3241,8 +3242,9 @@ Scenarios (each round resets the Fishing level, so an XP gain never moves a tier
   (b) `rollFishingTreasure` ignores Luck of the Sea → `treasure_hunter` only (the luck round finds nothing; `.rate`
   fishes with no luck); (c) `rollMagicHunterRarity` walks `getItemDropRate` → `magic_hunter` (enchant total + ε at tier
   1 is 6.13 %, inside the item table's 9.12 %: enchanted) + `magic_hunter.rate`; (d) Shake deals no damage →
-  `shake` only (`.rate` asserts the drop); (e) Ice Fishing melts the clicked block alone → `ice_fishing` only.
-  **Predicted 6 fail / 2 pass** (`treasure_hunter.rate`, `shake.rate`).
+  `shake` + `shake.rate` (corrected before any run: the harness's shake round checks the damage in both);
+  (e) Ice Fishing melts the clicked block alone → `ice_fishing` only. **Predicted 7 fail / 1 pass**
+  (`treasure_hunter.rate`).
 - **B2:** (f) `getShakeChance` reads rank + 1 → `shake.rate` only (chance + ε still shakes; `shake` rank 1 ON / OFF
   unaffected); (g) the bucket pick always 0 → `treasure_hunter` (a nautilus shell for the book) + `.rate` (COMMON's last)
   + `magic_hunter` (boots for the lapis); (h) `resolveWaitCountdown` drops the Lure add-back → `master_angler` only (rank
@@ -3261,6 +3263,34 @@ refusal, flat histogram, natural bounds; a roll of 100 wins nothing at any shipp
 restored. Gate 1: 12 builds exit 0, 0 failures (common 2085 / 2081 / 2081 = E2b's + 5, fabric 54, neoforge 16, forge 21
 ×3); loader suites forced fresh 9/9, 0 stale; `releaseJars` exit 0, SHA moved (the new anchor, `sha-e3ac1.keep`:
 26.3 `6af5f06d…`); gates 3 + 14 on fabric / quilt / neo / forge 26.3: 8/8 exit 0 (self-tests exit 0).
+
+**RESULT, commit 2 (docs, session 86): `90f3ebe85`.** The common 26.3 suite run fresh, 0 failures; release SHA unchanged.
+
+**RESULT, commit 3 (harness, session 86, 2026-11-12).** Smoke 1 (fabric 26.3): 9/10, Master Angler INCONCLUSIVE on
+harness bugs (the cast-only helper waited for the client at the arena while it sat in a boat; that round's boat then
+caught the next round's cast): fixed, smoke 2 2/2, every read wait 1 – 3 ticks under its bound. `RollsTest` red under a
+wrapping `sequence` (0.25 seen, the 1.0 tail due), restored. **Chain 1:** gate 1 ×12 green (common 2087 / 2083 / 2083),
+loaders fresh 9/9, release SHA = commit 1's; grid **17 / 21**: 🔴 the NeoForge 26.1 / 26.1.1 BETA clients crashed on
+the first fishing tick (MixinExtras 0.5.3 `FactoryRedirectWrapper`: `ArrayList cannot be cast to AnnotationNode`):
+NeoForge recompiles common's probe source on `gametestCompileClasspath`, which the M29 single-shape pin did not reach,
+and the new `FishingListenerProbeMixin @Redirect` was written `at=[@At]` there (javap; common's own compile was
+single). And forge 26.1.1 / 26.1.2: Shake's first reel dropped (the client's 4-tick right-click delay against a cast
+that hooks a creature 3 blocks out in ~3 ticks). Control ×4: 0 / 10 on every cell. Mutations, exactly as predicted
+(B1 corrected before the run): **B1** 7 fail / 1 pass (a: boat round 89 for 80; b: no luck treasure; c: enchanted past
+the enchant total, 11 of 21 rate rounds; d: no damage, shake + rate; e: only the clicked ice melted; `.rate` of TH
+passed); **B2** 5 fail / 3 pass (f: shook above the chance, 8 of 16; g: nautilus shell for the book, COMMON's first for
+its last, boots for the lapis; h: rank-1 HIGH 600 for 570). Release SHA = commit 1's after. **Fixes:** the pin on
+every `*CompileClasspath` (gradle/node-keys.gradle); new `NeoForgeProbeMixinShapeTest` over the gametest classes, red
+under the old rule (names `FishingListenerProbeMixin`), green under the new; common's `MixinAnnotationShapeTest` also
+reads the clientSmoke classes (passed under both rules: not the guard for this bug, says so); `ScenarioRegistryTest`
+bootstraps Minecraft itself (a failed filtered run made Gradle schedule it FIRST in the next full run: 12 cascading
+failures; closes the carried "red alone" row); Shake waits 6 ticks and re-presses the reel only while the hook is out.
+**Chain 2:** gate 1 ×12 green (common 2089 / 2085 / 2085, neoforge 18), loaders fresh 9/9, probe jars rebuilt; the
+in-chain shape check read 0 classes (a broken unzip glob, vacuous) and was redone by hand: 261 probe mixin classes,
+18 widened injectors, 0 array-shaped, and the same check flags the old NeoForge class; release SHA = commit 1's;
+**grid 21 / 21 cells × 10 / 10** (both NeoForge betas and both Forge cells included). Control ×4 (fabric / quilt /
+neo / forge 26.3): 0 / 10 on every cell.
+Mutations not re-run: the fixes change only the probe's annotation encoding and the reel timing, not mcMMO.
 
 **NOT doing in E3a:** the diets, Lake Raider, Athlete, the Movement-Skills table (E3b); `Extra_Fish` on and
 `Override_Vanilla_Treasures` off (shipped off / on; C5a covers the override); a book whitelist / blacklist (none
@@ -3464,10 +3494,8 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       `Repair.Downgrades_Enabled`, `Salvage.EnchantLossEnabled`, `Salvage.EnchantDowngradeEnabled`.
       `RepairManagerTest` / `SalvageManagerTest` assert only that they default to true; gate 15 runs them on. A player
       who turns one off gets the ported branch unproven. Unit tests on the managers' off branches; an 87.E9 row.
-- [ ] ⚠️ **`ScenarioRegistryTest` is red when run alone** (found at 87.E2b): `AlchemyScenarios` touches `Items` while
-      the registry is built, and only a sibling test class that bootstraps Minecraft first keeps it green in a full
-      run (gotchas.md 2026-11-12). Harness-only, never in a release jar. Fix: bootstrap in the test, or defer the
-      `Items` reads into step lambdas as every later scenario file does.
+- [x] ✅ **`ScenarioRegistryTest` is red when run alone** (found at 87.E2b): CLOSED in §87.E3a commit 3, the test
+      bootstraps Minecraft itself (it had also taken 12 other suites down once Gradle scheduled it first).
 - [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
       list, modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
       Sequenced last; re-ask at its start whether any must ship in the first 26.x release.

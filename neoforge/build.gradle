@@ -242,6 +242,15 @@ tasks.withType(Test).configureEach {
             rootProject.file('fabric/src/main/java/com/gmail/nossr50/fabric/McMMOAttachments.java'),
             rootProject.file('forge/src/main/java/com/gmail/nossr50/forge/ForgeEntityData.java'))
             .withPropertyName('entityDataSources')
+    // NeoForgeProbeMixinShapeTest reads the probe's class files (TODO.md §87.E3a).
+    dependsOn 'compileGametestJava'
+    def gametestClasses = sourceSets.gametest.java.destinationDirectory.get().asFile
+    inputs.dir(gametestClasses).withPropertyName('gametestClasses')
+    inputs.dir(rootProject.file('neoforge/src/gametest/java')).withPropertyName('gametestSources')
+    inputs.dir(rootProject.file('common/src/clientSmoke/java')).withPropertyName('commonClientSmokeSources')
+    doFirst {
+        systemProperty 'mcmmo.gametestClasses', gametestClasses.absolutePath
+    }
     // NeoForgeMixinVariantsTest compares each variant with the common mixin it replaces, in this node's code.
     inputs.dir(rootProject.file('common/src/main/java/com/gmail/nossr50/mc/mixin')).withPropertyName('commonMixins')
     inputs.dir(rootProject.file('neoforge/src/main/java/com/gmail/nossr50/neoforge/mixin'))

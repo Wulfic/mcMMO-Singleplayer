@@ -64,6 +64,11 @@ public final class NodePaths {
         return Path.of(required("mcmmo.mainClasses"));
     }
 
+    /** compileClientSmokeJava's output (common only): the scenario and probe classes. */
+    public static Path clientSmokeClasses() {
+        return Path.of(required("mcmmo.clientSmokeClasses"));
+    }
+
     /** processResources' output: what ships in the jar, with {@code fabric.mod.json} expanded. */
     public static Path processedResources() {
         return Path.of(required("mcmmo.processedResources"));

@@ -29,11 +29,15 @@ repositories {
     }
 }
 
-// The Mixin API the main sources compile against, on every branch (gradle.properties mixin_api_version says why). Only
-// compileClasspath: the dev runs and the test JVMs keep each loader's own Mixin, which reads either shape. Forge
+// The Mixin API every source set compiles against, on every branch (gradle.properties mixin_api_version says why). Only
+// COMPILE classpaths: the dev runs and the test JVMs keep each loader's own Mixin, which reads either shape. Forge
 // compiles against upstream org.spongepowered:mixin, which this rule never matches.
+// 🔴 Every *CompileClasspath, not just main's (TODO.md §87.E3a): NeoForge recompiles common's clientSmoke source for its
+// probe jar on gametestCompileClasspath, which this pin did not reach; the first @Redirect among the probe mixins was
+// written ARRAY-shaped there and crashed the NeoForge 26.1 / 26.1.1 beta clients (their bundled MixinExtras 0.5.3) on
+// the first fishing tick of gate 15. neoforge's NeoForgeProbeMixinShapeTest holds it.
 def mixinApiVersion = project.mixin_api_version.toString()
-configurations.named('compileClasspath') {
+configurations.matching { it.name == 'compileClasspath' || it.name.endsWith('CompileClasspath') }.configureEach {
     resolutionStrategy.eachDependency { details ->
         if (details.requested.group == 'net.fabricmc' && details.requested.name == 'sponge-mixin') {
             details.useVersion mixinApiVersion

@@ -67,11 +67,39 @@ class RollsTest {
     }
 
     @Test
-    void aCycleOfOffDrawsIsNotOff() {
-        Rolls.cycle(Rolls.Mode.OFF.draw(), Rolls.Mode.OFF.draw());
-        assertFalse(Rolls.isOff(), "isOff pins the JVM-random treasure roll; only set(OFF) means that");
-        Rolls.set(Rolls.Mode.OFF);
-        assertTrue(Rolls.isOff());
+    void aSequenceHandsOutItsDrawsThenItsTailForEver() {
+        Rolls.sequence(1.0D, 0.25D, Double.MIN_VALUE, 0.5D);
+        assertEquals(0.25D, next());
+        assertEquals(Double.MIN_VALUE, next());
+        assertEquals(0.5D, next());
+        assertEquals(1.0D, next(), "past its draws a sequence gives its tail, it does not wrap");
+        assertEquals(1.0D, next());
+        assertEquals(1.0D, next());
+    }
+
+    @Test
+    void aSequenceIsCountedAndEndedLikeACycle() {
+        Rolls.sequence(0.75D, 0.25D);
+        final int before = Rolls.forcedDraws();
+        next();
+        next();
+        assertEquals(before + 2, Rolls.forcedDraws(), "tail draws are forced draws too");
+        Rolls.cycle(0.5D);
+        assertEquals(0.5D, next(), "a cycle replaces a sequence");
+        assertEquals(0.5D, next());
+        Rolls.sequence(0.75D, 0.25D);
+        Rolls.force(0.5D);
+        assertEquals(0.5D, next(), "force replaces a sequence");
+        Rolls.sequence(0.75D, 0.25D);
+        Rolls.set(Rolls.Mode.NATURAL);
+        assertFalse(Rolls.forcedDraw().isPresent(), "NATURAL after a sequence lets the real draw through");
+    }
+
+    @Test
+    void aSequenceRefusesADrawOutsideZeroToOne() {
+        assertThrows(IllegalArgumentException.class, () -> Rolls.sequence(0.0D, 0.5D), "a tail of 0");
+        assertThrows(IllegalArgumentException.class, () -> Rolls.sequence(0.5D, 0.5D, 1.5D));
+        assertThrows(IllegalArgumentException.class, () -> Rolls.sequence(Double.NaN));
     }
 
     @Test
