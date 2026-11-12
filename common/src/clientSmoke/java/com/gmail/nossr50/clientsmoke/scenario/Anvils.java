@@ -144,16 +144,24 @@ final class Anvils {
      * below; the sum truncated to whole points), never below zero. Super Repair is held off by the roll (Rolls.OFF).
      */
     static int repairedDamage(Repairable repairable, int damage, int level) {
+        return Math.max(damage - repairAmount(repairable, level), 0);
+    }
+
+    /**
+     * The durability one material restores at Repair {@code level} before Super Repair: MaximumDurability /
+     * MinimumQuantity, plus Repair Mastery's share once unlocked, truncated to whole points (§87.E2b: Super Repair then
+     * doubles this whole number).
+     */
+    static int repairAmount(Repairable repairable, int level) {
         final int base = repairable.getMaximumDurability() / repairable.getMinimumQuantity();
-        int amount = base;
-        if (level >= unlockLevel(SubSkillType.REPAIR_REPAIR_MASTERY, 1)) {
-            final AdvancedConfig advanced = McMMOMod.getAdvancedConfig();
-            final double maxBonus = advanced.getRepairMasteryMaxBonus();
-            final double share = Math.min(maxBonus / advanced.getMaxBonusLevel(SubSkillType.REPAIR_REPAIR_MASTERY)
-                    * (level / 100.0D), maxBonus / 100.0D);
-            amount = (int) (base + base * share);
+        if (level < unlockLevel(SubSkillType.REPAIR_REPAIR_MASTERY, 1)) {
+            return base;
         }
-        return Math.max(damage - amount, 0);
+        final AdvancedConfig advanced = McMMOMod.getAdvancedConfig();
+        final double maxBonus = advanced.getRepairMasteryMaxBonus();
+        final double share = Math.min(maxBonus / advanced.getMaxBonusLevel(SubSkillType.REPAIR_REPAIR_MASTERY)
+                * (level / 100.0D), maxBonus / 100.0D);
+        return (int) (base + base * share);
     }
 
     /**

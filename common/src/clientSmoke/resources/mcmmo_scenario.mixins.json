@@ -4,6 +4,7 @@
   "package": "com.gmail.nossr50.clientsmoke.scenario.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AlchemyListenerProbeAccessor",
     "BlockDropsProbeMixin",
     "BowDrawProbeMixin",
     "ControlAlchemyProbeMixin",

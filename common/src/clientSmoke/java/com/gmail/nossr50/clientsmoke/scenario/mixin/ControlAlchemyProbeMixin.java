@@ -6,9 +6,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -49,6 +51,18 @@ abstract class ControlAlchemyProbeMixin {
             CallbackInfoReturnable<Boolean> cir) {
         if (RecordingLoaderEvents.controlActive()) {
             cir.setReturnValue(false);
+        }
+    }
+
+    /**
+     * Catalysis (§87.E2b): the brewing stand's tick reaches it through a common mixin. Under the control the owner map
+     * is already empty (the claiming use-on is a forward), so this cut keeps the control from leaning on that.
+     */
+    @Inject(method = "applyCatalysis", at = @At("HEAD"), cancellable = true)
+    private static void mcmmoScenario$unhookedCatalysis(BlockPos pos, BrewingStandBlockEntity stand,
+            CallbackInfo ci) {
+        if (RecordingLoaderEvents.controlActive()) {
+            ci.cancel();
         }
     }
 }

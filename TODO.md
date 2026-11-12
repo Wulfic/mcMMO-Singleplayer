@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E2a done; 87.E2b in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E2b done; 87.E3 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2800,14 +2800,14 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | | Farmer's Diet | 🆕 | E3 |
 | | Hylian Luck, Shroom Thumb | 🆕 | E9 |
 | Repair | Repair Mastery | ✅ | `repair.xp.every_item` (restated repaired damage) |
-| | Super Repair, Arcane Forging | 🆕 | E2b |
+| | Super Repair, Arcane Forging | ✅ | `repair.super_repair*`, `repair.arcane_forging*` (E2b) |
 | Salvage | Scrap Collector | ✅ | `salvage.scrap_collector` |
-| | Arcane Salvage | 🆕 | E2b |
+| | Arcane Salvage | ✅ | `salvage.arcane_salvage*` (E2b) |
 | Smelting | Fuel Efficiency | ✅ | `smelting.no_xp.every_input` |
 | | Second Smelt, Understanding the Art | ✅ | `smelting.second_smelt.*`, `smelting.understanding_the_art` |
 | Cooking | Power Cook, Master Chef, Kitchen Efficiency | ✅ | `cooking.power_cook`, `cooking.master_chef.*`, `cooking.kitchen_efficiency` (E2a; Master Chef gated at rank 1, ruling 17) |
 | Alchemy | Concoctions | ✅ | `alchemy.tier.brew_gate` |
-| | Catalysis | 🆕 | E2b |
+| | Catalysis | ✅ | `alchemy.catalysis` (E2b) |
 | Fishing | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing, Fisherman's Diet | 🆕 | E3 (+ E-M6 seam) |
 | Swimming | Second Wind | ✅ | `swimming.second_wind` |
 | | Lake Raider | 🆕 | E3 |
@@ -2841,7 +2841,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E2a: ✅ **33**, 🔇 **1**, 🆕 **77** = 111, + Mob Mastery 🆕 (E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E2b: ✅ **37**, 🔇 **1**, 🆕 **73** = 111, + Mob Mastery 🆕 (E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -3108,7 +3108,7 @@ Scenarios:
   ± 1 tick (the measured vanilla 400 / 2.5 = 160, / 4 = 100).
 
 **Mutation batches (fabric 26.3), predictions written before any run; disjoint by scenario within a batch.**
-- **B1:** (a) `rollSuperRepair` returns false → `super_repair` (rank 1 single) + `super_repair.rate`; (b) the rank-0 strip
+- **B1:** (a) Super Repair's success discarded, its draw kept (`roll && false`: `false && roll` would also skip the draw that `arcane_forging.rate` counts at ranks 4 – 8, and B1 would stop being disjoint) → `super_repair` (rank 1 single) + `super_repair.rate`; (b) the rank-0 strip
   removed from `applyArcaneForging` → `arcane_forging` only (rank 0 keeps; `.rate` passes, it never sits at rank 0);
   (c) the partial branch of `SalvageManager.resolveEnchantOutcome` removed → `arcane_salvage` (the pattern round: no
   book) + `arcane_salvage.rate` (`partial − 1e-9`: no book); (d) `applyCatalysis` returns at once → `catalysis` only.
@@ -3123,6 +3123,29 @@ Scenarios:
 **Proof:** commit 1: the doc-guard tests (`:common:26.3:test`) green, release SHA = 25bdc5a00's. Commit 2: `RollsTest`
 red under a broken `cycle` (its own mutation), gate 1 ×12, loader suites forced fresh, probe jars fresh, release SHA =
 25bdc5a00's, gate 15 `--only` the seven ×21, control ×4 (all seven FAIL), B1 + B2 as predicted.
+
+**RESULT, commit 1 (session 85, 2026-11-12): `d3ff73a67`.** Every wiki-reading test forced fresh on common 26.3:
+7 suites, 128 tests, 0 failures. Docs only; the release SHA stayed 25bdc5a00's (checked again in commit 2's chain).
+The caveat pass widened it to `wiki/Troubleshooting.md` and `wiki/Differences-from-mcMMO.md:81`, which explained
+only the below-rank-1 total loss.
+
+**RESULT, commit 2 (session 85, 2026-11-12):** `RollsTest` 6/6; the no-wrap mutation of `Rolls.cycle` turned
+`aCycleHandsOutItsDrawsInOrderAndWraps` red, source restored. Gate 1: 12 builds exit 0, 0 failures (common 2080 / 2076
+/ 2076 = E2a's + 6, fabric 54, neoforge 16, forge 21 ×3); loader suites forced fresh 9/9, 0 stale XML; 9 probe jars
+newer than the newest source (the first chain stopped there: a byte-identical restore of `Rolls.java` gave it a newer
+mtime and Gradle called the probe jar up to date; `probeJar --rerun`, never the check relaxed); release SHA =
+25bdc5a00's before and after the mutations. **Gate 15, the seven ×21: 7/7 PASS on all 21 cells**, 0 inconclusive,
+every rate scenario 32/32 rounds. Catalysis, every cell: the twin 399 – 401 ticks, owned = twin at Alchemy 0, 159 – 161
+at 2.5, 99 – 101 at 4.0 (the observation tick is ±1; the check is |owned − twin / speed| ≤ 1). **Control ×4 (fabric
+/ quilt / neo / forge 26.3): 0 of 7 pass on every cell** (Repair / Salvage: the confirmation click is never armed;
+Catalysis: the used stand is not the player's). Mutations, each batch exactly as predicted: **B1** 6 fail / 1 pass
+(a: a single repair where the double was due, elytra 431 → 334 at rank 1 (237 due), 431 → 323 at p − 1e-9 (215 due);
+b: rank 0 kept all three; c: no partial book, 1 of 5 and 8 of 32 rounds; d: owned = twin, 401 at 2.5 and 400 at 4.0;
+`arcane_forging.rate` passed); **B2** 4 fail / 3 pass (e: 12 of 32 rate rounds, a spare draw above the avoid chance
+still kept; f: 8 of 32 rounds, `full − 1e-9` gave no book; g: 431 → 215 at p + 1e-9, 323 due; h: 200 ticks at 2.5,
+160 due, 4.0 unaffected). Sources
+restored (`git status` clean outside the harness). Smoke 1 (fabric 26.3, before the chain): 7/7, no shakeout needed.
+Found, carried (not fixed, Open rows): `ScenarioRegistryTest` red when run alone; the four enchant switches' off paths.
 
 **NOT doing in E2b:** `May_Lose_Enchants` / `Downgrades_Enabled` / `EnchantLossEnabled` / `EnchantDowngradeEnabled`
 off. ⚠️ Measured: `RepairManagerTest` / `SalvageManagerTest` assert only that they **default to true**, so their
@@ -3274,6 +3297,14 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] ⚠️ **`Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients` / `_Bottles` are read by nothing** (found at 87.C6c,
       C6c-M6). config.yml now says so in their comments. Legacy cancelled the hopper move; wiring them is a few lines
       in `BrewingStandBlockEntityMixin`'s `canPlaceItem` hook plus tests. An 87.E row unless the owner wants it sooner.
+- [ ] ⚠️ **The four enchant switches' OFF paths are untested anywhere** (found at 87.E2b): `Repair.May_Lose_Enchants`,
+      `Repair.Downgrades_Enabled`, `Salvage.EnchantLossEnabled`, `Salvage.EnchantDowngradeEnabled`.
+      `RepairManagerTest` / `SalvageManagerTest` assert only that they default to true; gate 15 runs them on. A player
+      who turns one off gets the ported branch unproven. Unit tests on the managers' off branches; an 87.E9 row.
+- [ ] ⚠️ **`ScenarioRegistryTest` is red when run alone** (found at 87.E2b): `AlchemyScenarios` touches `Items` while
+      the registry is built, and only a sibling test class that bootstraps Minecraft first keeps it green in a full
+      run (gotchas.md 2026-11-12). Harness-only, never in a release jar. Fix: bootstrap in the test, or defer the
+      `Items` reads into step lambdas as every later scenario file does.
 - [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
       list, modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
       Sequenced last; re-ask at its start whether any must ship in the first 26.x release.

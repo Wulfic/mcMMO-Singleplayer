@@ -12,7 +12,7 @@ public final class ScenarioRegistry {
      * run that stops early, fails one of the two (a floor over the declared list alone is blind to a loop that never
      * ran). Change it with the list.
      */
-    public static final int EXPECTED_COUNT = 124;
+    public static final int EXPECTED_COUNT = 131;
 
     private ScenarioRegistry() {
     }
@@ -36,6 +36,7 @@ public final class ScenarioRegistry {
         all.addAll(ItemAbilityScenarios.all());
         all.addAll(BlastAndLeafScenarios.all());
         all.addAll(KitchenBonusScenarios.all());
+        all.addAll(RepairAlchemyBonusScenarios.all());
         return List.copyOf(all);
     }
 }
