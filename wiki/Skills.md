@@ -97,12 +97,12 @@ Earn XP by fishing.
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|
-| Treasure Hunter | 8 | Fish up miscellaneous treasure. |
-| Magic Hunter | 1 | Fish up **enchanted** items and enchanted books. |
-| Shake | 8 | Shake items off a hooked mob or player with the rod. |
+| Treasure Hunter | 8 | Fish up treasure in place of the catch; each rank raises the chance and the rarity (`fishing_treasures.yml`) and multiplies the catch's vanilla XP orb. Enchanted books are among its treasures. |
+| Magic Hunter | 1 | A fished tool, weapon or piece of armour can arrive **enchanted**. (Enchanted books come from Treasure Hunter, not from this.) |
+| Shake | 8 | Reel in a hooked mob to shake an item off it, hurting it a little. |
 | Master Angler | 8 | Fish bite more frequently; better from a boat. |
 | Fisherman's Diet | 5 | Improves hunger restored from fished foods. |
-| Ice Fishing | 1 | Fish in icy biomes. |
+| Ice Fishing | 1 | Reel in a hook resting on ice over water, with the ice in your crosshair, to melt a 3×3 fishing hole. |
 
 > Fishing has an **overfishing punishment**: casting repeatedly into the same small patch of water eventually stops paying and warns you. Move the boat.
 
