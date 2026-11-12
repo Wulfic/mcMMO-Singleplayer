@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D3 done; 87.E0 inventory)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E1 done; 87.E2a next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2800,14 +2800,14 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | | Farmer's Diet | 🆕 | E3 |
 | | Hylian Luck, Shroom Thumb | 🆕 | E9 |
 | Repair | Repair Mastery | ✅ | `repair.xp.every_item` (restated repaired damage) |
-| | Super Repair, Arcane Forging | 🆕 | E2 |
+| | Super Repair, Arcane Forging | 🆕 | E2b |
 | Salvage | Scrap Collector | ✅ | `salvage.scrap_collector` |
-| | Arcane Salvage | 🆕 | E2 |
+| | Arcane Salvage | 🆕 | E2b |
 | Smelting | Fuel Efficiency | ✅ | `smelting.no_xp.every_input` |
-| | Second Smelt, Understanding the Art | 🆕 | E2 |
-| Cooking | Power Cook, Master Chef, Kitchen Efficiency | 🆕 | E2 |
+| | Second Smelt, Understanding the Art | 🆕 | E2a |
+| Cooking | Power Cook, Master Chef, Kitchen Efficiency | 🆕 | E2a |
 | Alchemy | Concoctions | ✅ | `alchemy.tier.brew_gate` |
-| | Catalysis | 🆕 | E2 |
+| | Catalysis | 🆕 | E2b |
 | Fishing | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing, Fisherman's Diet | 🆕 | E3 (+ E-M6 seam) |
 | Swimming | Second Wind | ✅ | `swimming.second_wind` |
 | | Lake Raider | 🆕 | E3 |
@@ -2848,7 +2848,8 @@ Totals after E1: ✅ **28**, 🔇 **1**, 🆕 **82** = 111, + Mob Mastery 🆕 (
 | stop | sub-skills | the seam it leans on |
 |---|---|---|
 | **E1** | Bigger Bombs, Demolitions Expertise, Blast Mining's flint & steel arm + the at-your-feet refusal, Leaf Blower, Knock on Wood; **Daze (ruling 16)** | `TntExplodeMixin`, `ExplosionDropsMixin`, the explosion damage forward, attack-block insta-break, Tree Feller's leaves |
-| E2 | Second Smelt, Understanding the Art, Power Cook, Master Chef, Kitchen Efficiency, Catalysis, Super Repair, Arcane Forging, Arcane Salvage | furnace / campfire / crafting / brewing-stand mixins, the anvils |
+| E2a | Second Smelt, Understanding the Art, Power Cook, Master Chef, Kitchen Efficiency | furnace / campfire mixins, `FurnaceOutputSlotMixin`, `FoodComponentMixin` |
+| E2b | Super Repair, Arcane Forging, Arcane Salvage, Catalysis | the anvils, the brewing-stand mixins |
 | E3 | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing, Fisherman's Diet, Farmer's Diet, Lake Raider, Athlete | `FishingWaitTimeMixin`, `FishingBobberUseMixin`, `FoodComponentMixin`, `HungerManagerExhaustionMixin` |
 | E4 | Multi-Breed, Twins, Selective Breeding, Accelerated Growth, Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | the breeding / growth / egg / hive / harvest mixins |
 | E5 | Fleet Footed ×3, Snow Walker, Glide, Solar Wings, Lead Lungs, Padfoot, Roll, Dodge, Iron Skin | `LivingEntityGlideMixin`, `PowderSnowBlockMixin`, attributes, the damage forward |
@@ -2965,6 +2966,78 @@ flint_and_steel ((1) fire), leaf_blower ((2) the leaves stand), knock_on_wood ((
 **B2** red exactly bigger_bombs (the cow lost 0.0), demolitions ((1) lost 0.0) and knock_on_wood ((1) 6 saplings below
 rank 1). **B3** red exactly flint_and_steel ((1) fire) and knock_on_wood ((3) 320 orbs below rank 2). Each batch was
 restored, and the final rebuild's SHA matched commit 1's; the mutated sources are clean in `git status`.
+
+### 87.E2 — Smelting, Cooking, Repair, Salvage, Alchemy sub-skills: measured (session 84, 2026-11-12, by reading the port, `legacy/`, the configs)
+
+87.E1 was accepted ("continue with the project", session 84).
+
+| # | question | answer |
+|---|---|---|
+| E2-M1 | Second Smelt | no rank ladder; chance `ChanceMax 50 × Smelting / MaxBonusLevel 1000` (RetroMode), Smelting = the mean of Mining and Repair; one roll per finished smelt (`SmeltingListener.onSmeltComplete`, `AbstractFurnaceSmeltMixin`, on every `AbstractFurnaceBlockEntity`), owner map only; keyed on the **result** being in `Bonus_Drops.Smelting` (11 rows); the room check reads the output after vanilla's merge (`count < max`, so 62 before → 64, 63 before → 64) |
+| E2-M2 | Understanding the Art | the **extractor's** rank, not the owner's (`FurnaceOutputSlotMixin`, a common mixin on `checkTakeAchievements`, so the unhooked control needs a probe cut). Multiplier `max(1, rank)`: rank 1 (Smelting 100) is **×1**, rank 2 (250) ×2 … rank 8 (1000) ×8. Legacy is the same (`SmeltingCommand` reads the rank; the boost multiplies Bukkit's rounded `getExpToDrop`). Noted, not changed (as E-M7). Only the product of a SMELTING recipe with an ore-block input (gold ingot yes, green dye no), multiplied after vanilla's own rounding |
+| E2-M3 | Kitchen Efficiency | the owner's Cooking rank, burn time × 2 / 3 / 4 at 250 / 500 / 850, only for an input priced above 0 under `Cook` (`isCookable`): sand and chorus fruit (priced 0) burn at vanilla time. Furnace and smoker |
+| E2-M4 | 🔴 **Master Chef has no rank gate** | `isMasterChefSuccessful` checks `isSubSkillEnabled` (the skill switch) and rolls `33 × Cooking / 1000`; nothing checks the rank, so it fires from Cooking 1 (up to 1.6 % of cooks below its rank-1 unlock at 50). The wiki and `/mcstats` say it unlocks at 50. Super Repair checks its rank; `Permissions.canUseSubSkill` is the GitHub #11 helper for exactly this. **Owner ruling 17 (session 84, recommended): gate it at rank 1.** Ranks 2 – 5 change nothing (the chance is level-linear; the wiki says it "scales with your level"): noted. Keyed on the **result** in `Bonus_Drops.Cooking` (9 rows); furnace, smoker and campfire (the scattered stack + 1, no room check) |
+| E2-M5 | Power Cook | `FoodComponentMixin` (common, `onConsume` TAIL) → `FoodListener.applyPowerCook`: the eaten food's `Power_Cook_Effects` row (11 rows), `Seconds_Per_Rank × 20` ticks (3 s at Cooking 100 … 15 s at 1000), amplifier 0, through vanilla's `addEffect` (a stronger effect is kept: unit-tested). Any eaten food in the table, whoever cooked it. The control needs a probe cut |
+| E2-M6 | the draws | every E2a roll goes `ProbabilityUtil` → `Probability.evaluate` → `RollDraw.succeeds`, which always draws: no unseamed draw (E-M6) in E2a |
+| E2-M7 | the split (my call) | **E2a** = Smelting + Cooking (furnaces, campfire, eating): Second Smelt, Understanding the Art, Kitchen Efficiency, Master Chef, Power Cook. **E2b** = Super Repair, Arcane Forging, Arcane Salvage (anvils), Catalysis (brewing), its own stop. Measured for E2b and kept for it: Arcane Forging's keep chance (10 % at rank 1) is always below its avoid-downgrade chance (25 %), and Arcane Salvage's full (2.5 %) above its partial (2.0 %), so one constant forced draw cannot reach DOWNGRADED or PARTIAL: E2b adds a draw sequence to `Rolls` |
+
+### 87.E2a — plan, file by file
+
+**Commit 1 (ships): ruling 17.**
+
+| file | change |
+|---|---|
+| `common/.../skills/cooking/CookingManager.java` | `isMasterChefSuccessful`: `Permissions.canUseSubSkill` (skill switch + rank 1) in place of `isSubSkillEnabled`; javadoc says why |
+| `common/src/test/.../skills/cooking/CookingManagerTest.java` | `masterChefIsLockedBelowItsFirstRank`: at Cooking 49 (one below `MASTER_CHEF_RETRO[0]`) 2 000 rolls give 0 wins (before the fix: p = 1.617 %, a miss 1 time in ~10^14); at 50, 2 000 rolls give ≥ 1 (the control: the roll is reachable) |
+| `wiki/Cooking.md` | Master Chef: "no second helping before rank 1", and v1.5.2 and older could roll from Cooking 1 (the caveat, version-qualified) |
+
+**RESULT, commit 1 (session 84, 2026-11-12):** unit: `CookingManagerTest` 45/45 (1 new); mutation, ruling 17 reverted
+(`isSubSkillEnabled`) → `masterChefIsLockedBelowItsFirstRank` red (21 wins in 2 000 at Cooking 49), restored byte-exact
+(cmp). Gate 1: 12 builds exit 0, 0 failures, fresh XML (common 2074 / 2070 / 2070 = E1's + 1). Release SHA `ceadd727` /
+`47435951` / `545c4b64`. Gates 3 + 14 on fabric / quilt / neo / forge 26.3: self-tests exit 0, **exit 0 ×8** (probe
+PASS 11 each). Caveat pass: `wiki/Skills.md` already says "Unlocks at 50"; nothing else claims a roll below it.
+
+**Commit 2 (harness only): `KitchenBonusScenarios.java` (new), registry 117 → 124.** `Kitchens.Station` gains an
+expected result count (Rolls ON makes 2). Two probe-only control cuts, the `ControlCookingProbeMixin` shape:
+`ControlSmeltingProbeMixin` (cancels `SmeltingListener.beginFurnaceExtract`) and `ControlFoodProbeMixin` (cancels
+`FoodListener.onFoodConsumed`; E3's diets reuse it). Every chance is restated from the loaded advanced.yml and
+skillranks.yml, every result from vanilla's recipe lookup, never asked of mcMMO.
+- `smelting.second_smelt.every_result`: rolls ON, Smelting 1000. Every `Bonus_Drops.Smelting` result that a Smelting
+  row's input smelts into in a furnace: an owned furnace ends with 2, its unowned twin with 1. An owned furnace whose
+  result is not listed (sand → glass): 1. Room: an owned furnace with 62 of the result before → 64, with 63 → 64.
+- `smelting.second_smelt.rate`: Smelting 500, p = 0.25 from the config. One owned furnace at draw p − 1e-9 → 2, then at
+  p + 1e-9 → 1; Smelting 0 with rolls ON → 1 (ON never fires a zero chance).
+- `smelting.understanding_the_art`: an **unowned** furnace smelts N gold ore (recipe XP 1.0, read from the recipe; N × XP
+  must be whole, else INCONCLUSIVE), the player opens it and takes the ingots by a real click. The orb XP (picked up +
+  still on the ground) = N × XP × `max(1, rank)`: at Smelting 249 (rank 1) ×1, 250 ×2, 1000 ×8. At 1000, cactus →
+  green dye (not an ore product): ×1.
+- `cooking.kitchen_efficiency`: one Cook-priced input in a furnace and a smoker, owned, against unowned twins, at Cooking
+  249 (×1), 250 (×2), 500 (×3), 850 (×4); at 850 an owned furnace of sand (priced nowhere) and of chorus fruit (priced 0)
+  burns at its twin's time.
+- `cooking.master_chef.every_result`: rolls ON. Every `Bonus_Drops.Cooking` result a Cook row makes, in a furnace, a
+  smoker and on a campfire, all claimed: at Cooking 49 one each, at 50 two each (each cook also pays its row, as C6b).
+  Before commit 1 the 49 round is red.
+- `cooking.master_chef.rate`: Cooking 500, p = 0.165; an owned furnace at p − 1e-9 → 2, at p + 1e-9 → 1.
+- `cooking.power_cook`: hunger lowered, the food eaten by a real held use from the client. Cooked beef at Cooking 99: no
+  effect; at 100: Strength, amplifier 0, 60 ticks less the ticks since the bite. At 1000 every `Power_Cook_Effects` row
+  (effect id = the row's value lower-cased in the effect registry; a row that does not resolve FAILS): its effect, 300
+  ticks. Raw beef (no row) at 1000: no effect.
+
+**Mutation batches (fabric 26.3), predictions written before any run; disjoint by scenario within a batch.**
+- **B1:** (a) `isSecondSmeltSuccessful` returns false → `second_smelt.every_result` + `second_smelt.rate`; (b)
+  `boostVanillaXp` returns `amount` → `understanding_the_art` (250: ×1); (c) `CookingManager.boostFuelTime` returns
+  `burnTime` → `kitchen_efficiency` (250: ×1); (d) `applyPowerCook` returns at once → `power_cook` (100: no effect);
+  (e) ruling 17 reverted (`isSubSkillEnabled`) → `master_chef.every_result` only (49: twos), `.rate` passes (500 > 50).
+- **B2:** (f) Master Chef rolls with a 1.01 multiplier → `master_chef.rate` only (p + 1e-9 fires); (g) the room check
+  `<=` → `second_smelt.every_result` only (63 → 65); (h) the smelted-ore gate removed from `beginFurnaceExtract` →
+  `understanding_the_art` only (green dye ×8); (i) Power Cook's duration in seconds, not ticks → `power_cook` only.
+
+**Proof:** commit 1 as E1 (unit + its mutation; gate 1; gates 3 + 14 on 26.3 ×4). Commit 2: gate 1, loaders forced
+fresh, release SHA = commit 1's, gate 15 `--only` the seven ×21, control ×4, B1 + B2.
+
+**NOT doing in E2a:** Understanding the Art's rank 1 = ×1 and Master Chef's ranks 2 – 5 (both noted, legacy / by design);
+Power Cook's stronger-effect rule in game (vanilla's, unit-tested); a blast furnace for Kitchen Efficiency (it cooks no
+food); E2b's four.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

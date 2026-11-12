@@ -336,9 +336,17 @@ public class CookingManager extends SkillManager {
                 && general.getDoubleDropsEnabled(PrimarySkillType.COOKING, resultConfigString);
     }
 
-    /** The RNG half of Master Chef, gated on the sub-skill being on. */
+    /**
+     * The RNG half of Master Chef, gated on Cooking being switched on <b>and</b> rank 1 being
+     * unlocked (owner ruling 17, TODO.md §87.E2-M4).
+     *
+     * <p>⚠️ <b>The rank half is load-bearing.</b> The chance is level-linear from level 0
+     * ({@code ChanceMax × level / MaxBonusLevel}), so a skill-switch-only gate rolled a real chance
+     * from Cooking 1 — up to 1.6 % of cooks below the rank-1 unlock the wiki and {@code /mcstats}
+     * advertise. That is the GitHub #11 shape, and {@link Permissions#canUseSubSkill} is its fix.
+     */
     public boolean isMasterChefSuccessful() {
-        return Permissions.isSubSkillEnabled(getPlayer(), SubSkillType.COOKING_MASTER_CHEF)
+        return Permissions.canUseSubSkill(getPlayer(), SubSkillType.COOKING_MASTER_CHEF)
                 && ProbabilityUtil.isSkillRNGSuccessful(SubSkillType.COOKING_MASTER_CHEF, mmoPlayer);
     }
 

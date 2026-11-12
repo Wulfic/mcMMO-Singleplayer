@@ -129,7 +129,7 @@ Chance to pull a **second helping** out of a finished cook, straight into the ou
 | 4 | 650 |
 | 5 | 900 |
 
-The chance scales with your level to a maximum of **33%** at Cooking 1000 (`advanced.yml` → `Skills.Cooking.MasterChef.ChanceMax`).
+The chance scales with your level to a maximum of **33%** at Cooking 1000 (`advanced.yml` → `Skills.Cooking.MasterChef.ChanceMax`). There is **no second helping before rank 1** (Cooking 50). In v1.5.2 and older the roll ran from Cooking 1 (under 1.7% of cooks below 50).
 
 That is deliberately **below Smelting's Second Smelt (50%)**: a furnace's ore throughput is gated by having to mine the ore, while a smoker's food throughput is gated by nothing but chickens and five seconds an item, so the same chance is worth appreciably more here.
 

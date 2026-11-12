@@ -588,6 +588,36 @@ class CookingManagerTest {
     }
 
     @Test
+    void masterChefIsLockedBelowItsFirstRank() {
+        // Owner ruling 17 (TODO.md §87.E2-M4). The chance is level-linear from 0, so one level below
+        // the rank-1 unlock it is still 33 x 49 / 1000 = 1.617 %: with only the skill switch in
+        // front of the roll, 2 000 rolls all missing would happen about once in 10^14.
+        final int unlock = MASTER_CHEF_RETRO[0];
+        final int rolls = 2_000;
+
+        atCookingLevel(unlock - 1);
+        assertFalse(RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.COOKING_MASTER_CHEF));
+        int lockedWins = 0;
+        for (int roll = 0; roll < rolls; roll++) {
+            if (manager.isMasterChefSuccessful()) {
+                lockedWins++;
+            }
+        }
+        assertEquals(0, lockedWins, "Master Chef fired below its rank-1 unlock at Cooking " + unlock);
+
+        // The control: at the unlock the same roll is reachable (1.65 %, all 2 000 missing ~1 in 10^14),
+        // so the zero above is the gate's and not a roll that can never succeed.
+        atCookingLevel(unlock);
+        int unlockedWins = 0;
+        for (int roll = 0; roll < rolls; roll++) {
+            if (manager.isMasterChefSuccessful()) {
+                unlockedWins++;
+            }
+        }
+        assertTrue(unlockedWins > 0, "Master Chef never fired in " + rolls + " rolls at its unlock");
+    }
+
+    @Test
     void masterChefFailsClosedWithNoConfigWired() {
         // A furnace with no opinion available hands out no free food. The failure direction matters:
         // the alternative is a headless boot or a half-loaded world duplicating every cook.
