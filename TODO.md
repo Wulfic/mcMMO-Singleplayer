@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E2b done; 87.E3a in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E3b done; 87.E4a next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2797,7 +2797,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Herbalism | Green Terra, Verdant Bounty | ✅ | `herbalism.green_terra` (triple with rolls ON, E-M4) |
 | | Double Drops | ✅ | `gathering.bonus.tool_gate` |
 | | Green Thumb | 🆕 | E9 (its own roll + ladder; the Green Terra bypass is ✅ in `herbalism.green_terra`) |
-| | Farmer's Diet | 🆕 | E3 |
+| | Farmer's Diet | ✅ | `herbalism.farmers_diet` (E3b) |
 | | Hylian Luck, Shroom Thumb | 🆕 | E9 |
 | Repair | Repair Mastery | ✅ | `repair.xp.every_item` (restated repaired damage) |
 | | Super Repair, Arcane Forging | ✅ | `repair.super_repair*`, `repair.arcane_forging*` (E2b) |
@@ -2809,12 +2809,12 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Alchemy | Concoctions | ✅ | `alchemy.tier.brew_gate` |
 | | Catalysis | ✅ | `alchemy.catalysis` (E2b) |
 | Fishing | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing | ✅ | `fishing.master_angler`, `fishing.treasure_hunter*`, `fishing.magic_hunter*`, `fishing.shake*`, `fishing.ice_fishing` (E3a; the six decision draws through `RollDraw`) |
-| | Fisherman's Diet | 🆕 | E3b |
+| | Fisherman's Diet | ✅ | `fishing.fishermans_diet` (E3b) |
 | Swimming | Second Wind | ✅ | `swimming.second_wind` |
-| | Lake Raider | 🆕 | E3 |
+| | Lake Raider | ✅ | `swimming.lake_raider*` (E3b) |
 | | Lead Lungs, Fleet Footed | 🆕 | E5 |
 | Parkour | Second Wind | ✅ | `parkour.second_wind` |
-| | Athlete | 🆕 | E3 (hunger, `HungerManagerExhaustionMixin`) |
+| | Athlete | ✅ | `parkour.athlete` (E3b; ruling 18) |
 | | Fleet Footed, Snow Walker, Roll, Dodge | 🆕 | E5 |
 | | Smash | 🆕 | E7b |
 | Flying | Second Wind | ✅ | `flying.second_wind` |
@@ -2842,7 +2842,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E3a: ✅ **42**, 🔇 **1**, 🆕 **68** = 111, + Mob Mastery 🆕 (E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E3b: ✅ **46**, 🔇 **1**, 🆕 **64** = 111, + Mob Mastery 🆕 (E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -3346,9 +3346,67 @@ Commit 2: gate 1 ×12, loaders fresh, probe jars fresh, release SHA = E3a commit
 unlocks at Parkour 50; skillranks.yml Parkour.Athlete.RetroMode.Rank_1 ships 150"; the roster case passed: no row was
 missing), green after the fix; the common 26.3 suite run fresh: 2078 tests, 0 failures. Docs + a test: no jar change.
 
+**RESULT, commit 2 (harness, session 86, 2026-11-12).** Compiled first time; `ScenarioRegistryTest` green alone. Smoke 1
+(fabric 26.3): 3/5, both Lake Raider scenarios FAIL on HARNESS: water refilling the broken sand's hole nudged the
+player for 1.0 Swimming travel XP on two of five digs; now Swimming may move under 10 XP (every sand treasure's XP is
+above it, required), everything else must not move. Smoke 2: 2/2. Chain: gate 1 ×12 green (common 2091 / 2087 /
+2087), loaders fresh 9/9, probe jars rebuilt, shape check 279 mixin classes / 18 widened / 0 array, release SHA =
+3f83a0410's; **grid 21 / 21 cells × 5 / 5**; control ×4: 0 / 5 on every cell; mutations exactly as predicted: **B1** 4
+fail / 1 pass (a: cooked salmon at rank 5 ate as vanilla; b: 17 of 19 farmer bites one point short; c: the land dig
+turned up treasure; d: the standing jump was discounted; `lake_raider.rate` passed); **B2** 2 fail / 3 pass (e: the
+rate's "just above" dig drew 9 rolls for 1 due: the doubled chance passed and the treasure walk ran; f: Parkour 150
+spent 0.5905 for 1.0924 due). Release SHA = commit 1's after. Athlete measured: 0.001 a cm at Parkour 149, 0.925 of it
+at 150, 0.5 at 1000; a sprint jump's 0.2 halved, a standing jump's 0.05 whole (ruling 18).
+
 **NOT doing in E3b:** Power Cook beside a diet (E2a); a diet food eaten at full hunger (vanilla's own clamp); Lake
 Raider on every Excavation block (one block proves the walk; the tables are E2's era of `excavation.*`); Athlete while
 swimming or crouching (no shipped behaviour differs).
+
+### 87.E4 — Husbandry's sub-skills: measured (session 86, 2026-11-12, by reading the port, the configs, `wiki/Husbandry.md`)
+
+Owner ruling 20: continue into E4 in the same run. Husbandry is a port-original skill, so "legacy identical" does not
+apply: the bar is the code's own javadoc, the configs and `wiki/Husbandry.md`, and they agree on every number read
+below (no docs defect found). **Split (my call): E4a = the breeding family (Multi-Breed, Twins, Accelerated Growth,
+Selective Breeding), E4b = the harvest family (Bountiful Harvest, Beekeeper, Hidden Bounty, Brood).**
+
+| # | sub-skill | measured (RetroMode; every roll through `ProbabilityUtil` → `RollDraw`) |
+|---|---|---|
+| E4-M1 | Multi-Breed | rank 1 at 1. Feeding one adult its breeding item also sets in love every OTHER alive adult (`age == 0`, `canFallInLove`) of the SAME type whose box meets the fed one's box inflated by `4 + 36 × min(L / 1000, 1)` blocks, hard-capped at 40 (`onLovePlayer`, a re-entry guard so the spread does not spread). No roll |
+| E4-M2 | Twins | rank 1 at 1; `25 % × min(L / 1000, 1)`. A won roll makes a second baby of the same pair (`getBreedOffspring`), set baby, placed at the parent, claimed (bred-by + Accelerated Growth) like the first. Egg-layers (no child entity) never twin |
+| E4-M3 | Accelerated Growth | rank 1 at 150. Passive: a bred baby's age becomes `max(round(age × (1 − 0.30 × min(L / 1000, 1))), …)`, floored at −1 (never an adult at birth). Active: a player's feed of a baby (`onGrowthApplied`) doubles the growth seconds on a `25 % × min(L / 1000, 1)` roll |
+| E4-M4 | Selective Breeding | rank 1 at 250. A horse-family foal's three rolled attributes (`createOffspringAttribute`, `allow = 3`) become `v + b × (max − v)`, `b = 0.25 × min(L / 1000, 1)`, `v` clamped to `[min, max]` first; only when the breeding was a player's (`getLoveCause`) |
+| E4-M5 | Bountiful Harvest | rank 1 at 1. Shear: a `50 % × min(L / 1000, 1)` roll drops every sheared stack twice; the shears' damage is skipped on a separate static `25 % × …` roll. Hive (comb or bottle): one extra helping on the same main roll. Brush: doubled drop |
+| E4-M6 | Beekeeper | rank 1 at 100. Binary: a hive harvest with no campfire leaves the bees calm (`hiveHarvestLeavesBeesCalm`). Plus `30 % × …` for one more helping, stacking with Bountiful Harvest |
+| E4-M7 | Hidden Bounty | rank 1 at 300; `20 % × …` main roll, then treasures.yml `Husbandry.<verb>` walked in order, each with its own static `Drop_Chance` (and level requirement), into the inventory, paying its XP |
+| E4-M8 | Brood | rank 1 at 200. A thrown egg's 1-in-8 hatch roll forced on a `35 % × …` roll (`EggHatchMixin`, ordinal 0), and its 1-in-32 four-chick roll on a static `20 % × …` roll (ordinal 1); only for a player's egg |
+
+### 87.E4a — plan, file by file (the breeding family)
+
+**One commit (harness only): `HusbandryBreedScenarios.java` (new), five scenarios, registry 144 → 149.** Reuses C5b's `Husbandry`
+(`spawn`, `prepare`, `food`, `scoredBreeding` pieces, `newborns`). Every radius, chance, factor and bias restated from
+the loaded advanced.yml / skillranks.yml, vanilla's feed formula read from vanilla (`AgeableMob`'s own static).
+- `husbandry.multi_breed`: cows on a line from the fed one. Husbandry 0 (locked): only the fed cow loves. At 1 and at
+  500: a cow whose box is 0.5 inside the restated radius loves, one 0.5 outside does not; a calf and a pig inside do
+  not; nothing else moves (no XP for a love).
+- `husbandry.twins`: one real breeding (C5b's client feeds), rolls ON at Husbandry 1000: two calves, both baby; OFF:
+  one. `husbandry.twins.rate`: at 1000, `0.25 − ε` → two, `0.25 + ε` → one.
+- `husbandry.accelerated_growth`: a breeding at 149 → the calf at vanilla's −24000; at 150 and 1000 → the restated
+  shortened age; a feed of a calf (ON) at 1000 → age moves by twice vanilla's `getSpeedUpSecondsWhenFeeding × 20`, OFF
+  → once; at 149, ON → once.
+- `husbandry.selective_breeding`: two horses bred by the player at 249, 250 and 1000; a probe records each
+  `applyStatBias` (in, min, max, out): three calls per foal, each `out` = the restated bias, and the foal's base
+  movement speed / jump strength / max health are exactly the three `out`s (the seam reaches the world).
+
+**Mutations (fabric 26.3), predicted before any run, disjoint by scenario:** **B1:** (a) Multi-Breed's same-type
+check dropped → `multi_breed` only (the pig loves); (b) Twins rolled against its chance × 2 → `twins.rate` only
+(`0.25 + ε` twins; `twins` ON / OFF unaffected); (c) Accelerated Growth's acceleration ignores the level (0.30 from
+rank 1) → `accelerated_growth` only (150's calf too young); (d) Selective Breeding's bias multiplies `v` instead of
+`max − v` → `selective_breeding` only. **Predicted 4 fail / 1 pass** (`twins`). **B2:** (e) the active feed double
+ignores its roll (always doubles) → `accelerated_growth` only (the OFF feed doubles); (f) Multi-Breed's radius ignores
+the level (40 from rank 1) → `multi_breed` only. **Predicted 2 fail / 3 pass.**
+
+**NOT doing in E4a:** a Multi-Breed radius past 40 (the clamp is unit-tested); llamas and other horse-family species
+(one horse proves the seam); egg-layers' twins (E4-M2 says none).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
