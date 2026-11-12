@@ -66,7 +66,7 @@ final class ItemAbilityScenarios {
     private static final int EFFECT_SLACK_TICKS = 2;
     /** An effect the ability applied is gone within this many ticks of the ability's end (they share one number). */
     private static final int EFFECT_END_TICKS = 20;
-    private static final float STURDY_HEALTH = 100.0F;
+    static final float STURDY_HEALTH = 100.0F;
     private static final double DAMAGE_TOLERANCE = 1.0E-3D;
     /** The blast sites, along +z from the player, far enough that a rank-3 blast (power 6) cannot reach them. */
     private static final int[] SITES = {14, 28, 42};
@@ -103,7 +103,7 @@ final class ItemAbilityScenarios {
     // --- the press ------------------------------------------------------------------------------------------------
 
     /** What one press saw. Server ticks; the client's largest one-tick velocity change after the forward. */
-    private static final class Press {
+    static final class Press {
         int uses;
         int before = -1;
         int firstOn = -1;
@@ -114,7 +114,7 @@ final class ItemAbilityScenarios {
     }
 
     /** {@code ability}'s sub-skill rank 1: the level its press first works at (RetroMode, skillranks.yml). */
-    private static int unlock(SubSkillType subSkill) {
+    static int unlock(SubSkillType subSkill) {
         final int level = RankUtils.getRankUnlockLevel(subSkill, 1);
         require(level >= 1, subSkill + " has no rank 1 at or above level 1 in skillranks.yml");
         return level;
@@ -174,7 +174,7 @@ final class ItemAbilityScenarios {
     }
 
     /** Client then server: {@code item} in the main hand on both sides. */
-    private static Step holding(String what, Item item) {
+    static Step holding(String what, Item item) {
         return Step.sequence(what, List.of(
                 Step.server(what + ": " + item + " in the main hand", ctx -> ctx.holdInMainHand(new ItemStack(item))),
                 Step.untilClient(what + ": the client holds " + item, ctx -> ctx.minecraft().player != null
@@ -305,7 +305,7 @@ final class ItemAbilityScenarios {
     }
 
     /** Server thread: no AI, no armour, 100 health; standing at {@code pos}. */
-    private static LivingEntity sturdy(ScenarioContext ctx, String type, Vec3 pos, boolean ai) {
+    static LivingEntity sturdy(ScenarioContext ctx, String type, Vec3 pos, boolean ai) {
         final Entity entity = Mobs.type(type).create(ctx.level(), EntitySpawnReason.NATURAL);
         require(entity instanceof LivingEntity, "this world creates no living " + type);
         final LivingEntity living = (LivingEntity) entity;
@@ -327,7 +327,7 @@ final class ItemAbilityScenarios {
     // --- Blast Mining ---------------------------------------------------------------------------------------------
 
     /** A blast site's centre: the TNT block, on the floor, {@code z} blocks along +z. */
-    private static BlockPos site(ScenarioContext ctx, int z) {
+    static BlockPos site(ScenarioContext ctx, int z) {
         return ctx.at(0, 0, z);
     }
 
@@ -404,7 +404,7 @@ final class ItemAbilityScenarios {
     }
 
     /** One remote detonation, sneaking with the pickaxe, aimed at the site at {@code z}; then 5 polls. */
-    private static Step detonate(String what, int z, Press press) {
+    static Step detonate(String what, int z, Press press) {
         return Step.sequence(what, List.of(
                 Travel.hold(what + ": crouch", 5, Key.SHIFT),
                 new Step() {

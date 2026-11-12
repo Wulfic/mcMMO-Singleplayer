@@ -2785,13 +2785,13 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Mining | Double Drops | ✅ | `mining.double_drops.*`, `gathering.bonus.tool_gate` (ON + OFF rounds per block) |
 | | Mother Lode | ✅ | `mining.mother_lode.rate` |
 | | Super Breaker | ✅ | `mining.super_breaker`, `.drop_rate` |
-| | Blast Mining | ✅ | `mining.blast_mining` (D3); the flint & steel arm 🆕 E1 |
-| | Bigger Bombs | 🆕 | E1 |
-| | Demolitions Expertise | 🆕 | E1 |
+| | Blast Mining | ✅ | `mining.blast_mining` (D3); the flint & steel arm + the at-your-feet refusal: `mining.blast_mining.flint_and_steel` (E1) |
+| | Bigger Bombs | ✅ | `mining.bigger_bombs` (E1) |
+| | Demolitions Expertise | ✅ | `mining.demolitions_expertise` (E1) |
 | Woodcutting | Tree Feller | ✅ | `woodcutting.tree_feller*` |
 | | Harvest Lumber, Clean Cuts | ✅ | `gathering.bonus.tool_gate` (Clean Cuts' triple from Harvest Lumber's rank) |
-| | Leaf Blower | 🆕 | E1 |
-| | Knock on Wood | 🆕 | E1 (+ E-M6 seam) |
+| | Leaf Blower | ✅ | `woodcutting.leaf_blower` (E1; rank 1 only, E-M7) |
+| | Knock on Wood | ✅ | `woodcutting.knock_on_wood` (E1; the leaf gate through `RollDraw`, E-M6) |
 | Excavation | Giga Drill Breaker | ✅ | `excavation.giga_drill*` |
 | | Archaeology | ✅ | `gathering.bonus.tool_gate`, `excavation.giga_drill.treasures` |
 | Herbalism | Green Terra, Verdant Bounty | ✅ | `herbalism.green_terra` (triple with rolls ON, E-M4) |
@@ -2841,7 +2841,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals: ✅ **24**, 🔇 **1**, 🆕 **86** = 111, + Mob Mastery 🆕.
+Totals after E1: ✅ **28**, 🔇 **1**, 🆕 **82** = 111, + Mob Mastery 🆕 (E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -2893,7 +2893,10 @@ Release SHA `89495c8f` / `bb9099bd` / `c1b5574d`. Gates 3 + 14 on fabric / quilt
 `STURDY_HEALTH`), nothing else there changes. An explosion's damage is restated from vanilla's
 `ExplosionDamageCalculator#getEntityDamageAmount` (`p = (1 − d / 2P) × exposure`, `(p² + p) / 2 × 7 × 2P + 1`) with
 vanilla's own `ServerExplosion.getSeenPercent`, read with the TNT block gone (the detonation sets it to air first,
-D3-M1); the centre is the TNT's bottom centre + 0.0625 × its height (`PrimedTnt#explode`). Never read from mcMMO.
+D3-M1); the centre is where the charge is when it explodes: its bottom centre, lifted by its one tick of flight (0.2 up
+less gravity's 0.04, see the shakeout), + 0.0625 × its height (`PrimedTnt#explode`). Its sideways nudge (0.02 in a random
+direction) cannot be known, so the damage is checked against a range: min .. max over 360 nudge directions, ± 0.01.
+Never read from mcMMO.
 - `mining.bigger_bombs`: two TNT along +z (14, 40), a sturdy NoAI cow 9 blocks past each. Mining at Bigger Bombs' unlock
   (100), the pickaxe press: the cow loses the restated damage for power 4 + `BlastRadiusModifier` (rank 1: 5, reach 10;
   vanilla's 4 reaches 8, so the cow is out of its range, required). Twin: an untracked TNT primed by the server with the
@@ -2936,6 +2939,32 @@ forced fresh, release SHA = commit 1's, gate 15 `--only` the five ×21, control 
 
 **NOT doing in E1:** Blast Mining above rank 1 beyond what Demolitions needs; Leaf Blower ranks 2 – 3 (E-M7); Knock on Wood's
 orb count (random by design, asserted only as ≥ 1).
+
+**Shakeout (fabric 26.3, before the grid).** Smoke 1: 3 of 5 passed; `mining.bigger_bombs` (the cow lost 4.7735, restated
+4.8491) and `mining.demolitions_expertise` (the player lost 9.0656, restated 9.1658) failed. **A harness error, not mcMMO:**
+a `PrimedTnt` made with fuse 0 still runs one tick before it explodes, and that tick moves it. Its constructor launches it
+0.2 up and 0.02 sideways in a random direction; `tick` applies gravity (−0.04), moves, and only then reads the fuse. So it
+explodes 0.16 higher and 0.02 off where the restatement had it. The centre is lifted by 0.16 and the unknowable nudge
+becomes a range (see above). Both failed readings fall inside the new ranges. Smoke 2: 5 / 5. Recorded in
+`.agent/memory/gotchas.md`. No mcMMO defect was found in E1.
+
+**RESULT, commit 2 (session 83, 2026-11-11):** gate 1: 12 builds exit 0, 0 failures, fresh XML (common 2073 / 2069 / 2069,
+as commit 1: harness only). Loaders forced fresh ×9 exit 0; probe jars 9 fresh; release SHA = commit 1's
+(`89495c8f` / `bb9099bd` / `c1b5574d`, before and after the mutations). Gate 15 `--only` the five ×21: **exit 0, 5 / 5 on
+every cell**. Readings over the 21 cells:
+- `mining.bigger_bombs`: power 5.0, exposure 1.0, restated 4.7548 .. 4.9227; the cow lost 4.7628 .. 4.9216.
+- `mining.demolitions_expertise`: restated 9.0621 .. 9.2486 below the cut, lost 9.0623 .. 9.2476; at the cut (rank 4,
+  25 %) restated 6.7966 .. 6.9365, lost 6.7967 .. 6.9312.
+- `woodcutting.knock_on_wood`: (1) nothing; (2) 13 saplings only; (3) 11 saplings + 4 sticks, no orb; (4) 14 saplings,
+  300 .. 332 orbs on the ground, 7 .. 147 XP picked up. The loot counts were identical on every cell.
+
+Control ×4 (fabric / quilt / neo / forge 26.3): **every scenario FAILED** at its first mcMMO claim (Bigger Bombs and Demolitions:
+the press does not detonate; flint & steel: fire beside the TNT; Leaf Blower: the leaves stand; Knock on Wood: the axe
+does not ready). Mutations, as predicted: **B1** red exactly demolitions ((2) lost 9.2146, outside the cut's range),
+flint_and_steel ((1) fire), leaf_blower ((2) the leaves stand), knock_on_wood ((2) 0 saplings); bigger_bombs passed.
+**B2** red exactly bigger_bombs (the cow lost 0.0), demolitions ((1) lost 0.0) and knock_on_wood ((1) 6 saplings below
+rank 1). **B3** red exactly flint_and_steel ((1) fire) and knock_on_wood ((3) 320 orbs below rank 2). Each batch was
+restored, and the final rebuild's SHA matched commit 1's; the mutated sources are clean in `git status`.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
