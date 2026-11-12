@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D3 done)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.D3 done; 87.E0 inventory)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2761,6 +2761,146 @@ knockback number and Limitless' exact trajectory (vanilla physics after the impu
 targeting (vanilla Invisibility's); the herd reaching the player through terrain (vanilla navigation); milk / shear /
 hive under the call (one verb proves the shared bypass and doubling seams; the four verbs share them by construction,
 `HusbandryListener` + `rollBonusHarvestDrop`).
+
+### 87.E0 — sub-skills: measured + the inventory (session 82, 2026-11-11, by reading the port, `legacy/`, the wiki and the 112 scenarios)
+
+87.D3 was accepted ("continue with 87.E as well", session 82).
+
+| # | question | answer |
+|---|---|---|
+| E-M1 | how many | **111** `SubSkillType` constants (parsed, comments stripped), 26 skills. Plus **Mob Mastery** (Hunter), real code (`HunterManager`, `HunterListener`) with **no** enum constant, so a list built from the enum alone would skip it: it gets its own row below |
+| E-M2 | already proven in game | **24** are exercised by an existing scenario's asserts (read, not grepped: each "covered by" below names what the scenario checks). Two partials are **not** counted as covered: Rupture (D2 checks the bleed is applied, not its damage) and Stab (`combat.xp.own_pet` checks the wild wolf loses more than the pet, not the number) |
+| E-M3 | 🔴 **Daze cannot fire** | legacy `ArcheryManager#canDaze` requires `target instanceof Player`; the port deliberately dropped it (`ArcheryManager` javadoc: singleplayer has no other player), yet `/mcstats archery` shows a Daze chance (`ArcheryStatsRenderer`) and `wiki/Skills.md:177` says it "disorients foes and deals extra damage". **Owner ruling 16 (session 82, recommended): make it honest now** |
+| E-M4 | Verdant Bounty | a rider on Green Terra: `HerbalismManager#rollBonusDropCount` returns 2 while Green Terra is on, gated on nothing else; the `VerdantBounty` rank (RetroMode 1000) only decides whether `/mcstats` shows the triple line. **Legacy identical** (`markForBonusDrops`: `awardTriple = getAbilityMode(GREEN_TERRA)`; `HerbalismCommand` reads the rank). Kept as legacy |
+| E-M5 | Limit Break ×8 | implemented, ship off (`Skills.General.LimitBreak.AllowPVE: false`), invisible while off (wiki Differences, a recorded owner decision). Tested with the switch on (`ConfigOverrides`, as D1) |
+| E-M6 | ⚠️ draws outside the roll seam | `RollDraw` is the one seam gate 15 pins, and three sites draw from `ThreadLocalRandom` instead: `TreeFellerProcessor` (a leaf's 24 % loot gate `nextInt(100) > 75`, Knock on Wood's orb count), `FishingListener` (treasure rarity, enchant picks, wear, Shake's pick). My call: each stop that tests one routes its gate through `RollDraw` (same distribution, now pinnable) in its commit 1, with a unit test of the distribution's edges; a count (orbs, wear) stays random and is asserted as a range |
+| E-M7 | Leaf Blower's ranks | `skillranks.yml` lists 3 ranks (150 / 350 / 650) for a constant declaring 1 (`WOODCUTTING_LEAF_BLOWER(1)`), so ranks 2 – 3 are read by nothing. Noted, not changed: a config key that changes nothing, owner's call if wanted |
+| E-M8 | Blast Mining's other trigger | D3 detonated with a pickaxe; the default `Detonator_Name` is `FLINT_AND_STEEL` (`canDetonate`'s other arm), and the flint & steel use-ON a TNT within reach is refused so it is not lit at your feet (`SuperAbilityListener#onUseBlock`). Neither is exercised: E1 |
+
+**The inventory (every sub-skill, once).** ✅ = an existing scenario asserts its effect · 🆕 = a new scenario, in the named stop ·
+🔇 = no behaviour by ruling.
+
+| skill | sub-skill | | where |
+|---|---|---|---|
+| Mining | Double Drops | ✅ | `mining.double_drops.*`, `gathering.bonus.tool_gate` (ON + OFF rounds per block) |
+| | Mother Lode | ✅ | `mining.mother_lode.rate` |
+| | Super Breaker | ✅ | `mining.super_breaker`, `.drop_rate` |
+| | Blast Mining | ✅ | `mining.blast_mining` (D3); the flint & steel arm 🆕 E1 |
+| | Bigger Bombs | 🆕 | E1 |
+| | Demolitions Expertise | 🆕 | E1 |
+| Woodcutting | Tree Feller | ✅ | `woodcutting.tree_feller*` |
+| | Harvest Lumber, Clean Cuts | ✅ | `gathering.bonus.tool_gate` (Clean Cuts' triple from Harvest Lumber's rank) |
+| | Leaf Blower | 🆕 | E1 |
+| | Knock on Wood | 🆕 | E1 (+ E-M6 seam) |
+| Excavation | Giga Drill Breaker | ✅ | `excavation.giga_drill*` |
+| | Archaeology | ✅ | `gathering.bonus.tool_gate`, `excavation.giga_drill.treasures` |
+| Herbalism | Green Terra, Verdant Bounty | ✅ | `herbalism.green_terra` (triple with rolls ON, E-M4) |
+| | Double Drops | ✅ | `gathering.bonus.tool_gate` |
+| | Green Thumb | 🆕 | E9 (its own roll + ladder; the Green Terra bypass is ✅ in `herbalism.green_terra`) |
+| | Farmer's Diet | 🆕 | E3 |
+| | Hylian Luck, Shroom Thumb | 🆕 | E9 |
+| Repair | Repair Mastery | ✅ | `repair.xp.every_item` (restated repaired damage) |
+| | Super Repair, Arcane Forging | 🆕 | E2 |
+| Salvage | Scrap Collector | ✅ | `salvage.scrap_collector` |
+| | Arcane Salvage | 🆕 | E2 |
+| Smelting | Fuel Efficiency | ✅ | `smelting.no_xp.every_input` |
+| | Second Smelt, Understanding the Art | 🆕 | E2 |
+| Cooking | Power Cook, Master Chef, Kitchen Efficiency | 🆕 | E2 |
+| Alchemy | Concoctions | ✅ | `alchemy.tier.brew_gate` |
+| | Catalysis | 🆕 | E2 |
+| Fishing | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing, Fisherman's Diet | 🆕 | E3 (+ E-M6 seam) |
+| Swimming | Second Wind | ✅ | `swimming.second_wind` |
+| | Lake Raider | 🆕 | E3 |
+| | Lead Lungs, Fleet Footed | 🆕 | E5 |
+| Parkour | Second Wind | ✅ | `parkour.second_wind` |
+| | Athlete | 🆕 | E3 (hunger, `HungerManagerExhaustionMixin`) |
+| | Fleet Footed, Snow Walker, Roll, Dodge | 🆕 | E5 |
+| | Smash | 🆕 | E7b |
+| Flying | Second Wind | ✅ | `flying.second_wind` |
+| | Glide, Solar Wings, Fleet Footed | 🆕 | E5 |
+| Husbandry | Herdsman's Call | ✅ | `husbandry.herdsmans_call` |
+| | Multi-Breed, Twins, Selective Breeding, Accelerated Growth, Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | 🆕 | E4 |
+| Stealth | Smoke Bomb | ✅ | `stealth.smoke_bomb` |
+| | Padfoot | 🆕 | E5 |
+| | Assassin | 🆕 | E7b |
+| Unarmored | Iron Skin | 🆕 | E5 |
+| | Thorny Skin | 🆕 | E7b |
+| Taming | Call of the Wild, Beast Lore, Gore, Sharpened Claws, Thick Fur, Shock Proof, Holy Hound, Fast Food Service, Environmentally Aware, Pummel | 🆕 | E6 |
+| Swords | Serrated Strikes | ✅ | `swords.serrated_strikes*` |
+| | Stab, Rupture, Counter Attack | 🆕 | E7a |
+| Axes | Skull Splitter | ✅ | `axes.skull_splitter*` |
+| | Axe Mastery, Critical Strikes, Greater Impact, Armor Impact | 🆕 | E7a |
+| Unarmed | Berserk | ✅ | `unarmed.berserk.*` |
+| | Steel Arm Style, Block Cracker, Arrow Deflect | 🆕 | E7a |
+| Maces | Crush, Cripple | 🆕 | E7b |
+| Spears | Spear Mastery, Momentum | 🆕 | E7b |
+| Archery | Skill Shot, Arrow Retrieval | 🆕 | E8 |
+| | Daze | 🔇 | ruling 16: hidden from `/mcstats`, wiki says PvP-only upstream; a unit test pins that it shows nothing (E1 commit 1) |
+| Crossbows | Powered Shot, Trick Shot | 🆕 | E8 |
+| Tridents | Impale | 🆕 | E8 |
+| Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
+| Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
+
+Totals: ✅ **24**, 🔇 **1**, 🆕 **86** = 111, + Mob Mastery 🆕.
+
+**Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
+
+| stop | sub-skills | the seam it leans on |
+|---|---|---|
+| **E1** | Bigger Bombs, Demolitions Expertise, Blast Mining's flint & steel arm + the at-your-feet refusal, Leaf Blower, Knock on Wood; **Daze (ruling 16)** | `TntExplodeMixin`, `ExplosionDropsMixin`, the explosion damage forward, attack-block insta-break, Tree Feller's leaves |
+| E2 | Second Smelt, Understanding the Art, Power Cook, Master Chef, Kitchen Efficiency, Catalysis, Super Repair, Arcane Forging, Arcane Salvage | furnace / campfire / crafting / brewing-stand mixins, the anvils |
+| E3 | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing, Fisherman's Diet, Farmer's Diet, Lake Raider, Athlete | `FishingWaitTimeMixin`, `FishingBobberUseMixin`, `FoodComponentMixin`, `HungerManagerExhaustionMixin` |
+| E4 | Multi-Breed, Twins, Selective Breeding, Accelerated Growth, Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | the breeding / growth / egg / hive / harvest mixins |
+| E5 | Fleet Footed ×3, Snow Walker, Glide, Solar Wings, Lead Lungs, Padfoot, Roll, Dodge, Iron Skin | `LivingEntityGlideMixin`, `PowderSnowBlockMixin`, attributes, the damage forward |
+| E6 | Taming's ten | the pet damage path, Call of the Wild's sneak-strike |
+| E7a | Stab, Rupture, Counter Attack, Axe Mastery, Critical Strikes, Greater Impact, Armor Impact, Steel Arm Style, Block Cracker, Arrow Deflect | melee damage, chance rolls ON + OFF |
+| E7b | Crush, Cripple, Spear Mastery, Momentum, Smash, Assassin, Thorny Skin | the same |
+| E8 | Skill Shot, Arrow Retrieval, Powered Shot, Trick Shot, Impale, Trophy Hunter, Quarry Sense, Mob Mastery | projectiles (C4's harness), `LivingEntityTrophyHunterMixin` |
+| E9 | Green Thumb, Hylian Luck, Shroom Thumb, Limit Break ×8 | herbalism right-clicks, `AllowPVE` |
+
+### 87.E1 — plan, file by file
+
+**Measured for E1:** Bigger Bombs unlocks with Blast Mining (both rank 1 = Mining 100 RetroMode) and adds
+`BlastRadiusModifier` (rank 1–2: +1.0, 3–4: +2.0, …) to the TNT's power 4 (`TntExplodeMixin`). Demolitions Expertise's
+rank 1 is also 100, but it cuts nothing until the first Blast Mining rank with a `BlastDamageDecrease` above 0 (rank 4 =
+Mining 500: 25 %); it applies only to the detonator's own tracked TNT, post-armor. Vanilla scales explosion damage to a
+player by difficulty (PEACEFUL: none), so its scenario raises the difficulty to NORMAL. Leaf Blower (Woodcutting 150): an
+axe's START_DESTROY on a leaf insta-breaks it (`SuperAbilityListener#onAttackBlock`); without it an axe takes 6 ticks on
+leaves, so START alone breaks nothing. Knock on Wood (300 / 600): in Tree Feller, a leaf that loses its 24 % loot gate
+still drops the saplings of its own loot table (rank 1), and at rank 2 a 10 % static roll (`RollDraw`) awards XP orbs.
+
+**Commit 1 (ships): ruling 16 + the Knock on Wood seam.**
+
+| file | change |
+|---|---|
+| `common/.../commands/skills/ArcheryStatsRenderer.java` | no Daze line (the `canDaze` / `dazeChance` fields go); javadoc says why |
+| `common/src/test/.../commands/skills/ArcheryStatsRendererTest.java` (new or extended) | at every Archery level the rendered lines name no Daze key |
+| `common/.../platform/skills/TreeFellerProcessor.java` | the leaf gate `nextInt(100) > 75` → `Probability.ofValue(0.24).evaluate()` (the same 24 %, through `RollDraw`); a test pins 0.24 |
+| `common/src/main/resources/advanced.yml` | `Archery.Daze`: comment that the keys are kept for config compatibility and do nothing (PvP-only upstream) |
+| `wiki/Skills.md` (+ README / Differences if they list it) | Daze: "PvP-only upstream: no effect in singleplayer, not shown in `/mcstats`" |
+
+**Commit 2 (harness only): new `SubSkillScenarios` file per stop (`MiningSubSkillScenarios`), registry 112 → 117.**
+- `mining.bigger_bombs`: a sturdy NoAI cow 9 blocks from a TNT, clear line (power 4 reaches 8, power 5 reaches 10). A
+  tracked detonation at Mining 100: the cow lost the restated explosion damage for power 5 at distance 9; an untracked
+  TNT (the D3 twin) at the same geometry: the cow untouched.
+- `mining.demolitions_expertise`: NORMAL difficulty, regeneration off, the player's own tracked TNT at a fixed distance.
+  Mining 499 (Blast Mining rank 3: decrease 0, radius +2) then 500 (rank 4: 25 %, radius +2, the same power): the second
+  blast's damage = the first's × 0.75 (± 0.01).
+- `mining.blast_mining.flint_and_steel`: flint & steel, sneaking, a TNT 14 blocks off: detonated (`canDetonate`'s other
+  arm); a TNT within reach, use-ON with flint & steel: the use is refused and the TNT is not lit (no `PrimedTnt` within
+  80 ticks); not sneaking, the same: vanilla lights it (the positive half).
+- `woodcutting.leaf_blower`: an axe, START_DESTROY on oak leaves at Woodcutting 149: the leaf stands; at 150: gone in that
+  one packet, its loot dropped.
+- `woodcutting.knock_on_wood`: Tree Feller on a tree with ≥ 60 leaves, rolls forced so the leaf gate fails (draw 1.0):
+  rank 0 (Woodcutting 299) drops no sapling; rank 1 (300) drops saplings and no XP orb (≥ 1 sapling, or INCONCLUSIVE:
+  vanilla's oak sapling chance is 5 % a leaf); rank 2 (600) with the static roll ON: XP orbs at the leaves.
+
+**Proof:** as D3. Commit 1: unit + a mutation per test; gate 1; gates 3 + 14 on 26.3 ×4. Commit 2: gate 1, loaders fresh,
+release SHA = commit 1's, gate 15 `--only` the five ×21, control ×4, mutations batched by disjoint predictions (written at
+E1's start, before any run).
+
+**NOT doing in E1:** Blast Mining above rank 1 beyond what Demolitions needs; Leaf Blower ranks 2 – 3 (E-M7); Knock on Wood's
+orb count (random by design, asserted only as ≥ 1).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
