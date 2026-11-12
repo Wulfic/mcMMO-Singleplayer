@@ -3342,6 +3342,10 @@ chance → `lake_raider.rate` only; (f) Athlete's multiplier ignores the level (
 Commit 2: gate 1 ×12, loaders fresh, probe jars fresh, release SHA = E3a commit 1's, smoke on fabric 26.3, gate 15
 `--only` the five ×21, control ×4 (all five FAIL), B1 + B2 as predicted.
 
+**RESULT, commit 1 (session 86, 2026-11-12):** `MovementSkillsWikiUnlocksTest` red on the old table ("Athlete
+unlocks at Parkour 50; skillranks.yml Parkour.Athlete.RetroMode.Rank_1 ships 150"; the roster case passed: no row was
+missing), green after the fix; the common 26.3 suite run fresh: 2078 tests, 0 failures. Docs + a test: no jar change.
+
 **NOT doing in E3b:** Power Cook beside a diet (E2a); a diet food eaten at full hunger (vanilla's own clamp); Lake
 Raider on every Excavation block (one block proves the walk; the tables are E2's era of `excavation.*`); Athlete while
 swimming or crouching (no shipped behaviour differs).

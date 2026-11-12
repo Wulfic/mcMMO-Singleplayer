@@ -297,7 +297,7 @@ Earn XP by **sprinting on land**. Falling, rolling and dodging pay into Parkour 
 |---|---|---|
 | Dodge | 1 | Halve incoming attack damage. Available from level 1. |
 | Roll | — | Land strategically to avoid fall damage. Hold **sneak** as you land for a **Graceful Roll**: twice the odds and twice the damage negated. |
-| Athlete | 1 | Sprinting costs less hunger. Unlocks at Parkour 150 (RetroMode). |
+| Athlete | 1 | Sprinting costs less hunger — while you sprint, *everything* that makes you hungry is discounted, a jump or a mined block included. Unlocks at Parkour 150 (RetroMode). |
 | Smash | 1 | Sprint attacks hit harder and send targets flying. Unlocks at Parkour 1000 — Parkour's capstone. |
 | Snow Walker | 1 | Cross **powder snow** without sinking into it. Unlocks at Parkour 450 (RetroMode). |
 | Fleet Footed | 1 | Move faster on land. Available from level 1. |
