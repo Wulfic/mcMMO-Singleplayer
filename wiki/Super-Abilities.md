@@ -105,7 +105,7 @@ Each body is gated on its own skill and nothing else, so they arrive in whatever
 
 ### Smoke Bomb
 
-Vanilla **Invisibility** for the ability's length: **12 s** at the shipped settings (2 s plus 1 s per 50 Stealth levels, counted up to level 500), never less than `SmokeBomb.DurationTicks` (100 ticks), no firework, no particle burst. The ability and the invisibility end together. Unlocks at Stealth 1000 — Stealth's capstone.
+Vanilla **Invisibility** for the ability's length: **22 s** at the shipped settings (2 s plus 1 s per 50 Stealth levels, counted up to level 1000), never less than `SmokeBomb.DurationTicks` (100 ticks), no firework, no particle burst. The ability and the invisibility end together. Unlocks at Stealth 1000 — Stealth's capstone.
 
 Remember that vanilla invisibility does **not** hide armour or held items.
 
