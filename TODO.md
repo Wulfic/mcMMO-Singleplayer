@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E2b done; 87.E3 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E2b done; 87.E3a in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -3152,6 +3152,169 @@ off. ⚠️ Measured: `RepairManagerTest` / `SalvageManagerTest` assert only tha
 off paths are untested anywhere; shipped on, and a player who turns one off gets legacy's branch. Left open as a
 carried row, not claimed covered. Catalysis's capture-at-start (a timing detail, unit-tested in
 `CatalysisTimerTest`); Leaf Blower-style unused ranks (none here); a hopper-fed brew for Catalysis (ownership is C6c's).
+
+### 87.E3 — Fishing, the diets, Lake Raider, Athlete: measured (session 86, 2026-11-12, by reading the port, `legacy/`, the configs, `javap -c` on 26.3's `FishingHook`)
+
+**Owner rulings, session 86 (asked mid-session with recommendations, all taken as recommended except 20):**
+**18.** Athlete keeps discounting EVERY exhaustion source while sprinting (jumps, mining, damage mid-sprint), not
+only the sprint-movement cost; E3b pins it and the wiki says it. **19.** `Rolls.isOff()` (no caller once
+`FishingTreasureProbeMixin` goes) is deleted with its `RollsTest` case. **20.** After E3b, continue into E4 in the
+same run (the owner is away; nothing is pushed).
+
+87.E2b was accepted ("continue with the project", session 86). **No owner question:** everything below is legacy's
+behaviour or a deviation the code already documents; the wrong things are docs claims (E3-M7, E3-M8), my call.
+**E3 is split (my call): E3a = Fishing's five (this stop), E3b = Fisherman's Diet, Farmer's Diet, Lake Raider,
+Athlete + the Movement-Skills table.** Fishing alone needs a jar change (E-M6) and about 60 real casts a cell.
+
+| # | question | answer |
+|---|---|---|
+| E3-M1 | the draws (E-M6) | `FishingListener` draws **six** decisions from `ThreadLocalRandom`, none through `RollDraw`: the treasure roll (`nextDouble() * 100`), the rarity bucket pick (`nextInt`), the book's enchantment pick (`nextInt`), Magic Hunter's rarity roll (`nextDouble() * 100`), Magic Hunter's halving walk (`nextInt(specificChance) != 0`), Shake's drop pick (`nextInt(100)`, legacy's integer roll). Two more draw an ORDER or a COUNT, not a chance: Magic Hunter's `Collections.shuffle` (legacy's fairness device) and a treasure's random wear. Shake's success roll already goes `ProbabilityUtil` → `RollDraw` |
+| E3-M2 | Master Angler | vanilla 26.3 draws the wait in one place, `timeUntilLured = Mth.nextInt(random, 100, 600) - lureSpeed` (`catchingFish`, javap; `lureSpeed` = 100 a Lure level); a value ≤ 0 is redrawn the next tick (why Lure > III "breaks fishing"). `FishingWaitTimeMixin` redirects that `nextInt` into `FishingListener#resolveWaitCountdown`: from Fishing 1 (rank 1 RetroMode) and only with a rod in the main hand and none in the off hand, min = max(100 − 10r − boat 10, 40), max = max(600 − 30r − boat 30 − lure, 100) (`Tick_Reduction_Per_Rank`, `Boat_Tick_Reduction`, `Tick_Reduction_Caps`), and with Lure the add-back cancels vanilla's subtraction (legacy `setApplyLure(false)`). Legacy identical but for the documented per-redraw application |
+| E3-M3 | Treasure Hunter | tier = Treasure Hunter rank (1 at Fishing 1, 8 at 1000). Roll `d × 100 × (1 − LotS × Lure_Modifier 4 / 100)` walked MYTHIC → COMMON over `Item_Drop_Rates.Tier_t`, cumulative (tier totals 9.12 … 20.35 %); a hit picks uniformly in that rarity's bucket (file order: COMMON[0] = leather boots, LEGENDARY[10] = the enchanted book). `Extra_Fish` off: the treasure replaces the catch, base XP is still the catch's. Treasure XP is the entry's `XP`. `VanillaXPMultiplier.Rank_t` multiplies the orb, kept at vanilla when the product is ≤ 1 (tier 0 reads a missing key as 0: legacy's load-bearing guard). A book takes one (enchantment, level) uniformly from the whole registry (no whitelist shipped), never Magic Hunter. Legacy identical |
+| E3-M4 | Magic Hunter | rank 1 at 200, needs Treasure Hunter unlocked too; only `MaterialMapStore#isEnchantable` treasures (leather boots yes, lapis no). Rarity roll over `Enchantment_Drop_Rates.Tier_t` (a SEPARATE table: tier totals 6.13 … 25.75 %, every tier differs from the item table), candidates = that band's `Enchantments_Rarity` entries vanilla's `canEnchant` accepts, shuffled; the walk accepts the first non-conflicting one for certain, then 1 in 2, 1 in 4 … (counter doubles only on an accept). The port also rejects a conflict with the running selection (documented deviation: upstream's guard was vacuous). ⚠️ MYTHIC and LEGENDARY list the same 21 entries, so no scenario can tell those two bands apart by the enchantments |
+| E3-M5 | Shake | rank 1 at 150, 8 ranks to 700; `ShakeChance.Rank_r` 15 … 75 %, a static roll. Then the integer pick `[0, 100)` against the mob's cumulative `Drop_Chance`s (cow: milk 2, leather 49, beef 49), the drop at the mob, damage `min(max(maxHealth / 4, 1), 10)` as the player's own (no combat XP), flat `Experience_Values.Fishing.Shake` XP. A wool drop off an already sheared sheep: nothing at all. The player arm (head, inventory steal) is dropped (no other player). Legacy identical otherwise (`shakeCheck` read) |
+| E3-M6 | Ice Fishing | rank 1 at 50. Reeling a hook that is not in water and hooks nothing: the block under the player's crosshair (`pick(100)`, no fluids) must be ICE with water 1 – 4 blocks below; it and its ICE neighbours in the 3×3 become water sources. Deviations already documented: the "3 below or icy biome" test is a 1 – 4 scan, and legacy's auto-recast is not ported |
+| E3-M7 | 🔴 docs players read | `wiki/Skills.md` Fishing table: Shake "off a hooked mob **or player**" (no other player exists here), Ice Fishing "Fish **in icy biomes**" (the biome is never read; it melts a hole), Magic Hunter "enchanted items **and enchanted books**" (books are Treasure Hunter's, Magic Hunter never touches one). My call: state what each does (E3a commit 2, docs only) |
+| E3-M8 | 🔴 docs players read (E3b) | `wiki/Movement-Skills.md` sub-skill table, Unlocks column: Athlete **50** (skillranks RetroMode 150), Smash **150** (1000), Snow Walker **100** (450); the other rows hold. No test reads that table, so it rotted when 17.4 re-spread the ranks. E3b fixes it and pins every row against the loaded skillranks.yml |
+| E3-M9 | the overfishing gate | `ExploitFix.Fishing` ships on: the 10th catch inside one 3-block cast box is confiscated and pays nothing, and the counter lives on the player's `FishingManager` across scenarios. C5a stayed under it (8 catches); E3a's ~60 would not. The harness moves the remembered cast box away before each catch through the public `FishingManager#processExploiting` (a reset, not an expectation) |
+
+### 87.E3a — plan, file by file
+
+**Commit 1 (ships): the six draws through `RollDraw` (E3-M1).**
+- `RollDraw`: `public static double draw()` (the natural draw, `[0, 1)`) and `public static int index(int bound)` =
+  `min((int) (draw × bound), bound − 1)`, refusing `bound ≤ 0` like `nextInt`. Same distribution as `nextInt(bound)` up
+  to `bound / 2^53`; the clamp only matters for the probe's forced 1.0 (OFF → the last index).
+- `FishingListener`: treasure roll `RollDraw.draw() × 100`, bucket `RollDraw::index`, book pick `RollDraw::index`,
+  Magic Hunter rarity `RollDraw.draw() × 100`, walk `RollDraw::index`, Shake drop `RollDraw.index(100)`. The shuffle
+  and the wear keep `ThreadLocalRandom` (an order and an amount, E-M6's rule). Javadoc says which is which.
+- `RollDrawTest`: `index` edges (0 → 0, MIN → 0, just below 1 → bound − 1, 1.0 → bound − 1, bound 1 → 0, bound 0
+  refused) and a flat histogram over `i / 1000` for bound 10; OFF (1.0) × 100 clears every fishing table (each tier's
+  total < 100). Seen red under a broken `index` (no clamp) before it is trusted.
+- A consequence for the harness: OFF now yields no treasure on its own, so `FishingTreasureProbeMixin` goes (commit 3).
+
+**Commit 2 (docs only): E3-M7**, `wiki/Skills.md`'s three Fishing rows; the caveat grep for the same claims across
+`wiki/` and `README.md`.
+
+**Commit 3 (harness only): `FishingBonusScenarios.java` (new), registry 131 → 139.**
+- `Rolls.sequence(double tail, double... draws)`: the draws in order, then `tail` for every later roll (a catch draws
+  treasure, bucket, then Magic Hunter's rarity and a walk of unknown length). `RollsTest` + order, tail, refusal.
+- `Fishing.java`: the cast / wait / reel machinery shared by `scoredCatch` and a new `bonusCatch`; `WaitPin` {NATURAL,
+  LOW, HIGH} read by a probe redirect of `resolveWaitCountdown`'s two `Mth.nextInt` calls (LOW → the lower bound, HIGH
+  → the upper), so a wait is exact; `forgetCasts(ctx)` (E3-M9); the pool can be iced over (E3-M6).
+- Probe mixins: `FishingListenerProbeMixin` (the wait pin; `boostVanillaXp`'s in → out recorded),
+  `FishingHookProbeAccessor` + `timeUntilLured`, `ControlFishingProbeMixin` (under the control: `onEntityHooked`,
+  `tryIceFishing` cut, `resolveWaitCountdown` = vanilla's own draw, `boostVanillaXp` = unchanged). `FishingTreasureProbeMixin`
+  removed (commit 1 made it redundant).
+- Every bound, chance, rate, list and level is restated from the loaded advanced.yml / skillranks.yml /
+  fishing_treasures.yml / experience.yml, every enchantment fact from vanilla; nothing is asked of `FishingManager`.
+
+Scenarios (each round resets the Fishing level, so an XP gain never moves a tier):
+- `fishing.master_angler`: cast, read the hook's `timeUntilLured` the first tick it is positive (≤ 2 below the stored
+  value: vanilla decrements 0 – 2 a tick), discard the hook. Pinned LOW and HIGH: Fishing 0, plain rod → 100 / 600;
+  rank 1 (Fishing 1) → 90 / 570; rank 8 (Fishing 900) → 40 / 360; rank 8 + Lure III → 40 / 100 (the fold); rank 1 in a
+  boat → 80 / 540; rank 8 with a rod in each hand → 100 / 600 (vanilla). 12 casts, no bite waited.
+- `fishing.treasure_hunter` (waits pinned LOW, cod forced as the catch): OFF → the cod; a level that holds the gain,
+  sequence (tier total − ε, MIN), tail 1.0 → leather boots replace the cod, Fishing pays the cod's row + the boots' XP;
+  Luck of the Sea III with draw `total / (100 × 0.88) − ε` → a treasure, the same draw on a plain rod → none; tier 8,
+  (LEGENDARY's upper bound − ε, the book's slot, MIN) → a book storing the registry pool's first (enchantment, level),
+  and with 1.0 last → the last enchantment at its max level; the orb: Fishing 0 → vanilla's amount, a tier with a
+  multiplier > 1 → amount × it, the player's experience moves by exactly that.
+- `fishing.treasure_hunter.rate`: every tier at its unlock: (total − ε, MIN) → COMMON[0]; total + ε → no treasure; tier 8:
+  each band's upper bound − ε → that band's [0]; (total − ε, 1.0) → COMMON's last. 23 catches.
+- `fishing.magic_hunter`: Fishing 199 (unlock − 1), (tier total − ε, MIN), tail MIN → boots, unenchanted; Fishing 200,
+  (…, enchant COMMON bound − ε), tail MIN → boots with a maximal set of pairwise-compatible COMMON-band enchantments
+  vanilla allows on boots, each at its configured level; tail 1.0 → exactly one; enchant total + ε → none; lapis
+  (COMMON[9]) under tail MIN → 20 lapis, nothing enchanted (not enchantable).
+- `fishing.magic_hunter.rate`: every tier from Magic Hunter's unlock (tier 1 at 200, then tiers 2 – 8): enchant total
+  − ε, tail 1.0 → exactly one COMMON-band enchantment; total + ε → none; tier 8: each band's bound − ε → one enchantment
+  of that band at its level (or none, if no entry of the band fits boots; computed, not assumed). 21 catches.
+- `fishing.shake` (a no-AI cow 3 blocks out, healed and put back each round): Fishing 149, ON → no drop, no damage, no
+  XP; 150, (MIN, MIN) → a milk bucket, the cow down `min(max(10 / 4, 1), 10)`, Fishing + the Shake XP; (MIN, 1.0) →
+  beef; OFF → nothing; a sheared sheep under (MIN, MIN) → nothing, an unsheared one → its first drop, then sheared.
+- `fishing.shake.rate`: every rank at its unlock: (chance − ε, MIN) → milk; chance + ε → nothing. 16 reels.
+- `fishing.ice_fishing` (the pool iced over at the surface): a cast lands on the ice; reel while looking at it. Fishing 49
+  → no ice melts; 50 → the crosshair block and its 8 neighbours are water, every other ice block stands; 50 over dry
+  ground (stone under the ice) → nothing melts.
+
+**Mutation batches (fabric 26.3), predictions written before any run; disjoint by scenario within a batch.**
+- **B1:** (a) `masterAnglerWaitTimes` passes `boatBonus = false` → `master_angler` only (boat round 90, 80 due);
+  (b) `rollFishingTreasure` ignores Luck of the Sea → `treasure_hunter` only (the luck round finds nothing; `.rate`
+  fishes with no luck); (c) `rollMagicHunterRarity` walks `getItemDropRate` → `magic_hunter` (enchant total + ε at tier
+  1 is 6.13 %, inside the item table's 9.12 %: enchanted) + `magic_hunter.rate`; (d) Shake deals no damage →
+  `shake` only (`.rate` asserts the drop); (e) Ice Fishing melts the clicked block alone → `ice_fishing` only.
+  **Predicted 6 fail / 2 pass** (`treasure_hunter.rate`, `shake.rate`).
+- **B2:** (f) `getShakeChance` reads rank + 1 → `shake.rate` only (chance + ε still shakes; `shake` rank 1 ON / OFF
+  unaffected); (g) the bucket pick always 0 → `treasure_hunter` (a nautilus shell for the book) + `.rate` (COMMON's last)
+  + `magic_hunter` (boots for the lapis); (h) `resolveWaitCountdown` drops the Lure add-back → `master_angler` only (rank
+  8 + Lure III stores 40 − 300: redrawn every tick, no countdown ever appears, FAIL). **Predicted 5 fail / 3 pass**
+  (`magic_hunter.rate`, `shake`, `ice_fishing`).
+
+**Proof:** commit 1: `RollDrawTest` red under its own mutation, gate 1 ×12, loader suites forced fresh, `releaseJars`
+(new SHA anchor), gates 3 + 14 on the release jars ×4 loaders on 26.3 (as E1 / E2a). Commit 2: the wiki-reading tests
+forced fresh, release SHA unchanged. Commit 3: `RollsTest` red under its own mutation, gate 1 ×12, loaders fresh, probe
+jars fresh, release SHA = commit 1's, smoke on fabric 26.3, gate 15 `--only` the eight + C5a's two (their catch helper
+moved) ×21, control ×4 (all ten FAIL), B1 + B2 as predicted.
+
+**RESULT, commit 1 (session 86, 2026-11-12):** `RollDrawTest` 9/0 + `FishingManagerTest` 52/0 (new: index edges,
+refusal, flat histogram, natural bounds; a roll of 100 wins nothing at any shipped tier); the no-clamp mutation of
+`RollDraw.index` turned `anIndexIsTheDrawsShareOfTheBoundClampedToTheLastEntry` red (13 due, 14 seen), source
+restored. Gate 1: 12 builds exit 0, 0 failures (common 2085 / 2081 / 2081 = E2b's + 5, fabric 54, neoforge 16, forge 21
+×3); loader suites forced fresh 9/9, 0 stale; `releaseJars` exit 0, SHA moved (the new anchor, `sha-e3ac1.keep`:
+26.3 `6af5f06d…`); gates 3 + 14 on fabric / quilt / neo / forge 26.3: 8/8 exit 0 (self-tests exit 0).
+
+**NOT doing in E3a:** the diets, Lake Raider, Athlete, the Movement-Skills table (E3b); `Extra_Fish` on and
+`Override_Vanilla_Treasures` off (shipped off / on; C5a covers the override); a book whitelist / blacklist (none
+shipped); the overfishing punishment itself (C5a-era unit tests; the harness only steps around it); legacy's auto-recast
+after Ice Fishing (documented deviation); telling MYTHIC from LEGENDARY by enchantment (E3-M4: identical lists).
+
+### 87.E3b — the diets, Lake Raider, Athlete: measured (session 86, 2026-11-12, by reading the port, `legacy/`, the configs, `javap -c` on 26.1 / 26.3 `ServerPlayer`)
+
+| # | question | answer |
+|---|---|---|
+| E3b-M1 | the diets | `FoodComponentMixin` (common, `FoodProperties#onConsume` TAIL) → `FoodListener`: after vanilla's own eat, a Farmer's food (baked potato, beetroot, bread, carrot, golden carrot, mushroom stew, pumpkin pie, cookie, melon slice, poisonous potato, potato, glow berries) adds the Herbalism `FarmersDiet` rank in food, a Fisherman's food (cod, salmon, tropical fish, cooked cod, cooked salmon; pufferfish deliberately not) the Fishing `FishermansDiet` rank; one or the other, never both. Saturation grows by `saturation × rank / nutrition`, clamped to the new food level; food clamps at 20. Ranks 1 – 5 at 200 … 1000 (RetroMode). Legacy identical (its two switch groups collapse, documented). `advanced.yml`'s `FishermansDiet.RankChange` / `FarmersDiet.RankChange` are read only by the validator: keys that change nothing (like E-M7), noted, not changed |
+| E3b-M2 | Lake Raider | port-original (the Agility split). Breaking any block while the player's EYES are under water (`isUnderWater`), Swimming rank 1 (1000 RetroMode, the cap): a roll of `ChanceMax 15 % × min(level / 1000, 1)` (so 15 % at the only level it unlocks), then the block's EXCAVATION treasures walked in treasures.yml order, the first whose own static `Drop_Chance` roll passes drops; the treasure's Excavation level requirement is ignored and no XP is paid. Sand's walk: cake 0.05 % (level 750), soul sand 0.5 %, … Draws through `ProbabilityUtil` → `RollDraw` |
+| E3b-M3 | Athlete | port-original. `HungerManagerExhaustionMixin` (common, `FoodData#addExhaustion` HEAD) scales EVERY exhaustion added while the server player is sprinting (ruling 18) by `1 − min(MaxExhaustionReduction 0.5, 0.95) × min(Parkour / 1000, 1)` from rank 1 (Parkour 150): 0.925 at 150, 0.5 at 1000. Vanilla 26.1 and 26.3 (javap `ServerPlayer`): on the ground while sprinting, `SPRINT_ONE_CM += cm` and exhaustion `0.1 × cm × 0.01`; a jump `JUMP += 1` and 0.2 sprinting, 0.05 not. So the stats restate the vanilla cost exactly |
+| E3b-M4 | the controls | the diets' seam is cut by `ControlFoodProbeMixin` (E2a); Lake Raider rides the block-break forward the recorder cuts; Athlete's is a common mixin with no cut yet (new `ControlAthleteProbeMixin`) |
+| E3b-M5 | 🔴 docs (E3-M8) | `wiki/Movement-Skills.md` Unlocks column: Athlete 50 → 150, Smash 150 → 1000, Snow Walker 100 → 450. Wiki Athlete rows say "sprinting costs less hunger" and nothing of ruling 18 |
+
+### 87.E3b — plan, file by file
+
+**Commit 1 (docs + a guard, no jar change):** `wiki/Movement-Skills.md` Unlocks column fixed, the Athlete row states
+ruling 18; `wiki/Skills.md` Athlete row likewise. New `MovementSkillsWikiUnlocksTest` (common guards): every row of the
+sub-skill table whose Unlocks cell is a number equals skillranks.yml's `RetroMode.Rank_1` for that skill (the "each of
+the three" rows checked against all three skills), and every Parkour / Swimming / Flying key of skillranks.yml has a
+row (a missing row fails, not just a wrong cell). Seen red on today's text first.
+
+**Commit 2 (harness): `DietRaiderAthleteScenarios.java` (new), registry 139 → 144, `ControlAthleteProbeMixin` (new),
+`FoodDataProbeAccessor` (new: `exhaustionLevel`).**
+- `fishing.fishermans_diet`: every Fisherman's food at Fishing's top rank, Herbalism and Cooking 0, eaten from food 0
+  saturation 0: food = nutrition + rank, saturation = min(vanilla's + saturation × rank / nutrition, food) (vanilla's
+  values from the stack's own food component); cooked cod at one below rank 1 and at every rank's unlock; pufferfish at
+  the top: vanilla; bread at Fishing's top, Herbalism 0: vanilla (never both). Nothing moves.
+- `herbalism.farmers_diet`: the same for every Farmer's food; cooked cod at Herbalism's top, Fishing 0: vanilla.
+- `swimming.lake_raider` (the player on the floor of the pool, eyes under water, sand placed beside them, broken by
+  hand): Swimming 999, ON → only the sand; 1000, (MIN, MIN) → the sand + the cake (Excavation 0: the cake's 750 is
+  ignored), nothing moves; (MIN, cake + ε, MIN) → the soul sand; OFF → only the sand; on land at 1000, ON → only the
+  sand. Draws counted.
+- `swimming.lake_raider.rate`: (15 % − ε, MIN) → the cake; 15 % + ε → only the sand.
+- `parkour.athlete` (C7's runway): sprint 40 ticks at Parkour 149, 150 and 1000: the exhaustion added = 0.001 ×
+  ΔSPRINT_ONE_CM × the multiplier (1 below rank 1); a sprint jump at 1000 adds 0.2 × 0.5 on top (ruling 18); a standing
+  jump at 1000 adds 0.05 whole. The window is kept under vanilla's 4.0 rollover; Parkour's level must not move inside it.
+
+**Mutations (fabric 26.3), predicted before any run.** **B1:** (a) `cooked_salmon` dropped from Fisherman's foods →
+`fishermans_diet` only; (b) Farmer's Diet adds rank − 1 → `farmers_diet` only; (c) Lake Raider skips `isUnderWater` →
+`lake_raider` only (the land round drops the cake); (d) Athlete skips `isSprinting` → `athlete` only (the standing jump
+is discounted). **Predicted 4 fail / 1 pass** (`lake_raider.rate`). **B2:** (e) Lake Raider's main roll at twice the
+chance → `lake_raider.rate` only; (f) Athlete's multiplier ignores the level (0.5 from rank 1) → `athlete` only (150 is
+0.5, 0.925 due). **Predicted 2 fail / 3 pass.**
+
+**Proof:** commit 1: the guard red on the old table, green after; the wiki tests forced fresh; release SHA unchanged.
+Commit 2: gate 1 ×12, loaders fresh, probe jars fresh, release SHA = E3a commit 1's, smoke on fabric 26.3, gate 15
+`--only` the five ×21, control ×4 (all five FAIL), B1 + B2 as predicted.
+
+**NOT doing in E3b:** Power Cook beside a diet (E2a); a diet food eaten at full hunger (vanilla's own clamp); Lake
+Raider on every Excavation block (one block proves the walk; the tables are E2's era of `excavation.*`); Athlete while
+swimming or crouching (no shipped behaviour differs).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

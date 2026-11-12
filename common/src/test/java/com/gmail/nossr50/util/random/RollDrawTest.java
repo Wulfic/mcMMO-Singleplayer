@@ -2,6 +2,7 @@ package com.gmail.nossr50.util.random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,43 @@ class RollDrawTest {
     void aChanceThatReachesTheDrawSucceeds() {
         assertTrue(RollDraw.succeeds(0.5D, 0.5D));
         assertFalse(RollDraw.succeeds(0.5D, Math.nextUp(0.5D)));
+    }
+
+    @Test
+    void anIndexIsTheDrawsShareOfTheBoundClampedToTheLastEntry() {
+        assertEquals(0, RollDraw.index(14, 0.0D));
+        assertEquals(0, RollDraw.index(14, Double.MIN_VALUE), "the forced ON draw picks the first entry");
+        assertEquals(13, RollDraw.index(14, Math.nextDown(1.0D)));
+        assertEquals(13, RollDraw.index(14, 1.0D), "the forced OFF draw picks the last entry, never one past it");
+        assertEquals(0, RollDraw.index(1, 1.0D), "a one-entry table has one index, whatever the draw");
+        assertEquals(1, RollDraw.index(2, 0.5D));
+        assertEquals(0, RollDraw.index(2, Math.nextDown(0.5D)));
+        assertEquals(99, RollDraw.index(100, 0.995D), "Shake's integer roll: 0.995 is 99");
+    }
+
+    @Test
+    void aBoundBelowOneIsRefusedLikeNextInt() {
+        assertThrows(IllegalArgumentException.class, () -> RollDraw.index(0, 0.5D));
+        assertThrows(IllegalArgumentException.class, () -> RollDraw.index(-3, 0.5D));
+    }
+
+    @Test
+    void evenlySpacedDrawsFillEveryIndexEqually() {
+        final int[] hits = new int[10];
+        for (int i = 0; i < 1000; i++) {
+            hits[RollDraw.index(10, i / 1000.0D)]++;
+        }
+        for (int index = 0; index < hits.length; index++) {
+            assertEquals(100, hits[index], "index " + index + " took " + hits[index] + " of 1000 even draws");
+        }
+    }
+
+    @Test
+    void naturalIndicesStayInBounds() {
+        for (int i = 0; i < DRAWS; i++) {
+            final int index = RollDraw.index(7);
+            assertTrue(index >= 0 && index < 7, "index " + i + " was " + index);
+        }
     }
 
     @Test

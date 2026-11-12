@@ -15,6 +15,7 @@ import com.gmail.nossr50.skills.fishing.FishingManager;
 import com.gmail.nossr50.skills.fishing.FishingManager.MasterAnglerWaitTimes;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.util.random.RollDraw;
 import com.gmail.nossr50.platform.CombatUtils;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
@@ -275,9 +276,11 @@ public final class FishingListener {
      */
     private static void maybeCatchTreasure(ServerPlayer serverPlayer, McMMOPlayer mmoPlayer,
             FishingManager fishingManager, Collection<ItemStack> caught) {
+        // The roll and the bucket pick are decisions, so they draw through RollDraw (gate 15 can force them, TODO.md
+        // §87.E3a); the wear and Magic Hunter's shuffle are an amount and an order, and keep the plain random.
         final ThreadLocalRandom rng = ThreadLocalRandom.current();
         final Optional<FishingTreasure> rolled = fishingManager.rollFishingTreasure(
-                rng.nextDouble() * 100.0, luckOfTheSeaLevel(serverPlayer), rng::nextInt);
+                RollDraw.draw() * 100.0, luckOfTheSeaLevel(serverPlayer), RollDraw::index);
         if (rolled.isEmpty()) {
             return;
         }
@@ -293,7 +296,7 @@ public final class FishingListener {
         // `treasure instanceof FishingTreasureBook` branch in processFishing. Both paths report
         // whether anything landed, and both send the same notification when it did.
         final boolean enchanted = rolled.get() instanceof FishingTreasureBook book
-                ? applyBookEnchantment(serverPlayer, fishingManager, book, treasureStack, rng)
+                ? applyBookEnchantment(serverPlayer, fishingManager, book, treasureStack)
                 : maybeApplyMagicHunter(serverPlayer, fishingManager, treasureStack, rng);
 
         if (enchanted) {
@@ -357,8 +360,7 @@ public final class FishingListener {
      * @return whether an enchantment was applied (the caller sends the notification if so)
      */
     private static boolean applyBookEnchantment(ServerPlayer serverPlayer,
-            FishingManager fishingManager, FishingTreasureBook book, ItemStack treasureStack,
-            ThreadLocalRandom rng) {
+            FishingManager fishingManager, FishingTreasureBook book, ItemStack treasureStack) {
         final Map<String, Holder<Enchantment>> byId = new LinkedHashMap<>();
         for (Holder<Enchantment> entry : serverPlayer.registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT).listElements().toList()) {
@@ -375,7 +377,7 @@ public final class FishingListener {
         }
 
         final Optional<EnchantmentTreasure> picked = fishingManager.pickBookEnchantment(pool,
-                rng::nextInt);
+                RollDraw::index);
         if (picked.isEmpty()) {
             McMMOMod.LOGGER.warn("A fished enchanted book had no legal enchantment to roll — its"
                     + " Enchantments_Blacklist in fishing_treasures.yml excludes every enchantment"
@@ -451,7 +453,7 @@ public final class FishingListener {
         }
 
         final Optional<Rarity> rarity = fishingManager.rollMagicHunterRarity(
-                rng.nextDouble() * 100.0);
+                RollDraw.draw() * 100.0);
         if (rarity.isEmpty()) {
             return false; // the enchant roll cleared every band — an ordinary unenchanted treasure.
         }
@@ -494,7 +496,7 @@ public final class FishingListener {
         final List<EnchantmentTreasure> chosen = fishingManager.selectMagicHunterEnchants(candidates,
                 (selectedSoFar, candidate) -> conflictsWithAny(alreadyOnItem, selectedSoFar, resolved,
                         candidate),
-                rng::nextInt);
+                RollDraw::index);
 
         if (chosen.isEmpty()) {
             return false;
@@ -588,7 +590,7 @@ public final class FishingListener {
 
         final String entityPath = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).getPath();
         final Optional<ShakeTreasure> rolled = fishingManager.rollShakeTreasure(entityPath,
-                ThreadLocalRandom.current().nextInt(100));
+                RollDraw.index(100));
         if (rolled.isEmpty()) {
             return; // this mob has no configured drops, or the roll cleared them all.
         }

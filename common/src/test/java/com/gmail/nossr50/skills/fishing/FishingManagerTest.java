@@ -495,6 +495,21 @@ class FishingManagerTest {
                 "an unranked player cannot win an enchant band");
     }
 
+    /**
+     * Gate 15's OFF draw is {@code 1.0}, which the listener scales to a roll of 100 (TODO.md §87.E3a): it must find no
+     * treasure and no enchant band at any shipped tier, or every OFF catch in the scenarios would grow a treasure.
+     */
+    @Test
+    void aRollOfOneHundredWinsNothingAtAnyShippedTier() {
+        for (int level : new int[] {0, 1, 250, 350, 500, 650, 750, 850, 1000}) {
+            atFishingLevel(level);
+            assertTrue(fishingManager.rollFishingTreasure(100.0, 0, size -> 0).isEmpty(),
+                    "a roll of 100 caught a treasure at Fishing " + level);
+            assertTrue(fishingManager.rollMagicHunterRarity(100.0).isEmpty(),
+                    "a roll of 100 won an enchant band at Fishing " + level);
+        }
+    }
+
     @Test
     void magicHunterRollUsesTheEnchantCurveNotTheItemCurve() {
         atFishingLevel(1);

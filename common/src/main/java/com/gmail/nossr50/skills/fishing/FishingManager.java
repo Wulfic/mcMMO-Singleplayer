@@ -268,7 +268,7 @@ public class FishingManager extends SkillManager {
      * {@link com.gmail.nossr50.datatypes.treasure.ShakeTreasure}.
      *
      * @param entityRegistryPath the target's vanilla entity registry path, e.g. {@code "cave_spider"}
-     * @param dropRoll a fresh integer roll in {@code [0, 100)} (the caller's {@code nextInt(100)})
+     * @param dropRoll a fresh integer roll in {@code [0, 100)} (the caller's {@code RollDraw.index(100)})
      * @return the drop to shake loose, or empty when this entity has no drops or the roll cleared them
      */
     public @NotNull Optional<ShakeTreasure> rollShakeTreasure(@NotNull String entityRegistryPath,
@@ -346,11 +346,11 @@ public class FishingManager extends SkillManager {
      * rank gate is needed here (and there is no {@code rank-1} array index to overrun, unlike the Maces
      * Cripple landmine).
      *
-     * @param diceRoll a fresh roll in {@code [0, 100)} (the caller's {@code nextDouble() * 100})
+     * @param diceRoll a fresh roll in {@code [0, 100)} (the caller's {@code RollDraw.draw() * 100})
      * @param luckOfTheSea the Luck of the Sea level on the fishing rod (scales the roll toward rarer
      *     bands — legacy scales rather than subtracts so it never floors every drop chance)
      * @param bucketPicker picks an index in {@code [0, bucketSize)} for the chosen rarity (the caller's
-     *     {@code nextInt(bound)}); only invoked for a non-empty bucket
+     *     {@code RollDraw.index(bound)}); only invoked for a non-empty bucket
      * @return the rolled treasure, or {@link Optional#empty()} if none was won
      */
     public @NotNull Optional<FishingTreasure> rollFishingTreasure(double diceRoll, int luckOfTheSea,
@@ -420,7 +420,7 @@ public class FishingManager extends SkillManager {
      * real, but it comes from the book path itself — see {@link #pickBookEnchantment}, which always
      * returns an enchantment.
      *
-     * @param diceRoll a fresh roll in {@code [0, 100)} (the caller's {@code nextDouble() * 100})
+     * @param diceRoll a fresh roll in {@code [0, 100)} (the caller's {@code RollDraw.draw() * 100})
      * @return the winning rarity band, or {@link Optional#empty()} when the roll clears every band
      */
     public @NotNull Optional<Rarity> rollMagicHunterRarity(double diceRoll) {
@@ -464,7 +464,8 @@ public class FishingManager extends SkillManager {
      *     caller (legacy shuffles so early entries are not permanently favoured by the halving walk)
      * @param conflicts given the enchantments selected so far (unmodifiable) and a candidate, whether
      *     that candidate conflicts and must be skipped
-     * @param chanceRoller draws {@code nextInt(bound)} for the halving walk
+     * @param chanceRoller draws an index in {@code [0, bound)} for the halving walk (the caller's
+     *     {@code RollDraw.index(bound)})
      * @return the enchantments to apply, in selection order (empty when none won a draw)
      */
     public @NotNull List<EnchantmentTreasure> selectMagicHunterEnchants(
@@ -506,7 +507,7 @@ public class FishingManager extends SkillManager {
      *
      * @param legalEnchantments the (enchantment, level) pool this book may roll, already filtered by
      *     the book's whitelist/blacklist and expanded per level by the caller
-     * @param indexPicker picks an index in {@code [0, poolSize)} (the caller's {@code nextInt(bound)});
+     * @param indexPicker picks an index in {@code [0, poolSize)} (the caller's {@code RollDraw.index(bound)});
      *     only invoked for a non-empty pool
      * @return the enchantment to store on the book, or {@link Optional#empty()} for an empty pool —
      *     which upstream never guards (it calls {@code nextInt(0)} and throws), reachable here only if
