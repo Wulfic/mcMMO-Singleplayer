@@ -78,7 +78,7 @@ Stored in `<world save>/mcmmo/players/`, not in a global profile or a database. 
 |---|---|
 | **Horseback harvesting pays nothing** | `Prevent_AFK_Leveling` is shipped **on** (upstream ships the key but never consults it). |
 | **A chorus tree or a cactus pays for every block that falls** | The multi-block traversal now actually runs. On 26.x jars a cactus broken in the middle pays for itself and what is above it; the blocks below stay standing and pay when you break them. **v1.5.2 and older** also pay for the cactus below the break. |
-| **Sub-100 Repair destroys all enchantments** | Faithful to upstream, but a harsh surprise. Get an Arcane Forging rank first. |
+| **Sub-100 Repair destroys all enchantments** | Faithful to upstream, but a harsh surprise. Get an Arcane Forging rank first, and know that even then each enchantment survives only 10 % of the time at rank 1 (60 % at rank 8). |
 | **Placed blocks are tracked across restarts** | Place → quit → reopen → mine still pays nothing. |
 | **Old Acrobatics progress zeroes out** | Child skills have no save key, so there's nothing to migrate to. See [Movement Skills](Movement-Skills). |
 | **Tamed pets follow you through a teleport** | An override of *vanilla*, not of upstream mcMMO — a pet outside your simulation distance stops being ticked and never runs its follow goal. Same world only; sitting pets stay. `Skills.Taming.Pets_Follow_Teleport: false` restores vanilla. |

@@ -361,8 +361,8 @@ Earn XP by repairing tools and armour on an anvil (an **iron block** by default)
 | Sub-skill | Ranks | Effect |
 |---|---|---|
 | Repair Mastery | 1 | Increased repair amount. |
-| Super Repair | 1 | Chance of double effectiveness. |
-| Arcane Forging | 8 | Repair magic items **without destroying the enchantments**. |
+| Super Repair | 1 | Chance to repair twice the amount. Unlocks at 400 with a 40 % chance, rising to 100 % at Repair 1000. |
+| Arcane Forging | 8 | A chance for each enchantment to survive a repair: kept 10 % of the time at rank 1, up to 60 % at rank 8, otherwise lost. A kept enchantment above level 1 may also drop one level (75 % at rank 1, down to 10 % at rank 8). Unlocks at 100. |
 
 > ⚠️ **Without an Arcane Forging rank, repairing an enchanted item strips *every* enchantment.** In RetroMode that means below Repair 100. This is faithful to upstream mcMMO and is not a bug — but it will absolutely eat your good pickaxe if you don't know about it.
 
@@ -421,7 +421,7 @@ Level = mean of **Repair + Fishing**. Salvage items back into their materials at
 | Sub-skill | Ranks | Effect |
 |---|---|---|
 | Scrap Collector | 8 | Recover materials from an item; a perfect salvage depends on skill and luck. |
-| Arcane Salvage | 8 | Extract enchantments from items into books. |
+| Arcane Salvage | 8 | A chance for each enchantment on a salvaged item to land in an enchanted book: at full level 2.5 % of the time at rank 1, up to 32.5 % at rank 8; failing that, one level lower 2 % of the time at rank 1, up to 17.5 % at rank 8. The rest are lost, and if every one is lost there is no book. Unlocks at Salvage 100. |
 
 ## Smelting (child)
 

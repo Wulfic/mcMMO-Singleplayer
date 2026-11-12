@@ -77,6 +77,8 @@ When it *is* active it shows on the **normal vanilla armour bar**, because those
 
 **Working as intended, faithfully to upstream mcMMO.** Without an **Arcane Forging** rank, repairing an enchanted item strips *every* enchantment. In RetroMode that means below Repair 100.
 
+With a rank it is a roll per enchantment, and the early ranks still lose most of them: rank 1 (Repair 100) keeps each one only 10 % of the time, rank 8 (Repair 1000) 60 %. The full ladder is in [Skills → Repair](Skills#repair). To repair a prized item without that risk, use the vanilla anvil instead.
+
 This one genuinely eats good gear. It's flagged in [Skills](Skills#repair) for that reason.
 
 ## "Super Breaker keeps firing while I'm building"

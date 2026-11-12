@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E2a done; 87.E2b next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E2a done; 87.E2b in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -3053,6 +3053,82 @@ resolved by id (gotchas.md). The plan said 11 `Power_Cook_Effects` rows; the con
 **NOT doing in E2a:** Understanding the Art's rank 1 = ×1 and Master Chef's ranks 2 – 5 (both noted, legacy / by design);
 Power Cook's stronger-effect rule in game (vanilla's, unit-tested); a blast furnace for Kitchen Efficiency (it cooks no
 food); E2b's four.
+
+### 87.E2b — Repair, Salvage, Alchemy sub-skills: measured (session 85, 2026-11-12, by reading the port, `legacy/`, the configs)
+
+87.E2a was accepted ("continue with the project", session 85). **No owner question:** nothing measured below changes
+behaviour; the one wrong thing is a docs claim (E2b-M5), my call.
+
+| # | question | answer |
+|---|---|---|
+| E2b-M1 | Super Repair | rank 1 only (Repair 400 RetroMode), gated by `RankUtils.hasUnlockedSubskill` + the skill switch in `RepairSalvageListener#rollSuperRepair`, then `isSkillRNGSuccessful`: `ChanceMax 100 × level / MaxBonusLevel 1000`, so **40 % the moment it unlocks** and 100 % at 1000. A success doubles the repair amount **after** Repair Mastery (`repairCalculate`: `(int)(base + base × share)`, then `× 2`), clamped at 0 damage. Rolled after Arcane Forging. Legacy identical |
+| E2b-M2 | Arcane Forging | per enchantment, two rolls: keep (`Keep_Enchants_Chance.Rank_n`: 10, 20, 30, 40, 50, 50, 60, 60) and avoid-downgrade (`100 − Downgrades_Chance.Rank_n`: 25, 50, 60, 70, 75, 80, 85, 90). Lost / one level lower (level > 1 only) / kept. **Rank 0 (below Repair 100) strips every enchantment** before any roll (`canKeepEnchants`); rank 0 also reads a missing `Rank_0` key, so its keep chance is 0 anyway, and the guard is visible only by removing the strip itself (mutation b). Over-max levels are clamped to the enchantment's max first (`ExploitFix.UnsafeEnchantments` false). The port draws both rolls eagerly; legacy drew the second only after a kept roll (`RepairSalvageListener` javadoc). Legacy identical otherwise |
+| E2b-M3 | Arcane Salvage | rank 1 at Salvage 100 (the mean of Repair and Fishing). Per enchantment: full (`ExtractFullEnchant`: 2.5 … 32.5), else partial at level − 1 (`ExtractPartialEnchant`: 2.0 … 17.5, level > 1 only), else failed. All failed, or below rank 1: no book; the salvage itself still yields. The book pops out of the anvil top with the materials. Eager draws again (legacy: partial drawn only after a failed full). Legacy identical otherwise |
+| E2b-M4 | Catalysis | `1 + 3 × (level − 0) / (1000 − 0)`, capped at `MaxSpeed 4`: rank 1 unlocks at 0 (RetroMode), so it is never "locked", and Alchemy 0 is vanilla speed. The **stand owner's** speed, captured on the brew's first tick (`CatalysisTimer`), applied from the common `BrewingStandBlockEntityMixin#serverTick` HEAD; an unowned stand brews at 1.0. Lucky is never granted (`Permissions.lucky` returns false), so no 4/3. Legacy identical |
+| E2b-M5 | 🔴 **a docs claim players read** | `wiki/Skills.md:365` says Arcane Forging repairs "**without destroying the enchantments**": at rank 1 each enchantment is **lost 90 %** of the time. `:424` says Arcane Salvage "extracts enchantments into books" with no hint that rank 1 extracts one in full 2.5 % of the time. My call: state the chances (E2b commit 1, docs only, no jar change) |
+| E2b-M6 | the draws | every E2b roll goes `ProbabilityUtil` → `Probability.evaluate` → `RollDraw.succeeds`: no unseamed draw (E-M6). One constant draw cannot reach DOWNGRADED (keep < avoid at every rank) or PARTIAL (full > partial at every rank), measured from the config above |
+
+### 87.E2b — plan, file by file
+
+**Commit 1 (ships, docs only): E2b-M5.** `wiki/Skills.md` Arcane Forging and Arcane Salvage rows (and the matching
+`/mcstats` wording is untouched: it already prints the chances). No jar change: the release SHA must stay 25bdc5a00's.
+
+**Commit 2 (harness only): `RepairAlchemyBonusScenarios.java` (new), registry 124 → 131.**
+- `Rolls.cycle(double...)`: a repeating draw pattern (each draw in (0, 1]), cleared by `set` / `force`; `RollsTest` (new,
+  common test) pins order, wrap, clear and the (0, 1] refusal. 🔑 **Only uniform patterns are used**, every enchantment
+  at level > 1 under the two-draw patterns, so a scenario passes whether mcMMO draws the second roll eagerly (the port)
+  or only when it is reached (legacy): both consume the same two draws per enchantment. A level-1 enchantment is staged
+  alone.
+- `ControlAlchemyProbeMixin` gains a cut on `AlchemyListener.applyCatalysis` (a common mixin's target), so the control
+  never depends on the owner map staying empty.
+- Every chance is read from the loaded advanced.yml / skillranks.yml, every enchantment's max from vanilla, never asked
+  of mcMMO's managers.
+
+Scenarios:
+- `repair.super_repair`: rolls ON, an unenchanted repairable whose doubled repair still leaves damage (picked, required).
+  Repair one below Super Repair's rank 1: the Repair Mastery amount; at rank 1: twice it; both pay the XP of the damage
+  actually restored.
+- `repair.super_repair.rate`: Repair = MaxBonusLevel / 2, p from the config: draw p − 1e-9 → doubled, p + 1e-9 → single.
+- `repair.arcane_forging`: an item with three enchantments at level > 1, one of them above its max. Repair one below
+  rank 1, rolls ON: no enchantment left. Rank 1, ON: all kept, the over-max one at its max. Rank 1, OFF: none left.
+  Rank 1, pattern (keep, fail-avoid) = (MIN, 1.0): each one level lower. A level-1 enchantment alone under the same
+  pattern: kept at 1.
+- `repair.arcane_forging.rate`: every rank at its unlock level: constant `keep − 1e-9` → all kept at full level (requires
+  keep < avoid, the config's shape); `keep + 1e-9` → none left; pattern (MIN, `avoid − 1e-9`) → all kept; (MIN,
+  `avoid + 1e-9`) → all one lower. 32 repairs. (Ranks 4 – 8 sit at or above Super Repair's unlock, so a repair may
+  double: these rounds assert the enchantments only.)
+- `salvage.arcane_salvage`: Salvage one below rank 1, ON: no book, the yield pops. Rank 1, ON: a book with every
+  enchantment at full level (over-max clamped). OFF: no book. Pattern (fail-full, partial) = (1.0, MIN): a book with each
+  one level lower. A level-1 enchantment alone under the same pattern: no book.
+- `salvage.arcane_salvage.rate`: every rank at its unlock: `full − 1e-9` → full book; `full + 1e-9` → no book (requires
+  partial < full); pattern (1.0, `partial − 1e-9`) → book one lower; (1.0, `partial + 1e-9`) → no book. 32 salvages.
+- `alchemy.catalysis`: an owned (claimed) and an unowned stand brew the same water + nether wart side by side, the
+  duration of each measured from the first tick it is seen brewing to the tick it is seen done. At Alchemy 0 the two
+  durations are equal; at MaxBonusLevel / 2 and at MaxBonusLevel the owned one is the unowned one / the config's speed,
+  ± 1 tick (the measured vanilla 400 / 2.5 = 160, / 4 = 100).
+
+**Mutation batches (fabric 26.3), predictions written before any run; disjoint by scenario within a batch.**
+- **B1:** (a) `rollSuperRepair` returns false → `super_repair` (rank 1 single) + `super_repair.rate`; (b) the rank-0 strip
+  removed from `applyArcaneForging` → `arcane_forging` only (rank 0 keeps; `.rate` passes, it never sits at rank 0);
+  (c) the partial branch of `SalvageManager.resolveEnchantOutcome` removed → `arcane_salvage` (the pattern round: no
+  book) + `arcane_salvage.rate` (`partial − 1e-9`: no book); (d) `applyCatalysis` returns at once → `catalysis` only.
+  **Predicted 6 fail / 1 pass** (`arcane_forging.rate`).
+- **B2:** (e) the avoid-downgrade roll against `getDowngradeEnchantChance()` instead of `100 −` it →
+  `arcane_forging.rate` only (rank 1: (MIN, 0.25 + 1e-9) is kept, not lowered; the (MIN, 1.0) round still lowers);
+  (f) Arcane Salvage's full roll against the partial chance → `arcane_salvage.rate` only (`full − 1e-9` gives no book);
+  (g) Super Repair rolled with a 1.01 multiplier → `super_repair.rate` only (p + 1e-9 doubles); (h) `CatalysisTimer`
+  drops the carried fraction → `catalysis` only (2.5 burns 2 a tick: 200, not 160; 4.0 is whole, unaffected).
+  **Predicted 4 fail / 3 pass** (`super_repair`, `arcane_forging`, `arcane_salvage`).
+
+**Proof:** commit 1: the doc-guard tests (`:common:26.3:test`) green, release SHA = 25bdc5a00's. Commit 2: `RollsTest`
+red under a broken `cycle` (its own mutation), gate 1 ×12, loader suites forced fresh, probe jars fresh, release SHA =
+25bdc5a00's, gate 15 `--only` the seven ×21, control ×4 (all seven FAIL), B1 + B2 as predicted.
+
+**NOT doing in E2b:** `May_Lose_Enchants` / `Downgrades_Enabled` / `EnchantLossEnabled` / `EnchantDowngradeEnabled`
+off. ⚠️ Measured: `RepairManagerTest` / `SalvageManagerTest` assert only that they **default to true**, so their
+off paths are untested anywhere; shipped on, and a player who turns one off gets legacy's branch. Left open as a
+carried row, not claimed covered. Catalysis's capture-at-start (a timing detail, unit-tested in
+`CatalysisTimerTest`); Leaf Blower-style unused ranks (none here); a hopper-fed brew for Catalysis (ownership is C6c's).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
