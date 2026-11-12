@@ -183,6 +183,15 @@ final class Kitchens {
         long startedAt = -1;
         boolean finished;
         int litTotal;
+        /** Items put in the input slot at the start (§87.E2a: Understanding the Art smelts several). */
+        int inputCount = 1;
+        /** What the output slot holds before the start (§87.E2a: Second Smelt's room check). */
+        ItemStack preload = ItemStack.EMPTY;
+        /**
+         * The output count a scenario expects (§87.E2a: rolls ON make two), or -1 for vanilla's own: exactly one result
+         * in a furnace, at least one near a campfire.
+         */
+        int expectedCount = -1;
         /** A campfire's cooked item counted at the poll that saw the cook finish, and where every copy was then. */
         int droppedAtFinish = -1;
         String whereAtFinish = "";
@@ -203,8 +212,11 @@ final class Kitchens {
         /** Server thread: input and one coal in a furnace-kind block. A campfire starts at its use-on instead. */
         void start(ScenarioContext ctx, long now) {
             final AbstractFurnaceBlockEntity furnace = furnace(ctx);
-            furnace.setItem(0, new ItemStack(row.item()));
+            furnace.setItem(0, new ItemStack(row.item(), inputCount));
             furnace.setItem(1, new ItemStack(Items.COAL));
+            if (!preload.isEmpty()) {
+                furnace.setItem(OUTPUT_SLOT, preload.copy());
+            }
             startedAt = now;
         }
 
@@ -227,7 +239,9 @@ final class Kitchens {
                 return done;
             }
             final AbstractFurnaceBlockEntity furnace = furnace(ctx);
-            if (furnace.getItem(OUTPUT_SLOT).isEmpty()) {
+            // Every input smelted: the output holds what was preloaded plus one result per input (a bonus can only
+            // reach this sooner, and the scenarios that add one smelt a single input).
+            if (furnace.getItem(OUTPUT_SLOT).getCount() < preload.getCount() + inputCount * result.getCount()) {
                 return false;
             }
             litTotal = ((FurnaceProbeAccessor) furnace).mcmmoScenario$litTotalTime();
@@ -256,13 +270,18 @@ final class Kitchens {
         /** Server thread: the world effect, a FAIL message or null: exactly one result in the output (rolls OFF). */
         @Nullable String madeWrong(ScenarioContext ctx) {
             if (kind == Kind.CAMPFIRE) {
-                return droppedAtFinish >= result.getCount() ? null : name() + ": " + droppedAtFinish + " "
-                        + result.getItem() + " near the campfire as the cook finished, vanilla's recipe makes "
-                        + result.getCount() + " (then: " + whereAtFinish + "; now: " + where(ctx) + ")";
+                final boolean right = expectedCount >= 0 ? droppedAtFinish == expectedCount
+                        : droppedAtFinish >= result.getCount();
+                return right ? null : name() + ": " + droppedAtFinish + " " + result.getItem() + " near the campfire "
+                        + "as the cook finished, " + (expectedCount >= 0 ? "the scenario expects " + expectedCount
+                        : "vanilla's recipe makes " + result.getCount()) + " (then: " + whereAtFinish + "; now: "
+                        + where(ctx) + ")";
             }
             final ItemStack out = furnace(ctx).getItem(OUTPUT_SLOT);
-            return out.is(result.getItem()) && out.getCount() == result.getCount() ? null
-                    : name() + ": the output holds " + out + ", vanilla's recipe makes " + result;
+            final int expected = expectedCount >= 0 ? expectedCount : result.getCount();
+            return out.is(result.getItem()) && out.getCount() == expected ? null
+                    : name() + ": the output holds " + out + ", " + (expectedCount >= 0 ? "the scenario expects "
+                    + expected : "vanilla's recipe makes " + result);
         }
     }
 
