@@ -8,17 +8,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code /mcstats archery} — port of legacy {@code ArcheryCommand}. Shows Arrow Retrieval and Daze
- * chances plus Skill Shot damage bonus. Limit Break omitted (dropped from the port).
+ * {@code /mcstats archery} — port of legacy {@code ArcheryCommand}. Shows the Arrow Retrieval chance
+ * and the Skill Shot damage bonus. Limit Break omitted (dropped from the port).
+ *
+ * <p>No Daze line, unlike legacy (owner ruling 16, TODO.md §87.E0 E-M3): upstream dazes only another
+ * {@code Player}, and the port dropped it with the rest of PvP ({@code ArcheryManager}), so in
+ * singleplayer it never fires. A "Daze Chance" here would quote odds for something no shot can do.
+ * {@link SkillStatsRenderer} leaves it out of the sub-skill list for the same reason.
  */
 public final class ArcheryStatsRenderer extends SkillStatsRenderer {
 
     private boolean canRetrieve;
-    private boolean canDaze;
     private boolean canSkillShot;
 
     private String retrieveChance;
-    private String dazeChance;
     private String skillShotBonus;
 
     public ArcheryStatsRenderer() {
@@ -28,15 +31,11 @@ public final class ArcheryStatsRenderer extends SkillStatsRenderer {
     @Override
     protected void dataCalculations(float skillValue) {
         canRetrieve = hasUnlocked(SubSkillType.ARCHERY_ARROW_RETRIEVAL);
-        canDaze = hasUnlocked(SubSkillType.ARCHERY_DAZE);
         canSkillShot = hasUnlocked(SubSkillType.ARCHERY_SKILL_SHOT);
 
         if (canRetrieve) {
             retrieveChance = ProbabilityUtil.getRNGDisplayValues(mmoPlayer,
                     SubSkillType.ARCHERY_ARROW_RETRIEVAL)[0];
-        }
-        if (canDaze) {
-            dazeChance = ProbabilityUtil.getRNGDisplayValues(mmoPlayer, SubSkillType.ARCHERY_DAZE)[0];
         }
         if (canSkillShot) {
             skillShotBonus = percent.format(Archery.getDamageBonusPercent(mmoPlayer.getPlayer()));
@@ -49,9 +48,6 @@ public final class ArcheryStatsRenderer extends SkillStatsRenderer {
 
         if (canRetrieve) {
             messages.add(getStatMessage(SubSkillType.ARCHERY_ARROW_RETRIEVAL, retrieveChance));
-        }
-        if (canDaze) {
-            messages.add(getStatMessage(SubSkillType.ARCHERY_DAZE, dazeChance));
         }
         if (canSkillShot) {
             messages.add(getStatMessage(SubSkillType.ARCHERY_SKILL_SHOT, skillShotBonus));

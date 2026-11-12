@@ -320,6 +320,22 @@ class SkillStatsRendererTest {
     }
 
     @Test
+    void archeryNeverAdvertisesDaze() {
+        // Owner ruling 16 (TODO.md §87.E0 E-M3): Daze only ever dazed another Player upstream, the
+        // port dropped it with PvP, so it cannot fire here. It used to show twice on this screen: as a
+        // sub-skill line ("Daze - Disorients foes...") and as a "Daze Chance" stat. Both halves are
+        // asserted, at a level where it would be locked, mid-ladder, and fully unlocked.
+        for (int level : new int[] {0, 1, 500, 1000}) {
+            when(mmoPlayer.getSkillLevel(PrimarySkillType.ARCHERY)).thenReturn(level);
+            final List<String> lines = render(SkillStatsRenderer.forSkill(PrimarySkillType.ARCHERY));
+            // The control: the screen rendered its sub-skill list at all, so the absence below is
+            // an absence from a real list and not from an empty render.
+            assertTrue(anyLineContains(lines, "Skill Shot"), "@" + level + " lines=" + lines);
+            assertFalse(anyLineContains(lines, "Daze"), "@" + level + " lines=" + lines);
+        }
+    }
+
+    @Test
     void miscRenderersEmitAStatsSectionAtMaxLevel() {
         // ⚠️ AGILITY was dropped from this list on 2026-08-17, when its renderer was deleted with
         // the skill. It renders generically now and has no Stats section at all — which is correct,

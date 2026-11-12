@@ -2874,30 +2874,65 @@ still drops the saplings of its own loot table (rank 1), and at rank 2 a 10 % st
 | file | change |
 |---|---|
 | `common/.../commands/skills/ArcheryStatsRenderer.java` | no Daze line (the `canDaze` / `dazeChance` fields go); javadoc says why |
-| `common/src/test/.../commands/skills/ArcheryStatsRendererTest.java` (new or extended) | at every Archery level the rendered lines name no Daze key |
-| `common/.../platform/skills/TreeFellerProcessor.java` | the leaf gate `nextInt(100) > 75` → `Probability.ofValue(0.24).evaluate()` (the same 24 %, through `RollDraw`); a test pins 0.24 |
-| `common/src/main/resources/advanced.yml` | `Archery.Daze`: comment that the keys are kept for config compatibility and do nothing (PvP-only upstream) |
-| `wiki/Skills.md` (+ README / Differences if they list it) | Daze: "PvP-only upstream: no effect in singleplayer, not shown in `/mcstats`" |
+| `common/.../commands/skills/SkillStatsRenderer.java` | found while writing: Daze was listed **twice** on `/mcstats archery`, also in the shared sub-skill list ("Daze - Disorients foes…"); it is removed there too, next to the Limit-Break-off rule |
+| `common/src/test/.../commands/skills/SkillStatsRendererTest.java` | `archeryNeverAdvertisesDaze`: at Archery 0 / 1 / 500 / 1000 no line names Daze, and Skill Shot is listed (the control: the list rendered) |
+| `common/.../platform/skills/TreeFellerProcessor.java` | the leaf gate `nextInt(100) > 75` → `LEAF_KEEPS_ITS_LOOT = Probability.ofValue(0.24)` (the same 24 %, through `RollDraw`) |
+| `common/src/test/.../platform/skills/TreeFellerLeafGateTest.java` (new) | pins 0.24; the draw itself is proven in game (`woodcutting.knock_on_wood`, tree 1) |
+| `common/src/main/resources/advanced.yml` | `Archery.Daze`: the keys are kept so an existing config still validates, and do nothing |
+| `wiki/Skills.md`, `wiki/Differences-from-mcMMO.md` | Daze: no effect in singleplayer (upstream dazes only another player), not on `/mcstats`; Differences lists it under "Everything multiplayer", with v1.5.2 and older still showing the chance. README does not name Daze |
 
-**Commit 2 (harness only): new `SubSkillScenarios` file per stop (`MiningSubSkillScenarios`), registry 112 → 117.**
-- `mining.bigger_bombs`: a sturdy NoAI cow 9 blocks from a TNT, clear line (power 4 reaches 8, power 5 reaches 10). A
-  tracked detonation at Mining 100: the cow lost the restated explosion damage for power 5 at distance 9; an untracked
-  TNT (the D3 twin) at the same geometry: the cow untouched.
-- `mining.demolitions_expertise`: NORMAL difficulty, regeneration off, the player's own tracked TNT at a fixed distance.
-  Mining 499 (Blast Mining rank 3: decrease 0, radius +2) then 500 (rank 4: 25 %, radius +2, the same power): the second
-  blast's damage = the first's × 0.75 (± 0.01).
-- `mining.blast_mining.flint_and_steel`: flint & steel, sneaking, a TNT 14 blocks off: detonated (`canDetonate`'s other
-  arm); a TNT within reach, use-ON with flint & steel: the use is refused and the TNT is not lit (no `PrimedTnt` within
-  80 ticks); not sneaking, the same: vanilla lights it (the positive half).
-- `woodcutting.leaf_blower`: an axe, START_DESTROY on oak leaves at Woodcutting 149: the leaf stands; at 150: gone in that
-  one packet, its loot dropped.
-- `woodcutting.knock_on_wood`: Tree Feller on a tree with ≥ 60 leaves, rolls forced so the leaf gate fails (draw 1.0):
-  rank 0 (Woodcutting 299) drops no sapling; rank 1 (300) drops saplings and no XP orb (≥ 1 sapling, or INCONCLUSIVE:
-  vanilla's oak sapling chance is 5 % a leaf); rank 2 (600) with the static roll ON: XP orbs at the leaves.
+**RESULT, commit 1 (session 83, 2026-11-11):** unit: `SkillStatsRendererTest` 29/29 (1 new), `TreeFellerLeafGateTest` 1/1;
+mutations, each alone: the sub-skill-list removal undone → `archeryNeverAdvertisesDaze` red; the old renderer restored
+(stat line back) → the same test red; 0.24 → 0.25 → `TreeFellerLeafGateTest` red; every file restored byte-exact (cmp),
+then the suite green again. Gate 1: 12 builds exit 0, 0 failures, fresh XML (common 2073 / 2069 / 2069 = D3's + 2).
+Release SHA `89495c8f` / `bb9099bd` / `c1b5574d`. Gates 3 + 14 on fabric / quilt / neo / forge 26.3: self-tests exit 0,
+**exit 0 x8** (probe PASS 11 each).
 
-**Proof:** as D3. Commit 1: unit + a mutation per test; gate 1; gates 3 + 14 on 26.3 ×4. Commit 2: gate 1, loaders fresh,
-release SHA = commit 1's, gate 15 `--only` the five ×21, control ×4, mutations batched by disjoint predictions (written at
-E1's start, before any run).
+**Commit 2 (harness only): `BlastAndLeafScenarios.java` (new), registry 112 → 117.** Five D3 helpers in
+`ItemAbilityScenarios` become package-private (`Press`, `holding`, `detonate`, `site`, `sturdy`, `unlock`,
+`STURDY_HEALTH`), nothing else there changes. An explosion's damage is restated from vanilla's
+`ExplosionDamageCalculator#getEntityDamageAmount` (`p = (1 − d / 2P) × exposure`, `(p² + p) / 2 × 7 × 2P + 1`) with
+vanilla's own `ServerExplosion.getSeenPercent`, read with the TNT block gone (the detonation sets it to air first,
+D3-M1); the centre is the TNT's bottom centre + 0.0625 × its height (`PrimedTnt#explode`). Never read from mcMMO.
+- `mining.bigger_bombs`: two TNT along +z (14, 40), a sturdy NoAI cow 9 blocks past each. Mining at Bigger Bombs' unlock
+  (100), the pickaxe press: the cow loses the restated damage for power 4 + `BlastRadiusModifier` (rank 1: 5, reach 10;
+  vanilla's 4 reaches 8, so the cow is out of its range, required). Twin: an untracked TNT primed by the server with the
+  player as owner: its cow untouched.
+- `mining.demolitions_expertise`: NORMAL (PEACEFUL zeroes explosion damage to a player), regeneration off, two TNT, the
+  player 10 blocks short of each, full health, no armour. The cut's rank is read from advanced.yml (the first
+  `BlastDamageDecrease` above 0: rank 4 = Mining 500); one level below it (499, rank 3) the player loses vanilla's full
+  restated damage (~9.2), at it (500) that less the cut (25 %: ~6.9). Required: ranks 3 and 4 blast at one power, the
+  exposure is 1, the hit is survivable.
+- `mining.blast_mining.flint_and_steel` (E-M8): Mining 100, flint & steel. (1) Sneaking, a use-on the TNT beside the
+  player: refused (no fire beside it, not primed, the TNT stands, the flint & steel unworn, no cooldown). (2) Upright,
+  the same use-on: vanilla lights it (the primed TNT is then discarded). (3) Sneaking, a press aimed at a TNT 14 off:
+  detonated, cooldown on. Under the control (1) places fire (vanilla's sneaking use-on), a FAIL.
+- `woodcutting.leaf_blower`: persistent oak leaves at head height, an iron axe (required: it needs > 1 tick on leaves).
+  One strike (START, then ABORT) at Woodcutting 149: the leaves stand; at 150: gone, and the break forward moved (a
+  player's break, so drops and events, not a set-to-air).
+- `woodcutting.knock_on_wood`: four 6-log oaks, each crown = Tree Feller's 20-block ring at heights 2 – 6 + the block
+  above the top log (101 leaves, all inside the walk), an iron axe with **Fortune III** per tree (vanilla's oak sapling
+  chance 10 %, so 101 leaves drop none 1 time in ~40 000; at the plain 5 %, 1 in ~170). One Tree Feller per tree, at:
+  (1) 299, rolls OFF: no sapling, stick or apple, no XP orb; (2) 300 (rank 1), rolls OFF: ≥ 1 sapling, no stick or apple,
+  no orb; (3) 300, rolls ON: no orb (rank 2's); (4) 600 (rank 2), rolls ON: XP orbs (on the ground, or already picked up:
+  `totalExperience` moved). Each level is required to hold the fell's XP, so the rank cannot change mid-fell. Tree (1)
+  is the leaf gate's in-game proof: before commit 1, ~24 of its 101 leaves kept their loot.
+
+**Mutation batches (fabric 26.3), predictions written before any run.** Each batch's predictions are disjoint by scenario.
+- **B1** (each reddens exactly its one scenario): (b) `handleOwnBlastDamage` returns the hit unchanged →
+  `mining.demolitions_expertise` ((2) loses the full ~9.2); (c) `onUseBlock`'s TNT refusal removed →
+  `mining.blast_mining.flint_and_steel` ((1): fire beside the TNT, vanilla's sneaking use-on); (d) the Leaf Blower branch
+  removed from `processAbilityEffects` → `woodcutting.leaf_blower` ((2) the leaves stand); (e) Knock on Wood's sapling
+  salvage removed → `woodcutting.knock_on_wood` (tree (2): no sapling).
+- **B2:** (a) `TntExplodeMixin` passes vanilla's power through → `mining.bigger_bombs` (the cow untouched) **and**
+  `mining.demolitions_expertise` (power 4 does not reach 10 blocks: no damage, the "(1)" check reds first); (f) the leaf
+  gate back to `ThreadLocalRandom.nextInt(100) > 75` → `woodcutting.knock_on_wood` (tree (1) drops loot; red ~97 % of
+  runs: a passing leaf drops nothing ~86 % of the time with Fortune III, and (1 − 0.24 × 0.14)^101 ≈ 0.03).
+- **B3:** (g) Knock on Wood's rank-2 check on the orb roll removed → `woodcutting.knock_on_wood` (tree (3): orbs);
+  (h) `canDetonate`'s detonator-item arm removed → `mining.blast_mining.flint_and_steel` ((1) not refused: fire).
+
+**Proof:** commit 1 as D3 (unit + a mutation per test; gate 1; gates 3 + 14 on 26.3 ×4). Commit 2: gate 1, loaders
+forced fresh, release SHA = commit 1's, gate 15 `--only` the five ×21, control ×4, B1 – B3.
 
 **NOT doing in E1:** Blast Mining above rank 1 beyond what Demolitions needs; Leaf Blower ranks 2 – 3 (E-M7); Knock on Wood's
 orb count (random by design, asserted only as ≥ 1).

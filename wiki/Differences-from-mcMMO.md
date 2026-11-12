@@ -97,6 +97,7 @@ Stored in `<world save>/mcmmo/players/`, not in a global profile or a database. 
 - Admin chat, scoreboards, MOTD and broadcast systems
 - MySQL, and all database conversion tooling
 - Permission-node integrations (single-player collapses these to op level / config)
+- **Daze** (Archery): upstream dazes only another player. It never fires here, so `/mcstats archery` does not list it (26.x jars; **v1.5.2 and older** still show a Daze chance that does nothing)
 
 ### Commands
 

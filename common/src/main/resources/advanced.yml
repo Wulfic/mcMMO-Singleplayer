@@ -142,6 +142,8 @@ Skills:
             # You should be careful to not set this too low
             MaxDamage: 9.0
         Daze:
+            # Inert in singleplayer: upstream dazes only another player, so no shot here ever dazes and
+            # /mcstats does not list it. The keys are kept so an existing config still validates.
             # ChanceMax: Maximum chance of causing daze to opponents when on <MaxBonusLevel> or higher
             # MaxBonusLevel: Maximum bonus level of Daze, when a player reaches this level his chance of causing a daze will be <ChanceMax>
             # Modifier: Extra damage for arrows that cause a daze (2 damage = 1 heart)

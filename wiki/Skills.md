@@ -174,11 +174,11 @@ Fighting with an empty hand. Super ability: **Berserk**. (Not to be confused wit
 | Sub-skill | Ranks | Effect |
 |---|---|---|
 | Skill Shot | 20 | Increases bow damage. |
-| Daze | — | Disorients foes and deals extra damage. |
+| Daze | — | **No effect in singleplayer.** Upstream it dazes only another *player* (PvP), so no shot here ever dazes, and `/mcstats archery` does not list it. |
 | Arrow Retrieval | 1 | Chance to retrieve arrows from corpses. |
 | Archery Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
 
-**Daze has no rank ladder** and deliberately no `skillranks.yml` entry — it is available from level 1, gated by a chance that scales with Archery rather than by an unlock level. The same call Mob Mastery and Roll made.
+**Daze has no rank ladder** and no `skillranks.yml` entry. Its `advanced.yml` keys (`Skills.Archery.Daze`) are kept so an existing config still loads; they change nothing.
 
 ## Crossbows
 

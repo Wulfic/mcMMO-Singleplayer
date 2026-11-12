@@ -17,6 +17,7 @@ import com.gmail.nossr50.skills.woodcutting.TreeFellerTraversal.TreeBlockType;
 import com.gmail.nossr50.skills.woodcutting.WoodcuttingManager;
 import com.gmail.nossr50.util.LogUtils;
 import com.gmail.nossr50.util.player.NotificationManager;
+import com.gmail.nossr50.util.random.Probability;
 import com.gmail.nossr50.util.random.ProbabilityUtil;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.skills.SkillUtils;
@@ -54,6 +55,15 @@ import org.jetbrains.annotations.NotNull;
  * §87.D). The "fizz" sound is {@code BlockBreakListener}'s, once per fell.
  */
 public final class TreeFellerProcessor {
+
+    /**
+     * A felled leaf keeps its own loot 24 % of the time, else (with Knock on Wood) only its saplings.
+     * Legacy rolled {@code ThreadLocalRandom.nextInt(100) > 75}, the same 24 %; this one is a
+     * {@link Probability} so the draw goes through {@code RollDraw}, the one seam the in-game
+     * scenarios pin (TODO.md §87.E0 E-M6). Drawn from {@code ThreadLocalRandom}, a scenario could
+     * never tell "no loot because Knock on Wood is locked" from "no loot because the dice said so".
+     */
+    static final Probability LEAF_KEEPS_ITS_LOOT = Probability.ofValue(0.24D);
 
     private TreeFellerProcessor() {
     }
@@ -194,12 +204,12 @@ public final class TreeFellerProcessor {
      * Handles a felled non-wood tree part (leaves/wart/mushroom cap): drop its loot 24% of the time,
      * else salvage only saplings/propagules from it if Knock on Wood is unlocked; then roll the Knock
      * on Wood (rank 2) experience-orb bonus. Mirrors legacy {@code dropTreeFellerLootFromBlocks}'s
-     * non-wood branch, including its {@code nextInt(100) > 75} drop chance.
+     * non-wood branch, including its 24 % drop chance ({@link #LEAF_KEEPS_ITS_LOOT}).
      */
     private static void processFelledLeaf(@NotNull ServerLevel world, @NotNull BlockPos pos,
             @NotNull BlockState state, BlockEntity blockEntity, @NotNull ServerPlayer breaker,
             @NotNull McMMOPlayer mmoPlayer, @NotNull ItemStack axe) {
-        if (ThreadLocalRandom.current().nextInt(100) > 75) {
+        if (LEAF_KEEPS_ITS_LOOT.evaluate()) {
             dropStacks(world, pos, state, blockEntity, breaker, axe);
         } else if (RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.WOODCUTTING_KNOCK_ON_WOOD)) {
             for (ItemStack stack : Block.getDrops(state, world, pos, blockEntity, breaker, axe)) {

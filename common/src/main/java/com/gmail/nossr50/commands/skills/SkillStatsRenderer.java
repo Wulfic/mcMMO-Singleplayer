@@ -158,6 +158,9 @@ public abstract class SkillStatsRenderer {
         // defect TODO.md item 3.1 exists to close, just relocated from "never implemented" to
         // "implemented but switched off". Nothing advertises a mechanic the player has not enabled.
         subSkills.removeIf(subSkill -> LimitBreak.isLimitBreak(subSkill) && !LimitBreak.isEnabled());
+        // Daze, for the same reason with no switch to turn it on (owner ruling 16, TODO.md §87.E0
+        // E-M3): upstream dazes only another Player, so in singleplayer it never fires.
+        subSkills.remove(SubSkillType.ARCHERY_DAZE);
         if (subSkills.isEmpty()) {
             return;
         }
