@@ -119,7 +119,7 @@ Earn XP by fishing.
 | Accelerated Growth | 150 | Animals you bred grow up sooner, and a feed sometimes counts twice. |
 | Brood | 200 | Thrown eggs hatch far more often, sometimes in fours. |
 | Selective Breeding | 250 | Foals are nudged toward the best their species allows. Horse family only. |
-| Hidden Bounty | 300 | A rare find on any harvest — name tags, honey blocks, string, scutes. |
+| Hidden Bounty | 300 | A rare find on any harvest — name tags, honey blocks, string, scutes, leather. |
 | Herdsman's Call | 100 | The herd follows you, harvest cooldowns are ignored and every harvest doubles. Super ability, triggered by holding a **goat horn** and right-clicking. |
 
 > **Husbandry vs Taming: the line is the verb, never the species.** Taming pays *once*, for making an animal yours. Husbandry pays *repeatedly*, for what you do with it afterwards. Breeding a tamed wolf is Husbandry; feeding a wolf to heal it in a fight is Taming.

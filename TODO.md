@@ -3451,6 +3451,9 @@ error:
 **Commit 2 (docs):** wiki/Husbandry.md (Bountiful Harvest: milk's helping, one roll there; Hidden Bounty table +
 Leather), wiki/Skills.md (Hidden Bounty row); `HusbandryWikiTreasuresTest` holds the table to treasures.yml's
 `Husbandry` section (item, amount, chance, Retro_Mode level, verbs), seen red on the old table first.
+**RESULT (session 87):** the guard red on the old table for exactly `[Husbandry.LEATHER]` (the four rows it did list
+matched); after the edits every wiki-reading guard forced fresh, green: 4 common suites, 11 tests, and fabric's
+`ModContactLinksTest` 5 / 5.
 
 **Commit 3 (harness): `HusbandryHarvestScenarios.java` (new), seven scenarios, registry 149 → 156.**
 `BroodProbeMixin` (common mixin on `HusbandryListener`, `remap = false`): while a scenario pins it, the `roll` argument
