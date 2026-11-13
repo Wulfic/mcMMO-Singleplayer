@@ -3545,6 +3545,9 @@ Skin) + ruling 23's docs.
 
 **Commit 2 (docs):** wiki/Movement-Skills.md + wiki/Skills.md: Fleet Footed (air) and Glide move you farther / drop you
 less each tick; your momentum is vanilla's, so they never build on themselves.
+**RESULT (session 88):** commit 1 = `031208b04`. Both pages also carry the "v1.5.2 and older" caveat (one wiki serves
+every band). Every wiki-reading guard forced fresh, green: 4 common suites (11 tests) and fabric's `ModContactLinksTest`
+5 / 5.
 
 **Commit 3 (harness): `FlyingSwimmingScenarios.java` (new), four scenarios, registry 156 → 160.** Control cuts:
 `ControlGlideProbeMixin` (`GlideListener.scaleGlideStep` → the step), `ControlMovementProbeMixin` +=

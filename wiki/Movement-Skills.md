@@ -94,12 +94,16 @@ Each skill owns the perks specific to its medium, plus its own copy of the two t
 | **Snow Walker** | Parkour | 450 | Cross powder snow without sinking. |
 | **Lead Lungs** | Swimming | 300 | Restores up to **0.75 air ticks per tick** while submerged. Vanilla drains 1/tick, so breath gets very long but never infinite — the cap is deliberately below 1.0. |
 | **Lake Raider** | Swimming | 1000 | Up to a **15 % chance** for an underwater block break to turn up treasure. |
-| **Glide** | Flying | 300 | Descend up to **50 % more slowly** while gliding. Capped well below 1.0 so you can still land. |
+| **Glide** | Flying | 300 | Descend up to **50 % more slowly** while gliding: each tick of a glide drops you up to half as far. Capped well below 1.0 so you can still land. |
 | **Solar Wings** | Flying | 1000 | A worn elytra repairs **1 durability per 100 ticks** in daylight, **×2 while grounded**. Deliberately a trickle — make it generous and elytra durability stops being a resource. |
 | **Fleet Footed** | **each of the three** | **1** | Move faster through that medium. Scales with the skill that owns it. |
 | **Second Wind** | **each of the three** | **50** | The super ability — see below. |
 
 Unlock levels are RetroMode, which is the shipped default. In Standard mode divide by ten (so Fleet Footed is still 1, and Second Wind is 5).
+
+**In the air, Fleet Footed and Glide change how far each tick of a glide carries you**: up to **15 %** farther forward and up to **50 %** less far down, both at Flying 1000. Your elytra's momentum stays vanilla's, so neither one builds on itself: a dive or a rocket boost tops out 15 % above vanilla's speed, never higher.
+
+> **v1.5.2 and older** applied both to the elytra's momentum instead, so they built on themselves every tick: from about Flying 70 a glide kept speeding up with no limit, and Glide became a near-hover.
 
 > **Second Wind moved from 250 to 50 in GitHub #17.4.** Every other super ability in the mod unlocks at Standard 5 — Super Breaker, Tree Feller, Giga Drill Breaker, Serrated Strikes, Skull Splitter and Green Terra all do — and the movement super was five times later than any of them. The three mediums still share one value, which is the property that matters.
 

@@ -324,12 +324,14 @@ Earn XP by **elytra gliding**.
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|
-| Glide | 1 | Descend more slowly while gliding. Unlocks at Flying 300 (RetroMode). |
+| Glide | 1 | Descend more slowly while gliding: each tick drops you up to 50 % less. Unlocks at Flying 300 (RetroMode). |
 | Solar Wings | 1 | A worn elytra slowly mends in daylight. Unlocks at Flying 1000 — Flying's capstone. |
-| Fleet Footed | 1 | Move faster while gliding. Available from level 1. |
+| Fleet Footed | 1 | Move faster while gliding: each tick carries you up to 15 % farther. Available from level 1. |
 | Second Wind | 1 | **Soar** with a burst of forward speed. Super ability, same feather trigger. Unlocks at Flying 50 (RetroMode). |
 
 Both are gated on Flying itself, and for these two that is the difference between slow and impossible. Read against an average of Parkour, Swimming and Flying, their unlocks needed Flying **1050** and **2250** from a player who only flew — past the level cap, so a specialist could never reach them at all. [Why](Movement-Skills#why-every-perk-sits-on-the-skill-that-earns-it).
+
+Fleet Footed and Glide never build on themselves: your elytra's momentum is vanilla's. **v1.5.2 and older** applied them to the momentum, so from about Flying 70 a glide kept speeding up with no limit.
 
 ---
 
