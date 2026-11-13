@@ -362,7 +362,7 @@ final class Husbandry {
     }
 
     /** Hold {@code route}'s food for {@code pair[index]}, right-click it, and see vanilla put it in love. */
-    private static Step feed(String what, Route route, AgeableMob[] pair, int index) {
+    static Step feed(String what, Route route, AgeableMob[] pair, int index) {
         return Step.sequence(what, List.of(
                 Step.server("hold its food", ctx -> ctx.holdInMainHand(food(route.food(), pair[index]))),
                 Actions.interact(what, ctx -> pair[index]),

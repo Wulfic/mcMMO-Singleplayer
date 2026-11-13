@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E3b done; 87.E4a next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4a done; 87.E4b next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2820,7 +2820,8 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Flying | Second Wind | ✅ | `flying.second_wind` |
 | | Glide, Solar Wings, Fleet Footed | 🆕 | E5 |
 | Husbandry | Herdsman's Call | ✅ | `husbandry.herdsmans_call` |
-| | Multi-Breed, Twins, Selective Breeding, Accelerated Growth, Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | 🆕 | E4 |
+| | Multi-Breed, Twins, Selective Breeding, Accelerated Growth | ✅ | `husbandry.multi_breed`, `husbandry.twins*`, `husbandry.accelerated_growth`, `husbandry.selective_breeding` (E4a) |
+| | Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | 🆕 | E4b |
 | Stealth | Smoke Bomb | ✅ | `stealth.smoke_bomb` |
 | | Padfoot | 🆕 | E5 |
 | | Assassin | 🆕 | E7b |
@@ -2842,7 +2843,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E3b: ✅ **46**, 🔇 **1**, 🆕 **64** = 111, + Mob Mastery 🆕 (E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E4a: ✅ **50**, 🔇 **1**, 🆕 **60** = 111, + Mob Mastery 🆕 (E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -3405,8 +3406,44 @@ rank 1) → `accelerated_growth` only (150's calf too young); (d) Selective Bree
 ignores its roll (always doubles) → `accelerated_growth` only (the OFF feed doubles); (f) Multi-Breed's radius ignores
 the level (40 from rank 1) → `multi_breed` only. **Predicted 2 fail / 3 pass.**
 
+**RESULT (session 86, 2026-11-12):** compiled first time, `ScenarioRegistryTest` green alone; smoke 1 (fabric 26.3)
+5/5 (radius 4.036 at Husbandry 1, 22.000 at 500). Chain: gate 1 ×12 green (common 2091 / 2087 / 2087), loaders fresh
+9/9, probe jars single-shaped (288 classes, 18 widened, 0 array), release SHA = 3f83a0410's; **grid 21 / 21 cells × 5 /
+5**; control ×4: 0 / 5 on every cell; mutations exactly as predicted: **B1** 4 fail / 1 pass (a: the pig 3.90 blocks
+off loved; b: the doubled chance twinned just above 0.25; c: Husbandry 150's calf born too young; d: a roll of 24.12 in
+[15, 30] came out 25.62 at 250; `twins` passed); **B2** 2 fail / 3 pass (e: the OFF feeds at 150 and 1000 doubled; f:
+a cow 5.44 blocks off loved at Husbandry 1). Release SHA = commit 1's after.
+
 **NOT doing in E4a:** a Multi-Breed radius past 40 (the clamp is unit-tested); llamas and other horse-family species
 (one horse proves the seam); egg-layers' twins (E4-M2 says none).
+
+### 87.E4b — plan (the harvest family; written while E4a's chain ran, session 86)
+
+**One commit (harness only): `HusbandryHarvestScenarios.java` (new), registry 149 → 156.** Reuses C5b's shear / hive
+/ brush / milk arenas (`HusbandryScenarios`: their arena helpers made package-visible where needed). treasures.yml
+`Husbandry` is read in load order per verb (Shear: name tag, string; Hive: name tag, honey block; Milk: name tag;
+Brush: name tag, scute), each with its level requirement.
+- `husbandry.bountiful_harvest`: a sheep sheared by the client at Husbandry 1000 under (main MIN, save MIN): its wool
+  dropped twice and the shears undamaged; (1.0, 1.0): once, damaged by vanilla's 1; Husbandry 0 under ON: once,
+  damaged (rank 1 at 1, scaled to 0). A hive (honey level 5) harvested with shears / a bottle: one extra helping
+  under ON at 1000. An armadillo brushed: its scute twice under ON.
+- `husbandry.bountiful_harvest.rate`: the main roll at 1000 (`0.50 ± ε`) on the sheep, and the durability save
+  (`0.25 ± ε`) through a two-draw sequence.
+- `husbandry.beekeeper`: a full hive with NO campfire harvested at 99: the bees anger (vanilla); at 100: they stay
+  calm (binary); at 1000 under ON (Bountiful off its roll: sequence MAX for its draw, MIN for Beekeeper's) one extra
+  helping from Beekeeper alone.
+- `husbandry.hidden_bounty`: at 299 under ON: nothing; at 300, (main MIN, first treasure MIN): a shear yields the
+  string (the name tag needs 500: its level gate holds); a milk yields nothing at 300 (Milk lists only the name tag,
+  locked until 500) and the name tag at 500; each find pays its XP; OFF: nothing. `husbandry.hidden_bounty.rate`: the main roll at
+  1000, `0.20 ± ε`.
+- `husbandry.brood`: eggs thrown by the client at 199 under ON: vanilla's hatching (pinned: a probe forces vanilla's
+  own 1-in-8 roll to miss, so only mcMMO can hatch one); at 200, ON: every egg hatches, and with the four-chick roll ON
+  four chicks; OFF: none. `husbandry.brood.rate`: the hatch roll at 1000, `0.35 ± ε`, and the four-chick roll `0.20 ±
+  ε`.
+
+The brood probe needs one more pin: vanilla's own `random.nextInt(8)` / `nextInt(32)` in `ThrownEgg#onHit` (the values
+mcMMO's `EggHatchMixin` reads), forced to a miss so a hatch can only be mcMMO's. Mutations predicted at implementation
+time, before any run, in this section.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

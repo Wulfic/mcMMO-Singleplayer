@@ -37,6 +37,22 @@ abstract class ControlHusbandryProbeMixin {
         }
     }
 
+    /** Multi-Breed's love spread (TODO.md §87.E4a), a common mixin's call. */
+    @Inject(method = "onLovePlayer", at = @At("HEAD"), cancellable = true)
+    private static void mcmmoScenario$unhookedLove(Animal fed, Player player, CallbackInfo ci) {
+        if (RecordingLoaderEvents.controlActive()) {
+            ci.cancel();
+        }
+    }
+
+    /** Selective Breeding's bias (TODO.md §87.E4a), a common mixin's call. */
+    @Inject(method = "beginSelectiveBreeding", at = @At("HEAD"), cancellable = true)
+    private static void mcmmoScenario$unhookedSelective(Animal parent, Animal mate, CallbackInfo ci) {
+        if (RecordingLoaderEvents.controlActive()) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "onBreedingAgeChange", at = @At("HEAD"), cancellable = true)
     private static void mcmmoScenario$unhookedRaise(AgeableMob animal, int previousAge, int newAge, CallbackInfo ci) {
         if (RecordingLoaderEvents.controlActive()) {

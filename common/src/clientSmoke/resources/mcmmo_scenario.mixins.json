@@ -28,6 +28,7 @@
     "HusbandryManagerProbeAccessor",
     "MovementManagerProbeAccessor",
     "RollDrawProbeMixin",
+    "SelectiveBreedingProbeMixin",
     "TickSchedulerEntryProbeAccessor",
     "TickSchedulerProbeAccessor",
     "TravelRecordProbeMixin"
