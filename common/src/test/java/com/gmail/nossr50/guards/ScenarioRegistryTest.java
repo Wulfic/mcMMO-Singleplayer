@@ -1,11 +1,18 @@
 package com.gmail.nossr50.guards;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.clientsmoke.scenario.Scenario;
 import com.gmail.nossr50.clientsmoke.scenario.ScenarioRegistry;
+import com.gmail.nossr50.config.AdvancedConfig;
+import com.gmail.nossr50.config.GeneralConfig;
+import com.gmail.nossr50.config.RankConfig;
+import com.gmail.nossr50.config.experience.ExperienceConfig;
+import com.gmail.nossr50.config.treasure.TreasureConfig;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.McTestRegistries;
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +44,36 @@ class ScenarioRegistryTest {
     void theRegistryHoldsExactlyTheCommittedCount() {
         assertEquals(ScenarioRegistry.EXPECTED_COUNT, ScenarioRegistry.all().size(),
                 "ScenarioRegistry.all() and EXPECTED_COUNT disagree: change both together");
+    }
+
+    /**
+     * The client entrypoint builds the registry before mcMMO has loaded a single config (TODO.md §87.E5a: smoke 1 died
+     * at launch on a Solar Wings round that read skillranks.yml while it was being BUILT). Here sibling test classes may
+     * already have installed configs in McMMOMod's statics, so they are taken away for this one build and put back.
+     * A config read belongs in a step.
+     */
+    @Test
+    void theRegistryBuildsBeforeMcMMOLoadsAnyConfig() {
+        final GeneralConfig general = McMMOMod.getGeneralConfig();
+        final ExperienceConfig experience = McMMOMod.getExperienceConfig();
+        final RankConfig ranks = McMMOMod.getRankConfig();
+        final AdvancedConfig advanced = McMMOMod.getAdvancedConfig();
+        final TreasureConfig treasures = McMMOMod.getTreasureConfig();
+        try {
+            McMMOMod.setGeneralConfig(null);
+            McMMOMod.setExperienceConfig(null);
+            McMMOMod.setRankConfig(null);
+            McMMOMod.setAdvancedConfig(null);
+            McMMOMod.setTreasureConfig(null);
+            assertDoesNotThrow(() -> ScenarioRegistry.all(), "building a scenario read an mcMMO config");
+            assertEquals(ScenarioRegistry.EXPECTED_COUNT, ScenarioRegistry.all().size());
+        } finally {
+            McMMOMod.setGeneralConfig(general);
+            McMMOMod.setExperienceConfig(experience);
+            McMMOMod.setRankConfig(ranks);
+            McMMOMod.setAdvancedConfig(advanced);
+            McMMOMod.setTreasureConfig(treasures);
+        }
     }
 
     @Test

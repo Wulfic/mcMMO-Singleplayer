@@ -272,6 +272,8 @@ public final class ScenarioContext {
         Brews.emptyPlaced(this);
         // An ability scenario's in-memory config.yml change (§87.D1), and its /mcability.
         ConfigOverrides.restoreAll();
+        // A glide or swim scenario froze travel XP to hold its level still (§87.E5a).
+        TravelXp.freeze(false);
         final ServerPlayer player = player();
         // 🔴 A superflat world sits at y = -60, where slimes spawn in slime chunks whatever the spawn rules say once one
         // is there, and a slime killed the player mid-sweep on two cells (measured, §87.B). PEACEFUL removes every
@@ -285,6 +287,13 @@ public final class ScenarioContext {
         // Asserted, not assumed (§87.B revised, point 1): mcMMO refuses every XP gain in creative (§87.A M3).
         Verdict.require(player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "the server did not put the "
                 + "player in SURVIVAL (" + player.gameMode.getGameModeForPlayer() + ")");
+        // A Solar Wings round flies the player with the survival fly ability (§87.E5a), and setGameMode(SURVIVAL) on a
+        // survival player changes nothing, so a round that ended mid-flight is landed here.
+        if (player.getAbilities().mayfly || player.getAbilities().flying) {
+            player.getAbilities().mayfly = false;
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+        }
         // A kitchen scenario leaves its furnace or crafting menu open (§87.C6b call 6): the cursor and the 2x2 grid are
         // emptied first, so closing drops nothing into the next arena, and the menu closes on both sides.
         player.containerMenu.setCarried(ItemStack.EMPTY);

@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4b done; 87.E5a in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E5a done; 87.E5b next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2812,16 +2812,16 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | | Fisherman's Diet | ✅ | `fishing.fishermans_diet` (E3b) |
 | Swimming | Second Wind | ✅ | `swimming.second_wind` |
 | | Lake Raider | ✅ | `swimming.lake_raider*` (E3b) |
-| | Lead Lungs, Fleet Footed | 🆕 | E5 |
+| | Lead Lungs, Fleet Footed | ✅ | `swimming.lead_lungs`, `swimming.fleet_footed` (E5a) |
 | Parkour | Second Wind | ✅ | `parkour.second_wind` |
 | | Athlete | ✅ | `parkour.athlete` (E3b; ruling 18) |
 | | Fleet Footed, Snow Walker, Roll, Dodge | 🆕 | E5 |
 | | Smash | 🆕 | E7b |
 | Flying | Second Wind | ✅ | `flying.second_wind` |
-| | Glide, Solar Wings, Fleet Footed | 🆕 | E5 |
+| | Glide, Solar Wings, Fleet Footed | ✅ | `flying.glide.step` (E5a; ruling 22), `flying.solar_wings` (E5a) |
 | Husbandry | Herdsman's Call | ✅ | `husbandry.herdsmans_call` |
 | | Multi-Breed, Twins, Selective Breeding, Accelerated Growth | ✅ | `husbandry.multi_breed`, `husbandry.twins*`, `husbandry.accelerated_growth`, `husbandry.selective_breeding` (E4a) |
-| | Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | 🆕 | E4b |
+| | Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | ✅ | `husbandry.brood*`, `husbandry.bountiful_harvest*`, `husbandry.hidden_bounty*`, `husbandry.beekeeper` (E4b; ruling 21) |
 | Stealth | Smoke Bomb | ✅ | `stealth.smoke_bomb` |
 | | Padfoot | 🆕 | E5 |
 | | Assassin | 🆕 | E7b |
@@ -2843,7 +2843,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E4a: ✅ **50**, 🔇 **1**, 🆕 **60** = 111, + Mob Mastery 🆕 (E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E5a: ✅ **59**, 🔇 **1**, 🆕 **51** = 111, + Mob Mastery 🆕 (E4b: 54 / 1 / 56; E4a: 50 / 1 / 60; E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -2854,7 +2854,7 @@ Totals after E4a: ✅ **50**, 🔇 **1**, 🆕 **60** = 111, + Mob Mastery 🆕 
 | E2b | Super Repair, Arcane Forging, Arcane Salvage, Catalysis | the anvils, the brewing-stand mixins |
 | E3 | Master Angler, Treasure Hunter, Magic Hunter, Shake, Ice Fishing, Fisherman's Diet, Farmer's Diet, Lake Raider, Athlete | `FishingWaitTimeMixin`, `FishingBobberUseMixin`, `FoodComponentMixin`, `HungerManagerExhaustionMixin` |
 | E4 | Multi-Breed, Twins, Selective Breeding, Accelerated Growth, Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | the breeding / growth / egg / hive / harvest mixins |
-| E5 | Fleet Footed ×3, Snow Walker, Glide, Solar Wings, Lead Lungs, Padfoot, Roll, Dodge, Iron Skin | `LivingEntityGlideMixin`, `PowderSnowBlockMixin`, attributes, the damage forward |
+| E5 | Fleet Footed ×3, Snow Walker, Glide, Solar Wings, Lead Lungs, Padfoot, Roll, Dodge, Iron Skin (E5a air + water, E5b land) | `LivingEntityGlideMixin`, `PowderSnowBlockMixin`, attributes, the damage forward |
 | E6 | Taming's ten | the pet damage path, Call of the Wild's sneak-strike |
 | E7a | Stab, Rupture, Counter Attack, Axe Mastery, Critical Strikes, Greater Impact, Armor Impact, Steel Arm Style, Block Cracker, Arrow Deflect | melee damage, chance rolls ON + OFF |
 | E7b | Crush, Cripple, Spear Mastery, Momentum, Smash, Assassin, Thorny Skin | the same |
@@ -3575,6 +3575,19 @@ doubled (1 + 2F) → `glide.step` only; (b) Lead Lungs ignores its rank → `lea
 Wings ignores the grounded multiplier → `solar_wings` only (grounded −1). **Predicted 3 fail / 1 pass.** **B2:** (d)
 Fleet Footed water reads the LAND medium's bonus slot (never set in water) → `fleet_footed` only; (e) Glide ignores
 its unlock → `glide.step` only (299 descends less). **Predicted 2 fail / 2 pass.**
+
+**RESULT (session 88, 2026-11-13):** commits 1 `031208b04` + 2 `a0bfa36be`. Compiled on all three nodes; smoke 1 died at
+launch: `flying.solar_wings` read skillranks.yml while the registry was BUILT, before mcMMO loads a config (the round's
+level is now read when it runs; new guard `ScenarioRegistryTest#theRegistryBuildsBeforeMcMMOLoadsAnyConfig`, red with
+the eager read, green without, any class order; gotchas.md). Smoke 2: 2 PASS, 2 INCONCLUSIVE on the scenarios' own
+precondition: the glide and the swim paid enough travel XP to take Flying / Swimming 0 → 1, where Fleet Footed unlocks.
+Those rounds now freeze travel XP (`TravelXp`, honoured by `ControlMovementProbeMixin`, reset per scenario). Smoke 3 4 /
+4: every gliding tick's step = velocity × 1.00000 / 1.04485 / 1.15000 across and 1 / 1 / 0.5 down at Flying 0 / 299 /
+1000, top speed 1.74 b/tick at every level (vanilla's momentum, nothing compounds); swim ×1.88; air restored 22 and 75
+vs 22.725 and 75.75; Solar Wings 6 / 3 / 0 / 0. Chain: gate 1 ×12 green (common 2107 / 2103 / 2103), loaders fresh 9 /
+9, probe jars 9 fresh, shape 315 classes / 45 widened / 0 bad, release SHA = commit 1's; **grid 21 / 21 cells × 4 / 4**;
+**control ×4 0 / 4**; **B1** fail = glide.step, lead_lungs, solar_wings (fleet_footed passed); **B2** fail = glide.step
+(Glide at 299), fleet_footed: exactly the prediction; every edit restored byte-exact, release SHA = commit 1's after.
 
 **NOT doing in E5a:** rocket boosts (vanilla velocity; the step scale covers them); Respiration / `oxygen_bonus`;
 Depth Strider at the 1.0 cap; Solar Wings keeping its count through a tunnel; Limitless (D1, E5-M6).

@@ -35,6 +35,13 @@ final class ConfigOverrides {
         require(reads.getAsBoolean(), "mcMMO does not read " + key + " = " + value + " from the loaded config.yml");
     }
 
+    /** Server thread: advanced.yml's {@code key} set to {@code value}, and {@code reads} (mcMMO's getter) seeing it. */
+    static void setAdvanced(String key, Object value, BooleanSupplier reads) {
+        require(McMMOMod.getAdvancedConfig() != null, "advanced.yml is not loaded");
+        set(McMMOMod.getAdvancedConfig(), key, value);
+        require(reads.getAsBoolean(), "mcMMO does not read " + key + " = " + value + " from the loaded advanced.yml");
+    }
+
     private static void set(ConfigLoader loader, String key, Object value) {
         final YamlConfiguration file = ((ConfigLoaderProbeAccessor) loader).mcmmoScenario$config();
         CHANGES.add(new Change(file, key, file.get(key)));
