@@ -3832,6 +3832,14 @@ and Beast Lore row (tamed or wild; a wild one shows no owner; the blow does no d
 (+250 wolf / +500 cat), the horse and Beast Lore checks pass. Proof: gate 1 ×12, guards fresh, loaders fresh, release SHA
 moves (anchor `sha-e6bc2.keep`), gates 3 + 14 ×4 26.3.
 
+**RESULT, commit 2 (session 91):** red first, as predicted: the harness on fabric 26.3 with commit 1's code, 1 / 4
+pass: `call_of_the_wild` and `.cap` FAIL `TAMING 1:0.0 -> 1:250.0`, `.cat_horse` FAIL `1:0.0 -> 1:500.0`, `beast_lore`
+PASS (horse readout `Owner (McMMOSmoke) Health (52/53)`, speed 9.675, jump 2.892; the wild wolf `Health (8/8)`, no
+owner). `TamingWikiTest` 2 / 8 red on HEAD's docs (each new check for its own claim), 8 / 8 after. Gate 1 ×12 green
+(common 2128 / 2124 / 2124), wiki guards forced fresh 91 ×3, loaders fresh 9 / 9, probe jars rebuilt, release SHA moved
+(anchor `sha-e6bc2.keep`), gates 3 + 14 exit 0 on Fabric, Quilt, NeoForge and Forge 26.3. 🔑 E6b-M5 was incomplete:
+the chat is `Gui.getChat()` on 26.1 and `Gui.hud.getChat()` from 26.2 (javap; a Stonecutter branch in the harness).
+
 **Commit 3 (harness): `TamingSummonScenarios.java` (new), four scenarios, registry 174 → 178**, plus
 `ChatComponentProbeAccessor` (client list) and a `TickSchedulerEntryProbeAccessor` setter for `remaining`. Each summon
 is a real sneaking left-click on a block (`Abilities.withShift` + `Actions.strike`); every number is restated from the

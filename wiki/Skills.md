@@ -229,8 +229,8 @@ Taming pays once per animal, when it becomes yours. An animal that came from a s
 
 | Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Call of the Wild | 1 | Summon an animal to your side. **Sneak + left-click a block** holding the summon item. |
-| Beast Lore | 1 | Hit a tamed animal with a bone to read its owner and health (and a horse's speed and jump) instead of hurting it. |
+| Call of the Wild | 1 | Summon an animal to your side. **Sneak + left-click a block** holding the summon item: **10** bones for a wolf (at most **2** at once), **10** cod for a cat (at most **1**) or **10** apples for a horse (at most **1**). Each stays **240** seconds and is gone when you leave the world. A summon pays no Taming XP. |
+| Beast Lore | 1 | Hit a tameable animal, tamed or wild, with a bone to read its owner (when it has one) and health, and a horse's speed and jump, instead of hurting it. |
 | Environmentally Aware | 100 | Your wolves take no fall damage. A wolf hurt by a cactus, a berry bush, a stalagmite, fire, a campfire, magma or lava is teleported to you, unless that hit would kill it; the hit itself still lands. |
 | Gore | 150 | A chance, up to **100 %** at Taming 1000, that a bite does **2×** damage. |
 | Fast Food Service | 200 | A **50 %** chance that a bite heals your wolf by the damage it dealt. |

@@ -47,8 +47,8 @@ import net.minecraft.world.phys.Vec3;
  * {@link com.gmail.nossr50.skills.taming.CallOfTheWild} lookup tables, so this class owns only the
  * inventory read, the entity construction and the tracker interaction.
  *
- * <p>Wolves and cats are {@link TameableEntity} ({@code setTamedBy}); horses are
- * {@link AbstractHorseEntity} ({@code setTame} + {@code setOwner}) — legacy's single Bukkit
+ * <p>Wolves and cats are {@link TamableAnimal} ({@code setTame} + {@code setOwner}, never
+ * {@code tame}: ruling 26); horses are {@link AbstractHorse} ({@code setTamed} + {@code setOwner}) — legacy's single Bukkit
  * {@code Tameable#setOwner} splits across the two class hierarchies here. Every summon is spawned via
  * {@link MobEntity#initialize} first (the only public way to randomise a horse's colour/markings, whose
  * setters are private) and then made adult, tamed, persistent, named and health-set, matching legacy's
@@ -162,9 +162,18 @@ public final class CallOfTheWildHandler {
         };
     }
 
+    /**
+     * Makes the summon the player's without taming it: owner ruling 26 (TODO.md §87.E6b). Never
+     * {@link TamableAnimal#tame}: that is the method {@code TameableEntityTameMixin} hooks to pay
+     * Taming XP for a real tame, and it also fires vanilla's tame advancement. Legacy set the owner
+     * through Bukkit's {@code setOwner}, which fires neither, so a summon pays nothing.
+     * {@code tame} is {@code setTame(true, true)} + {@code setOwner} + that trigger, so these two
+     * calls are the rest of it (javap on 26.1 and 26.3).
+     */
     private static void applyOwnership(Mob entity, ServerPlayer player) {
         if (entity instanceof TamableAnimal tameable) {
-            tameable.tame(player); // wolves + cats: sets tamed and owner together
+            tameable.setTame(true, true); // wolves + cats; true = the tamed stats, as tame() applies
+            tameable.setOwner(player);
         } else if (entity instanceof AbstractHorse horse) {
             horse.setTamed(true);
             horse.setOwner(player);

@@ -221,7 +221,8 @@ No headless test can reach any of these; they are pure §G debt.
 - [ ] **Call of the Wild** — **sneak + left-click a block** holding **10 bones** (wolf), **10 cod**
       (cat), or **10 apples** (horse). ⚠️ Left-click-*air* is not wired (Fabric exposes no callback),
       so you must be looking at a block or the ground. Confirm: pet spawns, despawns after 240s, the
-      per-player limit holds, and the summoned pet **pays no combat XP** (it's flagged transient)
+      per-player limit holds, the summoned pet **pays no combat XP** (it's flagged transient), the
+      summon itself **pays no Taming XP** (ruling 26), and it is gone after you leave and re-open the world
 - [ ] **A real brew** — brew a potion end to end. Confirm Catalysis speeds it up at rank (MaxSpeed 4.0
       ⇒ a 400-tick brew in ~100 ticks) and that the stand doesn't start a *second* brew or eat an
       extra blaze powder

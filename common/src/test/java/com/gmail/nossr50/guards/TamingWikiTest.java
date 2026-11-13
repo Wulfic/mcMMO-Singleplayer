@@ -33,6 +33,7 @@ class TamingWikiTest {
     private static final Path LOCALE = NodePaths.mainResources().resolve("com/gmail/nossr50/locale/locale_en_US.properties");
     private static final Path ADVANCED = NodePaths.mainResources().resolve("advanced.yml");
     private static final Path RANKS = NodePaths.mainResources().resolve("skillranks.yml");
+    private static final Path CONFIG = NodePaths.mainResources().resolve("config.yml");
 
     /** Each row's first cell → its skillranks.yml key under {@code Taming}. All ten, so a dropped row fails. */
     private static final Map<String, String> RANK_KEYS = new LinkedHashMap<>();
@@ -148,10 +149,43 @@ class TamingWikiTest {
     }
 
     @Test
-    void beastLoreReadsATamedAnimalNotAnOcelot() throws IOException {
+    void beastLoreReadsATameableAnimalTamedOrWildNotAnOcelot() throws IOException {
         final String lore = effect("Beast Lore").toLowerCase(Locale.ROOT);
-        assertFalse(lore.contains("ocelot"), "an ocelot cannot be tamed; Beast Lore reads any tamed animal: " + lore);
-        assertTrue(lore.contains("tamed animal"), "Beast Lore must say it reads a tamed animal: " + lore);
+        assertFalse(lore.contains("ocelot"), "an ocelot cannot be tamed; Beast Lore reads any tameable animal: " + lore);
+        assertTrue(lore.contains("tamed or wild"), "Beast Lore reads a wild tameable animal too, with no owner line "
+                + "(§87.E6b, E6b-M4): " + lore);
+    }
+
+    /**
+     * §87.E6b: the Call of the Wild row states each summon's cost and cap and the lifespan from the shipped config.yml,
+     * that a summon pays no Taming XP (ruling 26) and that it leaves with the world (E6b-M3).
+     */
+    @Test
+    void callOfTheWildStatesItsCostsCapsLifespanAndNoXp() throws IOException {
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(CONFIG);
+        final String row = effect("Call of the Wild");
+        final Map<String, String[]> summons = new LinkedHashMap<>();
+        summons.put("Wolf", new String[] {"BONE", "bones for a wolf"});
+        summons.put("Ocelot", new String[] {"COD", "cod for a cat"});
+        summons.put("Horse", new String[] {"APPLE", "apples for a horse"});
+        final List<Integer> lifespans = new ArrayList<>();
+        for (Map.Entry<String, String[]> summon : summons.entrySet()) {
+            final String section = "Skills.Taming.Call_Of_The_Wild." + summon.getKey() + ".";
+            assertEquals(summon.getValue()[0], config.getString(section + "Item_Material"), CONFIG + "'s "
+                    + summon.getKey() + " summon item moved; the row names " + summon.getValue()[1]);
+            final String cost = "**" + config.getInt(section + "Item_Amount") + "** " + summon.getValue()[1];
+            assertTrue(row.contains(cost), SKILLS + "'s Call of the Wild row must say " + cost + ": " + row);
+            final String cap = "at most **" + config.getInt(section + "Per_Player_Limit") + "**";
+            assertTrue(row.contains(cost + " (" + cap), SKILLS + "'s Call of the Wild row must give the "
+                    + summon.getKey() + " cap right after its cost, " + cap + ": " + row);
+            lifespans.add(config.getInt(section + "Summon_Length"));
+        }
+        assertEquals(1, lifespans.stream().distinct().count(), "the row states one lifespan for all three summons, "
+                + "but config.yml has " + lifespans);
+        assertTrue(row.contains("**" + lifespans.get(0) + "** seconds"), SKILLS + "'s Call of the Wild row must state "
+                + "the " + lifespans.get(0) + " s lifespan: " + row);
+        assertTrue(row.contains("pays no Taming XP"), "a summon pays no Taming XP (ruling 26): " + row);
+        assertTrue(row.contains("leave the world"), "a summon leaves with the world (E6b-M3): " + row);
     }
 
     @Test
