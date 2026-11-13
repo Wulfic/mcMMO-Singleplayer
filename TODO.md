@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E5a done; 87.E5b in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E5 done; 87.E6 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2815,7 +2815,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | | Lead Lungs, Fleet Footed | ✅ | `swimming.lead_lungs`, `swimming.fleet_footed` (E5a) |
 | Parkour | Second Wind | ✅ | `parkour.second_wind` |
 | | Athlete | ✅ | `parkour.athlete` (E3b; ruling 18) |
-| | Fleet Footed, Snow Walker, Roll, Dodge | 🆕 | E5 |
+| | Fleet Footed, Snow Walker, Roll, Dodge | ✅ | `parkour.fleet_footed`, `parkour.snow_walker`, `parkour.roll`, `parkour.dodge` (E5b; ruling 23) |
 | | Smash | 🆕 | E7b |
 | Flying | Second Wind | ✅ | `flying.second_wind` |
 | | Glide, Solar Wings, Fleet Footed | ✅ | `flying.glide.step` (E5a; ruling 22), `flying.solar_wings` (E5a) |
@@ -2823,9 +2823,9 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | | Multi-Breed, Twins, Selective Breeding, Accelerated Growth | ✅ | `husbandry.multi_breed`, `husbandry.twins*`, `husbandry.accelerated_growth`, `husbandry.selective_breeding` (E4a) |
 | | Brood, Bountiful Harvest, Hidden Bounty, Beekeeper | ✅ | `husbandry.brood*`, `husbandry.bountiful_harvest*`, `husbandry.hidden_bounty*`, `husbandry.beekeeper` (E4b; ruling 21) |
 | Stealth | Smoke Bomb | ✅ | `stealth.smoke_bomb` |
-| | Padfoot | 🆕 | E5 |
+| | Padfoot | ✅ | `stealth.padfoot` (E5b) |
 | | Assassin | 🆕 | E7b |
-| Unarmored | Iron Skin | 🆕 | E5 |
+| Unarmored | Iron Skin | ✅ | `unarmored.iron_skin` (E5b) |
 | | Thorny Skin | 🆕 | E7b |
 | Taming | Call of the Wild, Beast Lore, Gore, Sharpened Claws, Thick Fur, Shock Proof, Holy Hound, Fast Food Service, Environmentally Aware, Pummel | 🆕 | E6 |
 | Swords | Serrated Strikes | ✅ | `swords.serrated_strikes*` |
@@ -3654,6 +3654,19 @@ walking → `fleet_footed` only; (b) Graceful uses the plain probability → `ro
 → `iron_skin` only. **Predicted 3 fail / 3 pass.** **B2:** (d) Snow Walker published for everyone → `snow_walker` only;
 (e) the Dodge cap one short (5 awards) → `dodge` only; (f) Padfoot ramps over twice its MaxBonusLevel → `padfoot` only.
 **Predicted 3 fail / 3 pass.**
+
+**RESULT (session 89, 2026-11-13):** commit 1 `bcc1acbb5`. Smoke 1 died at launch: `snowWalker()` / `ironSkin()` read
+skillranks.yml while the registry was BUILT (E5a's trap again; its guard existed and was not run first: gotchas.md); the
+levels are now read in the rounds. Smoke 2 5 / 6: Iron Skin's round stored the Unarmored level under the key `strike()`
+overwrites with Parkour's (harness; renamed). Smoke 3 Iron Skin PASS. Measured on fabric 26.3: sprint x1.10000 / x1.20000
+of Parkour 0's at 500 / 1000, the walk x1.00000; Padfoot's sneak x0.30000 / x0.65000 / x1.00000 the walk at Stealth 0 /
+500 / 1000; Snow Walker at 449 sinks the full block (in the snow ~100 ticks), at 450 never; Roll leaves 3 of a 17-damage
+fall standing or crouched; Dodge halves a 3.0 strike to 1.50; Iron Skin takes a 3.0 strike to 3.000 / 2.340 / 1.860 /
+1.380 / 0.780, a leather chestplate at 1000 to 2.820 (armour 3, no skin). Speed tolerance tightened 0.002 -> 1e-4 from
+those numbers. Chain: gate 1 x12 green (common 2113 / 2109 / 2109), loaders fresh 9 / 9, probe jars 9 fresh, shape 324
+classes / 45 widened / 0 bad, release SHA = commit 1's; **grid 21 / 21 cells x 6 / 6**; **control x4 0 / 6**; **B1** fail
+= fleet_footed, roll, iron_skin; **B2** fail = snow_walker, dodge, padfoot: exactly the prediction; every edit restored
+byte-exact, release SHA = commit 1's after.
 
 **NOT doing in E5b:** lightning Dodge; Dodge behind a raised shield; Feather Falling's ×2; fatal falls and fatal hits
 (unit-tested: `MovementRollTest`, `MovementDodgeTest`); the respawn grace; Padfoot while crawling; Thorny Skin (E7b).

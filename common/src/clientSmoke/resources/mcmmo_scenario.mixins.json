@@ -20,6 +20,7 @@
     "ControlHusbandryProbeMixin",
     "ControlMovementProbeMixin",
     "ControlSmeltingProbeMixin",
+    "ControlSnowWalkerProbeMixin",
     "ControlStealthProbeMixin",
     "ControlTamingProbeMixin",
     "CookingManagerProbeAccessor",
