@@ -4,7 +4,9 @@ import com.gmail.nossr50.loader.LoaderServices;
 import java.nio.file.Path;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
+import net.minecraft.world.damagesource.DamageSource;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** {@link LoaderServices} on NeoForge's FML. */
@@ -41,5 +43,15 @@ final class NeoForgeLoaderServices implements LoaderServices {
         //?} else {
         /*container.registerConfig(ModConfig.Type.COMMON, spec, fileName);
         *///?}
+    }
+
+    /**
+     * NeoForge patches {@code PoisonMobEffect} to deal {@link NeoForgeMod#POISON_DAMAGE} ({@code neoforge:poison})
+     * rather than vanilla's {@code minecraft:magic}, so Holy Hound has to be told (gate 15, TODO.md §87.E6a). Present in
+     * every NeoForge build this band declares, betas included (measured 2026-11-13 from each universal jar).
+     */
+    @Override
+    public boolean isPoisonDamage(DamageSource source) {
+        return source.is(NeoForgeMod.POISON_DAMAGE);
     }
 }

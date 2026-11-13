@@ -5,6 +5,7 @@ import com.gmail.nossr50.mc.McMMOMod;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.world.damagesource.DamageSource;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -30,5 +31,11 @@ final class FabricLoaderServices implements LoaderServices {
     @Override
     public void registerCommonConfig(ModConfigSpec spec, String fileName) {
         ConfigRegistry.INSTANCE.register(McMMOMod.MOD_ID, ModConfig.Type.COMMON, spec, fileName);
+    }
+
+    /** Fabric and Quilt leave the Poison effect vanilla's: its damage is {@code minecraft:magic}, already a Holy Hound cause. */
+    @Override
+    public boolean isPoisonDamage(DamageSource source) {
+        return false;
     }
 }

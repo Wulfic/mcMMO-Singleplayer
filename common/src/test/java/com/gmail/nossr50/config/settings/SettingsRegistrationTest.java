@@ -35,6 +35,11 @@ class SettingsRegistrationTest {
         }
 
         @Override
+        public boolean isPoisonDamage(net.minecraft.world.damagesource.DamageSource source) {
+            return false;
+        }
+
+        @Override
         public String name() {
             return "Creating";
         }

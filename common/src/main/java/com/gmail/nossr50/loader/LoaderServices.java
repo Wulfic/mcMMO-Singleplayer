@@ -1,6 +1,7 @@
 package com.gmail.nossr50.loader;
 
 import java.nio.file.Path;
+import net.minecraft.world.damagesource.DamageSource;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** What mcMMO asks of the mod loader it runs on, other than events and entity data. */
@@ -21,4 +22,16 @@ public interface LoaderServices {
      * does this natively; Fabric, Quilt and Forge through Forge Config API Port, which mcMMO declares as required.
      */
     void registerCommonConfig(ModConfigSpec spec, String fileName);
+
+    /**
+     * Whether {@code source} is this loader's own poison damage. Vanilla deals the Poison effect's damage as
+     * {@code minecraft:magic}, which Holy Hound already matches; NeoForge patches {@code PoisonMobEffect} to deal
+     * {@code neoforge:poison} instead ("to allow differentiating poison damage"), a type that is none of vanilla's, so
+     * Holy Hound never healed poison there until it asked this (gate 15 on NeoForge 26.3, TODO.md §87.E6a). Abstract
+     * on purpose: every loader states its answer, and a loader added later cannot inherit a silent "no".
+     *
+     * @param source the damage a tamed wolf is taking
+     * @return whether it is the loader's poison damage type
+     */
+    boolean isPoisonDamage(DamageSource source);
 }

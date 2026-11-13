@@ -5,6 +5,7 @@ import com.gmail.nossr50.loader.LoaderServices;
 import com.gmail.nossr50.mc.McMMOMod;
 import fuzs.forgeconfigapiport.forge.api.v5.NeoForgeConfigRegistry;
 import java.nio.file.Path;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -39,5 +40,14 @@ final class ForgeLoaderServices implements LoaderServices {
     public void registerCommonConfig(ModConfigSpec spec, String fileName) {
         McMMOSettingsSpec.writeCorrected(spec, configDir().resolve(fileName));
         NeoForgeConfigRegistry.INSTANCE.register(McMMOMod.MOD_ID, ModConfig.Type.COMMON, spec, fileName);
+    }
+
+    /**
+     * Forge leaves the Poison effect vanilla's (Forge 66.1.0's userdev patches touch {@code MobEffect}, never
+     * {@code PoisonMobEffect}, measured 2026-11-13): its damage is {@code minecraft:magic}, already a Holy Hound cause.
+     */
+    @Override
+    public boolean isPoisonDamage(DamageSource source) {
+        return false;
     }
 }

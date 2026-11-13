@@ -1,5 +1,7 @@
 package com.gmail.nossr50.loader;
 
+import net.minecraft.world.damagesource.DamageSource;
+import java.util.function.Predicate;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
@@ -41,7 +43,21 @@ public final class TestLoader {
         public void registerCommonConfig(ModConfigSpec spec, String fileName) {
             REGISTERED_CONFIGS.add(fileName);
         }
+
+        @Override
+        public boolean isPoisonDamage(DamageSource source) {
+            return poisonDamage.test(source);
+        }
     };
+
+    /** What this loader calls its own poison damage: nothing, as on Fabric, until a test says otherwise. */
+    private static volatile Predicate<DamageSource> poisonDamage = source -> false;
+
+    /** Install, with {@link LoaderServices#isPoisonDamage} answering {@code isPoison}, as NeoForge's would. */
+    public static void usePoisonDamage(Predicate<DamageSource> isPoison) {
+        install();
+        poisonDamage = isPoison;
+    }
 
     private static volatile @Nullable Path configDir;
 

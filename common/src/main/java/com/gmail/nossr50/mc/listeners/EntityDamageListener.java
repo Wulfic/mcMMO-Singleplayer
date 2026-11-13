@@ -68,6 +68,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.VisibleForTesting;
 import com.gmail.nossr50.platform.PlatformSoundCategory;
+import com.gmail.nossr50.loader.Loader;
 import com.gmail.nossr50.loader.LoaderEvents;
 
 /**
@@ -1228,14 +1229,18 @@ public final class EntityDamageListener {
 
     /**
      * Bukkit's {@code MAGIC}, {@code POISON} and {@code WITHER} causes, which Holy Hound treats
-     * alike. Note the three collapse to two tests here: vanilla deals Poison's damage as
-     * {@link DamageTypes#MAGIC}, so Bukkit's separate {@code POISON} cause has no distinct damage
-     * type to match on and is already covered.
+     * alike. Vanilla deals Poison's damage as {@link DamageTypes#MAGIC}, so on Fabric, Quilt and Forge
+     * Bukkit's separate {@code POISON} cause is already covered; NeoForge gives poison a damage type of
+     * its own, which only the loader can name ({@link com.gmail.nossr50.loader.LoaderServices#isPoisonDamage},
+     * gate 15 on NeoForge 26.3, TODO.md §87.E6a).
+     *
+     * <p>Package-private so the tests drive the real predicate.
      */
-    private static boolean isHolyHoundCause(DamageSource source) {
+    static boolean isHolyHoundCause(DamageSource source) {
         return source.is(DamageTypes.MAGIC)
                 || source.is(DamageTypes.INDIRECT_MAGIC)
-                || source.is(DamageTypes.WITHER);
+                || source.is(DamageTypes.WITHER)
+                || Loader.services().isPoisonDamage(source);
     }
 
     /**
