@@ -12,4 +12,11 @@ public interface TickSchedulerEntryProbeAccessor {
 
     @Accessor("task")
     Runnable mcmmoScenario$task();
+
+    /** Ticks before the task runs (TODO.md §87.E6b: a Call of the Wild summon's lifespan, then moved to the next tick). */
+    @Accessor("remaining")
+    long mcmmoScenario$remaining();
+
+    @Accessor("remaining")
+    void mcmmoScenario$setRemaining(long remaining);
 }

@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E6a done; 87.E6b next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E6b done; 87.E7a next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2828,7 +2828,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Unarmored | Iron Skin | ✅ | `unarmored.iron_skin` (E5b) |
 | | Thorny Skin | 🆕 | E7b |
 | Taming | Gore, Sharpened Claws, Fast Food Service, Pummel, Thick Fur, Shock Proof, Holy Hound, Environmentally Aware | ✅ | `taming.gore`, `taming.sharpened_claws`, `taming.fast_food_service`, `taming.pummel`, `taming.thick_fur`, `taming.shock_proof`, `taming.holy_hound`, `taming.environmentally_aware` (E6a; rulings 24, 25) |
-| | Call of the Wild, Beast Lore | 🆕 | E6b (ruling 26) |
+| | Call of the Wild, Beast Lore | ✅ | `taming.call_of_the_wild`, `.cap`, `.cat_horse`, `taming.beast_lore` (E6b; ruling 26, E6b-M3) |
 | Swords | Serrated Strikes | ✅ | `swords.serrated_strikes*` |
 | | Stab, Rupture, Counter Attack | 🆕 | E7a |
 | Axes | Skull Splitter | ✅ | `axes.skull_splitter*` |
@@ -2844,7 +2844,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E6a: ✅ **73**, 🔇 **1**, 🆕 **37** = 111, + Mob Mastery 🆕 (E5b: 65 / 1 / 45, never moved onto this line at E5b; E5a: 59 / 1 / 51; E4b: 54 / 1 / 56; E4a: 50 / 1 / 60; E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E6b: ✅ **75**, 🔇 **1**, 🆕 **35** = 111, + Mob Mastery 🆕 (E6a: 73 / 1 / 37; E5b: 65 / 1 / 45, never moved onto this line at E5b; E5a: 59 / 1 / 51; E4b: 54 / 1 / 56; E4a: 50 / 1 / 60; E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -3865,6 +3865,21 @@ a second cat through, so it fails `.cat_horse` too, and (b) and (e) both land on
 **3 fail / 1 pass.** **B2:** (b) Beast Lore no longer cancels the hit → `beast_lore`; (c) the cap check `>` for `>=` →
 `.cap` and `.cat_horse`; (d) lifespan scheduled `× 10` ticks → `call_of_the_wild`; **4 fail / 0 pass.** **B3:** (e)
 Beast Lore's speed × 42 → `beast_lore` only; **1 fail / 3 pass.** Grid ×21 `--only taming.call_of_the_wild,taming.beast_lore`, control ×4 (0 passes).
+
+**RESULT, commit 3 (session 91):** smoke 1 on commit 1's code = the ruling-26 red above. Smokes 2 – 4 found four
+harness bugs, no mcMMO defect (gotchas.md 2026-11-13): the lifespan bound was a guessed 2-tick slack (5 – 10 measured;
+now the server's tick count since the strike), a `ctx.remember` key used twice, the TimeExpired chat mark taken after
+the despawn was triggered (the line was in the client log), and (grid run 1, fabric-26.2) a cancelled blow read as
+health 52 → 53: vanilla heals a horse by 1 at random, 1 tick in 900 (`AbstractHorse.aiStep`, javap 26.2), so a landed
+blow is now read from `hurtTime`. Smoke 4: 4 / 4 (the despawn task 4794 of 4800 ticks, 9 ticks after the strike).
+**Run 1 (final mod code, commit 2):** anchors ok, gate 1 ×12, loaders 9 / 9, probe jars 9 fresh, shape 333 / 45 / 0 bad,
+release SHA = commit 2's. Grid 20 / 21 × 4 / 4 (fabric-26.2 `beast_lore`: the horse regen above). Control ×4: 0 / 4
+passes (every summon "one wolf / cat not within 40 ticks", the blow lands 52 → 51). **B1:** fail = `call_of_the_wild`,
+`.cap` (+250), `.cat_horse` (+500), pass = `beast_lore`; **B2:** fail = all four (`call_of_the_wild` 2393 ticks left,
+`.cap` and `.cat_horse` "1 appeared", `beast_lore` 52 → 51); **B3:** fail = `beast_lore` only (speed 9.45 for
+9.675): exactly the prediction. **Run 2 (the `hurtTime` check, `--only taming.beast_lore`):** registry test, probe jars
+fresh, release SHA = commit 2's; grid **21 / 21**; control ×4 FAIL (hurt time 6, 52 → 51); B2 and B3 FAIL as predicted;
+release SHA = commit 2's after; every mutated file restored byte-exact.
 
 **NOT doing in E6b:** vanilla's tame advancement on a summon (dropped with `tame`, unasserted: earlier scenarios already
 granted it in the shared world); the summon particle and sound; left-click air (documented as not wired); Beast Lore +

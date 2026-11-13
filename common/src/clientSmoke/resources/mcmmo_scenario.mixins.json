@@ -37,6 +37,9 @@
     "TickSchedulerProbeAccessor",
     "TravelRecordProbeMixin"
   ],
+  "client": [
+    "ChatComponentProbeAccessor"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

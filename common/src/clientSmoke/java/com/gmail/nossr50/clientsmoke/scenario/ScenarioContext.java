@@ -4,6 +4,7 @@ import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.ToolType;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.skills.SkillTools;
 import java.util.ArrayList;
@@ -274,6 +275,8 @@ public final class ScenarioContext {
         ConfigOverrides.restoreAll();
         // A glide or swim scenario froze travel XP to hold its level still (§87.E5a).
         TravelXp.freeze(false);
+        // A Call of the Wild scenario's summons, and their despawn tasks, which would fire into a later scenario (§87.E6b).
+        McMMOMod.getTransientEntityTracker().cleanupPlayer(player().getUUID());
         final ServerPlayer player = player();
         // 🔴 A superflat world sits at y = -60, where slimes spawn in slime chunks whatever the spawn rules say once one
         // is there, and a slime killed the player mid-sweep on two cells (measured, §87.B). PEACEFUL removes every
