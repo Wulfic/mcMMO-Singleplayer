@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4b done; 87.E5 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4b done; 87.E5a in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -3504,6 +3504,77 @@ prediction; every edit restored byte-exact, release SHA = commit 1's before and 
 **NOT doing in E4b:** the sheep's wool (random count; the snow golem carries the same funnel); bucket-mob milking
 (no Husbandry verb); a Hidden Bounty sweep of every verb × treasure (treasure selection is unit-tested; the scenarios
 prove the seam on two verbs); a stew's suspicious effects in game (the copy is unit-tested).
+
+### 87.E5 — movement passives, Roll, Dodge, Iron Skin: measured (session 88, 2026-11-12, by reading the port, `legacy/`, the configs, the wiki, `javap -c` on 26.1 – 26.3 `LivingEntity` and 26.3 `Attributes`)
+
+87.E4b was accepted ("continue with the project", session 88).
+
+| # | measured | verdict |
+|---|---|---|
+| E5-M1 | 🔴 **Flying's Fleet Footed and Glide compound every tick.** `LivingEntityGlideMixin` scales the return of `updateFallFlyingMovement`, which `travelFallFlying` stores (`setDeltaMovement`) and reads back the next tick. Horizontal ×(1 + 0.15 × min(L / 1000, 1)) per tick against vanilla's 0.99 drag grows without bound from Flying 68 (0.99 × (1 + b) > 1 ⇔ b > 0.0101); Glide's ×(1 − r) on a downward velocity compounds into a near-hover (at pitch 0 and r = 0.5 the terminal descent is about 1/50 of vanilla's), not "50 % more slowly". `flying.xp.glide` glides at Flying 1, so nothing saw it | **Owner ruling 22 (session 88): scale the step.** Both bonuses go into the tick's displacement (the argument of `travelFallFlying`'s one `move(MoverType, Vec3)` call, one per version on 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3); vanilla's velocity is untouched, so nothing compounds |
+| E5-M2 | ⚠️ `GlideListener` runs on the **client thread** too (a common mixin on `LivingEntity`) and reads ranks through `RankUtils`, whose cache is a plain `HashMap`, filled lazily and nulled on a reload: the exact race `PowderSnowBlockMixin`'s javadoc refuses for Snow Walker | my call: the server tick publishes the two glide factors (a concurrent map, written only on change, dropped on quit and stop); both sides read only the map |
+| E5-M3 | Graceful Roll: wiki (Skills.md, Movement-Skills.md) and advanced.yml say it negates twice the damage. The code, like legacy `Roll#rollCheck`, negates `DamageThreshold × 2` = 14 on both; Graceful only doubles the chance | **Owner ruling 23 (session 88): fix the docs.** E5b |
+| E5-M4 | Every attribute the passives write (`movement_speed`, `water_movement_efficiency`, `sneaking_speed`, `armor`) is `setSyncable(true)` on 26.3, and player movement is the client's own | each scenario measures the client's movement (or the damage taken), not only the server's attribute |
+| E5-M5 | Dodge's XP cap: legacy never stamps its tracker (a first dodge takes the `else`, which pays and stamps nothing), so upstream pays forever; the port stamps from the first pay, 6 awards per mob | kept (the cap is the intended design); E5b asserts it |
+| E5-M6 | Second Wind's Limitless is a one-shot burst (`SecondWindListener`), not a per-tick factor | not affected by E5-M1 |
+| E5-M7 | Docs nits: Skills.md's Dodge row leaves out that it is a chance; Fleet Footed (land) works only while sprinting; Padfoot "almost as fast as you walk" vs advanced.yml + Stealth.md "exactly walking speed" | E5b's docs commit |
+
+**Split (my call): E5a = the air + water family** (Fleet Footed air + Glide with ruling 22's fix, Fleet Footed water, Lead
+Lungs, Solar Wings); **E5b = the land family** (Fleet Footed land, Snow Walker, Roll + Graceful Roll, Dodge, Padfoot, Iron
+Skin) + ruling 23's docs.
+
+### 87.E5a — plan, file by file (my calls under the delegation; decisions.md 2026-11-12 "§87.E5a")
+
+**Commit 1 (ships): ruling 22 + E5-M2.**
+- `LivingEntityGlideMixin`: `@ModifyExpressionValue` on `updateFallFlyingMovement` → `@ModifyArg(index = 1)` on
+  `travelFallFlying`'s `move(MoverType, Vec3)` call, `allow = 1`. The handler returns the scaled step; the stored
+  velocity stays vanilla's.
+- `GlideListener`: `scaleGlideStep(LivingEntity, Vec3)` reads the published factors (`publish(UUID, forwardBonus,
+  descentReduction)`, `forget(UUID)`, `clear()`); `scale(Vec3, forward, descent)` is the pure math: x / z × (1 +
+  forward), y × (1 − descent) only while y < 0; the same instance back when nothing applies.
+- `PlayerMovementTracker`: `tickPlayer` publishes after Solar Wings (written only on change), `onQuit` forgets,
+  `clear()` clears.
+- `GlideListenerTest` (new): the math, upward motion untouched, nothing published → the same instance, a non-player
+  untouched, publish / forget / clear, a 0 / 0 publish removes. Seen red against the old listener.
+- Proof: gate 1 ×12, loader suites fresh, `mixin-allow-audit --check` on the three nodes, release SHA moves (new
+  anchor), gates 3 + 14 on the four 26.3 cells.
+- **RESULT (session 88):** `GlideListenerTest` 9 / 9, 1 red with upward motion scaled too (restored byte-exact); gate 1
+  ×12 green (common 2106 / 2102 / 2102), loader suites fresh 9 / 9; `mixin-allow-audit --check` rc 0 on 26.3 / 26.2 /
+  26.1.2 (the `@ModifyArg` computed 1); release SHA moved (anchor `sha-e5ac1.keep`); gates 3 + 14 exit 0 on Fabric,
+  Quilt, NeoForge and Forge 26.3 (self-tests exit 0).
+
+**Commit 2 (docs):** wiki/Movement-Skills.md + wiki/Skills.md: Fleet Footed (air) and Glide move you farther / drop you
+less each tick; your momentum is vanilla's, so they never build on themselves.
+
+**Commit 3 (harness): `FlyingSwimmingScenarios.java` (new), four scenarios, registry 156 → 160.** Control cuts:
+`ControlGlideProbeMixin` (`GlideListener.scaleGlideStep` → the step), `ControlMovementProbeMixin` +=
+`consumeLeadLungsAirTopUp` → 0 and `getSolarWingsRepairAmount` → 0, `ControlAttributeProbeMixin`
+(`SkillAttributeService.set` → 0, which E5b's land scenarios reuse). `ConfigOverrides.setAdvanced`. Every factor
+restated from the loaded advanced.yml / skillranks.yml (`MaxBonus × min(L / MaxBonusLevel, 1)`, 0 below the unlock).
+- `flying.glide.step`: `flying.xp.glide`'s glide (a real jump press, pitch 20° down) at Flying 0, 299 and 1000, one
+  glide each, ≥ 30 gliding ticks. The client records every tick (its position change, its velocity after the tick):
+  each tick with a horizontal velocity > 0.05 has Δh / v_h = 1 + F(L) ± 1e-6; each with v_y < −0.01 has Δy / v_y = 1
+  − G(L) ± 1e-6. At 0 both are 1; at 299 Fleet Footed applies and Glide (unlock 300) does not; at 1000 both. The old
+  mixin fails it (it moved by the stored velocity: Δ / v = 1).
+- `swimming.fleet_footed`: the channel floor, forward only, 80 ticks at Swimming 0 and at 1000: the server's
+  `water_movement_efficiency` = base + the restated bonus in water at 1000, the base at 0, the client's equal to the
+  server's; speed ratio ≥ 1.4 (measured, noted); out of the water the modifier is gone.
+- `swimming.lead_lungs`: a 1 × 1 water shaft 3 deep under a stone cap, the player at its floor; air over 100 ticks at
+  Swimming 299, 300 and 1000: 299 drains exactly 100; 300 and 1000 drain `100 − ⌊100 p⌋ − {0, 1}` (the carried
+  fraction), p restated.
+- `flying.solar_wings`: `IntervalTicks` overridden to 20 (restored at reset; the shipped 100 is a pace, the seam is the
+  same); an elytra worn at damage 100, time 6000, clear weather, open sky. At Flying 1000 on the ground every repair is
+  −2 and repairs are 20 ticks apart (≥ 3 in 70 ticks); in the air (survival fly ability) −1; at 999 none in 70 ticks;
+  at night (18000) at 1000 none.
+
+**Mutations (fabric 26.3), predicted before any run, disjoint by scenario:** **B1:** (a) the step's forward scale
+doubled (1 + 2F) → `glide.step` only; (b) Lead Lungs ignores its rank → `lead_lungs` only (299 tops up); (c) Solar
+Wings ignores the grounded multiplier → `solar_wings` only (grounded −1). **Predicted 3 fail / 1 pass.** **B2:** (d)
+Fleet Footed water reads the LAND medium's bonus slot (never set in water) → `fleet_footed` only; (e) Glide ignores
+its unlock → `glide.step` only (299 descends less). **Predicted 2 fail / 2 pass.**
+
+**NOT doing in E5a:** rocket boosts (vanilla velocity; the step scale covers them); Respiration / `oxygen_bonus`;
+Depth Strider at the 1.0 cap; Solar Wings keeping its count through a tunnel; Limitless (D1, E5-M6).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

@@ -180,6 +180,7 @@ public final class PlayerMovementTracker {
         LAST_WORLDS.clear();
         SOLAR_WINGS_TICKS.clear();
         SNOW_WALKERS.clear();
+        GlideListener.clear();
     }
 
     private static void onQuit(@NotNull ServerPlayer player) {
@@ -187,6 +188,7 @@ public final class PlayerMovementTracker {
         LAST_WORLDS.remove(player.getUUID());
         SOLAR_WINGS_TICKS.remove(player.getUUID());
         SNOW_WALKERS.remove(player.getUUID());
+        GlideListener.forget(player.getUUID());
         // Same reasoning for Stealth's Assassin window: this is the mod's one per-player disconnect
         // hook, so the combat listener's side table is dropped from here rather than growing a
         // second DISCONNECT registration that could be removed independently of this one.
@@ -284,6 +286,10 @@ public final class PlayerMovementTracker {
         applyLeadLungs(player, agility);
         applySolarWings(player, agility);
         publishSnowWalker(player, agility);
+        // Flying's elytra perks are applied by a mixin on BOTH sides, so their factors are worked out here, on the
+        // server thread, and published; the client thread never reads a rank (GlideListener, E5-M2).
+        GlideListener.publish(player.getUUID(), agility.getFleetFootedBonus(Medium.AIR),
+                agility.getGlideDescentReduction());
 
         // Horizontal only, for every medium and for Stealth. The reference speeds are horizontal
         // figures, and it also means a player cannot bill a vertical elytra dive (or a fall) as
@@ -558,7 +564,7 @@ public final class PlayerMovementTracker {
      * <p>Both media are set every tick — including to {@code 0} — so the buff is removed the instant
      * the medium ends rather than lingering until something notices. The air body is not here: elytra
      * flight is velocity-driven with no attribute behind it, so it lives in
-     * {@link com.gmail.nossr50.fabric.mixin.LivingEntityGlideMixin}.
+     * {@link com.gmail.nossr50.mc.mixin.LivingEntityGlideMixin} (factors published above, by {@link GlideListener}).
      */
     private static void applyFleetFooted(@NotNull ServerPlayer player,
             @NotNull MovementManager agility, @Nullable Medium medium) {
