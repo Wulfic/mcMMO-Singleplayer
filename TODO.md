@@ -3713,6 +3713,16 @@ Guard `TamingWikiTest` (common): every row's number and unlock from the loaded c
 "ocelot". Seen red on HEAD's docs first. Proof: gate 1 ×12, wiki guards forced fresh, release SHA moves, **gates 3 +
 14 on the four 26.3 cells** (once, on commit 2's shipped bytes: commit 1's code is in them).
 
+**RESULT, commits 1 + 2 (session 90):** commit 1 `eadfe3a28`. `holyHoundUnlocksOnItsOwnRankLadder` and
+`goreRollsItsChance` red with the old gate and an always-winning roll (each for its own reason), green after; gate 1 ×12
+green (common 2115 / 2111 / 2111), loader suites forced fresh 9 / 9. The planned `applyWolfAttackBonus`-level test was
+dropped: the arm is private behind the whole combat stack, and `taming.gore`'s lost-roll round plus mutation (a) guard
+the call site in game. Commit 2: `TamingWikiTest` 7 / 7 red on HEAD's docs (each for its own claim), then 6 / 7: it also
+caught `Taming.SubSkill.CallOfTheWild.Description.2` naming the cod summon "(Ocelot)" (it is a cat; the line is read
+nowhere in code), fixed to "(Cat)", 7 / 7. Gate 1 ×12 green (common 2122 / 2118 / 2118), wiki guards forced fresh 90 / 90
+×3, loaders fresh 9 / 9, release SHA moved (anchor `sha-e6ac2.keep`), gates 3 + 14 exit 0 on Fabric, Quilt, NeoForge and
+Forge 26.3 (self-tests exit 0).
+
 **Commit 3 (harness): `TamingCombatScenarios.java` (new), eight scenarios, registry 166 → 174.** A tamed wolf is made
 with `setTame(true, true)` + the owner set (never `tame(player)`, which pays tame XP); levels set per round; every
 factor is restated from the loaded advanced.yml / skillranks.yml and measured as a ratio to the same hit one level

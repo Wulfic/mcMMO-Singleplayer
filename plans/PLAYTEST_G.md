@@ -158,8 +158,8 @@ these; if one never fires in ~20 hits, that's a fail worth logging.
 - [ ] **Crossbows → Trick Shot** — bolts ricochet off surfaces
 - [ ] **Tridents → Impale** — bonus trident damage
 - [ ] **Maces → Crush** (flat bonus) and **Cripple** (slow applied to target)
-- [ ] **Taming → Gore** — ⚠️ see §F below; expect this to fire on **every** wolf hit, which is upstream
-      behaviour but reads as broken. Confirm it, don't fix it here
+- [ ] **Taming → Gore** — a chance (15 % at Taming 150, 100 % at 1000) to double a bite on 26.x jars (owner
+      ruling 25, TODO.md §87.E6); **v1.5.2 and older** double every wolf hit, as upstream
 - [ ] **Acrobatics → Dodge** — reduced damage on an incoming hit
 - [ ] **Acrobatics → Roll / Graceful Roll** — reduced or negated fall damage
 
@@ -266,9 +266,8 @@ The riskiest section: these are the bugs that only appear across a save/load or 
 
 Don't fix anything here. Just record numbers so the §F decisions stop being hypothetical.
 
-- [ ] **Gore (upstream bug #8)** — fires on *every* wolf hit once unlocked instead of rolling, giving a
-      low-level tamer a permanent unconditional 2× wolf damage. Record how strong that feels.
-      Decision pending: wire the roll (a balance change) or strip the keys.
+- [x] **Gore (upstream bug #8)** — decided (owner ruling 25, TODO.md §87.E6): the roll is wired on 26.x jars.
+      **v1.5.2 and older** still gore every wolf hit.
 - [ ] **Creative-mode gate** — legacy gates its whole interact handler on non-creative; this port does
       not. In creative, confirm that super-ability readying, activation and remote detonation all
       still work. Then decide whether that's acceptable.

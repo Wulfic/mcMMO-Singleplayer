@@ -227,18 +227,22 @@ Earn XP by taming animals and fighting alongside your wolves.
 
 Taming pays once per animal, when it becomes yours. An animal that came from a spawn egg, `/summon`, a dispenser or a mob spawner pays nothing when tamed, as in upstream mcMMO. (26.x jars; **v1.5.2 and older** pay for it.)
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
 | Call of the Wild | 1 | Summon an animal to your side. **Sneak + left-click a block** holding the summon item. |
-| Beast Lore | 1 | Whack a wolf or ocelot with a bone to inspect it. |
-| Gore | 1 | Critical strike that applies Rupture. |
-| Sharpened Claws | 1 | Damage bonus for your wolves. |
-| Thick Fur | 1 | Damage reduction + fire resistance. |
-| Shock Proof | 1 | Explosive damage reduction. |
-| Holy Hound | 1 | Healed by magic & poison instead of harmed. |
-| Fast Food Service | 1 | Chance for wolves to heal on attack. |
-| Environmentally Aware | 1 | Cactus/lava phobia, fall-damage immunity. |
-| Pummel | 1 | Wolves have a chance to knock foes back. |
+| Beast Lore | 1 | Hit a tamed animal with a bone to read its owner and health (and a horse's speed and jump) instead of hurting it. |
+| Environmentally Aware | 100 | Your wolves take no fall damage. A wolf hurt by a cactus, a berry bush, a stalagmite, fire, a campfire, magma or lava is teleported to you, unless that hit would kill it; the hit itself still lands. |
+| Gore | 150 | A chance, up to **100 %** at Taming 1000, that a bite does **2×** damage. |
+| Fast Food Service | 200 | A **50 %** chance that a bite heals your wolf by the damage it dealt. |
+| Pummel | 200 | A **10 %** chance that a bite knocks the target back. |
+| Thick Fur | 250 | Your wolves take **1/2** the damage of melee hits and projectiles, and burning goes out at its first tick. Fire and lava themselves still hurt. |
+| Holy Hound | 350 | Magic, poison and wither damage is healed back as it lands, so a hurt wolf loses nothing; a wolf at full health still takes the hit. |
+| Shock Proof | 500 | Explosions and lightning do **1/6** of their damage to your wolves. |
+| Sharpened Claws | 750 | Your wolves' bites do **+2** damage. |
+
+Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten. Everything from Environmentally Aware down is your **wolves'**: cats, parrots and horses get none of it, as upstream.
+
+> **26.x jars:** Gore rolls its chance, and Holy Hound unlocks at 350. **v1.5.2 and older** double every bite once Gore unlocks, and heal from Taming 100. See [Differences](Differences-from-mcMMO#behaviour-differences-worth-knowing).
 
 > **Your pets have a combat stance.** *New in this port, and not a sub-skill* — no level gate, no rank, and it belongs to **you**, not to any one animal.
 >
