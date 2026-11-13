@@ -126,6 +126,9 @@ public final class PlayerSessionListener {
     private static void onQuit(ServerPlayer vanilla) {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(vanilla.getUUID());
         if (mmoPlayer == null) {
+            // §87.E6b: a logout inside stopServer arrives after onServerStopping cleared UserManager. Its summons are
+            // cleaned up there too; this keeps a quit that lost its profile from leaving them for the save.
+            McMMOMod.getTransientEntityTracker().cleanupPlayer(vanilla.getUUID());
             return;
         }
         try {

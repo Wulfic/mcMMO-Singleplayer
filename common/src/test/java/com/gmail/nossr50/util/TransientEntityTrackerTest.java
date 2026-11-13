@@ -97,17 +97,66 @@ class TransientEntityTrackerTest {
         assertEquals(1, tracker.countActiveOfType(player, CallOfTheWildType.WOLF));
     }
 
+    /**
+     * §87.E6b (E6b-M3): at the end of a world session every player's summons go, whether or not a logout ran for
+     * them, and the tracker is empty for the next world in the same game.
+     */
+    @Test
+    void cleanupAllDespawnsEveryPlayersSummonsAndForgetsThem() {
+        final UUID other = UUID.randomUUID();
+        final FakeSummon wolf = new FakeSummon(CallOfTheWildType.WOLF, true);
+        final FakeSummon cat = new FakeSummon(CallOfTheWildType.CAT, true);
+        final FakeSummon horse = new FakeSummon(CallOfTheWildType.HORSE, true);
+        tracker.addSummon(player, wolf);
+        tracker.addSummon(player, cat);
+        tracker.addSummon(other, horse);
+
+        assertEquals(3, tracker.cleanupAll());
+
+        for (FakeSummon summon : new FakeSummon[] {wolf, cat, horse}) {
+            assertTrue(summon.despawned, summon.getCallOfTheWildType() + " was not despawned");
+            assertFalse(summon.timeExpired, "a session-end despawn is not a lifespan expiry");
+            assertFalse(tracker.isTransient(summon.getEntityId()));
+        }
+        assertEquals(0, tracker.countActiveOfType(player, CallOfTheWildType.WOLF));
+        assertEquals(0, tracker.countActiveOfType(other, CallOfTheWildType.HORSE));
+        assertEquals(0, tracker.cleanupAll(), "a second cleanup found summons left behind");
+    }
+
+    /** One summon whose despawn throws must not leave the others in the world. */
+    @Test
+    void cleanupAllKeepsGoingPastASummonThatThrows() {
+        final FakeSummon broken = new FakeSummon(CallOfTheWildType.WOLF, true, true);
+        final FakeSummon a = new FakeSummon(CallOfTheWildType.WOLF, true);
+        final FakeSummon b = new FakeSummon(CallOfTheWildType.CAT, true);
+        tracker.addSummon(player, broken);
+        tracker.addSummon(player, a);
+        tracker.addSummon(player, b);
+
+        assertEquals(2, tracker.cleanupAll());
+
+        assertTrue(a.despawned);
+        assertTrue(b.despawned);
+        assertFalse(tracker.isTransient(broken.getEntityId()), "the broken summon was left in the tracker");
+    }
+
     /** A server-free stand-in for {@code CotwSummon}. */
     private static final class FakeSummon implements TrackedSummon {
         private final CallOfTheWildType type;
         private final UUID entityId = UUID.randomUUID();
         private final boolean valid;
+        private final boolean throwsOnDespawn;
         private boolean despawned = false;
         private boolean timeExpired = false;
 
         FakeSummon(CallOfTheWildType type, boolean valid) {
+            this(type, valid, false);
+        }
+
+        FakeSummon(CallOfTheWildType type, boolean valid, boolean throwsOnDespawn) {
             this.type = type;
             this.valid = valid;
+            this.throwsOnDespawn = throwsOnDespawn;
         }
 
         @Override
@@ -127,6 +176,9 @@ class TransientEntityTrackerTest {
 
         @Override
         public void despawn(boolean timeExpired) {
+            if (throwsOnDespawn) {
+                throw new IllegalStateException("a despawn that fails, for the test");
+            }
             this.despawned = true;
             this.timeExpired = timeExpired;
         }

@@ -3791,6 +3791,78 @@ restored byte-exact, release SHA = commit 3's after.
 lava and lightning (lava kills, lightning sets fire; both map through the arms the scenarios already prove), wolf
 armour, cats and parrots (the arms are `Wolf`-only, as legacy), Call of the Wild and Beast Lore (E6b).
 
+### 87.E6b — Call of the Wild + Beast Lore: measured + plan, file by file (session 91, 2026-11-13; my calls under the delegation; decisions.md 2026-11-13 "§87.E6b")
+
+87.E6a was accepted ("continue with the project", session 91). No new owner question: ruling 26 (a summon pays no
+tame XP) was asked in session 90; E6b-M3 below is a legacy-parity defect, my call.
+
+| # | measured (how) | verdict |
+|---|---|---|
+| E6b-M1 | (read) The summon: a sneaking `START_DESTROY_BLOCK` with a summon item in the main hand → the `attackBlock` forward → `SuperAbilityListener.onAttackBlock` → `CallOfTheWildHandler.processCallOfTheWild` (the click is consumed, FAIL). Gate: `TAMING_CALL_OF_THE_WILD` rank 1 = Taming 1 (both modes) + a 150 ms wall-clock debounce. config.yml: Wolf 10 `BONE`, cap 2; Cat (`Ocelot` section) 10 `COD`, cap 1; Horse 10 `APPLE`, cap 1; one per summon, 240 s each. The cost is paid once if at least one animal came; the cap counts **live** summons; short stack = `NeedMoreItems` with the difference, nothing paid. Lifespan = a `TickScheduler` task of `Summon_Length × 20` ticks that `discard()`s (no death, no drops: the port's recorded deviation) and says `TimeExpired`. Legacy line for line but for ownership (E6-M4) | none |
+| E6b-M2 | (`javap -c` 26.1 + 26.3) vanilla `TamableAnimal.tame(Player)` = `setTame(true, true)`, `setOwner(player)`, `CriteriaTriggers.TAME_ANIMAL.trigger`. `TameableEntityTameMixin` hooks `tame`'s TAIL. `setTame` / `setOwner(LivingEntity)` exist with the same signature on 26.1 / 26.2 / 26.3 | ruling 26 = the first two calls without `tame`: no mixin, no XP, no tame advancement (legacy's Bukkit `setOwner` fired none) |
+| E6b-M3 | 🔴 (read; red to be seen first, commit 1) **A summon outlives its session whenever no logout runs for its owner.** The only cleanup is `PlayerSessionListener.onQuit`, **after** its `mmoPlayer == null` return; `McMMOMod.onServerStopping` clears `UserManager` and never touches the tracker. Two routes: (1) vanilla skips the singleplayer logout about 1 quit in 13 (gotchas.md 2026-10-29); (2) a logout that runs inside `stopServer`'s `PlayerList.removeAll` comes after the stopping forward cleared `UserManager`, so `onQuit` returns before `cleanupPlayer`. Then the summon (tamed, named, persistence required) is written into the save: a free permanent pet. And the tracker lives for the JVM: the dead session's entity is never `isRemoved`, so it still counts toward the cap, and the next world opened in the same game refuses that summon. Legacy: Bukkit quits every player before `onDisable`, so never | **fix** (commit 1): every summon despawns at the session's end, whoever logged out |
+| E6b-M4 | (read) Beast Lore: a direct melee by a player holding a `BONE` (not crouching: crouching adds Hunter's Quarry Sense) on any `OwnableEntity`, tamed **or wild**, at Taming 1; the hit is cancelled; one chat line: header, `Owner (<name>)` when it has one, `Health (h/max)`; a horse, donkey, mule or camel (not a llama) adds speed `MOVEMENT_SPEED × 43` and jump by the wiki's cubic. Legacy identical. Skills.md and the locale say "a tamed animal" | docs (commit 2): tamed or wild |
+| E6b-M5 | (`javap -p` 26.1 / 26.2 / 26.3) `ChatComponent.allMessages` is `private final List<GuiMessage>` and `GuiMessage.content()` a `Component`, same package on all three | E6b instrument: an `@Accessor`, in a new **`client`** list of `mcmmo_scenario.mixins.json` (gate 3's dedicated server loads the same probe jar) |
+| E6b-M6 | (read) The control: the summon rides the `attackBlock` forward and Beast Lore the `allowDamage` forward, both unhooked by the recorder's control mode | no new control cut |
+
+**Commit 1 (ships; E6b-M3):** `TransientEntityTracker.cleanupAll()` (despawns every player's summons, iterating copies,
+one summon's exception logged and the rest still despawned); `McMMOMod.onServerStopping` calls it right after
+`UserManager.clearAll()` (so no owner lookup succeeds and no chat goes into a closing session) and before the chunk
+save; `PlayerSessionListener.onQuit` runs `cleanupPlayer` before its `mmoPlayer == null` return. Tests:
+`TransientEntityTrackerTest` cleanupAll despawns every player's summons and empties `isTransient`; a summon that throws
+does not stop the rest; idempotent. **The in-game instrument, red first:** `ProbeRun`'s persistence step (gate 3
+`--probe`, all four loaders, two boots): STAMP spawns a wolf at a fixed UUID, persistence required, registered as a
+`CotwSummon` for an owner who never logs in (route 1 / 2's shape), plus a control persistent wolf; VERIFY asserts the
+control wolf loaded and the summon did not. Seen red on HEAD's mod code (fabric 26.3), then green. Proof: gate 1 ×12,
+loaders fresh, release SHA moves (anchor `sha-e6bc1.keep`), gates 3 + 14 ×4 26.3.
+
+**RESULT, commit 1 (session 91):** red first on HEAD's mod code (fabric 26.3, gate 3 `--probe`): exit 1, `FAIL:
+summonVerify: the Call of the Wild summon was not saved`, the control wolf loaded: E6b-M3 measured, not just read.
+After the fix: gate 1 ×12 green (common 2127 / 2123 / 2123, +2 `TransientEntityTrackerTest`), loaders fresh 9 / 9, probe
+jars rebuilt, release SHA moved (anchor `sha-e6bc1.keep`), gates 3 + 14 exit 0 on Fabric, Quilt, NeoForge and Forge
+26.3 (self-tests exit 0); boot 1 PASS 12 (Fabric / Quilt) and 44 (NeoForge / Forge), verify PASS 13 with both
+`summonVerify` checks on every loader.
+
+**Commit 2 (ships; ruling 26 + docs):** `CallOfTheWildHandler.applyOwnership`: a `TamableAnimal` gets `setTame(true,
+true)` + `setOwner(player)`; javadoc says why never `tame`. Docs: Skills.md's Call of the Wild row (cost, cap and
+lifespan per animal from config.yml; a summon pays no Taming XP; it leaves when its time is up or you leave the world)
+and Beast Lore row (tamed or wild; a wild one shows no owner; the blow does no damage); locale Beast Lore description.
+`TamingWikiTest` gains the COTW numbers from the loaded config.yml and "tamed or wild". **Red first:** the harness
+(commit 3's file, applied early) on fabric 26.3 with commit 1's code: every summon scenario FAILs on Taming XP moved
+(+250 wolf / +500 cat), the horse and Beast Lore checks pass. Proof: gate 1 ×12, guards fresh, loaders fresh, release SHA
+moves (anchor `sha-e6bc2.keep`), gates 3 + 14 ×4 26.3.
+
+**Commit 3 (harness): `TamingSummonScenarios.java` (new), four scenarios, registry 174 → 178**, plus
+`ChatComponentProbeAccessor` (client list) and a `TickSchedulerEntryProbeAccessor` setter for `remaining`. Each summon
+is a real sneaking left-click on a block (`Abilities.withShift` + `Actions.strike`); every number is restated from the
+loaded config.yml / advanced.yml / locale, never asked of mcMMO's tables; chat is read on the client.
+- `taming.call_of_the_wild`: Taming 0 + 10 bones → no wolf, 10 bones, no chat line. Taming 1 → exactly one new wolf
+  near the player: tame, owned by the player, adult, max health 20 = health, the locale's name, persistence required;
+  0 bones; Taming XP and Husbandry XP unchanged (ruling 26); `Success.WithLifespan` with 240 in chat. Its despawn task
+  (the scheduler entry the summon added) has `Summon_Length × 20` = 4800 ticks left; moved to 1 → the wolf is removed,
+  not dead, no drops; `TimeExpired` in chat.
+- `taming.call_of_the_wild.cap`: Taming 1, 30 bones: two summons (the debounce waited out on the wall clock) → 2 wolves,
+  10 bones; a third → `Limit` naming 2 in chat, still 2, 10 bones kept. Then 9 bones → `NeedMoreItems` naming 1, 9 kept.
+- `taming.call_of_the_wild.cat_horse`: 10 cod → one cat, tame, owned, adult, Taming XP unchanged; a second cod summon →
+  `Limit` naming 1. 10 apples → one horse, tamed, owned, max health in [15, 30] = health, jump strength in advanced.yml's
+  [Min, Max]; Taming XP unchanged.
+- `taming.beast_lore`: a horse tamed to the player and a wild wolf, NoAI. Taming 0, bone: the horse takes the hit, no
+  Beast Lore line. Taming 1: the horse's health unchanged, the line = the locale's header + `Owner (<player>)` +
+  `Health (h/max)` + speed `MOVEMENT_SPEED × 43` + jump by the wiki cubic (restated in the harness); the wild wolf:
+  health unchanged, no owner part; a cow: takes the hit, no line.
+
+**Mutations (fabric 26.3), predicted before any run** (revised while writing the harness, before it ran: (c) also lets
+a second cat through, so it fails `.cat_horse` too, and (b) and (e) both land on `beast_lore`, so they are split):
+**B1:** (a) a `TamableAnimal` owned via `tame(player)` again → `call_of_the_wild`, `.cap`, `.cat_horse` fail (XP);
+**3 fail / 1 pass.** **B2:** (b) Beast Lore no longer cancels the hit → `beast_lore`; (c) the cap check `>` for `>=` →
+`.cap` and `.cat_horse`; (d) lifespan scheduled `× 10` ticks → `call_of_the_wild`; **4 fail / 0 pass.** **B3:** (e)
+Beast Lore's speed × 42 → `beast_lore` only; **1 fail / 3 pass.** Grid ×21 `--only taming.call_of_the_wild,taming.beast_lore`, control ×4 (0 passes).
+
+**NOT doing in E6b:** vanilla's tame advancement on a summon (dropped with `tame`, unasserted: earlier scenarios already
+granted it in the shared world); the summon particle and sound; left-click air (documented as not wired); Beast Lore +
+Quarry Sense together (E8); the "sic your wolves" `attackTarget` sweep (C3's `combat.xp.own_pet` neighbour; not a
+sub-skill).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.

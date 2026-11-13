@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Per-player registry of the animals a player has summoned with Call of the Wild, ported MC-free from
@@ -25,6 +27,8 @@ import org.jetbrains.annotations.NotNull;
  * a correctness requirement.
  */
 public class TransientEntityTracker {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("mcMMO");
 
     private final @NotNull Map<UUID, Set<TrackedSummon>> playerSummons = new ConcurrentHashMap<>();
     private final @NotNull Map<UUID, TrackedSummon> summonsByEntityId = new ConcurrentHashMap<>();
@@ -101,5 +105,34 @@ public class TransientEntityTracker {
             summonsByEntityId.remove(summon.getEntityId());
             summon.despawn(false);
         }
+    }
+
+    /**
+     * Despawn every summon of every player and forget them all, at the end of a world session (TODO.md §87.E6b,
+     * E6b-M3). {@link #cleanupPlayer} alone runs only when a logout reaches mcMMO, and at a server stop one may not:
+     * vanilla skips the singleplayer logout about one quit in thirteen, and a logout that does run inside the stop comes
+     * after mcMMO's session has already ended. A summon left in the world then goes into the save as a permanent pet,
+     * and this JVM-lifetime tracker keeps counting it toward the cap in the next world.
+     *
+     * <p>A summon whose despawn throws is logged and dropped from the tracker; the rest are still despawned.
+     *
+     * @return how many summons were despawned without error
+     */
+    public int cleanupAll() {
+        final Set<TrackedSummon> all = new HashSet<>();
+        playerSummons.values().forEach(all::addAll);
+        playerSummons.clear();
+        summonsByEntityId.clear();
+        int despawned = 0;
+        for (TrackedSummon summon : all) {
+            try {
+                summon.despawn(false);
+                despawned++;
+            } catch (RuntimeException e) {
+                LOGGER.error("Could not despawn the Call of the Wild summon {} at the end of the world session; it may "
+                        + "stay in the save as an ordinary tamed animal.", summon.getEntityId(), e);
+            }
+        }
+        return despawned;
     }
 }

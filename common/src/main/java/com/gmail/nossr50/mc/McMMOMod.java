@@ -381,6 +381,15 @@ public class McMMOMod {
             UserManager.saveAll();
             UserManager.clearAll();
             McMMOMod.setProfileStore(null);
+            // §87.E6b: every Call of the Wild summon leaves with the session, before the worlds are saved. A logout
+            // cleans up its own player's, but none may run at a stop (vanilla skips the singleplayer one about 1 quit
+            // in 13; one inside stopServer comes after this), and a summon left here is saved as a permanent pet.
+            // After clearAll, so no owner is found and no chat goes into a closing session.
+            final int summons = transientEntityTracker.cleanupAll();
+            if (summons > 0) {
+                LOGGER.info("mcMMO despawned {} Call of the Wild summon(s) at the end of the world session.",
+                        summons);
+            }
             // K7: drop the furnace- and brewing-stand-owner trackers so the next session starts
             // clean. The furnace one also drops the recipe-derived smelted-ore index, which belongs
             // to the recipe set the stopping server loaded.

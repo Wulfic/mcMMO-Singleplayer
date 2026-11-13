@@ -1,7 +1,10 @@
 package com.gmail.nossr50.clientsmoke.probe;
 
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
+import com.gmail.nossr50.datatypes.skills.subskills.taming.CallOfTheWildType;
 import com.gmail.nossr50.loader.EntityData;
+import com.gmail.nossr50.mc.CotwSummon;
+import com.gmail.nossr50.mc.McMMOMod;
 import com.mojang.authlib.GameProfile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -51,7 +54,9 @@ import org.slf4j.LoggerFactory;
  * <p>Two phases (TODO.md 85.H M22b): {@link Phase#STAMP}, the default, runs the forward steps and stamps both
  * {@link EntityData} markers on a pig; boot-check then stops the server and boots the SAME world with
  * {@code -Dmcmmo.forwardProbe.phase=verify}, and {@link Phase#VERIFY} reads them back. That is the only check that
- * the loader's storage writes the markers into the save, rather than holding them in memory for one session.
+ * the loader's storage writes the markers into the save, rather than holding them in memory for one session. The same
+ * two boots check the converse for a Call of the Wild summon (TODO.md §87.E6b): one tracked in STAMP, for an owner no
+ * logout ever reaches, must be gone from the save in VERIFY while a plain persistent wolf beside it loads.
  *
  * <p>Two scopes (TODO.md 85.R-am M26, ruling 3): {@link Scope#FORWARD} (NeoForge, Forge) runs the forward steps and
  * the persistence step; {@link Scope#PERSISTENCE} ({@link #persistenceOnly}, Fabric and Quilt) runs the persistence
@@ -79,15 +84,24 @@ public final class ProbeRun {
     private static final BlockPos PERSIST_SITE = ORIGIN.offset(16, 0, 0);
     /** A value no spawn could stamp on these pigs: they are created NATURAL, which mcMMO leaves unmarked. */
     private static final String STAMPED_ORIGIN = MobOrigin.SPAWNER.storageKey();
+    /**
+     * The Call of the Wild wolves (TODO.md §87.E6b, E6b-M3): one registered as a summon of {@link #SUMMONER}, a player who
+     * never logs in, so no logout ever cleans it up; one plain persistent wolf as the control that the save loaded.
+     */
+    private static final UUID SUMMON = UUID.fromString("6d636d6d-6f00-4000-8000-73756d6d6f6e");
+    private static final UUID CONTROL_WOLF = UUID.fromString("6d636d6d-6f00-4000-8000-776f6c66636f");
+    private static final UUID SUMMONER = UUID.fromString("6d636d6d-6f00-4000-8000-6f776e657221");
     // The vanilla entity types moved from EntityType to EntityTypes in 26.2.
     //? if >=26.2 {
     private static final EntityType<?> PIG = EntityTypes.PIG;
     private static final EntityType<?> SHEEP = EntityTypes.SHEEP;
     private static final EntityType<?> MOOSHROOM = EntityTypes.MOOSHROOM;
+    private static final EntityType<?> WOLF = EntityTypes.WOLF;
     //?} else {
     /*private static final EntityType<?> PIG = EntityType.PIG;
     private static final EntityType<?> SHEEP = EntityType.SHEEP;
     private static final EntityType<?> MOOSHROOM = EntityType.MOOSHROOM;
+    private static final EntityType<?> WOLF = EntityType.WOLF;
     *///?}
     /** Ticks after ServerStarted before the first step: the forceloaded chunks reach full status. */
     private static final int SETTLE_TICKS = 40;
@@ -279,6 +293,21 @@ public final class ProbeRun {
                 }),
                 new Extra("the control pig has no origin", c -> data().mobOrigin(entity(c, CONTROL)) == null),
                 new Extra("the control pig has no breeder", c -> data().removeBredBy(entity(c, CONTROL)) == null))));
+
+        // A Call of the Wild summon must not outlive its session (TODO.md §87.E6b, E6b-M3). It is registered the way
+        // CallOfTheWildHandler registers one, for an owner with no login, so no logout runs for it: vanilla skips the
+        // singleplayer logout about 1 quit in 13, and a logout inside stopServer comes after serverStopping.
+        steps.add(new Step("summonStamp", 5, List.of(), List.of(), c -> {
+            final LivingEntity summon = (LivingEntity) spawn(c, WOLF, PERSIST_SITE.offset(4, 0, 0),
+                    EntitySpawnReason.NATURAL, SUMMON);
+            spawn(c, WOLF, PERSIST_SITE.offset(6, 0, 0), EntitySpawnReason.NATURAL, CONTROL_WOLF);
+            McMMOMod.getTransientEntityTracker().addSummon(SUMMONER, new CotwSummon(summon, CallOfTheWildType.WOLF,
+                    SUMMONER, McMMOMod.getTransientEntityTracker(), 240));
+        }, List.of(
+                new Extra("the summon is tracked", c -> McMMOMod.getTransientEntityTracker().isTransient(SUMMON)),
+                new Extra("the control wolf is not tracked",
+                        c -> !McMMOMod.getTransientEntityTracker().isTransient(CONTROL_WOLF)),
+                new Extra("the summon is alive at the stop", c -> entity(c, SUMMON).isAlive()))));
     }
 
     private void defineVerifySteps() {
@@ -295,6 +324,12 @@ public final class ProbeRun {
                 new Extra("the control pig still has no origin", c -> data().mobOrigin(entity(c, CONTROL)) == null),
                 new Extra("the control pig still has no breeder",
                         c -> data().removeBredBy(entity(c, CONTROL)) == null))));
+
+        // The control wolf proves its entity section loaded, so the summon's absence is the save's, not a slow load.
+        steps.add(new Step("summonVerify", 200, List.of(), List.of(), c -> { },
+                c -> c.level.getEntity(CONTROL_WOLF) != null, List.of(
+                new Extra("the control wolf was saved and loaded", c -> c.level.getEntity(CONTROL_WOLF) != null),
+                new Extra("the Call of the Wild summon was not saved", c -> c.level.getEntity(SUMMON) == null))));
     }
 
     /**
