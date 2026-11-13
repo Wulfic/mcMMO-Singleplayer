@@ -760,9 +760,10 @@ public final class EntityDamageListener {
      * EntityType.WOLF} arm of {@code processCombatAttack}).
      *
      * <p>Order is legacy's: Fast Food Service heals the wolf for the <em>unboosted</em> damage it just
-     * dealt, then Sharpened Claws adds its flat bonus, then Gore multiplies the <em>initial</em>
-     * damage and contributes only the difference. Gore reading {@code amount} rather than the running
-     * total is why the two are additive rather than compounding.
+     * dealt, then Sharpened Claws adds its flat bonus, then Gore, on a won roll (owner ruling 25; legacy
+     * applied it to every bite), multiplies the <em>initial</em> damage and contributes only the
+     * difference. Gore reading {@code amount} rather than the running total is why the two are additive
+     * rather than compounding.
      *
      * <p>{@code getOwner()} is used deliberately here, unlike in {@link
      * CombatUtils#canCombatSkillsTrigger} where it is avoided: that method only needs to know
@@ -825,7 +826,8 @@ public final class EntityDamageListener {
         if (taming.canUseSharpenedClaws()) {
             boostedDamage += taming.sharpenedClaws();
         }
-        if (taming.canUseGore()) {
+        // Gore rolls (owner ruling 25, TODO.md §87.E6); its draw comes after Fast Food Service's and Pummel's.
+        if (taming.canUseGore() && taming.rollGore()) {
             boostedDamage += taming.gore(amount);
         }
 

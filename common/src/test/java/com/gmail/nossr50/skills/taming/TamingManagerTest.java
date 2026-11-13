@@ -16,10 +16,12 @@ import com.gmail.nossr50.datatypes.experience.XPGainReason;
 import com.gmail.nossr50.datatypes.experience.XPGainSource;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.util.random.ProbabilityUtil;
 import org.mockito.ArgumentMatchers;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -96,13 +98,55 @@ class TamingManagerTest {
     }
 
     @Test
-    void holyHoundUnlocksOffEnvironmentallyAwareRankLadder() {
-        atTamingLevel(99);
-        assertFalse(tamingManager.canUseHolyHound(), "Environmentally Aware ladder unlocks at 100");
+    void holyHoundUnlocksOnItsOwnRankLadder() {
+        // Owner ruling 24 (TODO.md §87.E6, E6-M2): legacy read Environmentally Aware's ladder (100) here while
+        // skillranks.yml, /mcstats and the rank-up advancement all said 350. This replaced a test that pinned the quirk.
         atTamingLevel(100);
-        assertTrue(tamingManager.canUseHolyHound(),
-                "Holy Hound is gated on the Environmentally Aware unlock level (legacy quirk)");
-        // proves it does NOT wait for the Holy Hound (350) ladder
+        assertTrue(tamingManager.canUseEnvironmentallyAware(), "Environmentally Aware unlocks at 100");
+        assertFalse(tamingManager.canUseHolyHound(), "Environmentally Aware's unlock no longer unlocks Holy Hound");
+        atTamingLevel(349);
+        assertFalse(tamingManager.canUseHolyHound(), "Holy Hound is still locked one level below its own rank");
+        atTamingLevel(350);
+        assertTrue(tamingManager.canUseHolyHound(), "Holy Hound unlocks at 350 (RetroMode), its own rank");
+    }
+
+    /** Like {@link #withFastFoodChance}: an {@code advanced.yml} overriding only Gore's {@code ChanceMax}. */
+    private void withGoreChanceMax(double chanceMax) throws IOException {
+        final Path overrideFolder = dataFolder.resolve("gore-" + chanceMax);
+        Files.createDirectories(overrideFolder);
+        Files.writeString(overrideFolder.resolve("advanced.yml"), """
+                Skills:
+                    Taming:
+                        Gore:
+                            ChanceMax: %s
+                """.formatted(chanceMax));
+        McMMOMod.setAdvancedConfig(new AdvancedConfig(overrideFolder));
+    }
+
+    @Test
+    void goresChanceIsItsChanceMaxScaledToItsMaxBonusLevel() {
+        // Owner ruling 25 (TODO.md §87.E6, E6-M3): Gore rolls on the curve /mcstats already showed. RetroMode defaults:
+        // ChanceMax 100, MaxBonusLevel 1000, so 15 % at the unlock of 150 and 100 % at 1000 and beyond.
+        atTamingLevel(150);
+        assertEquals(0.15, ProbabilityUtil.getSkillProbability(SubSkillType.TAMING_GORE, mmoPlayer).getValue(),
+                1.0e-9);
+        atTamingLevel(500);
+        assertEquals(0.5, ProbabilityUtil.getSkillProbability(SubSkillType.TAMING_GORE, mmoPlayer).getValue(),
+                1.0e-9);
+        atTamingLevel(1000);
+        assertEquals(1.0, ProbabilityUtil.getSkillProbability(SubSkillType.TAMING_GORE, mmoPlayer).getValue(),
+                1.0e-9);
+    }
+
+    @Test
+    void goreRollsItsChance() throws IOException {
+        // A chance of 100 always wins and 0 never does (Probability is `value >= draw` over [0, 1)), so this pins that
+        // rollGore() consults Gore's own chance at all; before ruling 25 there was no roll and both arms bit.
+        atTamingLevel(1000);
+        withGoreChanceMax(100.0);
+        assertTrue(tamingManager.rollGore(), "a 100 % Gore always gores");
+        withGoreChanceMax(0.0);
+        assertFalse(tamingManager.rollGore(), "a 0 % Gore never gores");
     }
 
     @Test

@@ -126,11 +126,12 @@ public class TamingManager extends SkillManager {
     }
 
     /**
-     * Preserves the legacy quirk exactly: Holy Hound is unlocked by the <em>Environmentally Aware</em>
-     * rank ladder but gated on the <em>Holy Hound</em> enable node.
+     * Holy Hound unlocks on its <em>own</em> rank ladder ({@code skillranks.yml} {@code Taming.HolyHound}). Legacy read
+     * Environmentally Aware's ladder here (Taming 100 instead of 350) while its {@code /mcstats} line, the rank-up
+     * advancement and the config all said 350; owner ruling 24 (TODO.md §87.E6, E6-M2) made the gate agree with them.
      */
     public boolean canUseHolyHound() {
-        return RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.TAMING_ENVIRONMENTALLY_AWARE)
+        return RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.TAMING_HOLY_HOUND)
                 && Permissions.isSubSkillEnabled(getPlayer(), SubSkillType.TAMING_HOLY_HOUND);
     }
 
@@ -219,17 +220,23 @@ public class TamingManager extends SkillManager {
     }
 
     /**
-     * The bonus (extra) damage Gore adds. Legacy {@code gore(target, damage)} — the {@code target}
-     * argument is unused (see below), so this is the whole of it: apply the configured Gore modifier
-     * and return only the <em>additional</em> damage over the base hit.
+     * Gore's chance roll: {@code Skills.Taming.Gore.ChanceMax} scaled by the Taming level up to
+     * {@code MaxBonusLevel} (RetroMode 100 % at 1000, so 15 % at the unlock of 150), the same curve {@code /mcstats}
+     * shows. Upstream and legacy never rolled, so the modifier landed on <em>every</em> bite while {@code /mcstats}
+     * showed a chance; owner ruling 25 (TODO.md §87.E6, E6-M3) made the roll real rather than the display honest. A
+     * deliberate difference from upstream, listed on the wiki's Differences page.
      *
-     * <p><b>Gore does not roll.</b> Every other proc-shaped sub-skill gates on
-     * {@code ProbabilityUtil.isSkillRNGSuccessful}; Gore simply applies whenever it is unlocked, so an
-     * owner past the unlock level gets the modifier on <em>every</em> wolf hit. That is faithful:
-     * upstream's {@code gore()} is byte-identical to the vendored one (checked against
-     * {@code mcMMO-Dev/mcMMO@master} — no roll, no bleed). See CONVERSION_TODO §F for the dead
-     * {@code Skills.Taming.Gore.ChanceMax}/{@code MaxBonusLevel} config this leaves stranded, and why
-     * inventing the roll here would be a deviation rather than a fix.
+     * @return whether this bite is gored
+     */
+    public boolean rollGore() {
+        return ProbabilityUtil.isSkillRNGSuccessful(SubSkillType.TAMING_GORE, mmoPlayer);
+    }
+
+    /**
+     * The bonus (extra) damage Gore adds once {@link #rollGore()} has won. Legacy {@code gore(target, damage)}: the
+     * {@code target} argument was unused, so this is the whole of it: apply the configured Gore modifier and return
+     * only the <em>additional</em> damage over the base hit. No bleed: Gore never applied Rupture, whatever its old
+     * description said.
      *
      * @param damage the initial (base) damage
      * @return the extra damage Gore contributes on top of {@code damage}

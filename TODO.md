@@ -3671,6 +3671,80 @@ byte-exact, release SHA = commit 1's after.
 **NOT doing in E5b:** lightning Dodge; Dodge behind a raised shield; Feather Falling's ×2; fatal falls and fatal hits
 (unit-tested: `MovementRollTest`, `MovementDodgeTest`); the respawn grace; Padfoot while crawling; Thorny Skin (E7b).
 
+### 87.E6 — Taming's ten: measured (session 90, 2026-11-13, by reading the port, `legacy/`, the configs, the wiki, the locale, `javap` on 26.1 / 26.3)
+
+87.E5b was accepted ("continue with the project", session 90). **Split in two stops (my call):** **E6a** = the eight
+sub-skills on the pet damage seam; **E6b** = Call of the Wild + Beast Lore (a summon and an inspection, each with its
+own instrument). Owner rulings asked first: **24** Holy Hound unlocks at its own rank, **25** Gore rolls, **26** a Call
+of the Wild summon pays no tame XP (decisions.md 2026-11-13 "§87.E6").
+
+| # | measured | verdict |
+|---|---|---|
+| E6-M1 | The eight damage arms are legacy line for line: the attacker arm (`applyWolfAttackBonus`: Fast Food Service on the unboosted hit, Pummel, Sharpened Claws +2.0, Gore + `amount × (2.0 − 1)`) and the defender arm (`handleWolfDamage`: Thick Fur ÷ 2.0 on melee / projectile and puts out burning; Environmentally Aware teleports on cactus / berry bush / stalagmite / fire / campfire / magma / lava unless the hit is lethal, and cancels FALL on `onAllowDamage`; Holy Hound heals by the MAGIC / INDIRECT_MAGIC / WITHER hit, then the hit lands; Shock Proof ÷ 6.0 on explosions and lightning). Seam = `getDamageAfterMagicAbsorb`'s return, i.e. post-armour | none |
+| E6-M2 | 🔴 Holy Hound's gate reads **Environmentally Aware's** rank (Taming 100); skillranks.yml (`HolyHound` 350), `/mcstats` (`hasUnlocked(TAMING_HOLY_HOUND)`) and the rank-up advancement say 350. Legacy has the same typo | **ruling 24: fix** to its own rank (E6a commit 1) |
+| E6-M3 | 🔴 Gore never rolls (legacy too; the port recorded it as a decision), yet `/mcstats` shows "Gore Chance" from `ChanceMax` 100 / `MaxBonusLevel` 1000 (15 % at 150) and advanced.yml's comment calls it a chance | **ruling 25: add the roll** (`isSkillRNGSuccessful(TAMING_GORE)`; E6a commit 1) |
+| E6-M4 | 🔴 Call of the Wild builds the creature with `new Wolf(...)` (no `EntityType.create`, so no origin marker = NATURAL) and calls `tame(player)`, the method `TameableEntityTameMixin` hooks: a summoned wolf pays 250 tame XP, a cat 500, every summon. A horse goes through `setTamed` + `setOwner` and pays nothing. Legacy used Bukkit's `setOwner` (no `EntityTameEvent`): nothing | **ruling 26: no XP** (E6b commit 1) |
+| E6-M5 | Fast Food Service (static 50 %) and Pummel (static 10 %) both draw through `Probability.evaluate` → `RollDraw`, so gate 15 pins them. Draw order in one bite: FFS (rank 200), Pummel (200), Gore (150, after ruling 25) | pinnable |
+| E6-M6 | `Wolf.hurtServer` on 26.1 and 26.3 = `isInvulnerableTo`, `setOrderedToSit(false)`, `super.hurtServer`: no halving of mob hits (it existed in old versions). A scenario still never restates a vanilla number: each factor is the ratio to the **same hit one level below the unlock** | design |
+| E6-M7 | 🔴 docs: Skills.md's Taming rows and the locale say Gore is a "critical strike that applies Rupture" (it never applied Rupture), Beast Lore inspects "wolves & ocelots" (an ocelot cannot be tamed; it reads any `OwnableEntity`), Thick Fur gives "fire resistance" (it halves melee / projectile hits and puts out burning; fire and lava still hurt), Holy Hound heals "instead of harmed" (a full-health wolf still takes the hit); no row states a number or an unlock level | docs (E6a commit 2) |
+| E6-M8 | Every damage arm rides `onModifyAppliedDamage` (cut by `ControlDamageProbeMixin`) or the `allowDamage` forward (unhooked by the recorder's control mode) | no new control cut |
+| E6-M9 | Beast Lore's whole effect is a chat line; the harness reads no chat. `ChatComponent.allMessages` is the same private field on 26.1 / 26.2 / 26.3 (`javap -p`) → an `@Accessor`, in the scenario mixin config's **`client`** list (gate 3's dedicated server loads the same probe jar and has no `ChatComponent`) | E6b instrument |
+
+### 87.E6a — the pet damage family: plan, file by file (my calls under the delegation; decisions.md 2026-11-13 "§87.E6")
+
+**Commit 1 (ships; rulings 24 + 25):** `TamingManager.canUseHolyHound` reads `TAMING_HOLY_HOUND`; new
+`TamingManager.rollGore()` = `ProbabilityUtil.isSkillRNGSuccessful(TAMING_GORE, mmoPlayer)`; `applyWolfAttackBonus`
+adds Gore only when `canUseGore() && rollGore()`; javadocs that say "Gore does not roll" / "legacy quirk" rewritten.
+Tests: `TamingManagerTest` Holy Hound 349 locked / 350 unlocked (replaces `holyHoundUnlocksOffEnvironmentallyAwareRankLadder`,
+whose answer ruling 24 changed), Gore's probability = 0.15 at 150 and 1.0 at 1000 from the loaded advanced.yml, Gore
+off at `ChanceMax` 0 and on at 100 at the unlock; an `applyWolfAttackBonus`-level test that a lost Gore roll adds
+nothing. Each seen red on HEAD first. Proof: gate 1 ×12.
+
+**Commit 2 (docs, ships the locale):** Skills.md's Taming table gains an Unlock column (RetroMode, from skillranks.yml)
+and states what each does with its number: Gore a chance (up to 100 % at Taming 1000) to double a bite; Sharpened
+Claws +2 damage; Fast Food Service 50 % to heal the wolf by the damage it dealt; Pummel 10 % to knock the target back;
+Thick Fur halves melee and projectile hits and puts out burning; Shock Proof explosions and lightning ÷ 6; Holy Hound
+heals magic, poison and wither damage back (a hurt wolf loses nothing, a full-health one still takes the hit);
+Environmentally Aware no fall damage, and a wolf hurt by cactus, berry bush, stalagmite, fire, campfire, magma or lava
+is teleported to you unless the hit would kill it. Beast Lore "any tamed animal" (E6b proves the readout). Locale:
+Gore / Beast Lore / Thick Fur / Holy Hound descriptions and `Taming.Ability.Bonus.3`. Differences-from-mcMMO.md: Gore
+rolls, Holy Hound at its own rank (both differ from upstream). `plans/PLAYTEST_G.md`'s Gore lines (caveat expiry).
+Guard `TamingWikiTest` (common): every row's number and unlock from the loaded configs, never "Rupture", never
+"ocelot". Seen red on HEAD's docs first. Proof: gate 1 ×12, wiki guards forced fresh, release SHA moves, **gates 3 +
+14 on the four 26.3 cells** (once, on commit 2's shipped bytes: commit 1's code is in them).
+
+**Commit 3 (harness): `TamingCombatScenarios.java` (new), eight scenarios, registry 166 → 174.** A tamed wolf is made
+with `setTame(true, true)` + the owner set (never `tame(player)`, which pays tame XP); levels set per round; every
+factor is restated from the loaded advanced.yml / skillranks.yml and measured as a ratio to the same hit one level
+below the unlock (E6-M6). Bites are the wolf's own melee (`Mob#doHurtTarget`, what its AI calls) on a NoAI cow with
+its max health raised; strikes on the wolf are a zombie's `doHurtTarget` (NORMAL, as E5b). Each bite also asserts
+Taming XP moved and Husbandry did not.
+- `taming.gore`: Taming 149 → the bite takes b; 150, draw p − ε (p = 0.15) → 2b; p + ε → b.
+- `taming.sharpened_claws`: Gore forced on, 749 → 2b; 750 → 2b + 2.0.
+- `taming.fast_food_service`: the wolf at half health; 199 → unchanged; 200, FFS draw won → + b (b from the
+  baseline bite); lost → unchanged.
+- `taming.pummel`: 199, and 200 with the Pummel draw lost → the target's horizontal speed right after the bite = v0;
+  200 won → its velocity is along the wolf's look and its speed exceeds v0 by about 1.5 / 2 (vanilla's knockback
+  halves what is there); thresholds tightened from the smoke's numbers, as E5b did.
+- `taming.thick_fur`: a zombie's strike and an arrow with a fixed launch, 249 → d; 250 → d / 2.0. A burning wolf: at
+  250 its fire is out after its first burn tick; at 249 it still burns 40 ticks later.
+- `taming.shock_proof`: one `Level#explode` (no block damage) at a fixed offset, 499 → e; 500 → e / 6.0.
+- `taming.holy_hound`: Poison II and Wither II on a half-health wolf: 349 → it loses each hit; 350 → its health never
+  moves; a full-health wolf at 350 loses the hit.
+- `taming.environmentally_aware`: a 10-block fall, 99 → it takes the fall; 100 → no hurt at all. On magma and on a lit
+  campfire: 99 → it stays put; 100 → after its first hit it stands at the owner, and that hit still landed.
+
+**Mutations (fabric 26.3), predicted before any run, disjoint by scenario:** **B1:** (a) Gore ignores its roll →
+`gore` only (`sharpened_claws` forces it on anyway); (b) Thick Fur divides by its modifier + 1 → `thick_fur` only;
+(c) Pummel's velocity 0 → `pummel` only; (d) Holy Hound back on Environmentally Aware's rank → `holy_hound` only.
+**Predicted 4 fail / 4 pass.** **B2:** (e) Shock Proof reads Thick Fur's modifier → `shock_proof` only; (f) Fast Food
+Service heals twice the damage → `fast_food_service` only; (g) the FALL arm never cancels → `environmentally_aware`
+only; (h) Sharpened Claws' bonus doubled → `sharpened_claws` only. **Predicted 4 fail / 4 pass.**
+
+**NOT doing in E6a:** a lethal hit (no teleport; unit-tested `environmentallyAwareLeavesAWolfToDieWhenTheHitIsLethal`),
+lava and lightning (lava kills, lightning sets fire; both map through the arms the scenarios already prove), wolf
+armour, cats and parrots (the arms are `Wolf`-only, as legacy), Call of the Wild and Beast Lore (E6b).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
