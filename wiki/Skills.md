@@ -295,12 +295,12 @@ Earn XP by **sprinting on land**. Falling, rolling and dodging pay into Parkour 
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|
-| Dodge | 1 | Halve incoming attack damage. Available from level 1. |
-| Roll | — | Land strategically to avoid fall damage. Hold **sneak** as you land for a **Graceful Roll**: twice the odds and twice the damage negated. |
+| Dodge | 1 | A chance — up to 20 % at Parkour 1000 — to halve an attack's damage. Available from level 1. |
+| Roll | — | A chance to negate up to **14** fall damage. Hold **sneak** as you land for a **Graceful Roll**: twice the odds, the same 14 negated. |
 | Athlete | 1 | Sprinting costs less hunger — while you sprint, *everything* that makes you hungry is discounted, a jump or a mined block included. Unlocks at Parkour 150 (RetroMode). |
 | Smash | 1 | Sprint attacks hit harder and send targets flying. Unlocks at Parkour 1000 — Parkour's capstone. |
 | Snow Walker | 1 | Cross **powder snow** without sinking into it. Unlocks at Parkour 450 (RetroMode). |
-| Fleet Footed | 1 | Move faster on land. Available from level 1. |
+| Fleet Footed | 1 | Sprint faster — up to 20 % at Parkour 1000. Walking is unchanged. Available from level 1. |
 | Second Wind | 1 | **Lunge** forward, striking whatever you land on. Super ability, triggered by holding a **feather** and right-clicking. Unlocks at Parkour 50 (RetroMode). |
 
 Every one of them is gated on Parkour itself, so you earn them by running, jumping and landing rather than by a swimmer and a flier dragging an average up. Roll and Dodge matter most: falling and dodging pay their XP *into* Parkour, so the very hits that earn them now level their own unlock at full rate.
@@ -343,7 +343,7 @@ Fleet Footed and Glide never build on themselves: your elytra's momentum is vani
 
 | Sub-skill | Ranks | Effect |
 |---|---|---|
-| Padfoot | 1 | Sneak almost as fast as you walk. |
+| Padfoot | 1 | Sneak faster: at Stealth 1000, exactly as fast as you walk. |
 | Assassin | 1 | Backstab — far greater damage while sneaking, if you haven't been hit recently. Unlocks at Stealth 400 (RetroMode). |
 | Smoke Bomb | 1 | Vanish. Super ability, triggered by holding **gunpowder** and right-clicking. Unlocks at Stealth 1000 — Stealth's capstone. |
 

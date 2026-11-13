@@ -51,7 +51,7 @@ RetroMode unlock levels shown.
 
 ### Padfoot — unlocks at 1
 
-**Sneak almost as fast as you walk.**
+**Sneak faster: at max level, exactly as fast as you walk.**
 
 Raises the vanilla `sneaking_speed` attribute, up to `MaxSneakSpeedBonus: 0.7` at max level.
 

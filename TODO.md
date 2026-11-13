@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E5a done; 87.E5b next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E5a done; 87.E5b in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -3591,6 +3591,72 @@ vs 22.725 and 75.75; Solar Wings 6 / 3 / 0 / 0. Chain: gate 1 ×12 green (common
 
 **NOT doing in E5a:** rocket boosts (vanilla velocity; the step scale covers them); Respiration / `oxygen_bonus`;
 Depth Strider at the 1.0 cap; Solar Wings keeping its count through a tunnel; Limitless (D1, E5-M6).
+
+### 87.E5b — the land family: measured + plan, file by file (session 89, 2026-11-13; my calls under the delegation; decisions.md 2026-11-13 "§87.E5b")
+
+87.E5a was accepted ("continue with the project", session 89). **No owner question:** every gap below is legacy-identical
+code whose docs misstate it, or was already ruled (22, 23, E5-M5). Measured by reading the port, `legacy/`, the three
+configs and the wiki.
+
+| # | measured | verdict |
+|---|---|---|
+| E5b-M1 | Roll: `rollCheck` negates `DamageThreshold × 2` = 14 standing or crouched; Graceful only doubles the chance (`getGracefulRollProbability`, legacy verbatim). Chance = `ChanceMax` 100 % × min(L / 1000, 1) on Parkour, no ranks. A survived roll pays `int(min(20, d) × Roll 600)`, a non-roll `× Fall 600`, on the full pre-roll d; the 3 s Roll-XP cooldown and the landing history gate both | ruling 23: docs |
+| E5b-M2 | Dodge: chance 20 % × min(L / 1000, 1), rank 1 at Parkour 1; the hit becomes max(d / 2, 1); never when that is still fatal or while a shield is raised. XP = d × 800 (no damage cap, legacy), only from a `Mob`, 6 awards per mob under `ExploitFix.Movement` (E5-M5), none within 5 s of a respawn | docs: say it is a chance (E5-M7) |
+| E5b-M3 | 🔴 docs: Movement-Skills.md "Other XP sources" calls Dodge 800 / Roll 600 / Fall 600 **flat awards**. Each is per point of damage (Roll and Fall to 20): a 17-damage fall pays 10,200 before multipliers, not 600 | docs |
+| E5b-M4 | Fleet Footed (land): `movement_speed` × (1 + 0.20 × min(L / 1000, 1)), ADD_MULTIPLIED_TOTAL on top of vanilla's sprint, only while `classifyMedium` = LAND (sprinting, not crouched, not in water, not gliding); unlock Parkour 1. Skills.md and Movement-Skills.md say "move faster on land" | docs (E5-M7) |
+| E5b-M5 | Padfoot: `sneaking_speed` + 0.7 × min(L / 1000, 1) (vanilla 0.3, clamped at 1.0), Stealth rank 1 at 1, set only while `isShiftKeyDown`. 0.3 + 0.7 = 1.0: advanced.yml and Stealth.md's body say "exactly walking speed", Skills.md and Stealth.md's heading line say "almost" | docs, from what `stealth.padfoot` measures |
+| E5b-M6 | Iron Skin: `armor` + 7 / 11 / 15 / 20 at Unarmored 100 / 200 / 500 / 1000 (RetroMode ranks), only with all four HUMANOID_ARMOR slots empty (an elytra is in one: the wiki's "all four armour slots" holds) | none |
+| E5b-M7 | Snow Walker: a set published from the server tick, read by `PowderSnowBlockMixin` on both sides; Parkour 450. The tick sweep runs under the unhooked control, so the control needs its own cut | `ControlSnowWalkerProbeMixin` |
+| E5b-M8 | advanced.yml's Roll comment ("graceful roll doubles this number") is ruling 23's lie too, and advanced.yml ships in the jar | fixed in commit 1, so commit 1 moves the release SHA |
+
+**Commit 1 (docs, ships advanced.yml's comment):** Skills.md Parkour rows: Dodge = a chance (up to 20 % at Parkour
+1000) to halve an attack; Roll = negates up to 14 fall damage, Graceful doubles the odds, never the damage; Fleet Footed
+= faster while sprinting, up to 20 % at Parkour 1000. Movement-Skills.md: the Dodge, Roll and Fleet Footed rows the same;
+the XP table says per point of damage (Roll and Fall up to 20). Padfoot (Skills.md, Stealth.md's line) from the measured
+ratio. advanced.yml's Roll comment. New guard `MovementWikiRollDodgeTest` (common): both pages' Roll rows state
+`DamageThreshold × 2` from the loaded advanced.yml and never "twice the damage"; the Dodge rows state its `ChanceMax`;
+the XP table says per point of damage. Seen red on the old pages first. Proof: gate 1 ×12, wiki guards forced fresh,
+release SHA moves (anchor `sha-e5bc1.keep`), gates 3 + 14 on the four 26.3 cells.
+**RESULT (session 89):** also fixed: the locale's Roll mechanics / tips / Graceful description (the same lie),
+Dodge's description (a chance), the XP table's Feather Falling line (it multiplies Roll and Fall only, never Dodge), and
+Padfoot's "almost" in Skills.md, Stealth.md and the locale (gate 15 measured the sneak at x1.00000 the walk at Stealth
+1000). `MovementWikiRollDodgeTest` 6 / 6 red on HEAD's docs (each for its own claim), 6 / 6 green after. Gate 1 x12 green
+(common 2113 / 2109 / 2109; it ran on the tree with commit 2's harness already applied, which commit 1's files do not
+read), loader suites forced fresh 9 / 9, release SHA moved (anchor `sha-e5bc1.keep`), gates 3 + 14 exit 0 on Fabric,
+Quilt, NeoForge and Forge 26.3 (self-tests exit 0).
+
+**Commit 2 (harness): `LandPassiveScenarios.java` (new), six scenarios, registry 160 → 166.** Every factor restated from
+the loaded advanced.yml / skillranks.yml (0 below the unlock), nothing asked of mcMMO's managers. Control cuts:
+`ControlAttributeProbeMixin` (exists: Fleet Footed, Padfoot, Iron Skin), `ControlSnowWalkerProbeMixin` (new:
+`PlayerMovementTracker.canWalkOnPowderSnow` → false), Roll and Dodge ride the damage forward (unhooked already).
+`TravelXp` also freezes Stealth's sneak XP (`StealthManager.onSneakTick`).
+- `parkour.fleet_footed`: the runway, travel XP frozen, Parkour 0 / 500 / 1000, a 60-tick sprint each: the server's
+  modifier = F(L); the client's `movement_speed` = the server's; the client's steady ground speed (ticks 30 – 60) / Parkour
+  0's = 1 + F(L) ± 0.002. At 1000 a walk (no sprint): no modifier, and the walk's speed = Parkour 0's walk ± 0.002.
+- `parkour.snow_walker`: a powder-snow strip set into the runway floor, bare feet, a walk across it at Parkour 449 and
+  450: at 449 the client sinks (feet below the floor top, `isInPowderSnow` on some tick); at 450 its feet stay at the top
+  on every tick over the strip and it is never in the snow; the server agrees.
+- `parkour.roll`: Parkour 300 (p = 0.3, Graceful 0.6), 20-block falls (17 damage) onto fresh blocks, the Roll-XP
+  cooldown cleared before each: draw p − ε standing → 3 taken; p + ε standing → 17; 2p − ε crouched → 3 (Graceful
+  negates the same 14); 2p + ε crouched → 17. Every fall pays `int(17 × 600)` scaled; nothing but Parkour moves.
+- `parkour.dodge`: NORMAL, bare, Parkour 500 (p = 0.1), zombie strikes: draw p + ε → the full d, no Parkour XP; p − ε →
+  max(d / 2, 1), d × 800 scaled. Then dodged strikes from the same zombie: 6 paid in all, the 7th still halves and pays 0;
+  a second zombie's dodged strike pays.
+- `stealth.padfoot`: the runway, sneak XP frozen, Stealth 0 / 500 / 1000, a 60-tick sneak each: the server's modifier =
+  P(L); the client's `sneaking_speed` = 0.3 + P(L); its steady sneak speed / the Stealth-0 walk = 0.3 + P(L) ± 0.002 (1.0
+  at 1000). Walking at 1000: no modifier.
+- `unarmored.iron_skin`: NORMAL, bare, Unarmored 99 / 100 / 200 / 500 / 1000: armour 0 / 7 / 11 / 15 / 20 on the server
+  and the client; a zombie strike takes d × (1 − min(20, max(a / 5, a − d / 2)) / 25) (vanilla's formula restated,
+  toughness 0) ± 1e-4. At 1000 in a leather chestplate: the chestplate's armour alone.
+
+**Mutations (fabric 26.3), predicted before any run, disjoint by scenario:** **B1:** (a) Fleet Footed (land) also while
+walking → `fleet_footed` only; (b) Graceful uses the plain probability → `roll` only; (c) Iron Skin reads its tier one low
+→ `iron_skin` only. **Predicted 3 fail / 3 pass.** **B2:** (d) Snow Walker published for everyone → `snow_walker` only;
+(e) the Dodge cap one short (5 awards) → `dodge` only; (f) Padfoot ramps over twice its MaxBonusLevel → `padfoot` only.
+**Predicted 3 fail / 3 pass.**
+
+**NOT doing in E5b:** lightning Dodge; Dodge behind a raised shield; Feather Falling's ×2; fatal falls and fatal hits
+(unit-tested: `MovementRollTest`, `MovementDodgeTest`); the respawn grace; Padfoot while crawling; Thorny Skin (E7b).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
