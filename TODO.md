@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4a done; 87.E4b in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4b done; 87.E5 next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -3429,7 +3429,7 @@ error:
 | E4b-M3 | The draft said "a milk yields nothing at 300 (Milk lists only the name tag)": wrong, Milk lists the name tag (500) **and Leather (0)** | plan error, corrected below |
 | E4b-M4 | Draw order per harvest (every rank-locked sub-skill short-circuits before drawing; every reached roll draws once). **Shear:** Hidden Bounty main → its treasures (only those whose level is reached, in file order, until one wins) → Bountiful main → (in `mobInteract` / NeoForge + Forge `ShearsItem`, after the loot) durability save. **Hive, shears:** Bountiful → Beekeeper → Hidden Bounty main → treasures → durability save. **Hive, bottle:** the same, no save. **Brush:** Bountiful → Hidden Bounty main → treasures → save. **Milk (after the fix):** Bountiful → Hidden Bounty main → treasures. **Egg:** Brood hatch (`ordinal 0`) → only if it hatched, the four-chick roll (`ordinal 1`) | the scenarios pin each draw by position (`Rolls.sequence`) and assert the forced-draw count |
 | E4b-M5 | Vanilla yields: a snow golem's shear = 1 carved pumpkin, an armadillo's brush = 1 scute (no condition), a bottle = 1 honey bottle: fixed counts. A sheep's wool count is vanilla-random | the shear rounds use the **snow golem**: same funnel (`forEachShearedItem`), same NeoForge / Forge `ShearsItem` route as the sheep, and a count that doubles visibly. The hive's comb count is read from a no-bonus round, never restated |
-| E4b-M6 | Beekeeper's binary half is vanilla's campfire branch; without it `angerNearbyBees` sets every bee within 8 blocks on the player | asserted on a bee placed by the hive (its target) |
+| E4b-M6 | Beekeeper's binary half is vanilla's campfire branch; without it vanilla angers nearby bees (only when the hive holds bees) and drives its occupants out (EMERGENCY). ⚠️ Measured in smoke 2: on the arena's PEACEFUL **no bee keeps a target**, the released one included, so anger cannot be observed | asserted on the branch itself: a hive holding one bee keeps it (Beekeeper) or empties with one bee out (vanilla) |
 
 ### 87.E4b — plan, file by file (my calls under the delegation; decisions.md 2026-11-12 "§87.E4b")
 
@@ -3469,8 +3469,8 @@ advanced.yml and treasures.yml; nothing asked of `HusbandryManager`.
   1.0 → 1. A mooshroom's stew the same.
 - `husbandry.bountiful_harvest.rate`: the snow golem at 1000, (1.0, `0.50 − ε`, `0.25 − ε`) → 2, unworn; (1.0,
   `0.50 + ε`, `0.25 + ε`) → 1, worn.
-- `husbandry.beekeeper`: a full hive, no campfire, a bee beside it, bottle: at 99 the bee targets the player; at 100
-  it does not. At 1000, (Bountiful 1.0, Beekeeper MIN) → vanilla's yield + 1; (MIN, MIN) → + 2 (the two stack).
+- `husbandry.beekeeper`: a full hive holding one bee, no campfire, bottle: at 99 the bee is driven out (0 in, 1 out);
+  at 100 it stays (1 in, 0 out). At 1000, (Bountiful 1.0, Beekeeper MIN) → vanilla's yield + 1; (MIN, MIN) → + 2 (the two stack).
 - `husbandry.hidden_bounty`: a snow golem at 299 under ON → no treasure; at 300, (HB MIN, String MIN) → 2 string and
   the treasure's XP on top of Shear's (the name tag, 500, draws nothing); at 1000, (HB MIN, Name Tag MIN) → a name tag;
   all 1.0 → nothing. A cow at 300, (Bountiful 1.0, HB MIN, Leather MIN) → leather.
@@ -3489,6 +3489,17 @@ chance × 1.5 → `hidden_bounty.rate` only (`0.20 + ε` finds the name tag); (c
 ε` doubles); (f) Hidden Bounty walks treasures ignoring their level → `hidden_bounty` only (300 finds the name tag, not
 string; the cow finds the name tag, not leather); (g) the four-chick chance halved → `brood.rate` only (`0.20 − ε` makes
 one). **Predicted 3 fail / 4 pass.** Each multiplier keeps every 1.0 draw a miss, so no other scenario moves.
+
+**RESULT (session 87, 2026-11-12):** compiled on all three nodes first time; `ScenarioRegistryTest` 3 / 3 (registry
+156). Smoke 1 (fabric 26.3) 6 / 7: Beekeeper's vanilla half asserted a bee's anger, and on PEACEFUL no bee keeps a
+target (measured, smoke 2: the hive DID empty) → the branch is read off the hive (E4b-M6, gotchas.md); smoke 3 PASS.
+Chain run 1: gate 1 ×12 green (common 2097 / 2093 / 2093), loaders fresh 9 / 9, probe jars 9 fresh, shape 297 classes /
+36 widened / 0 bad, release SHA = commit 1's; grid **20 / 21** (quilt 26.3: one Brood egg never left the hand, a
+swallowed use: the throw now retries like `Actions.useItemOn`, at most 3, each resend named); control ×4 0 / 7;
+mutations exactly as predicted. **Run 2 (the committed code):** gate 1 + loaders + probe jars green again, **grid 21 /
+21 cells × 7 / 7** (one interact resent on quilt 26.1.2, named), **control ×4 0 / 7**, **B1** fail = bountiful_harvest,
+beekeeper, hidden_bounty.rate, brood; **B2** fail = bountiful_harvest.rate, hidden_bounty, brood.rate: exactly the
+prediction; every edit restored byte-exact, release SHA = commit 1's before and after.
 
 **NOT doing in E4b:** the sheep's wool (random count; the snow golem carries the same funnel); bucket-mob milking
 (no Husbandry verb); a Hidden Bounty sweep of every verb × treasure (treasure selection is unit-tested; the scenarios

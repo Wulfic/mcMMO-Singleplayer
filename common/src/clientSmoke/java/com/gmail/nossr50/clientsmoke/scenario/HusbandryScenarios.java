@@ -641,7 +641,7 @@ final class HusbandryScenarios {
         ctx.level().setBlockAndUpdate(dispenserPos(ctx), Blocks.AIR.defaultBlockState());
     }
 
-    private static BlockPos hivePos(ScenarioContext ctx) {
+    static BlockPos hivePos(ScenarioContext ctx) {
         return ctx.at(2, 0, 0);
     }
 
@@ -706,7 +706,7 @@ final class HusbandryScenarios {
     }
 
     /** Server thread: the item with id {@code path}. */
-    private static Item item(String path) {
+    static Item item(String path) {
         return BuiltInRegistries.ITEM.getOptional(Identifier.withDefaultNamespace(path))
                 .orElseThrow(() -> new Verdict.Inconclusive("this Minecraft registers no item " + path));
     }

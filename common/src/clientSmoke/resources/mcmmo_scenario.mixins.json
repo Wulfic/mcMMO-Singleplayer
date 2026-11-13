@@ -7,6 +7,7 @@
     "AlchemyListenerProbeAccessor",
     "BlockDropsProbeMixin",
     "BowDrawProbeMixin",
+    "BroodProbeMixin",
     "ControlAlchemyProbeMixin",
     "ControlAthleteProbeMixin",
     "ConfigLoaderProbeAccessor",
