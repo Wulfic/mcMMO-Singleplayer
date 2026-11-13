@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E5 done; 87.E6 next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E6a done; 87.E6b next)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2827,7 +2827,8 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | | Assassin | 🆕 | E7b |
 | Unarmored | Iron Skin | ✅ | `unarmored.iron_skin` (E5b) |
 | | Thorny Skin | 🆕 | E7b |
-| Taming | Call of the Wild, Beast Lore, Gore, Sharpened Claws, Thick Fur, Shock Proof, Holy Hound, Fast Food Service, Environmentally Aware, Pummel | 🆕 | E6 |
+| Taming | Gore, Sharpened Claws, Fast Food Service, Pummel, Thick Fur, Shock Proof, Holy Hound, Environmentally Aware | ✅ | `taming.gore`, `taming.sharpened_claws`, `taming.fast_food_service`, `taming.pummel`, `taming.thick_fur`, `taming.shock_proof`, `taming.holy_hound`, `taming.environmentally_aware` (E6a; rulings 24, 25) |
+| | Call of the Wild, Beast Lore | 🆕 | E6b (ruling 26) |
 | Swords | Serrated Strikes | ✅ | `swords.serrated_strikes*` |
 | | Stab, Rupture, Counter Attack | 🆕 | E7a |
 | Axes | Skull Splitter | ✅ | `axes.skull_splitter*` |
@@ -2843,7 +2844,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E5a: ✅ **59**, 🔇 **1**, 🆕 **51** = 111, + Mob Mastery 🆕 (E4b: 54 / 1 / 56; E4a: 50 / 1 / 60; E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E6a: ✅ **73**, 🔇 **1**, 🆕 **37** = 111, + Mob Mastery 🆕 (E5b: 65 / 1 / 45, never moved onto this line at E5b; E5a: 59 / 1 / 51; E4b: 54 / 1 / 56; E4a: 50 / 1 / 60; E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -3750,6 +3751,41 @@ Taming XP moved and Husbandry did not.
 **Predicted 4 fail / 4 pass.** **B2:** (e) Shock Proof reads Thick Fur's modifier → `shock_proof` only; (f) Fast Food
 Service heals twice the damage → `fast_food_service` only; (g) the FALL arm never cancels → `environmentally_aware`
 only; (h) Sharpened Claws' bonus doubled → `sharpened_claws` only. **Predicted 4 fail / 4 pass.**
+
+**Run 1 (session 90, on commit 2's code):** smoke 1 8 / 8 first try; the numbers read before trusting it (bite 3.936 =
+4 through the zombie's 2 armour, Gore 7.872, Claws 9.872, Fast Food 20 → 23.94, Pummel v.x 0.40 → 1.15, Thick Fur 3 →
+1.5 and 4 → 2, Shock Proof 15.2188 → 2.5365, magma and campfire teleport to 0.00 from the player). Pummel tightened from
+a floor (0.6) to the measured gain 0.75 ± 1e-4; smoke 2 8 / 8 (poison and wither 1.00 below, 0.00 at, 1.00 at full
+health; a 10-block fall 7.00 below, none at). **Grid: 16 / 16 Fabric, Quilt and Forge cells 8 / 8; all 5 NeoForge
+cells (betas too) 7 / 8, `taming.holy_hound` INCONCLUSIVE: the poison hit is not `minecraft:magic`.** 🔴 **E6-M10:**
+NeoForge's patched `PoisonMobEffect` deals `NeoForgeMod.POISON_DAMAGE` (`neoforge:poison`, message id still "magic");
+Forge 66.1.0 patches only `MobEffect`. So on NeoForge, Holy Hound never healed poison. Control ×4: 0 passes. **B2**
+exactly as predicted. **B1 6 fail / 2 pass, NOT as predicted:** mutation (a) deleted the `rollGore()` call, so every
+bite past Gore's unlock drew one roll fewer and the per-bite draw count failed `sharpened_claws`, `fast_food_service`
+and `pummel` too, and stopped `pummel` and `gore` before their own checks: (c) was never exercised. Revised (a): Gore
+draws, then ignores the result (`rollGore() || true`); B1 re-run on the final code (gotchas.md).
+
+**Commit 3 (ships, my call: a NeoForge parity defect, the intent is the docs' "magic, poison and wither"):**
+`LoaderServices.isPoisonDamage(DamageSource)`, abstract so every loader answers: Fabric / Quilt and Forge `false`
+(vanilla's poison is magic there), NeoForge `is(NeoForgeMod.POISON_DAMAGE)` (present in every NeoForge build the band
+declares, measured from each universal jar); `isHolyHoundCause` asks it. `EntityDamageListenerHolyHoundCauseTest`
+(the loader's own poison type is a cause; red with the query removed). The harness's poison precondition accepts a
+`*:poison` type, restated by id, never asked of mcMMO. Proof: gate 1 ×12, release SHA moves (anchor `sha-e6ac3.keep`),
+gates 3 + 14 ×4 26.3; then the whole harness chain again on the final code (grid ×21, control ×4, B1 revised + B2).
+Commit 4 = the harness.
+
+**RESULT (session 90):** commit 3 `0ffb38131`: `EntityDamageListenerHolyHoundCauseTest` red with the loader query
+removed (only `aLoadersOwnPoisonTypeIsHealedBackToo`), gate 1 ×12 green (common 2125 / 2121 / 2121), loaders fresh
+9 / 9, release SHA moved (anchor `sha-e6ac3.keep`), gates 3 + 14 exit 0 on Fabric, Quilt, NeoForge and Forge 26.3;
+neo-26.3 smoke 8 / 8 after (poison 1.00 below, 0.00 at, 1.00 at full health, as every other loader). **Run 2 (final
+code):** gate 1 ×12, loaders 9 / 9, probe jars 9 fresh, shape 324 / 45 / 0 bad, release SHA = commit 3's. **Grid 20 /
+21 cells × 8 / 8**; forge-26.1.1 `taming.environmentally_aware` failed once: the teleported wolf read **0.20** from the
+player (0.00 on every other cell and in run 1 on the same cell): it lands inside the player's hitbox and vanilla's
+entity push parts them before the poll; the 0.05 bound was mine, never measured. Now "within 1.0 of the player, from 4
+away"; forge-26.1.1 and fabric-26.3 re-run 8 / 8 each (the control's unhooked wolf stays 4.0 away, still a FAIL).
+**Control ×4: 0 / 8 passes.** **B1 (revised a): fail = gore, pummel, thick_fur, holy_hound, each at its own check;
+B2: fail = sharpened_claws, fast_food_service, shock_proof, environmentally_aware: exactly the prediction.** Every edit
+restored byte-exact, release SHA = commit 3's after.
 
 **NOT doing in E6a:** a lethal hit (no teleport; unit-tested `environmentallyAwareLeavesAWolfToDieWhenTheHitIsLethal`),
 lava and lightning (lava kills, lightning sets fire; both map through the arms the scenarios already prove), wolf
