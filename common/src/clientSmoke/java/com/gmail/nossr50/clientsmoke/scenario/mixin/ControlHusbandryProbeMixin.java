@@ -92,7 +92,7 @@ abstract class ControlHusbandryProbeMixin {
     }
 
     @Inject(method = "onMilked", at = @At("HEAD"), cancellable = true)
-    private static void mcmmoScenario$unhookedMilk(Entity animal, Player player, CallbackInfo ci) {
+    private static void mcmmoScenario$unhookedMilk(Entity animal, Player player, ItemStack filled, CallbackInfo ci) {
         if (RecordingLoaderEvents.controlActive()) {
             ci.cancel();
         }

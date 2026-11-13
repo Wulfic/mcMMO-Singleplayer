@@ -798,7 +798,8 @@ public final class HusbandryListener {
     }
 
     /**
-     * A player milked a cow or a goat, or bowled a mooshroom's stew: pay the milk verb.
+     * A player milked a cow or a goat, or bowled a mooshroom's stew: pay the milk verb, and let
+     * {@code Bountiful Harvest} hand over a second helping.
      *
      * <p>Called from {@code CowMilkMixin} — which targets the cow family <b>and</b>
      * {@code GoatEntity}, since a goat re-implements the bucket branch inline rather than inheriting
@@ -812,10 +813,16 @@ public final class HusbandryListener {
      * to check: {@code interactMob} takes the {@code PlayerEntity} directly and no dispenser reaches
      * it, so the real-player gate is the signature.
      *
+     * <p><b>The bonus is a copy of {@code filled}</b> (TODO.md §87.E4b, owner ruling 21), the stack vanilla is
+     * about to hand over: a milk bucket, a mushroom stew, or a suspicious stew already carrying its effects. It
+     * sits behind the cooldown like the XP, so a cow clicked inside its window yields vanilla's bucket and nothing
+     * more. There is no durability roll here: a bucket and a bowl have none.
+     *
      * @param animal the cow, goat or mooshroom
      * @param player the milker
+     * @param filled the stack vanilla hands over for this harvest; never modified
      */
-    public static void onMilked(Entity animal, Player player) {
+    public static void onMilked(Entity animal, Player player, ItemStack filled) {
         if (animal == null || !(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
@@ -824,6 +831,9 @@ public final class HusbandryListener {
             return;
         }
         husbandry.onMilk();
+        if (filled != null && !filled.isEmpty() && husbandry.rollBonusHarvestDrop()) {
+            giveOrDrop(serverPlayer, filled.copy());
+        }
         rollHiddenBounty(husbandry, serverPlayer, HIDDEN_BOUNTY_MILK);
     }
 

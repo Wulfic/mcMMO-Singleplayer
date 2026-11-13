@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4a done; 87.E4b next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E4a done; 87.E4b in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -3417,33 +3417,79 @@ a cow 5.44 blocks off loved at Husbandry 1). Release SHA = commit 1's after.
 **NOT doing in E4a:** a Multi-Breed radius past 40 (the clamp is unit-tested); llamas and other horse-family species
 (one horse proves the seam); egg-layers' twins (E4-M2 says none).
 
-### 87.E4b — plan (the harvest family; written while E4a's chain ran, session 86)
+### 87.E4b — the harvest family: measured (session 87, 2026-11-12, by reading the port, the configs, treasures.yml, `wiki/Husbandry.md`, `plans/`)
 
-**One commit (harness only): `HusbandryHarvestScenarios.java` (new), registry 149 → 156.** Reuses C5b's shear / hive
-/ brush / milk arenas (`HusbandryScenarios`: their arena helpers made package-visible where needed). treasures.yml
-`Husbandry` is read in load order per verb (Shear: name tag, string; Hive: name tag, honey block; Milk: name tag;
-Brush: name tag, scute), each with its level requirement.
-- `husbandry.bountiful_harvest`: a sheep sheared by the client at Husbandry 1000 under (main MIN, save MIN): its wool
-  dropped twice and the shears undamaged; (1.0, 1.0): once, damaged by vanilla's 1; Husbandry 0 under ON: once,
-  damaged (rank 1 at 1, scaled to 0). A hive (honey level 5) harvested with shears / a bottle: one extra helping
-  under ON at 1000. An armadillo brushed: its scute twice under ON.
-- `husbandry.bountiful_harvest.rate`: the main roll at 1000 (`0.50 ± ε`) on the sheep, and the durability save
-  (`0.25 ± ε`) through a two-draw sequence.
-- `husbandry.beekeeper`: a full hive with NO campfire harvested at 99: the bees anger (vanilla); at 100: they stay
-  calm (binary); at 1000 under ON (Bountiful off its roll: sequence MAX for its draw, MIN for Beekeeper's) one extra
-  helping from Beekeeper alone.
-- `husbandry.hidden_bounty`: at 299 under ON: nothing; at 300, (main MIN, first treasure MIN): a shear yields the
-  string (the name tag needs 500: its level gate holds); a milk yields nothing at 300 (Milk lists only the name tag,
-  locked until 500) and the name tag at 500; each find pays its XP; OFF: nothing. `husbandry.hidden_bounty.rate`: the main roll at
-  1000, `0.20 ± ε`.
-- `husbandry.brood`: eggs thrown by the client at 199 under ON: vanilla's hatching (pinned: a probe forces vanilla's
-  own 1-in-8 roll to miss, so only mcMMO can hatch one); at 200, ON: every egg hatches, and with the four-chick roll ON
-  four chicks; OFF: none. `husbandry.brood.rate`: the hatch roll at 1000, `0.35 ± ε`, and the four-chick roll `0.20 ±
-  ε`.
+The draft plan (written while E4a's chain ran) was measured against the code before any edit. Two defects, one plan
+error:
 
-The brood probe needs one more pin: vanilla's own `random.nextInt(8)` / `nextInt(32)` in `ThrownEgg#onHit` (the values
-mcMMO's `EggHatchMixin` reads), forced to a miss so a hatch can only be mcMMO's. Mutations predicted at implementation
-time, before any run, in this section.
+| # | measured | verdict |
+|---|---|---|
+| E4b-M1 | 🔴 **Milking never rolls Bountiful Harvest.** `onMilked` pays the verb and rolls Hidden Bounty only; `rollBonusHarvestDrop` is never called, so Herdsman's Call (which forces that roll) never doubles milk either. The wiki (Bountiful Harvest "all four verbs", Skills.md row, Herdsman's Call "all four harvest verbs"), `PLAYTEST_G` HU59 + HU82 and `plans/completed/husbandry.md` stage 4 ("three verbs, one path") all say it does | **Owner ruling 21 (session 87): fix the code.** A won roll gives one more copy of what vanilla handed over (milk bucket, mushroom stew, suspicious stew with its effects), behind the same harvest cooldown as the XP. No durability roll: a bucket has none |
+| E4b-M2 | 🔴 The wiki's Hidden Bounty table (and Skills.md's row) leave out **Leather ×1, 12 %, level 0, Milk**, which treasures.yml ships | docs fix + a guard test against treasures.yml |
+| E4b-M3 | The draft said "a milk yields nothing at 300 (Milk lists only the name tag)": wrong, Milk lists the name tag (500) **and Leather (0)** | plan error, corrected below |
+| E4b-M4 | Draw order per harvest (every rank-locked sub-skill short-circuits before drawing; every reached roll draws once). **Shear:** Hidden Bounty main → its treasures (only those whose level is reached, in file order, until one wins) → Bountiful main → (in `mobInteract` / NeoForge + Forge `ShearsItem`, after the loot) durability save. **Hive, shears:** Bountiful → Beekeeper → Hidden Bounty main → treasures → durability save. **Hive, bottle:** the same, no save. **Brush:** Bountiful → Hidden Bounty main → treasures → save. **Milk (after the fix):** Bountiful → Hidden Bounty main → treasures. **Egg:** Brood hatch (`ordinal 0`) → only if it hatched, the four-chick roll (`ordinal 1`) | the scenarios pin each draw by position (`Rolls.sequence`) and assert the forced-draw count |
+| E4b-M5 | Vanilla yields: a snow golem's shear = 1 carved pumpkin, an armadillo's brush = 1 scute (no condition), a bottle = 1 honey bottle: fixed counts. A sheep's wool count is vanilla-random | the shear rounds use the **snow golem**: same funnel (`forEachShearedItem`), same NeoForge / Forge `ShearsItem` route as the sheep, and a count that doubles visibly. The hive's comb count is read from a no-bonus round, never restated |
+| E4b-M6 | Beekeeper's binary half is vanilla's campfire branch; without it `angerNearbyBees` sets every bee within 8 blocks on the player | asserted on a bee placed by the hive (its target) |
+
+### 87.E4b — plan, file by file (my calls under the delegation; decisions.md 2026-11-12 "§87.E4b")
+
+**Commit 1 (ships): milking rolls Bountiful Harvest (ruling 21).**
+- `CowMilkMixin` / `MooshroomStewMixin`: `@Inject` at `createFilledResult` → `@ModifyArg(index = 2)` on the same
+  call (full-argument handler), so the hook sees the stack vanilla hands over; it returns it unchanged. Same point in
+  the method, same `allow = 1`.
+- `HusbandryListener.onMilked(Entity, Player, ItemStack result)`: inside the cooldown, after `onMilk()`, a won
+  `rollBonusHarvestDrop()` gives `result.copy()` (`giveOrDrop`), then Hidden Bounty as before.
+- `HusbandryListenerTest`: every `onMilked` call passes a milk bucket; new: a won roll hands over a separate copy, a
+  lost one nothing, inside the cooldown no roll at all, a stew's copy keeps its components, Herdsman's Call doubles.
+- `ControlHusbandryProbeMixin.onMilked` (harness): the new signature, or the probe jars fail to apply.
+- Proof: gate 1 ×12, loader suites fresh, release jar SHA moves (new anchor), gates 3 + 14 on the four 26.3 cells.
+- **RESULT (session 87):** the 4 new tests red with the bonus line removed (restored byte-exact); gate 1 ×12 green
+  (common 2095 / 2091 / 2091), loader suites fresh 9 / 9; `mixin-allow-audit --check` rc 0 on 26.3 / 26.2 / 26.1.2
+  (both milk `@ModifyArg`s computed 1 per target); release SHA moved (anchor `sha-e4bc1.keep`); gates 3 + 14 exit 0 on
+  Fabric, Quilt, NeoForge and Forge 26.3 (self-tests exit 0).
+
+**Commit 2 (docs):** wiki/Husbandry.md (Bountiful Harvest: milk's helping, one roll there; Hidden Bounty table +
+Leather), wiki/Skills.md (Hidden Bounty row); `HusbandryWikiTreasuresTest` holds the table to treasures.yml's
+`Husbandry` section (item, amount, chance, Retro_Mode level, verbs), seen red on the old table first.
+
+**Commit 3 (harness): `HusbandryHarvestScenarios.java` (new), seven scenarios, registry 149 → 156.**
+`BroodProbeMixin` (common mixin on `HusbandryListener`, `remap = false`): while a scenario pins it, the `roll` argument
+of `onEggHatchRoll` / `onFullClutchRoll` is forced to 1 (vanilla's own 1-in-8 and 1-in-32 miss, so only mcMMO can
+hatch or make four), and each call is counted. `ControlHusbandryProbeMixin` gains the cuts this stop needs:
+`onShearToolDamaged`, `onHiveToolDamaged`, `onBrushToolDamaged`, `hiveHarvestLeavesBeesCalm`, `onEggHatchRoll` and
+`onFullClutchRoll` (the egg cuts return the pinned miss). Levels and chances restated from the loaded skillranks.yml,
+advanced.yml and treasures.yml; nothing asked of `HusbandryManager`.
+- `husbandry.bountiful_harvest`: a snow golem sheared by the client at Husbandry 0 under ON → 1 pumpkin, shears worn;
+  at 1000, (HB miss, Bountiful MIN, save MIN) → 2, shears unworn; all 1.0 → 1, worn. A full hive at 1000, shears and
+  bottle: a no-bonus round reads vanilla's yield, (Bountiful MIN, rest 1.0) yields twice it. An armadillo at 1000,
+  (Bountiful MIN, HB miss, save MIN) → 2 scutes, brush unworn. A cow at 1000: (Bountiful MIN) → 2 milk buckets; all
+  1.0 → 1. A mooshroom's stew the same.
+- `husbandry.bountiful_harvest.rate`: the snow golem at 1000, (1.0, `0.50 − ε`, `0.25 − ε`) → 2, unworn; (1.0,
+  `0.50 + ε`, `0.25 + ε`) → 1, worn.
+- `husbandry.beekeeper`: a full hive, no campfire, a bee beside it, bottle: at 99 the bee targets the player; at 100
+  it does not. At 1000, (Bountiful 1.0, Beekeeper MIN) → vanilla's yield + 1; (MIN, MIN) → + 2 (the two stack).
+- `husbandry.hidden_bounty`: a snow golem at 299 under ON → no treasure; at 300, (HB MIN, String MIN) → 2 string and
+  the treasure's XP on top of Shear's (the name tag, 500, draws nothing); at 1000, (HB MIN, Name Tag MIN) → a name tag;
+  all 1.0 → nothing. A cow at 300, (Bountiful 1.0, HB MIN, Leather MIN) → leather.
+- `husbandry.hidden_bounty.rate`: the snow golem at 1000: (`0.20 − ε`, MIN) → name tag; (`0.20 + ε`) → nothing, one
+  draw; (MIN, `0.04 − ε`) → name tag; (MIN, `0.04 + ε`, String 1.0) → nothing.
+- `husbandry.brood`: one egg per round thrown by the client (a real use packet), vanilla pinned: at 199 under ON → no
+  chick and no draw; at 200, ON → 4 chicks; (MIN, 1.0) → 1; OFF → 0.
+- `husbandry.brood.rate`: at 1000: (`0.35 − ε`, 1.0) → 1 chick; (`0.35 + ε`) → 0; (MIN, `0.20 − ε`) → 4; (MIN, `0.20
+  + ε`) → 1.
+
+**Mutations (fabric 26.3), predicted before any run, disjoint by scenario** (`mute4b_edits.py`): **B1:** (a) a brush's
+durability save never rolls → `bountiful_harvest` only (the brush is worn, one draw short); (b) Hidden Bounty's main
+chance × 1.5 → `hidden_bounty.rate` only (`0.20 + ε` finds the name tag); (c) Beekeeper's calm ignores the level →
+`beekeeper` only (at 99 the bees stay calm); (d) Brood's hatch roll ignores the rank gate → `brood` only (199 hatches).
+**Predicted 4 fail / 3 pass.** **B2:** (e) Bountiful Harvest's chance × 1.5 → `bountiful_harvest.rate` only (`0.50 +
+ε` doubles); (f) Hidden Bounty walks treasures ignoring their level → `hidden_bounty` only (300 finds the name tag, not
+string; the cow finds the name tag, not leather); (g) the four-chick chance halved → `brood.rate` only (`0.20 − ε` makes
+one). **Predicted 3 fail / 4 pass.** Each multiplier keeps every 1.0 draw a miss, so no other scenario moves.
+
+**NOT doing in E4b:** the sheep's wool (random count; the snow golem carries the same funnel); bucket-mob milking
+(no Husbandry verb); a Hidden Bounty sweep of every verb × treasure (treasure selection is unit-tested; the scenarios
+prove the seam on two verbs); a stew's suspicious effects in game (the copy is unit-tested).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

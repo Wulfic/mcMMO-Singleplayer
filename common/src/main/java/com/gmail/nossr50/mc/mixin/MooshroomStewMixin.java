@@ -4,12 +4,10 @@ import com.gmail.nossr50.mc.listeners.HusbandryListener;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.cow.MushroomCow;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
  * Husbandry's milk verb, mooshroom variant (Pass 2 stage 4): a bowl of stew out of a mooshroom.
@@ -31,21 +29,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MooshroomStewMixin {
 
     /**
-     * Pay the milk verb for a bowl of stew.
+     * Pay the milk verb for a bowl of stew, and let {@code Bountiful Harvest} hand over a second one.
      *
      * <p>Anchored on the four-argument {@code ItemUsage.exchangeStack} — a <em>different overload</em>
      * from the three-argument one the bucket path uses, which is what keeps the two hooks from
      * colliding on a mooshroom that inherits both paths.
+     *
+     * <p>A {@code @ModifyArg} on the filled stack (index 2), as in {@link CowMilkMixin} (TODO.md §87.E4b): vanilla
+     * has already written a brown mooshroom's stew effects onto that stack, so the bonus copy carries them.
      */
-    @Inject(method = "mobInteract(Lnet/minecraft/world/entity/player/Player;"
+    @ModifyArg(method = "mobInteract(Lnet/minecraft/world/entity/player/Player;"
             + "Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;", allow = 1,
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/world/item/ItemUtils;createFilledResult("
                             + "Lnet/minecraft/world/item/ItemStack;"
                             + "Lnet/minecraft/world/entity/player/Player;"
-                            + "Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;"))
-    private void mcmmo$onStewed(Player player, InteractionHand hand,
-            CallbackInfoReturnable<InteractionResult> cir) {
-        HusbandryListener.onMilked((Entity) (Object) this, player);
+                            + "Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;"),
+            index = 2)
+    private ItemStack mcmmo$onStewed(ItemStack held, Player player, ItemStack filled, boolean preventDuplicates) {
+        HusbandryListener.onMilked((Entity) (Object) this, player, filled);
+        return filled;
     }
 }

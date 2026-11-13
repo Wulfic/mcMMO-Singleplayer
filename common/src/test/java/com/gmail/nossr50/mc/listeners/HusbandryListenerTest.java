@@ -54,11 +54,14 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
@@ -67,6 +70,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 /**
@@ -107,6 +111,11 @@ class HusbandryListenerTest {
         //?} else {
         /*return new ItemStack(Items.WHITE_WOOL);
         *///?}
+    }
+
+    /** The stack a milking hands over (built per test, like {@link #wool()}). */
+    private static ItemStack milk() {
+        return new ItemStack(Items.MILK_BUCKET);
     }
 
     private UUID uuid;
@@ -1125,7 +1134,7 @@ class HusbandryListenerTest {
         allowHarvestCooldown();
         worldTime(0L);
 
-        HusbandryListener.onMilked(harvestable(Cow.class), breeder());
+        HusbandryListener.onMilked(harvestable(Cow.class), breeder(), milk());
         verify(husbandry).onMilk();
     }
 
@@ -1138,9 +1147,9 @@ class HusbandryListenerTest {
         final Entity cow = harvestable(Cow.class);
 
         worldTime(0L);
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
         worldTime(COOLDOWN_TICKS - 1);
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
 
         verify(husbandry, times(1)).onMilk();
     }
@@ -1151,9 +1160,9 @@ class HusbandryListenerTest {
         final Entity cow = harvestable(Cow.class);
 
         worldTime(0L);
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
         worldTime(COOLDOWN_TICKS);
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
 
         verify(husbandry, times(2)).onMilk();
     }
@@ -1165,8 +1174,8 @@ class HusbandryListenerTest {
         allowHarvestCooldown();
         worldTime(0L);
 
-        HusbandryListener.onMilked(harvestable(Cow.class), breeder());
-        HusbandryListener.onMilked(harvestable(Cow.class), breeder());
+        HusbandryListener.onMilked(harvestable(Cow.class), breeder(), milk());
+        HusbandryListener.onMilked(harvestable(Cow.class), breeder(), milk());
 
         verify(husbandry, times(2)).onMilk();
     }
@@ -1178,8 +1187,8 @@ class HusbandryListenerTest {
         final Entity cow = harvestable(Cow.class);
         worldTime(0L);
 
-        HusbandryListener.onMilked(cow, breeder());
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
+        HusbandryListener.onMilked(cow, breeder(), milk());
 
         verify(husbandry, times(2)).onMilk();
     }
@@ -1193,9 +1202,9 @@ class HusbandryListenerTest {
         final Entity cow = harvestable(Cow.class);
 
         worldTime(1_000_000L);
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
         worldTime(5L);
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
 
         verify(husbandry, times(2)).onMilk();
     }
@@ -1205,8 +1214,92 @@ class HusbandryListenerTest {
         allowHarvestCooldown();
         worldTime(0L);
 
-        HusbandryListener.onMilked(harvestable(Cow.class), mock(Player.class));
+        HusbandryListener.onMilked(harvestable(Cow.class), mock(Player.class), milk());
         verify(husbandry, never()).onMilk();
+    }
+
+    // --- Milk: Bountiful Harvest (TODO.md §87.E4b, owner ruling 21) -------------------------------
+
+    /** A milker whose inventory accepts everything, so the bonus lands in it rather than on the ground. */
+    private Inventory inventoryOf(ServerPlayer player) {
+        final Inventory inventory = mock(Inventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        lenient().when(inventory.add(any(ItemStack.class))).thenReturn(true);
+        return inventory;
+    }
+
+    @Test
+    void aWonBountifulHarvestRollOnAMilkingHandsOverASeparateSecondBucket() {
+        // 🔴 Owner ruling 21: milking was the one harvest verb that never rolled Bountiful Harvest, while the wiki,
+        // PLAYTEST_G and the stage-4 plan all promised it -- and Herdsman's Call's double yield rides the same roll.
+        allowHarvestCooldown();
+        worldTime(0L);
+        when(husbandry.rollBonusHarvestDrop()).thenReturn(true);
+        final ServerPlayer milker = breeder();
+        final Inventory inventory = inventoryOf(milker);
+        final ItemStack filled = milk();
+
+        HusbandryListener.onMilked(harvestable(Cow.class), milker, filled);
+
+        final ArgumentCaptor<ItemStack> given = ArgumentCaptor.forClass(ItemStack.class);
+        verify(inventory).add(given.capture());
+        assertTrue(given.getValue().is(Items.MILK_BUCKET), "the bonus was " + given.getValue());
+        assertEquals(1, given.getValue().getCount());
+        assertFalse(given.getValue() == filled, "the bonus must be a copy: vanilla still hands over its own stack");
+        assertTrue(filled.is(Items.MILK_BUCKET) && filled.getCount() == 1, "vanilla's stack was changed: " + filled);
+        verify(husbandry).onMilk();
+    }
+
+    @Test
+    void aLostBountifulHarvestRollOnAMilkingHandsOverNothingMore() {
+        allowHarvestCooldown();
+        worldTime(0L);
+        when(husbandry.rollBonusHarvestDrop()).thenReturn(false);
+        final ServerPlayer milker = breeder();
+        final Inventory inventory = inventoryOf(milker);
+
+        HusbandryListener.onMilked(harvestable(Cow.class), milker, milk());
+
+        verify(husbandry).rollBonusHarvestDrop();
+        verify(inventory, never()).add(any(ItemStack.class));
+    }
+
+    @Test
+    void aMilkingInsideTheCooldownDoesNotEvenRollTheBonus() {
+        // The cooldown gates the reward, never vanilla's bucket: a cow clicked inside its window yields vanilla's
+        // milk and nothing of mcMMO's, the bonus included.
+        allowHarvestCooldown();
+        when(husbandry.rollBonusHarvestDrop()).thenReturn(true);
+        final ServerPlayer milker = breeder();
+        final Inventory inventory = inventoryOf(milker);
+        final Entity cow = harvestable(Cow.class);
+
+        worldTime(0L);
+        HusbandryListener.onMilked(cow, milker, milk());
+        worldTime(COOLDOWN_TICKS - 1);
+        HusbandryListener.onMilked(cow, milker, milk());
+
+        verify(husbandry, times(1)).rollBonusHarvestDrop();
+        verify(inventory, times(1)).add(any(ItemStack.class));
+    }
+
+    @Test
+    void theBonusCopyKeepsTheFilledStacksComponents() {
+        // A brown mooshroom's suspicious stew carries its effects as a component, written before the hook sees the
+        // stack: a copy keeps every component, so the bonus is the same stew, with no species table to rot.
+        allowHarvestCooldown();
+        worldTime(0L);
+        when(husbandry.rollBonusHarvestDrop()).thenReturn(true);
+        final ServerPlayer milker = breeder();
+        final Inventory inventory = inventoryOf(milker);
+        final ItemStack stew = new ItemStack(Items.MUSHROOM_STEW);
+        stew.set(DataComponents.CUSTOM_NAME, Component.literal("a marked stew"));
+
+        HusbandryListener.onMilked(harvestable(Cow.class), milker, stew);
+
+        final ArgumentCaptor<ItemStack> given = ArgumentCaptor.forClass(ItemStack.class);
+        verify(inventory).add(given.capture());
+        assertTrue(ItemStack.matches(stew, given.getValue()), "the bonus " + given.getValue() + " is not " + stew);
     }
 
     // --- Brush ----------------------------------------------------------------------------------
@@ -1478,9 +1571,9 @@ class HusbandryListenerTest {
         final Entity cow = harvestable(Cow.class);
         worldTime(0L);
 
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
         when(husbandry.isHerdsmansCallActive()).thenReturn(true);
-        HusbandryListener.onMilked(cow, breeder());
+        HusbandryListener.onMilked(cow, breeder(), milk());
 
         verify(husbandry, times(2)).onMilk();
     }
@@ -1494,15 +1587,15 @@ class HusbandryListenerTest {
         final Entity cow = harvestable(Cow.class);
 
         worldTime(0L);
-        HusbandryListener.onMilked(cow, breeder()); // Normal award, stamps tick 0.
+        HusbandryListener.onMilked(cow, breeder(), milk()); // Normal award, stamps tick 0.
 
         when(husbandry.isHerdsmansCallActive()).thenReturn(true);
         worldTime(100L);
-        HusbandryListener.onMilked(cow, breeder()); // Bypassed; must NOT stamp tick 100.
+        HusbandryListener.onMilked(cow, breeder(), milk()); // Bypassed; must NOT stamp tick 100.
 
         when(husbandry.isHerdsmansCallActive()).thenReturn(false);
         worldTime(COOLDOWN_TICKS - 1);
-        HusbandryListener.onMilked(cow, breeder()); // Still inside the ORIGINAL window.
+        HusbandryListener.onMilked(cow, breeder(), milk()); // Still inside the ORIGINAL window.
 
         verify(husbandry, times(2)).onMilk();
     }
@@ -1515,7 +1608,7 @@ class HusbandryListenerTest {
         allowHarvestCooldown();
         worldTime(0L);
 
-        HusbandryListener.onMilked(harvestable(Cow.class), breeder());
+        HusbandryListener.onMilked(harvestable(Cow.class), breeder(), milk());
         HusbandryListener.onHoneyBottled(breeder());
 
         verify(husbandry).onMilk();

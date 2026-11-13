@@ -5,12 +5,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.cow.AbstractCow;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
  * Husbandry's milk verb (Pass 2 stage 4): an animal milked into a bucket.
@@ -52,7 +50,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class CowMilkMixin {
 
     /**
-     * Pay the milk verb.
+     * Pay the milk verb, and let {@code Bountiful Harvest} hand over a second bucket.
      *
      * <p>Anchored on {@code ItemUsage.exchangeStack}, the bucket-for-milk-bucket swap. That call is
      * the point of no return in the milk branch — vanilla has already confirmed a bucket in hand and
@@ -65,16 +63,21 @@ public abstract class CowMilkMixin {
      * {@code allow = 1} stay. ⚠️ {@code allow} is checked <em>per target</em>, so if a future version
      * adds a second {@code exchangeStack} to either method this fails loudly at mixin-apply time rather
      * than quietly paying twice.
+     *
+     * <p>A {@code @ModifyArg} on the filled stack (index 2) rather than an {@code @Inject} at the same call
+     * (TODO.md §87.E4b, owner ruling 21): the bonus is a copy of what vanilla hands over, so the hook has to see
+     * it. The full-argument handler form brings the player with it; the stack goes back to vanilla unchanged.
      */
-    @Inject(method = "mobInteract(Lnet/minecraft/world/entity/player/Player;"
+    @ModifyArg(method = "mobInteract(Lnet/minecraft/world/entity/player/Player;"
             + "Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;", allow = 1,
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/world/item/ItemUtils;createFilledResult("
                             + "Lnet/minecraft/world/item/ItemStack;"
                             + "Lnet/minecraft/world/entity/player/Player;"
-                            + "Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;"))
-    private void mcmmo$onMilked(Player player, InteractionHand hand,
-            CallbackInfoReturnable<InteractionResult> cir) {
-        HusbandryListener.onMilked((Entity) (Object) this, player);
+                            + "Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;"),
+            index = 2)
+    private ItemStack mcmmo$onMilked(ItemStack held, Player player, ItemStack filled) {
+        HusbandryListener.onMilked((Entity) (Object) this, player, filled);
+        return filled;
     }
 }
