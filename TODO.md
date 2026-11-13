@@ -3938,6 +3938,12 @@ bare-handed, arrows only (not spectral arrows or tridents). Differences-from-mcM
 does not). Guard `SwordsUnarmedWikiTest` (common): every number from the loaded configs. Seen red on HEAD's docs first.
 Proof: gate 1 ×12, wiki guards fresh, loaders fresh, release SHA moves (anchor `sha-e7a1c2.keep`), gates 3 + 14 ×4 26.3.
 
+**RESULT, commit 2 (session 92):** `SwordsUnarmedWikiTest` 6 / 6 red on HEAD's docs (each on its own claim), 6 / 6
+after. `SkillStatsRendererTest#swordsShowsRuptureAgainstMobsOnlyWithItsExplosion` (new) red with HEAD's renderer (no
+explosion line), green after. Gate 1 ×12 exit 0 (common 2140 / 2136 / 2136), wiki guards forced fresh 97 ×3, loaders
+fresh 9 / 9, probe jars rebuilt, release SHA moved (anchor `sha-e7a1c2.keep`), gates 3 + 14 exit 0 on Fabric, Quilt,
+NeoForge and Forge 26.3 (self-tests exit 0; persistence probe PASS 13 each).
+
 **Commit 3 (harness): `MeleeSubSkillScenarios.java` (new), six scenarios, registry 178 → 184.** Sturdy NoAI zombies
 (armour 0, 100 health, fire resistance) as D2; Limit Break off asserted; every number restated from the loaded
 advanced.yml / skillranks.yml; each damage factor measured against the same hit one level below the unlock.
@@ -3952,7 +3958,8 @@ advanced.yml / skillranks.yml; each damage factor measured against the same hit 
   nothing; empty hand, draw won → nothing. Swords XP unchanged.
 - `unarmed.steel_arm_style`: bare fist, Berserk off: Unarmed 0 → d; 1 → d + 1.0; 1000 → d + 13.5.
 - `unarmed.arrow_deflect`: NORMAL; an arrow launched at the player: Unarmed 199 → hit; 200, draw p − ε (p = 0.10) →
-  no health lost, the Deflect chat line; p + ε → hit; a sword in hand, draw won → hit; a spectral arrow, bare,
+  no health lost (the chat line is not read: the chat reader is TamingSummonScenarios' and moves between 26.1 and
+  26.2); p + ε → hit; a sword in hand, draw won → hit; a spectral arrow, bare,
   draw won → hit.
 - `unarmed.block_cracker`: Berserk on (readied, real activation): Unarmed 499 → stone bricks stay; 500 → each of the 6
   conversions cracks, stone stays; Berserk off → stays; `isBlockCrackerAllowed` false (ConfigOverrides) → stays.

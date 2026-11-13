@@ -293,6 +293,23 @@ class SkillStatsRendererTest {
                 "Herbalism shows effect stats at max level");
     }
 
+    /**
+     * Owner rulings 27 + 28 (TODO.md §87.E7a): Rupture's lines state the mob numbers only, nothing "vs Players", and
+     * the explosion damage at the player's rank (rank 4 at Swords 1000), read from the loaded advanced.yml.
+     */
+    @Test
+    void swordsShowsRuptureAgainstMobsOnlyWithItsExplosion() {
+        when(mmoPlayer.getSkillLevel(PrimarySkillType.SWORDS)).thenReturn(1000);
+        final List<String> lines = render(new SwordsStatsRenderer());
+        assertFalse(anyLineContains(lines, "Players"), "Rupture still prints a number vs players: " + lines);
+        final String blast = String.valueOf(McMMOMod.getAdvancedConfig().getRuptureExplosionDamage(false, 4));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("Explosion Damage") && line.contains(blast)),
+                "Rupture's explosion line must show " + blast + " at rank 4: " + lines);
+        final String tick = String.valueOf(McMMOMod.getAdvancedConfig().getRuptureTickDamage(false, 4));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("Tick Damage") && line.contains(tick)),
+                "Rupture's tick line must show " + tick + " at rank 4: " + lines);
+    }
+
     @Test
     void combatRenderersEmitAStatsSectionAtMaxLevel() {
         when(mmoPlayer.getSkillLevel(PrimarySkillType.SWORDS)).thenReturn(1000);

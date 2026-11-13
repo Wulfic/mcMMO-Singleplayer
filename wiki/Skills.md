@@ -136,13 +136,15 @@ Combat XP is paid **per hit**, not per kill. See [XP and Levelling](XP-and-Level
 
 Super ability: **Serrated Strikes**.
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Serrated Strikes | 1 | AoE damage with a chance to apply Rupture. Super ability. |
-| Rupture | 4 | Damage-over-time that ends in an explosion if not reapplied within 5 s. |
-| Counter Attack | 1 | Reflect a portion of damage back when attacked. |
-| Stab | 2 | Bonus damage on hit. |
-| Swords Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Serrated Strikes | 50 | AoE damage with a chance to apply Rupture. Super ability. |
+| Rupture | 1 | A chance that a sword hit which leaves the creature alive starts a bleed: **15 %** at rank 1, **33 %** at rank 2 (Swords 150), **40 %** at rank 3 (750), **66 %** at rank 4 (900), less on a swing that is not fully charged. The bleed takes **0.5** / **0.75** / **0.9** / **1** health (by rank) twice a second for **5** seconds; it ignores armour and never kills. Then it explodes once for **10** / **20** / **30** / **40** damage as your attack: armour reduces it and it can kill. A new hit on a bleeding creature restarts the bleed, so it explodes 5 seconds after your last hit. Neither the bleed nor the explosion pays Swords XP. |
+| Counter Attack | 200 | A chance, **6 %** at Swords 200 up to **30 %** at Swords 1000, that a creature hitting you in melee while you hold a sword takes back **1/2** of the damage you took. |
+| Stab | 750 | **+2.5** damage on every sword hit, **+4** from Swords 1000 (rank 2), less on a swing that is not fully charged. |
+| Swords Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+
+Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
 ## Axes
 
@@ -161,13 +163,15 @@ Super ability: **Skull Splitter**.
 
 Fighting with an empty hand. Super ability: **Berserk**. (Not to be confused with **[Unarmored](#unarmored)**, which is about wearing no *armour*.)
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Berserk | 1 | +50 % damage, breaks weak materials. Super ability. |
-| Steel Arm Style | 20 | Hardens your arm over time — flat bonus damage. |
-| Arrow Deflect | 1 | Deflect incoming arrows. |
-| Block Cracker | 1 | Break rock with your fists — stone bricks crack under a Berserk strike. **Unlocks at Unarmed 500**, and it only fires while Berserk is active. |
-| Unarmed Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Berserk | 50 | +50 % damage, breaks weak materials. Super ability. |
+| Steel Arm Style | 1 | Flat bonus damage on every punch, rising over 20 ranks: **+1** at Unarmed 1, **+13.5** at Unarmed 1000. Less on a swing that is not fully charged. |
+| Arrow Deflect | 200 | A chance, **10 %** at Unarmed 200 up to **50 %** at Unarmed 1000, that an arrow hitting you while your main hand is empty is deflected: no damage. Spectral arrows and tridents are not deflected. |
+| Block Cracker | 500 | Break rock with your fists: while Berserk is active, a bare-handed strike cracks stone bricks, deepslate bricks and tiles, polished blackstone bricks and nether bricks every time. |
+| Unarmed Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+
+Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
 ## Archery
 

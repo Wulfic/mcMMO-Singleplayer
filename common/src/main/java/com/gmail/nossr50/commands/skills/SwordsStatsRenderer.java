@@ -11,7 +11,12 @@ import java.util.List;
 
 /**
  * {@code /mcstats swords} — port of legacy {@code SwordsCommand}. Shows Counter Attack chance,
- * Rupture (apply chance, duration, tick damage), Serrated Strikes duration, and Stab damage.
+ * Rupture (apply chance, duration, tick damage, explosion damage), Serrated Strikes duration, and
+ * Stab damage.
+ *
+ * <p>Rupture's numbers are the ones against <b>mobs</b> only (owner ruling 28, TODO.md §87.E7a):
+ * legacy printed each "vs Players" too, and nothing in singleplayer can rupture a player. The
+ * explosion line is new with ruling 27 (the bleed now explodes).
  *
  * <p>Limit Break is intentionally omitted — it was dropped from the port for all weapons.
  */
@@ -24,10 +29,9 @@ public final class SwordsStatsRenderer extends SkillStatsRenderer {
     private String counterChance;
     private String serratedStrikesLength;
     private String ruptureChanceToApply;
-    private String ruptureLengthPlayers;
     private String ruptureLengthMobs;
-    private String ruptureTickDamagePlayers;
     private String ruptureTickDamageMobs;
+    private String ruptureExplosionDamageMobs;
 
     public SwordsStatsRenderer() {
         super(PrimarySkillType.SWORDS);
@@ -45,14 +49,12 @@ public final class SwordsStatsRenderer extends SkillStatsRenderer {
         }
         if (canRupture) {
             final int ruptureRank = RankUtils.getRank(mmoPlayer, SubSkillType.SWORDS_RUPTURE);
-            ruptureLengthPlayers = String.valueOf(
-                    McMMOMod.getAdvancedConfig().getRuptureDurationSeconds(true));
             ruptureLengthMobs = String.valueOf(
                     McMMOMod.getAdvancedConfig().getRuptureDurationSeconds(false));
-            ruptureTickDamagePlayers = String.valueOf(
-                    McMMOMod.getAdvancedConfig().getRuptureTickDamage(true, ruptureRank));
             ruptureTickDamageMobs = String.valueOf(
                     McMMOMod.getAdvancedConfig().getRuptureTickDamage(false, ruptureRank));
+            ruptureExplosionDamageMobs = String.valueOf(
+                    McMMOMod.getAdvancedConfig().getRuptureExplosionDamage(false, ruptureRank));
             ruptureChanceToApply =
                     McMMOMod.getAdvancedConfig().getRuptureChanceToApplyOnHit(ruptureRank) + "%";
         }
@@ -71,9 +73,11 @@ public final class SwordsStatsRenderer extends SkillStatsRenderer {
         if (canRupture) {
             messages.add(getStatMessage(SubSkillType.SWORDS_RUPTURE, ruptureChanceToApply));
             messages.add(getStatMessage(true, true, SubSkillType.SWORDS_RUPTURE,
-                    ruptureLengthPlayers, ruptureLengthMobs));
+                    ruptureLengthMobs));
             messages.add(LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.TickDamage",
-                    ruptureTickDamagePlayers, ruptureTickDamageMobs));
+                    ruptureTickDamageMobs));
+            messages.add(LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.ExplosionDamage",
+                    ruptureExplosionDamageMobs));
             messages.add(LocaleLoader.getString("Swords.Combat.Rupture.Note.Update.One"));
         }
         if (canSerratedStrike) {
