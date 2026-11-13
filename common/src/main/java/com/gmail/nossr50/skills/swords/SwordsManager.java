@@ -99,7 +99,9 @@ public class SwordsManager extends SkillManager {
      * legacy {@code SwordsManager#processRupture}.
      *
      * <p>An already-bleeding target refreshes rather than stacking: only one {@link RuptureTask}
-     * runs per target, parked on {@link MetadataStore} under {@link RuptureTask#RUPTURE_KEY}.
+     * runs per target, parked on {@link MetadataStore} under {@link RuptureTask#RUPTURE_KEY}. A bleed
+     * that runs its full length explodes for {@code Explosion_Damage} at the rank it started at
+     * (owner ruling 27; see {@link RuptureTask}).
      *
      * <p>Legacy's PvP arms are dropped with the rest of PvP: a defending {@code Player} could block
      * to refuse the bleed and got a "you are bleeding" notification, and the tick damage/duration
@@ -131,9 +133,11 @@ public class SwordsManager extends SkillManager {
             return;
         }
 
+        final int rank = getRuptureRank();
         final RuptureTask ruptureTask = new RuptureTask(target,
-                advancedConfig.getRuptureTickDamage(false, getRuptureRank()),
-                advancedConfig.getRuptureDurationSeconds(false) * 20);
+                advancedConfig.getRuptureTickDamage(false, rank),
+                advancedConfig.getRuptureDurationSeconds(false) * 20, mmoPlayer,
+                advancedConfig.getRuptureExplosionDamage(false, rank));
 
         // Mark before scheduling: the marker is what stops the next hit stacking a second bleed.
         MetadataStore.set(target.getUniqueId(), RuptureTask.RUPTURE_KEY, ruptureTask);

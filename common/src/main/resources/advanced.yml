@@ -1042,8 +1042,10 @@ Skills:
                         Rank_2: 0.75
                         Rank_3: 0.9
                         Rank_4: 1
-                # If Rupture runs for 5 seconds without being reapplied, it explodes
-                # this damage is **NOT** pure and is reduced dramatically vs armor/absorption/etc
+                # A bleed that runs its full duration explodes once on the bleeding creature (a new
+                # sword hit restarts the bleed, so it explodes 5 seconds after the last one). This damage
+                # is **NOT** pure: it is dealt as your attack, so armor reduces it and it can kill.
+                # It pays no Swords XP. Against_Players is never used in singleplayer.
                 Explosion_Damage:
                     Against_Players:
                         Rank_1: 10

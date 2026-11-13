@@ -1,10 +1,12 @@
 package com.gmail.nossr50.platform;
 
 import com.gmail.nossr50.platform.ItemUtils;
+import com.gmail.nossr50.util.LogUtils;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -214,6 +216,27 @@ public final class PlatformLivingEntity {
     private void flingAlong(@NotNull Entity source, double multiplier) {
         handle.setDeltaMovement(source.getLookAngle().normalize().scale(multiplier));
         handle.needsSync = true;
+    }
+
+    // --- Damage (Bukkit LivingEntity#damage(double, Entity)) -----------------
+
+    /**
+     * Hurt this entity as {@code attacker}'s attack, without mcMMO re-processing the hit as a swing
+     * ({@link CombatUtils#safeDealDamage}): armour applies, it can kill, and the kill is the
+     * player's. Swords' Rupture explosion (owner ruling 27). A player who has left the world (their
+     * vanilla object removed) deals nothing: the bleed outlived them.
+     *
+     * @param attacker the player the hit is attributed to
+     * @param amount the damage before armour
+     */
+    public void damageBy(@NotNull PlatformPlayer attacker, double amount) {
+        final ServerPlayer player = attacker.unwrap();
+        if (player.isRemoved()) {
+            LogUtils.debug("mcMMO: " + amount + " damage to " + handle.getUUID() + " was not dealt: "
+                    + player.getScoreboardName() + " is no longer in the world");
+            return;
+        }
+        CombatUtils.safeDealDamage(handle, amount, player);
     }
 
     // --- Teleport (Bukkit Entity#teleport) ----------------------------------

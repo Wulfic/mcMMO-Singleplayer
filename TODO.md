@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E6b done; 87.E7a next)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E6b done; 87.E7a-1 in progress)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -3885,6 +3885,87 @@ release SHA = commit 2's after; every mutated file restored byte-exact.
 granted it in the shared world); the summon particle and sound; left-click air (documented as not wired); Beast Lore +
 Quarry Sense together (E8); the "sic your wolves" `attackTarget` sweep (C3's `combat.xp.own_pet` neighbour; not a
 sub-skill).
+
+### 87.E7a — the melee sub-skills: measured (session 92, 2026-11-13, by reading the port, `legacy/`, the configs, the wiki, the locale)
+
+87.E6b was accepted ("continue with the project", session 92). **Split in two stops (my call):** **E7a-1** = Swords +
+Unarmed (Stab, Rupture, Counter Attack, Steel Arm Style, Arrow Deflect, Block Cracker); **E7a-2** = Axes (Axe Mastery,
+Critical Strikes, Greater Impact, Armor Impact). Owner rulings asked first: **27** Rupture gets its explosion, **28**
+`/mcstats swords` shows the mob numbers only (decisions.md 2026-11-13 "§87.E7a").
+
+| # | measured (how) | verdict |
+|---|---|---|
+| E7a-M1 | (read) Every bonus is added in `MeleeDamageBonus.applyBonus` on `getDamageAfterMagicAbsorb`'s return (post-armour, the port-wide K1 seam) and scaled by the swing's charge: Stab `Base_Damage 1.0 + rank × Per_Rank_Multiplier 1.5` (ranks 750 / 1000 RetroMode → +2.5 / +4.0); Steel Arm Style `0.5 + rank / 2`, `+ 1 + rank − 18` from rank 18 (rank 1 at Unarmed 1 = +1.0, rank 20 at 1000 = +13.5; = the `Override` table); Axe Mastery rank × 1.0 (50 / 100 / 150 / 200). Legacy line for line | none |
+| E7a-M2 | 🔴 (read; `grep` for callers) **Rupture never explodes**: the wiki ("ends in an explosion if not reapplied within 5 s"), the locale ("ends explosively"), advanced.yml's comment and its `Explosion_Damage` table (10 / 20 / 30 / 40 by rank) all say it does; `AdvancedConfig.getRuptureExplosionDamage` has no caller. Legacy (2.2.023+) never explodes either | **ruling 27: implement it** (E7a-1 commit 1) |
+| E7a-M3 | (read) Rupture: rank 1 at Swords 1 (150 / 750 / 900); chance `Chance_To_Apply_On_Hit` 15 / 33 / 40 / 66 % × the swing's charge, a static draw (`RollDraw`); only a hit that leaves the target alive; one bleed per target, a new hit **restarts** it without a roll; `Tick_Interval_Damage.Against_Mobs` 0.5 / 0.75 / 0.9 / 1.0 written straight to health every 10 ticks for `Duration_In_Seconds` 5 (cap 200 ticks): 10 ticks per bleed, never below 0.01 health | none |
+| E7a-M4 | (read) `/mcstats swords` prints Rupture's duration and tick damage "vs Players" beside "vs Mobs"; nothing in singleplayer can rupture a player (the Daze shape, ruling 16) | **ruling 28: mob numbers only** (commit 2) |
+| E7a-M5 | (read) Counter Attack: rank 1 at Swords 200; chance `ChanceMax` 30 % at `MaxBonusLevel` 1000 (6 % at 200); a living **direct** attacker, a sword in the main hand; reflects `damage / DamageModifier 2.0` through `safeDealDamage` (the player's attack, inside `IN_MCMMO_DAMAGE`: no Swords XP). `damage` = what the player takes **after armour** and after Dodge: legacy read Bukkit's pre-armour `getDamage()`. Same for an unarmoured player | my call: keep the port-wide seam, docs say "half the damage you take" |
+| E7a-M6 | (read) Arrow Deflect: rank 1 at Unarmed 200; `ChanceMax` 50 % at 1000 (10 % at 200); `isUnarmed()` and a direct `Arrow` (tipped included; spectral arrows and tridents are not `Arrow`, legacy's Bukkit line); cancels the hit on the `allowDamage` forward (no damage, no knockback) | none |
+| E7a-M7 | (read) Block Cracker: rank 1 at Unarmed 500; only while Berserk is on, bare-handed; `isBlockCrackerAllowed`; no roll (`isNonRNGSkillActivationSuccessful` = true); 6 conversions (stone / infested stone / deepslate bricks, deepslate tiles, polished blackstone bricks, nether bricks → cracked), each also block-cracker-whitelisted (`UnarmedTest`) | none |
+| E7a-M8 | (read) Axes for E7a-2: Critical Strikes rank 1 at 1, `ChanceMax` 37.5 % at 1000, × charge on the draw **and** on the bonus (`(total × PVE_Modifier 2.0 − total) × charge`); Greater Impact rank 1 at 250, static 25 % × charge, unarmoured targets only, +2.0 × charge and a fling along the look × 1.5; Armor Impact rank 1 at 1 (20 ranks), static 25 % × charge per armour piece, durability `(int)(6.5 × rank × (0.6 + 0.4 / (Unbreaking + 1)))`. advanced.yml's Armor Impact comment names two keys that do not exist (`IncreaseLevel`, `MaxPercentageDurabilityDamage`) | E7a-2 docs |
+| E7a-M9 | (read) Every arm rides `onModifyAppliedDamage` (cut by `ControlDamageProbeMixin`), the `allowDamage` forward or the `attackBlock` forward (unhooked by the recorder's control mode) | no new control cut |
+
+### 87.E7a-1 — Swords + Unarmed: plan, file by file (my calls under the delegation; decisions.md 2026-11-13 "§87.E7a")
+
+**Ruling 27's design (my calls):** the bleed explodes **once, at its natural end** (5 s after the hit that started or
+last restarted it, capped at 200 ticks), and only if the target is still there: never after it died or was removed,
+never when the world closes. Damage = `Explosion_Damage.Against_Mobs.Rank_<the Rupture rank the bleed started at>`,
+dealt through the normal damage pipeline as the player's attack (`CombatUtils.safeDealDamage`): armour reduces it, it
+can kill (the kill is the player's, so vanilla drops and Hunter pay), and it pays no Swords XP (mcMMO's own damage, as
+Counter Attack and the AoEs). Only the bleeding creature is hit: no blocks, no area. If the player has left the world
+it does not fire (logged). Serrated Strikes' bleeds are the same task, so they explode too. The ticks stay non-lethal.
+
+**Commit 1 (ships; ruling 27):** `RuptureTask` takes the source `PlatformPlayer` and the explosion damage; its expiry
+branch runs the final tick, then `explode()` (target valid → `target.damageBy(source, explosionDamage)` + the Greater
+Impact particle), then `endRupture()`. `PlatformLivingEntity.damageBy(PlatformPlayer, double)` (the player gone →
+debug log, nothing). `SwordsManager.processRupture` passes `getRuptureExplosionDamage(false, rank)`. advanced.yml's
+Explosion comment states it. Tests (`RuptureTaskTest`): one explosion at expiry with the rank's figure; a refresh
+moves it; none when the target became invalid; none twice. Red first on HEAD (no explosion). Proof: gate 1 ×12.
+
+**RESULT, commit 1 (session 92):** `RuptureTaskTest` 12 / 12 (7 kept on the new constructor + 5 new: once at the full
+length, a restart moves it, never on a target that is gone, none at 0, dealt by the profile's *current* player). Red
+first: with the `explode()` call deleted, exactly the 4 positive tests fail (`explosionLandsOnce…`, `…MovesWith…`,
+`…DealtByTheSourcesCurrentPlayer`, `durationIsTruncated…`), the 2 "never" tests pass; source restored byte-exact. Gate
+1 ×12 exit 0 (common 2133 / 2129 / 2129), loader suites forced fresh 9 / 9. Gates 3 + 14 run on commit 2's bytes.
+
+**Commit 2 (ships; ruling 28 + docs):** `SwordsStatsRenderer` shows duration, tick damage **and explosion damage**
+against mobs only; locale `Swords.SubSkill.Rupture.Stat.Extra` / `.TickDamage` / `.ExplosionDamage` one placeholder
+each. Skills.md's Swords and Unarmed tables gain an Unlock column (RetroMode) and state each number: Stab +2.5 at 750,
++4.0 at 1000; Rupture's chance, tick damage, 5 s, never kills, then the explosion (10 – 40, armour applies, can kill), a
+new hit restarts it; Counter Attack 6 % at 200 up to 30 % at 1000, half the damage you take back at a melee attacker
+while you hold a sword; Steel Arm Style +1.0 at 1 up to +13.5 at 1000; Arrow Deflect 10 % at 200 up to 50 % at 1000,
+bare-handed, arrows only (not spectral arrows or tridents). Differences-from-mcMMO.md: Rupture explodes (upstream 2.2
+does not). Guard `SwordsUnarmedWikiTest` (common): every number from the loaded configs. Seen red on HEAD's docs first.
+Proof: gate 1 ×12, wiki guards fresh, loaders fresh, release SHA moves (anchor `sha-e7a1c2.keep`), gates 3 + 14 ×4 26.3.
+
+**Commit 3 (harness): `MeleeSubSkillScenarios.java` (new), six scenarios, registry 178 → 184.** Sturdy NoAI zombies
+(armour 0, 100 health, fire resistance) as D2; Limit Break off asserted; every number restated from the loaded
+advanced.yml / skillranks.yml; each damage factor measured against the same hit one level below the unlock.
+- `swords.stab`: netherite sword, rolls OFF; Swords 749 → d; 750 → d + 2.5; 1000 → d + 4.0. Swords XP moved, Axes not.
+- `swords.rupture`: Swords 0, rolls ON → no bleed. Swords 1: draw p + ε (p = 0.15) → no bleed, health still d lost
+  110 ticks later; p − ε → bleeding; when it ends: lost d + 10 × 0.5 + 10 (explosion), Swords XP unchanged by it. A
+  second hit 60 ticks in restarts it (no explosion at the first expiry). Rank 4 (900): 10 × 1.0 + 40. An armoured
+  twin's explosion loss = `safeDealDamage(twin', 10)`'s on an identical twin. A zombie left with 4 health after the
+  hit: alive with ≥ 0.01 through the ticks, dead at the explosion.
+- `swords.counter_attack`: NORMAL; a zombie's `doHurtTarget` on the sword-holding player (Parkour, Unarmored 0):
+  Swords 199 → the zombie loses nothing; 200, draw p − ε (p = 0.06) → it loses half what the player lost; p + ε →
+  nothing; empty hand, draw won → nothing. Swords XP unchanged.
+- `unarmed.steel_arm_style`: bare fist, Berserk off: Unarmed 0 → d; 1 → d + 1.0; 1000 → d + 13.5.
+- `unarmed.arrow_deflect`: NORMAL; an arrow launched at the player: Unarmed 199 → hit; 200, draw p − ε (p = 0.10) →
+  no health lost, the Deflect chat line; p + ε → hit; a sword in hand, draw won → hit; a spectral arrow, bare,
+  draw won → hit.
+- `unarmed.block_cracker`: Berserk on (readied, real activation): Unarmed 499 → stone bricks stay; 500 → each of the 6
+  conversions cracks, stone stays; Berserk off → stays; `isBlockCrackerAllowed` false (ConfigOverrides) → stays.
+
+**Mutations (fabric 26.3), predicted before any run, disjoint by scenario:** **B1:** (a) Stab drops the rank term →
+`stab` only; (b) the explosion never fires → `rupture` only; (c) Counter Attack reflects the whole hit → `counter_attack`
+only; (d) Block Cracker skips its unlock check → `block_cracker` only. **Predicted 4 fail / 2 pass.** **B2:** (e) Steel
+Arm Style loses the rank-18 term → `steel_arm_style` only; (f) Arrow Deflect ignores `isUnarmed` → `arrow_deflect` only;
+(g) the tick damage doubled → `rupture` only. **Predicted 3 fail / 3 pass.** Grid ×21 `--only swords.,unarmed.` (the
+explosion changes every sword hit's aftermath, so D2's Swords and Berserk scenarios run too), control ×4 (0 passes).
+
+**NOT doing in E7a-1:** a Rupture against a player (none in singleplayer); Serrated Strikes' bleeds exploding (same
+task, unit-proved, D2's scenario clears its creatures first); the explosion's particle; Limit Break (E9).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

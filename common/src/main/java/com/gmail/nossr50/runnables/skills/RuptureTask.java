@@ -1,5 +1,6 @@
 package com.gmail.nossr50.runnables.skills;
 
+import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.util.CancellableRunnable;
@@ -14,8 +15,17 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>Rupture damage is "pure" (see {@code advanced.yml}): it is written straight to the target's
  * health rather than dealt through the damage pipeline, so armor/absorption do not reduce it and it
- * causes no knockback, hurt animation, or invulnerability frames. It also can never land the killing
- * blow — {@link #calculateAdjustedTickDamage()} clamps the tick to leave 0.01 health.
+ * causes no knockback, hurt animation, or invulnerability frames. A tick can never land the killing
+ * blow — {@link #calculateAdjustedTickDamage()} clamps it to leave 0.01 health.
+ *
+ * <p><b>The explosion (owner ruling 27, TODO.md §87.E7a).</b> A bleed that runs its full length (a
+ * fresh hit restarts it, see {@link #refreshRupture()}) ends by exploding once on the bleeding
+ * creature for {@code Explosion_Damage}. Unlike the ticks this is a real hit, dealt as the player's
+ * attack through {@link PlatformLivingEntity#damageBy}: armour reduces it, it can kill, and the kill
+ * is the player's. It is mcMMO's own damage, so it pays no Swords XP. The wiki, the locale and
+ * {@code advanced.yml} promised it for years while nothing called it (legacy 2.2.023+ included).
+ * The player is looked up through their {@link McMMOPlayer} when it fires, never stored: a respawn
+ * replaces the vanilla player object (memory {@code respawn-stale-handle}).
  *
  * <p>Only one rupture runs per target: the active task is parked on {@link MetadataStore} under
  * {@link #RUPTURE_KEY} (replacing legacy's {@code RuptureTaskMeta}, a wrapper that existed only
@@ -62,6 +72,8 @@ public class RuptureTask extends CancellableRunnable {
     private final @NotNull PlatformLivingEntity targetEntity;
     private final double pureTickDamage;
     private final int expireTicks;
+    private final @NotNull McMMOPlayer source;
+    private final double explosionDamage;
 
     private int ruptureTick;
     private int damageTickTracker;
@@ -70,12 +82,16 @@ public class RuptureTask extends CancellableRunnable {
      * @param targetEntity the bleeding target
      * @param pureTickDamage health removed per damage tick
      * @param durationTicks configured bleed length, truncated to {@link #MAX_RUPTURE_TICKS}
+     * @param source the player whose sword started the bleed; the explosion is their attack
+     * @param explosionDamage the hit the bleed ends with ({@code 0} or less: no explosion)
      */
     public RuptureTask(@NotNull PlatformLivingEntity targetEntity, double pureTickDamage,
-            int durationTicks) {
+            int durationTicks, @NotNull McMMOPlayer source, double explosionDamage) {
         this.targetEntity = targetEntity;
         this.pureTickDamage = pureTickDamage;
         this.expireTicks = Math.min(durationTicks, MAX_RUPTURE_TICKS);
+        this.source = source;
+        this.explosionDamage = explosionDamage;
         this.ruptureTick = 0;
         this.damageTickTracker = 0;
     }
@@ -93,6 +109,7 @@ public class RuptureTask extends CancellableRunnable {
 
         if (ruptureTick >= expireTicks) {
             applyRupture(); // legacy applies a final tick as the bleed expires
+            explode();
             endRupture();
             return;
         }
@@ -142,6 +159,19 @@ public class RuptureTask extends CancellableRunnable {
         targetEntity.setHealth((float) damagedHealth);
         ParticleEffectUtils.playBleedEffect(targetEntity);
         return false;
+    }
+
+    /**
+     * The bleed ran its full length: explode once on the target, as the source player's attack
+     * (ruling 27). Reached only from the expiry branch of {@link #run()}, which has just checked the
+     * target is still there; a dead or removed target ends the bleed without exploding.
+     */
+    private void explode() {
+        if (explosionDamage <= 0) {
+            return;
+        }
+        ParticleEffectUtils.playGreaterImpactEffect(targetEntity);
+        targetEntity.damageBy(source.getPlayer(), explosionDamage);
     }
 
     /** Clamp the tick so a bleed always leaves the target alive (legacy never lets Rupture kill). */
