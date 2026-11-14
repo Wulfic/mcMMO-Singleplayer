@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * {@code /mcstats crossbows} — port of legacy {@code CrossbowsCommand}. Shows Powered Shot damage
- * bonus and Trick Shot max bounce count. Limit Break omitted (dropped from the port).
+ * bonus and Trick Shot max bounce count. No Limit Break line: it ships off, and off is invisible
+ * (wiki Differences-from-mcMMO).
  */
 public final class CrossbowsStatsRenderer extends SkillStatsRenderer {
 

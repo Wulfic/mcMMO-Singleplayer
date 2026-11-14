@@ -1,6 +1,6 @@
 # Skills
 
-**27 skills** — **24 primary** skills that earn XP directly, and **3 child skills** whose level is the average of their parents and which earn no XP of their own.
+**26 skills** — **24 primary** skills that earn XP directly, and **2 child skills** whose level is the average of their parents and which earn no XP of their own.
 
 | Category | Skills |
 |---|---|
@@ -177,29 +177,29 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 
 ## Archery
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Skill Shot | 20 | Increases bow damage. |
+| Skill Shot | 1 | **+10 %** bow damage per rank, 20 ranks: rank 2 at Archery 100, then every 50 levels to rank 20 at 1000 (**+200 %**). The bonus never adds more than **+9** damage to one arrow. |
 | Daze | — | **No effect in singleplayer.** Upstream it dazes only another *player* (PvP), so no shot here ever dazes, and `/mcstats archery` does not list it. |
-| Arrow Retrieval | 1 | Chance to retrieve arrows from corpses. |
-| Archery Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Arrow Retrieval | 1 | A chance, **0.1 %** per Archery level, up to **100 %** at Archery 1000, that an arrow you loose is retrievable: if it strikes a creature, it drops when that creature dies. Decided when you loose it; an Infinity bow or a Piercing weapon never retrieves. |
+| Archery Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
 
 **Daze has no rank ladder** and no `skillranks.yml` entry. Its `advanced.yml` keys (`Skills.Archery.Daze`) are kept so an existing config still loads; they change nothing.
 
 ## Crossbows
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Powered Shot | 20 | Increases crossbow damage. |
-| Trick Shot | 3 | Ricochet arrows off steep angles. |
-| Crossbows Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Powered Shot | 1 | **+10 %** crossbow damage per rank, 20 ranks: rank 2 at Crossbows 100, then every 50 levels to rank 20 at 1000 (**+200 %**). The bonus never adds more than **+9** damage to one bolt (Skill Shot's cap: Powered Shot reads Archery's `SkillShot.MaxDamage`, as upstream does). |
+| Trick Shot | 50 | A bolt that hits a block at a **glancing** angle, at least **45°** off head-on, ricochets off it, keeping its crit, Piercing and potion; a steeper hit sticks, as any arrow does. **1** bounce at rank 1, **2** at Crossbows 200, **3** at 400; only the first bounce needs the glancing angle. A ricochet flies at **1** block a tick (a crossbow looses at about 3.15), so it hits for about a third of a direct shot, plus Powered Shot, and pays Crossbows XP. Spectral arrows, fireworks and a bow's arrows never ricochet. |
+| Crossbows Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
 
 ## Tridents
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Impale | 10 | Increases trident damage. |
-| Tridents Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Impale | 50 | **+1** trident damage at rank 1, then **+(1 + 0.5 × rank)**: **+2** at rank 2 (Tridents 150), **+2.5** at rank 3 (250) … **+6** at rank 10 (1000). A thrown trident always gets the whole bonus; a melee swing that is not fully charged gets less. |
+| Tridents Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
 
 ## Maces
 

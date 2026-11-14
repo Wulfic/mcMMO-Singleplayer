@@ -22,7 +22,7 @@ RPG skills, levelling, sub-skills and active super abilities for vanilla Minecra
 |---|---|
 | **[Installation](Installation)** | Getting the mod running, and where files land. |
 | **[Commands](Commands)** | Every command the port actually has (it is a short list). |
-| **[Skills](Skills)** | All 27 skills and every sub-skill, with what is and isn't implemented. |
+| **[Skills](Skills)** | All 26 skills and every sub-skill, with what is and isn't implemented. |
 | **[Super Abilities](Super-Abilities)** | The two-step gesture, and the item-triggered actives. |
 | **[XP and Levelling](XP-and-Levelling)** | RetroMode, the XP curve, XP bars, and the speed-normalised movement model. |
 | **[Configuration](Configuration)** | Every config file and the knobs that matter. |

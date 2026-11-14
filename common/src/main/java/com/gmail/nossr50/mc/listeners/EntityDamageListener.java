@@ -857,9 +857,9 @@ public final class EntityDamageListener {
      * <p>Each arm pays its skill's per-hit XP, and the Archery/Crossbows arms scale theirs by the
      * shot's range (see {@link #distanceXpMultiplier}). Archery additionally scales by bow draw force
      * ({@link Archery#bowForceMultiplier}, stamped at launch by {@code BowShootMixin}); Crossbows does
-     * not, legacy hardcoding its force to {@code 1.0}. Limit Break is dropped across every combat skill
-     * in this port (PvP-only in singleplayer, and its {@code AllowPVE} switch defaults off), so it is
-     * not applied here either; and Daze only targets another player, of which singleplayer has none.
+     * not, legacy hardcoding its force to {@code 1.0}. Each arm adds Limit Break after its own bonus
+     * (it ships off: {@code AllowPVE} defaults to false); and Daze only targets another player, of
+     * which singleplayer has none.
      */
     /**
      * Whether this target is a decoration rather than a fight — an armour stand or a mannequin
@@ -1084,8 +1084,9 @@ public final class EntityDamageListener {
      *
      * <p>The distance multiplier is the very same Archery static legacy calls from here. Legacy also
      * hardcodes {@code forceMultiplier = 1.0} on this arm — a crossbow is loosed at full power, so
-     * there is no draw to scale by — which is why this arm is complete while Archery's still owes its
-     * force half.
+     * there is no draw to scale by, where Archery's arm reads the bow's force stamped by
+     * {@code BowShootMixin}. A Trick Shot ricochet comes through here too: it is the same arrow, and
+     * its weapon is still the crossbow.
      */
     private static float applyPoweredShot(McMMOPlayer mmoPlayer, LivingEntity target,
             AbstractArrow projectile, float amount) {

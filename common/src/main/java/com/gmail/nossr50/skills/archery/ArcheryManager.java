@@ -12,18 +12,13 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Archery skill manager (Phase 10.3 port). Only the Skill Shot damage path and the two "can use"
- * unlock gates survive — see {@link Archery} for the numeric core.
+ * Archery skill manager: Skill Shot's damage, Arrow Retrieval's launch roll and hit credit, and the
+ * two "can use" unlock gates — see {@link Archery} for the numeric core, including the fired-from
+ * distance multiplier on the per-hit XP.
  *
- * <p>Dropped until the combat phase (they take raw Bukkit entities/projectiles that need a
- * platform/ adapter):
- * <ul>
- *   <li>{@code canDaze}/{@code daze} — Daze only targets another {@code Player}; singleplayer has
- *       no other players, so it is effectively dead. It also teleports/pitches the defender and
- *       applies a nausea potion, all Bukkit-only.</li>
- *   <li>{@code distanceXpBonusMultiplier} — reads fired-location projectile metadata, and feeds a
- *       <em>per-hit</em> XP multiplier this port has no consumer for (combat XP is paid per kill).</li>
- * </ul>
+ * <p>Not ported: {@code canDaze}/{@code daze}. Daze only targets another {@code Player}, and
+ * singleplayer has none, so it can never fire; {@code /mcstats archery} does not list it (owner
+ * ruling 16, wiki Differences-from-mcMMO).
  */
 public class ArcheryManager extends SkillManager {
     public ArcheryManager(McMMOPlayer mmoPlayer) {
