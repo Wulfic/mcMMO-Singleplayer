@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-1 done; next 87.E7a-2, Axes)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-1 done; 87.E7a-2 Axes in progress, then 87.E7a-3 the store's dead ids)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -4000,6 +4000,71 @@ a sword in hand deflected, (g) `rupture` lost 9.0 while bleeding, more than the 
 
 **NOT doing in E7a-1:** a Rupture against a player (none in singleplayer); Serrated Strikes' bleeds exploding (same
 task, unit-proved, D2's scenario clears its creatures first); the explosion's particle; Limit Break (E9).
+
+### 87.E7a-2 — Axes: measured + plan, file by file (session 93, 2026-11-13; my calls under the delegation; decisions.md 2026-11-13 "§87.E7a-2")
+
+87.E7a-1 was accepted ("continue with the project", session 93). Owner rulings asked first: **29** a turtle shell
+counts as armour (fix the id); **30** the store's other dead ids get their own stop, **87.E7a-3**, right after this one.
+
+| # | measured (how) | verdict |
+|---|---|---|
+| E7a2-M1 | (read `MeleeDamageBonus`, `AxesManager`) The chain, legacy's order: Axe Mastery `rank × RankDamageMultiplier 1.0` (ranks at 50 / 100 / 150 / 200, no roll) × charge; then **either** Armor Impact (the target wears a piece mcMMO counts as armour) **or** Greater Impact (it wears none); then Critical Strikes on the total so far. Every term lands on `getDamageAfterMagicAbsorb`'s return (post-armour, the K1 seam): a crit doubles the post-armour total, Axe Mastery and Greater Impact included | none (E7a-M5's call, port-wide) |
+| E7a2-M2 | (read) Critical Strikes: rank 1 at Axes 1; chance `37.5 % × level / 1000` (0.0375 % per level, `MaxBonusLevel` 1000), × charge on the draw; bonus `(total × PVE_Modifier 2.0 − total) × charge` | none |
+| E7a2-M3 | (read) Greater Impact: rank 1 at Axes 250; static 25 % × charge; +2.0 × charge; `setDeltaMovement(look × 1.5)`, then vanilla's own knockback after the hit halves it (Pummel's measured 0.75 gain, E6a). Legacy (Bukkit) had the same order | none |
+| E7a2-M4 | (read) Armor Impact: rank 1 at Axes 1, 20 ranks (1, 100, 150 … 1000); per worn piece a static 25 % × charge draw; durability `(int) min(6.5 × rank × (0.6 + 0.4 / (Unbreaking + 1)), max)`, then `min(damage + that, max)`: a piece can reach 0 left, never breaks on this hit (legacy `handleArmorDurabilityChange(…, 1)`, same) | none |
+| E7a2-M5 | 🔴 (read; `scripts/mc-ids.txt`) `MaterialMapStore` lists `turtle_shell`; the item's id is `turtle_helmet` (0 hits for `turtle_shell` in any version's registry, 17 for `turtle_helmet`). A mob in a turtle shell is "unarmoured": Greater Impact fires on it, Armor Impact never wears it. Upstream has the same id. `isArmor` reaches only Axes and repair / salvage classification (no turtle shell is repairable) | **ruling 29: fix** (commit 1) |
+| E7a2-M6 | (a script over `MaterialMapStore`'s literal ids against `scripts/mc-ids.txt`) 645 ids, 63 no vanilla id: 18 harmless `gold_*` / `wood_*` aliases beside their `golden_*` / `wooden_*`; ~45 with no correct twin (Super Breaker's pickaxe list: `block_of_iron` …, `lapis_lazuli_block`, `red_netherbrick_*`; `ores`: `quartz_ore`, `lapis_lazuli_ore`; food `raw_beef` …; mossy `grass_path`) | **ruling 30: own stop 87.E7a-3** |
+| E7a2-M7 | (read) Docs: wiki Skills.md's Axes table has a "Ranks" column and no numbers ("Double damage", "Bonus damage"); advanced.yml's ArmorImpact comment names two keys that do not exist (`IncreaseLevel`, `MaxPercentageDurabilityDamage` "20 %"); `/mcstats axes` says "Deal 6.5 Bonus DMG to armor" at rank 1: it is durability, and the hit takes `(int)` 6 | commit 2 |
+| E7a2-M8 | (read) A natural zombie may spawn wearing random armour (`finalizeSpawn`): the harness empties all four slots before every swing, then dresses what the round needs | harness |
+
+**Commit 1 (ships; ruling 29):** `MaterialMapStore`: `turtle_shell` → `turtle_helmet` in `armors` and
+`enchantables`. Tests: `MaterialMapStoreTest` (`isArmor("turtle_helmet")`, `isEnchantable`), `ItemUtilsTest`
+(`ItemUtils.isArmor(new ItemStack(Items.TURTLE_HELMET))`). Red first on HEAD. Proof: gate 1 ×12, loaders fresh.
+
+**RESULT, commit 1 (session 93):** red first on HEAD: exactly the two new tests failed
+(`theTurtleShellIsArmourByItsRegistryId`, `theTurtleShellItemIsArmour`), green with the fix. The dead
+`enchantables.add("turtle_shell")` went too (`enchantables` already takes every armour id). Gate 1 ×12 exit 0 (common
+2142 / 2138 / 2138), loader suites forced fresh 9 / 9 exit 0. Gates 3 + 14 run on commit 2's bytes.
+
+**Commit 2 (ships; docs):** wiki Skills.md's Axes table gets "Unlocks at" and the numbers (E7a2-M1..M4), a turtle
+shell counts as armour; Differences-from-mcMMO.md: the turtle shell row; advanced.yml's ArmorImpact comment states the
+real formula and the cap; locale `Axes.Ability.Bonus.3` = durability off each piece, and `AxesStatsRenderer` shows the
+`(int)` figure the hit takes. Guard `AxesWikiTest` (common), every number from the loaded configs, red on HEAD's docs
+first; the renderer test red on HEAD's renderer. Proof: gate 1 ×12, wiki guards fresh, loaders fresh, release SHA
+moves (anchor `sha-e7a2c2.keep`), gates 3 + 14 ×4 26.3.
+
+**Commit 3 (harness): `AxesSubSkillScenarios.java` (new), four scenarios, registry 184 → 188.** Sturdy NoAI
+zombies as E7a-1, every armour slot emptied first; Limit Break off asserted; numbers from the loaded configs; damage as
+the difference to the same hit one level below. `Actions.attack` also remembers the target's velocity in the poll that
+reads the hit (`key.v`).
+- `axes.axe_mastery`: rolls OFF; Axes 49 → d; 50 → d + 1; 200 → d + 4.
+- `axes.critical_strikes`: Axes 0, rolls ON → no draw, d. Axes 249 (Greater Impact locked): a draw above p → B
+  (= d + 4); below p → 2B, 1 draw each.
+- `axes.greater_impact`: Axes 249, draws [win] then lose → no fling, B (the win goes to the crit and loses to its 9 %).
+  Axes 250, draws [p − ε] then lose → B + 2.0 and a horizontal velocity gain of 0.75 × the player's horizontal look
+  over the 249 hit, 2 draws; [p + ε] → B, no gain, 2 draws. An iron-helmeted zombie at 250, every draw won but the
+  crit → the same damage as at 249, no gain, the helmet worn.
+- `axes.armor_impact`: four iron pieces. Axes 0, rolls ON → each piece worn by vanilla alone (W_i). Axes 1, pattern
+  win / lose / win / lose then lose → feet and chest worn W + 6, legs and head W. Axes 1000: a leather helmet, a diamond
+  chestplate with Unbreaking III, iron leggings, iron boots, all won → helmet at max (still worn, not broken), chest W +
+  91, legs and boots W + 130. A turtle shell alone at 250 (Armor Impact rank 5), all won but the crit → worn W + 32, no
+  fling.
+
+**Mutations (fabric 26.3), predicted before any run, disjoint by scenario (D2's two Axes scenarios run too):** **B1:**
+(a) Axe Mastery's bonus drops the rank → `axe_mastery`; (b) the crit returns the total, not the delta →
+`critical_strikes`; (c) Armor Impact rolls once for all pieces → `armor_impact`; (d) Greater Impact flings nothing →
+`greater_impact`. **Predicted 4 fail.** **B2:** (e) Greater Impact runs on armoured targets too (not `else if`) →
+`greater_impact`; (f) Armor Impact drops the Unbreaking factor → `armor_impact`; (g) Critical Strikes ignores its unlock
+→ `critical_strikes`. **Predicted 3 fail.** Grid ×21 `--only axes.`, control ×4 (0 passes).
+
+**NOT doing in E7a-2:** the other dead ids (E7a-3, ruling 30); Axes Limit Break (E9); Skull Splitter (D2 covers it);
+a swing not fully charged (every term's `× charge` is unit-proved; the harness swings at full charge); a player target
+(none in singleplayer).
+
+### 87.E7a-3 — the store's dead ids (ruling 30): measured, plan written at its start
+
+E7a2-M6's list. Correct each id to its vanilla name, drop the dead aliases, and a guard that every id in
+`MaterialMapStore` is a vanilla id in `scripts/mc-ids.txt` on a version the band ships.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

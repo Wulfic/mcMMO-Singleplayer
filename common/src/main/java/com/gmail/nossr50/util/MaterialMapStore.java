@@ -481,7 +481,9 @@ public class MaterialMapStore {
         armors.addAll(diamondArmor);
         armors.addAll(netheriteArmor);
 
-        armors.add("turtle_shell");
+        // The turtle shell's registry id is turtle_helmet. Upstream listed "turtle_shell", which no Minecraft version
+        // has, so a mob wearing one was unarmoured to Axes (owner ruling 29, TODO.md §87.E7a-2).
+        armors.add("turtle_helmet");
     }
 
     private void fillEnchantables() {
@@ -501,7 +503,6 @@ public class MaterialMapStore {
         enchantables.add("carrot_on_a_stick");
         enchantables.add("enchanted_book");
         enchantables.add("flint_and_steel");
-        enchantables.add("turtle_shell");
     }
 
     private void fillTools() {

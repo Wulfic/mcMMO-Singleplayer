@@ -49,6 +49,18 @@ class MaterialMapStoreTest {
         assertFalse(store.isArmor("diamond_axe"));
     }
 
+    /**
+     * The turtle shell's registry id is {@code turtle_helmet}; the store used to list {@code turtle_shell}, an id no
+     * Minecraft version has, so a mob wearing one was "unarmoured" to Axes (owner ruling 29, TODO.md §87.E7a-2).
+     */
+    @Test
+    void theTurtleShellIsArmourByItsRegistryId() {
+        assertTrue(store.isArmor("turtle_helmet"));
+        assertTrue(store.isEnchantable("turtle_helmet"));
+        assertFalse(store.isArmor("turtle_shell"));
+        assertFalse(store.isEnchantable("turtle_shell"));
+    }
+
     @Test
     void classifiesMaterialTierSubsets() {
         assertTrue(store.isWoodTool("wooden_axe"));

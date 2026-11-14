@@ -85,6 +85,13 @@ class ItemUtilsTest {
         assertTrue(ItemUtils.isEnchantable(new ItemStack(Items.DIAMOND_SWORD)));
     }
 
+    /** The real turtle shell item, by the id Minecraft gives it (owner ruling 29, TODO.md §87.E7a-2). */
+    @Test
+    void theTurtleShellItemIsArmour() {
+        assertTrue(ItemUtils.isArmor(new ItemStack(Items.TURTLE_HELMET)));
+        assertTrue(ItemUtils.isEnchantable(new ItemStack(Items.TURTLE_HELMET)));
+    }
+
     @Test
     void unarmedIsBareHandWhenConfigUnavailable() {
         // No server session in unit tests → GeneralConfig is null, so isUnarmed collapses to the
