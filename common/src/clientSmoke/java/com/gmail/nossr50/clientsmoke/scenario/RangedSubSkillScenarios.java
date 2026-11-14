@@ -53,7 +53,7 @@ import net.minecraft.world.phys.Vec3;
  * would not repeat. Shots at a creature are the client's own ({@link Ranged#shot}). Trick Shot's are not: its bolts are
  * made on the server with a fixed velocity, because the ricochet reads only the arrow's weapon and owner, and a hand
  * aimed shot cannot place a glancing hit on the floor. Creatures are sturdy NoAI husks (100 health, armour 0, nothing
- * worn, fire resistance), or a 1-health creature where the kill is the point.
+ * worn, fire resistance), or a half-heart creature where the kill is the point.
  *
  * <p>Under the unhooked control the damage seam returns early (no {@code out} recorded), the death and attack forwards
  * are unhooked, and {@code ControlTrickShotProbeMixin} / {@code ControlTrophyHunterProbeMixin} cut the two main-jar
@@ -572,7 +572,7 @@ final class RangedSubSkillScenarios {
     }
 
     /**
-     * A natural {@code type} at melee reach with 1 health, Hunter at {@code level}, {@code pin} on the draws; a bare
+     * A natural {@code type} at melee reach with half a heart and nothing worn, Hunter at {@code level}, {@code pin} on the draws; a bare
      * fist kills it. {@code key.loot} is how many {@code loot} lie where it died, {@code key.draws} the draws made.
      */
     private static Step trophyRound(String what, String key, String type, Item loot,
@@ -587,7 +587,13 @@ final class RangedSubSkillScenarios {
                     victim[0] = Mobs.spawn(ctx, kind, EntitySpawnReason.NATURAL);
                     victim[0].addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 60 * 60, 0, false,
                             false));
-                    victim[0].setHealth(1.0F);
+                    // Half a heart, nothing worn: a zombie's own armour 2 takes a fist's 1 to 0.94, and a NATURAL spawn
+                    // may roll worn armour, so 1 health could survive the blow (T1 smoke, fabric 26.3).
+                    for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+                            EquipmentSlot.FEET)) {
+                        victim[0].setItemSlot(slot, ItemStack.EMPTY);
+                    }
+                    victim[0].setHealth(0.5F);
                     require(Mobs.hunterTier(victim[0]) == tier, key + ": a " + type + " is Hunter tier "
                             + Mobs.hunterTier(victim[0]) + " here, not " + tier);
                     ctx.setLevel(PrimarySkillType.HUNTER, level.applyAsInt(ctx));
@@ -601,7 +607,7 @@ final class RangedSubSkillScenarios {
                 Step.server(what + ": dead", ctx -> {
                     ctx.remember(key + ".draws", Rolls.forcedDraws() - draws[0]);
                     Rolls.set(Rolls.Mode.OFF);
-                    require(!victim[0].isAlive(), key + ": the 1-health " + type + " survived the fist");
+                    require(!victim[0].isAlive(), key + ": the half-heart " + type + " survived the fist");
                 }),
                 Step.waitTicks(DROP_SETTLE_TICKS),
                 Step.server(what + ": the loot", ctx -> {
