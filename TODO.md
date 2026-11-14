@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E6b done; 87.E7a-1 in progress)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-1 done; next 87.E7a-2, Axes)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -2830,11 +2830,11 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Taming | Gore, Sharpened Claws, Fast Food Service, Pummel, Thick Fur, Shock Proof, Holy Hound, Environmentally Aware | ✅ | `taming.gore`, `taming.sharpened_claws`, `taming.fast_food_service`, `taming.pummel`, `taming.thick_fur`, `taming.shock_proof`, `taming.holy_hound`, `taming.environmentally_aware` (E6a; rulings 24, 25) |
 | | Call of the Wild, Beast Lore | ✅ | `taming.call_of_the_wild`, `.cap`, `.cat_horse`, `taming.beast_lore` (E6b; ruling 26, E6b-M3) |
 | Swords | Serrated Strikes | ✅ | `swords.serrated_strikes*` |
-| | Stab, Rupture, Counter Attack | 🆕 | E7a |
+| | Stab, Rupture, Counter Attack | ✅ | `swords.stab`, `swords.rupture` (ruling 27: it explodes), `swords.counter_attack` (E7a-1) |
 | Axes | Skull Splitter | ✅ | `axes.skull_splitter*` |
 | | Axe Mastery, Critical Strikes, Greater Impact, Armor Impact | 🆕 | E7a |
 | Unarmed | Berserk | ✅ | `unarmed.berserk.*` |
-| | Steel Arm Style, Block Cracker, Arrow Deflect | 🆕 | E7a |
+| | Steel Arm Style, Block Cracker, Arrow Deflect | ✅ | `unarmed.steel_arm_style`, `unarmed.block_cracker`, `unarmed.arrow_deflect` (E7a-1) |
 | Maces | Crush, Cripple | 🆕 | E7b |
 | Spears | Spear Mastery, Momentum | 🆕 | E7b |
 | Archery | Skill Shot, Arrow Retrieval | 🆕 | E8 |
@@ -2844,7 +2844,7 @@ hive under the call (one verb proves the shared bypass and doubling seams; the f
 | Hunter | Trophy Hunter, Quarry Sense, **Mob Mastery** (no enum constant, E-M1) | 🆕 | E8 |
 | Limit Break | Swords, Axes, Unarmed, Maces, Spears, Archery, Crossbows, Tridents | 🆕 | E9 (`AllowPVE` on, E-M5) |
 
-Totals after E6b: ✅ **75**, 🔇 **1**, 🆕 **35** = 111, + Mob Mastery 🆕 (E6a: 73 / 1 / 37; E5b: 65 / 1 / 45, never moved onto this line at E5b; E5a: 59 / 1 / 51; E4b: 54 / 1 / 56; E4a: 50 / 1 / 60; E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
+Totals after E7a-1: ✅ **81**, 🔇 **1**, 🆕 **29** = 111, + Mob Mastery 🆕 (E6b: 75 / 1 / 35; E6a: 73 / 1 / 37; E5b: 65 / 1 / 45, never moved onto this line at E5b; E5a: 59 / 1 / 51; E4b: 54 / 1 / 56; E4a: 50 / 1 / 60; E3b: 46 / 1 / 64; E3a: 42 / 1 / 68; E2b: 37 / 1 / 73; E2a: 33 / 1 / 77; E1: 28 / 1 / 82; E0 counted 24 / 1 / 86).
 
 **Stops (my call; mixin- or loader-sensitive first, as §87's plan says; each like a D stop: measure, plan, a stop):**
 
@@ -3970,6 +3970,33 @@ only; (d) Block Cracker skips its unlock check → `block_cracker` only. **Predi
 Arm Style loses the rank-18 term → `steel_arm_style` only; (f) Arrow Deflect ignores `isUnarmed` → `arrow_deflect` only;
 (g) the tick damage doubled → `rupture` only. **Predicted 3 fail / 3 pass.** Grid ×21 `--only swords.,unarmed.` (the
 explosion changes every sword hit's aftermath, so D2's Swords and Berserk scenarios run too), control ×4 (0 passes).
+
+**Shakeout of commit 3 (fabric 26.3, before the grid): three defects, all in my harness, none in mcMMO.** (1)
+ScenarioRegistryTest 4 / 4 red: two step timeouts read the bleed length from advanced.yml while the registry was being
+built; they now derive from `RuptureTask.MAX_RUPTURE_TICKS` (no config read). (2) Smoke 1, `rup.full` "the last tick
+took 0.0": separate steps (wait, assert not exploded, then poll) started polling late, after the explosion; the one
+poll that caught it read 77.0 = 100 − 8 − 5 − 10, so the explosion was right. The bleed is now polled every tick from
+right after the hit, and "not early" / "alive through the ticks" are records of that one poll. (3) Smoke 4, the
+armoured round: my "no early explosion" bound was half the blast, too low once armour reduces it; the bound is now the
+ticks alone (most lost while bleeding ≤ (ticks − 1) × tick), and the end tick sits within [length − 5, length + 10]
+(read lag 5: a measured 98 of 100). Player regeneration is off in the arena (a gamerule) so health reads are exact.
+Smoke 6 `--only swords.,unarmed.`: 10 / 10.
+
+**RESULT, commit 3 (session 92): ✅ 87.E7a-1 done.** Measured in game: Stab 8.0 → 10.5 (750) → 12.0 (1000); Counter
+Attack: the zombie loses 1.5 when the player loses 3.0 (1 draw); Steel Arm Style 1.0 → 2.0 (1) → 14.5 (1000); Arrow
+Deflect: a hit takes 4.0, a won deflect 0 (1 draw), a sword in hand or a spectral arrow still takes 4.0 (0 draws: not
+rolled); Block Cracker: all 6 conversions on one strike, nothing below 500, with Berserk off, or with the switch off;
+Rupture rank 1: the last poll takes 10.5 (tick 0.5 + explosion 10), 15.0 in all; rank 4: 41, 50 in all; armoured
+explosion 8.0 = its twin's `safeDealDamage(10)`; the weak zombie holds ≥ 0.01 through the ticks and dies at the
+explosion. Gate 1 ×12 exit 0 (common 2140 / 2136 / 2136; forge's XML read stale = up-to-date, so the 9 loader suites
+were forced fresh: 9 / 9 exit 0, 0 failures). Probe jars 9, none stale; shapecheck 333 mixin classes, bad 0. Release
+SHA = commit 2's before and after (the harness never ships). Gate 15 `--only swords.,unarmed.` **×21: exit 0, 10 / 10
+on every cell** (Fabric 0.19.4 floor and 0.19.5, Quilt, NeoForge incl. the 26.1 / 26.1.1 betas, Forge). Control ×4
+(fabric / quilt / neo / forge 26.3): 0 / 10 on each. **Mutations (fabric 26.3), exactly as predicted:** B1 4 fail / 6
+pass = (a) `stab` 9.0 not 10.5, (b) `rupture` last tick 0.5 not 10.5, (c) `counter_attack` 3.0 not 1.5, (d)
+`block_cracker` cracked below the unlock; B2 3 fail / 7 pass = (e) `steel_arm_style` 11.5 not 14.5, (f) `arrow_deflect`
+a sword in hand deflected, (g) `rupture` lost 9.0 while bleeding, more than the ticks' 4.5. Every mutated file restored
+(clean `git diff`).
 
 **NOT doing in E7a-1:** a Rupture against a player (none in singleplayer); Serrated Strikes' bleeds exploding (same
 task, unit-proved, D2's scenario clears its creatures first); the explosion's particle; Limit Break (E9).

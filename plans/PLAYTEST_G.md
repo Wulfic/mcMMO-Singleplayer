@@ -146,7 +146,8 @@ clears it.
 One core sub-skill per weapon skill must visibly fire. Levels from setup are enough to unlock all of
 these; if one never fires in ~20 hits, that's a fail worth logging.
 
-- [ ] **Swords → Rupture** — a bleed DoT: the mob keeps taking damage after you stop hitting it
+- [ ] **Swords → Rupture** — a bleed DoT: the mob keeps taking damage after you stop hitting it, and 5 s after
+      your last hit the bleed explodes once (26.x jars; a puff and a bang, a big hit that can kill)
 - [ ] **Swords → Counter Attack** — a mob attacking you takes reflected damage
 - [ ] **Axes → Critical Strikes** — occasional doubled damage
 - [ ] **Axes → Greater Impact** — an *unarmored* mob gets knocked back hard
