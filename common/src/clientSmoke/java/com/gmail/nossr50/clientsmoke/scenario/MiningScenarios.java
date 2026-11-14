@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -71,6 +72,7 @@ final class MiningScenarios {
         return List.of(
                 xpEveryBlock(),
                 creativePaysNothing(),
+                playerPlacedPaysNothing(),
                 doubleDropsEveryBlock(Rolls.Mode.ON),
                 doubleDropsEveryBlock(Rolls.Mode.OFF),
                 doubleDropsRate(),
@@ -173,6 +175,50 @@ final class MiningScenarios {
                     final int asked = ctx.forwards(ScenarioContext.BONUS_ROUNDS) - rounds[0];
                     check(asked == 1, "the survival break with every roll forced ON got " + asked + " bonus rounds, "
                             + "not 1");
+                })));
+    }
+
+    /**
+     * A block the player placed pays nothing (§A; gate 6's mine-placed phase, ported by ruling 38, TODO.md §87.F): a
+     * stone placed with a real use-on packet and broken with a pickaxe moves no skill; then a stone the world set beside
+     * it pays experience.yml's figure, which keeps this failing under the control. Tree Feller's placed check is a
+     * different path ({@code woodcutting.tree_feller.player_placed}); this is the XP path's own.
+     */
+    static Scenario playerPlacedPaysNothing() {
+        final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
+        final float[] expected = new float[1];
+        return new Scenario("mining.xp.player_placed", "the stone the world set beside it is paid", List.of(
+                Step.server("set up: a stone in hand, a world-set stone beside the spot", ctx -> {
+                    requireUnthrottledXp();
+                    expected[0] = expectedXp(PrimarySkillType.MINING, Blocks.STONE);
+                    require(expected[0] > 0.0F, "experience.yml pays no Mining XP for stone");
+                    placeAlone(ctx, second(ctx), Blocks.STONE);
+                    require(ctx.level().getBlockState(first(ctx)).isAir(), "the spot to place on is not clear");
+                    ctx.holdInMainHand(new ItemStack(Items.STONE));
+                }),
+                Actions.useItemOn("place the stone on the floor", ctx -> first(ctx).below(), Direction.UP),
+                Step.server("the stone is placed; a pickaxe in hand", ctx -> {
+                    require(ctx.level().getBlockState(first(ctx)).is(Blocks.STONE), "the player's stone was not "
+                            + "placed (the spot holds " + ctx.level().getBlockState(first(ctx)) + ")");
+                    ctx.holdInMainHand(ctx.fastNetheritePickaxe());
+                    levelThatHolds(ctx, PrimarySkillType.MINING, expected[0]);
+                    before.clear();
+                    before.putAll(ctx.skillSnapshot());
+                }),
+                Actions.breakBlock("break the placed stone", BlockSweeps::first, FACE),
+                Step.server("the placed stone paid nothing", ctx -> {
+                    check(ctx.movedSince(before).isEmpty(), "breaking a stone the player placed moved "
+                            + ctx.movedSince(before));
+                    before.clear();
+                    before.putAll(ctx.skillSnapshot());
+                }),
+                Actions.breakBlock("break the world-set stone", BlockSweeps::second, FACE),
+                Step.server("the world-set stone paid", ctx -> {
+                    final List<String> moved = ctx.movedSince(before);
+                    final float gained = ctx.xp(PrimarySkillType.MINING);
+                    check(Math.abs(gained - expected[0]) < 0.001F, "Mining gained " + gained + " XP for the world-set "
+                            + "stone; experience.yml says " + expected[0] + " (skills that moved: " + moved + ")");
+                    check(moved.size() == 1, "skills other than Mining moved: " + moved);
                 })));
     }
 

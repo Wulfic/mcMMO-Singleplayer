@@ -102,6 +102,31 @@ final class Mobs {
         final Entity entity = type.create(ctx.level(), reason);
         Verdict.testableOnlyIf(entity instanceof LivingEntity, "this world creates no living " + name(type));
         final LivingEntity living = (LivingEntity) entity;
+        stand(ctx, living, range);
+        Verdict.require(ctx.level().addFreshEntity(living), "the world refused to add " + name(type));
+        return living;
+    }
+
+    /**
+     * Server thread: {@code living}, put in the world by a route the scenario does not build itself (a command, a spawn
+     * egg, a dispenser: TODO.md §87.F), stood where {@link #spawn} stands a creature it made: off any mount, no
+     * passengers, no AI, at melee reach in front of the player and facing them. Its spawn origin is the route's.
+     */
+    static void pin(ScenarioContext ctx, LivingEntity living) {
+        living.stopRiding();
+        living.ejectPassengers();
+        living.setDeltaMovement(Vec3.ZERO);
+        stand(ctx, living, -1.0D);
+    }
+
+    /** Server thread: every creature of {@code type} within {@code radius} of the centre of {@code pos}. */
+    static List<LivingEntity> near(ScenarioContext ctx, EntityType<?> type, BlockPos pos, double radius) {
+        return ctx.level().getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(radius),
+                entity -> entity.getType() == type);
+    }
+
+    /** No AI, and {@code range} blocks along +x from the player's centre (negative: melee reach), facing the player. */
+    private static void stand(ScenarioContext ctx, LivingEntity living, double range) {
         if (living instanceof Mob mob) {
             mob.setNoAi(true);
             mob.setPersistenceRequired();
@@ -110,8 +135,6 @@ final class Mobs {
         final double x = origin.getX() + 0.5D + (range >= 0.0D ? range
                 : ctx.player().getBbWidth() / 2.0D + GAP + living.getBbWidth() / 2.0D);
         living.snapTo(x, origin.getY(), origin.getZ() + 0.5D, 90.0F, 0.0F);
-        Verdict.require(ctx.level().addFreshEntity(living), "the world refused to add " + name(type));
-        return living;
     }
 
     /**

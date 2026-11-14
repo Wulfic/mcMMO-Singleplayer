@@ -1032,6 +1032,65 @@ grid cells and the five batches whose scenarios the fixes do not touch (their or
 - **Not proven / left:** the 16 grid cells not re-run after the harness fixes (their scenarios' oracles and the
   forward binding are the same code the 5 cells ran); gate 6; the full registry ×21 (85.J). ⬜ NEXT: 87.F.
 
+### 87.F — gate 15 becomes a ship gate; gate 6 is retired: measured + plan (session 100)
+
+T2 was accepted ("continue with the project", session 100).
+
+**Measured (session 100, by reading `scripts/gameplay_smoke_scenario.py` against the 211 scenarios):** gate 6 is 13
+phases, Fabric only (fabric-carpet's fake player on a dedicated server), last run M25 on fabric 26.3 (36 / 0 / 0).
+85.R-am ruling 3 left "Fabric's server forwards" to it. Gate 15 now drives those same forwards from a real client on
+the 6 Fabric / Quilt cells. **9 of the 13 phases are already gate 15's**, on 21 cells: mine-natural
+(`mining.xp.every_block`), dig-natural (`excavation.xp.every_block`), combat-fist / combat-sword (`combat.xp.weapons`),
+repair / repair-control (`repair.xp.every_item`, `repair.refusals`), cook-campfire (`cooking.campfire.every_input`),
+super-ability (`mining.super_breaker`), and combat-summon-control's COMMAND reason (`combat.xp.origin`).
+**Four checks are gate 6's alone:**
+1. **mine-placed:** a stone the player placed pays no Mining. Gate 15 proves the placed-block store only through Tree
+   Feller (`woodcutting.tree_feller.player_placed`), never through the XP path's own gate
+   (`BlockBreakListener`: `if (handPlaced) return;`).
+2. – 4. **summon / spawn egg / dispenser:** a mob from each real route pays nothing (`Eggs.Multiplier: 0`). Gate 15's
+   `combat.xp.origin` calls `EntityType.create(level, reason)` itself, which is the seam mcMMO stamps at
+   (`EntityTypeSpawnOriginMixin`). So it proves the reason → origin map, and never that a vanilla route still reaches
+   the seam. mc/1.21.1 broke on exactly that, one route at a time (`loadEntityWithPassengers` lost its reason). The
+   routes matter most on NeoForge and Forge, which patch spawn eggs and dispenser behaviour.
+
+**🔴 Ruling 38 (owner, session 100, asked with that recommendation): port the 4 into gate 15, then delete gate 6.**
+Deleting it is recoverable: `git checkout <F2's parent> -- <paths>`, recorded beside gates 7 / 9 / 10 / 11 / 13.
+
+**My calls (owner's delegation):**
+- **Two new scenarios, registry 211 → 213.** `mining.xp.player_placed`: place a stone with a real use-on packet
+  (`Actions.useItemOn`), break it with a pickaxe: nothing moves. Then a stone set by the world beside it: Mining
+  is paid experience.yml's figure exactly (the control can't pass). `combat.xp.origin.routes`: a natural zombie pays
+  Swords (the control breaks here), then one zombie per real route, each struck once and paying nothing: `/summon`
+  (dispatched on the server's command source; the scenario world has `allowCommands=false`, and the route under test
+  is `SummonCommand`, not the chat packet), a zombie spawn egg used on the floor (a real use-on packet), a dispenser
+  holding one, powered by a redstone block. Each found zombie is pinned (no AI, fire resistance, off any jockey,
+  snapped to melee reach) and scored by `scoredHit` against `Mobs.originMultiplier` for its route's reason.
+- **One stop each.** **F1:** the two scenarios, proven: common ×3 builds (`ScenarioRegistryTest`), probe jars ×9 +
+  shapecheck, release jars SHA unchanged (harness-only change), the grid ×21 `--only
+  mining.xp.player_placed,combat.xp.origin` (3 scenarios a cell), control ×4 (0 passes), two mutation batches on
+  fabric 26.3, and gate 6 run once more on fabric 26.3 at the same SHA: the last run of the gate being replaced.
+  **F2:** AGENTS.md (the hard rule, the tooling table, Definition of Done) and the ship gate table name gate 15, then
+  gate 6 is retired.
+- **Gate 15's release requirement** (what F2 writes): the **whole** registry (no `--only`) on every loader ×
+  Minecraft version the release claims, exit 0 on each; the control on one cell per loader, 0 passes each. That is
+  ruling session 66's "every cell before a release push" plus session 71's "the full registry is the release proof".
+- **Predicted mutations (fabric 26.3, `--only mining.xp.player_placed,combat.xp.origin`, 3 scenarios):**
+  - **B1:** (a) `BlockBreakListener`'s `if (handPlaced)` → `if (false && handPlaced)` and (b) `MobOrigins.classify`
+    moves `SPAWN_ITEM_USE` to the NATURAL arm → **2 fail / 1 pass**: `mining.xp.player_placed` (the placed stone pays),
+    `combat.xp.origin.routes` at the spawn-egg leg; `combat.xp.origin` passes (no egg in it). Tree Feller's own
+    placed check is a separate code path, so `woodcutting.tree_feller.player_placed` is not in the filter.
+  - **B2:** (c) `classify` moves `DISPENSER` to the NATURAL arm → **1 fail / 2 pass**: `combat.xp.origin.routes` at
+    the dispenser leg.
+- **F2's deletion set (measured, every reference):** `scripts/gameplay-smoke.sh`, `scripts/gameplay_smoke_scenario.py`;
+  `scripts/version-sweep.sh`'s gate 6 step (lines ~73 – 88 and 301 – 320); `ShellCrStripHazardTest`'s
+  `gameplay-smoke.sh` case (its other sites stay); comments that name gate 6 as an owner (`boot-check.sh:39`,
+  `SkillAvailability.java:202`, `MilestoneAdvancementResourcesTest.java:342`) say gate 15 or name the deleted file as
+  history. Each edit is read first; the suite is run after.
+
+**NOT doing in 87.F:** gate 5 (`brew-smoke.sh`, also Fabric only: its fate is not this stop's question); the full
+registry ×21 (85.J); any shipped-code change; the Trophy Hunter row in *Deferred* (gate 15's `hunter.trophy_hunter`
+covers it since R3; F2 closes the row).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.

@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Difficulty;
@@ -35,6 +37,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -60,6 +65,7 @@ final class CombatScenarios {
                 weapons(),
                 creativePaysNothing(),
                 origins(),
+                originRoutes(),
                 ownPet(),
                 hunterEveryEntity(),
                 hunterGates(),
@@ -301,6 +307,102 @@ final class CombatScenarios {
                 Step.each("origin", ctx -> origins, Origin::name, origin -> scoredHit(origin.name(), origin.reason(),
                         ctx -> creature(ctx, Mobs.type(origin.type()), origin.reason()), netheriteSword(),
                         PrimarySkillType.SWORDS, CombatScenarios::nothingElse))));
+    }
+
+    // --- spawn origin, by the real routes (TODO.md §87.F, ruling 38) -------------------------------------------------
+
+    /** A route has this long to put its zombie in the world (a dispenser fires 4 ticks after it is powered). */
+    private static final int ROUTE_TIMEOUT_TICKS = 100;
+    /** How far from the route's spawn point its zombie is looked for. */
+    private static final double ROUTE_RADIUS = 2.5D;
+
+    /** Where every route puts its zombie: on the floor, three blocks in front of the player. */
+    private static BlockPos routeSpawn(ScenarioContext ctx) {
+        return ctx.at(3, 0, 0);
+    }
+
+    /** Where the dispenser stands: behind the spawn point, facing the player, so it fires its egg onto that point. */
+    private static BlockPos dispenser(ScenarioContext ctx) {
+        return ctx.at(4, 0, 0);
+    }
+
+    /**
+     * {@link #origins} creates each zombie with its reason itself, at the very seam mcMMO stamps
+     * ({@code EntityType#create(Level, EntitySpawnReason)}), so it proves the reason's mapping and never that a real
+     * route still reaches the seam. mc/1.21.1 broke on exactly that, one route at a time, and NeoForge and Forge patch
+     * spawn eggs and dispensers. So: a natural zombie pays Swords (the unhooked control fails here), then a zombie from
+     * each real route, {@code /summon}, a spawn egg used on the floor (a real use-on packet), a dispenser firing one, is
+     * struck once and pays experience.yml's {@code Eggs} multiplier, which must be below a natural zombie's 1.0 (it ships
+     * 0) or the routes cannot be told from a natural spawn. Gate 6's three spawn controls, ported (ruling 38).
+     */
+    static Scenario originRoutes() {
+        final EntityType<?> zombie = Mobs.type("zombie");
+        final LivingEntity[] found = new LivingEntity[1];
+        final List<Step> steps = new ArrayList<>();
+        steps.add(Step.server("the arena", ctx -> {
+            arena(ctx);
+            require(McMMOMod.getExperienceConfig().getCombatXP("Zombie") > 0.0D, "experience.yml pays nothing for a "
+                    + "zombie");
+            final double eggs = McMMOMod.getExperienceConfig().getEggXpMultiplier();
+            require(eggs < 1.0D, "experience.yml's Eggs multiplier is " + eggs + ": a zombie from a command, an egg or a "
+                    + "dispenser pays what a natural one does, so no route can be told apart");
+        }));
+        steps.add(scoredHit("a natural zombie", EntitySpawnReason.NATURAL,
+                ctx -> creature(ctx, zombie, EntitySpawnReason.NATURAL), netheriteSword(), PrimarySkillType.SWORDS,
+                CombatScenarios::nothingElse));
+        steps.add(route("/summon", EntitySpawnReason.COMMAND, zombie, found, List.of(
+                Step.server("summon a zombie on the server's command source", ctx -> {
+                    final BlockPos at = routeSpawn(ctx);
+                    ctx.server().getCommands().performPrefixedCommand(ctx.server().createCommandSourceStack()
+                                    .withLevel(ctx.level()).withSuppressedOutput(),
+                            "summon minecraft:zombie " + (at.getX() + 0.5D) + " " + at.getY() + " " + (at.getZ() + 0.5D));
+                }))));
+        steps.add(route("a spawn egg", EntitySpawnReason.SPAWN_ITEM_USE, zombie, found, List.of(
+                Step.server("a zombie spawn egg in hand", ctx -> ctx.holdInMainHand(new ItemStack(Items.ZOMBIE_SPAWN_EGG))),
+                Actions.useItemOn("use it on the floor", ctx -> routeSpawn(ctx).below(), Direction.UP))));
+        steps.add(route("a dispenser", EntitySpawnReason.DISPENSER, zombie, found, List.of(
+                Step.server("a dispenser facing the player, holding a zombie spawn egg; power it", ctx -> {
+                    final BlockPos at = dispenser(ctx);
+                    ctx.place(at, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.WEST));
+                    require(ctx.level().getBlockEntity(at) instanceof DispenserBlockEntity, "the dispenser has no "
+                            + "block entity");
+                    ((DispenserBlockEntity) ctx.level().getBlockEntity(at)).setItem(0,
+                            new ItemStack(Items.ZOMBIE_SPAWN_EGG));
+                    ctx.place(at.above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+                }))));
+        steps.add(Step.server("take the dispenser down", ctx -> {
+            ctx.level().setBlockAndUpdate(dispenser(ctx).above(), Blocks.AIR.defaultBlockState());
+            ctx.level().setBlockAndUpdate(dispenser(ctx), Blocks.AIR.defaultBlockState());
+        }));
+        return new Scenario("combat.xp.origin.routes", "the unhooked control: the natural zombie pays nothing either",
+                List.copyOf(steps));
+    }
+
+    /**
+     * One route: nothing near its spawn point, {@code spawn} (whose last step puts a zombie there), then exactly one
+     * zombie appears within {@link #ROUTE_RADIUS} of the point, is pinned in front of the player and struck once, and
+     * Swords is paid for {@code reason}'s multiplier and nothing else moves.
+     */
+    private static Step route(String name, EntitySpawnReason reason, EntityType<?> type, LivingEntity[] found,
+            List<Step> spawn) {
+        final List<Step> steps = new ArrayList<>();
+        steps.add(Step.server("nothing near the spawn point", ctx -> {
+            Mobs.clear(ctx);
+            found[0] = null;
+        }));
+        steps.addAll(spawn);
+        steps.add(Step.untilServer("exactly one zombie from " + name, ctx -> {
+            final List<LivingEntity> near = Mobs.near(ctx, type, routeSpawn(ctx), ROUTE_RADIUS);
+            found[0] = near.size() == 1 ? near.get(0) : null;
+            return found[0] != null;
+        }, ROUTE_TIMEOUT_TICKS, Verdict.Kind.INCONCLUSIVE));
+        steps.add(Step.server("pin it in front of the player", ctx -> {
+            Mobs.pin(ctx, found[0]);
+            found[0].addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 60 * 60, 0, false, false));
+        }));
+        steps.add(scoredHit("the zombie from " + name, reason, ctx -> found[0], netheriteSword(), PrimarySkillType.SWORDS,
+                CombatScenarios::nothingElse));
+        return Step.sequence(name, steps);
     }
 
     // --- your own pet (owner ruling, C3-M4) -------------------------------------------------------------------------
