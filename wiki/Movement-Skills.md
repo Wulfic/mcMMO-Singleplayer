@@ -90,7 +90,7 @@ Each skill owns the perks specific to its medium, plus its own copy of the two t
 | **Dodge** | Parkour | 1 | A chance — up to **20 %** at Parkour 1000 — to halve an attack's damage (never below 1). |
 | **Roll** / Graceful Roll | Parkour | — | A chance — up to **100 %** at Parkour 1000 — to negate up to **14** fall damage. Crouch as you land for a **Graceful Roll**: twice the chance, the same 14. |
 | **Athlete** | Parkour | 150 | Sprinting costs less hunger — up to **50 % less**, capped so sprinting is never free. While you sprint, *everything* that makes you hungry is discounted, a jump or a mined block included. |
-| **Smash** | Parkour | 1000 | Sprint attacks deal up to **+2 damage** and **0.8 extra knockback**, up to a 25 % chance. |
+| **Smash** | Parkour | 1000 | A **25 %** chance that a sprinting melee hit deals **+2 damage** and **0.8 extra knockback**. |
 | **Snow Walker** | Parkour | 450 | Cross powder snow without sinking. |
 | **Lead Lungs** | Swimming | 300 | Restores up to **0.75 air ticks per tick** while submerged. Vanilla drains 1/tick, so breath gets very long but never infinite — the cap is deliberately below 1.0. |
 | **Lake Raider** | Swimming | 1000 | Up to a **15 % chance** for an underwater block break to turn up treasure. |

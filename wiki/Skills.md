@@ -203,11 +203,11 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 
 ## Maces
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Crush | 4 | Bonus damage. |
-| Cripple | 4 | Chance to cripple your target. |
-| Maces Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Crush | 100 | **+1.5** damage on every mace hit, one more per rank: **+2.5** at Maces 250, **+3.5** at 750, **+4.5** at 900. Less on a swing that is not fully charged. |
+| Cripple | 50 | A chance that a mace hit which leaves the creature alive slows it: **10 %** at rank 1, **15 %** at rank 2 (Maces 200), **20 %** at rank 3 (400), **33 %** at rank 4 (800), less on a swing that is not fully charged. **Slowness III** for **1.5** seconds; a creature that is already slowed is not crippled again. |
+| Maces Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
 
 ## Spears
 
@@ -215,11 +215,11 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 >
 > This is decided by asking the game's item registry at startup, not by a version number written into the mod, and it is deliberately **not** something you can override in `coreskills.yml` — there would be nothing for the skill to act on. `/mcstats spears` names the Minecraft version as the reason, precisely so you aren't sent to edit a config key that cannot help. See [Installation → Supported versions](Installation#supported-versions).
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Spear Mastery | 8 | Bonus damage. |
-| Momentum | 10 | Chance of a short Speed burst on you when you land a hit. |
-| Spears Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Spear Mastery | 50 | **+0.4** damage per rank on every spear hit: 8 ranks, at Spears 50, 150, 300, 450, 600, 750, 900 and 1000, so **+3.2** from Spears 1000. Less on a swing that is not fully charged. |
+| Momentum | 1 | A chance on each spear hit that **you** get **Speed III** for **2** seconds per rank: **5 %** at rank 1 up to **50 %** at rank 10 (Spears 950), which lasts **20** seconds. 10 ranks, 5 % more each. Less on a swing that is not fully charged. A Speed you already have that is stronger is kept. |
+| Spears Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
 
 Trained with any of the seven vanilla spears (wooden, stone, copper, iron, golden, diamond, netherite). XP is paid per hit on the damage that lands, like every other melee skill.
 
@@ -308,7 +308,7 @@ Earn XP by **sprinting on land**. Falling, rolling and dodging pay into Parkour 
 | Dodge | 1 | A chance — up to 20 % at Parkour 1000 — to halve an attack's damage. Available from level 1. |
 | Roll | — | A chance to negate up to **14** fall damage. Hold **sneak** as you land for a **Graceful Roll**: twice the odds, the same 14 negated. |
 | Athlete | 1 | Sprinting costs less hunger — while you sprint, *everything* that makes you hungry is discounted, a jump or a mined block included. Unlocks at Parkour 150 (RetroMode). |
-| Smash | 1 | Sprint attacks hit harder and send targets flying. Unlocks at Parkour 1000 — Parkour's capstone. |
+| Smash | 1 | A **25 %** chance that a melee hit thrown while sprinting, with anything in hand or nothing, deals **+2** damage and **0.8** extra knockback. Unlocks at Parkour 1000 — Parkour's capstone. |
 | Snow Walker | 1 | Cross **powder snow** without sinking into it. Unlocks at Parkour 450 (RetroMode). |
 | Fleet Footed | 1 | Sprint faster — up to 20 % at Parkour 1000. Walking is unchanged. Available from level 1. |
 | Second Wind | 1 | **Lunge** forward, striking whatever you land on. Super ability, triggered by holding a **feather** and right-clicking. Unlocks at Parkour 50 (RetroMode). |
@@ -354,7 +354,7 @@ Fleet Footed and Glide never build on themselves: your elytra's momentum is vani
 | Sub-skill | Ranks | Effect |
 |---|---|---|
 | Padfoot | 1 | Sneak faster: at Stealth 1000, exactly as fast as you walk. |
-| Assassin | 1 | Backstab — far greater damage while sneaking, if you haven't been hit recently. Unlocks at Stealth 400 (RetroMode). |
+| Assassin | 1 | Backstab: a melee hit thrown while sneaking, with anything in hand or nothing, if you have not taken damage for **5** seconds, deals **×1.4** its damage at Stealth 400, rising to **×2** at Stealth 1000. Unlocks at Stealth 400 (RetroMode). |
 | Smoke Bomb | 1 | Vanish. Super ability, triggered by holding **gunpowder** and right-clicking. Unlocks at Stealth 1000 — Stealth's capstone. |
 
 ## Unarmored
@@ -364,7 +364,7 @@ Fleet Footed and Glide never build on themselves: your elytra's momentum is vani
 | Sub-skill | Ranks | Effect |
 |---|---|---|
 | Iron Skin | 4 | Real armour points while wearing nothing — leather (7) → gold (11) → iron (15) → diamond (20). |
-| Thorny Skin | 1 | Reflect a small sting back at melee attackers. |
+| Thorny Skin | 1 | With every armour slot empty, a creature that hits you in melee is dealt **0.35** damage back at Unarmored 350, rising to **1** at Unarmored 1000; its armour reduces it. Arrows, fire and falls reflect nothing. Unlocks at Unarmored 350 (RetroMode). |
 
 ## Repair
 
