@@ -96,7 +96,7 @@ final class RangedSubSkillScenarios {
      * regeneration, a chestplate (nothing pays Unarmored), the lane empty, and no husk mastery left by a Mob Mastery
      * run that stopped before it put the counter back.
      */
-    private static void arena(ScenarioContext ctx, PrimarySkillType skill) {
+    static void arena(ScenarioContext ctx, PrimarySkillType skill) {
         BlockSweeps.requireUnthrottledXp();
         ctx.server().setDifficulty(Difficulty.NORMAL, true);
         ctx.server().getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, false, ctx.server());
@@ -135,11 +135,11 @@ final class RangedSubSkillScenarios {
         return living;
     }
 
-    private static Supplier<ItemStack> arrows() {
+    static Supplier<ItemStack> arrows() {
         return () -> new ItemStack(Items.ARROW, 64);
     }
 
-    private static Ranged.Launcher bow() {
+    static Ranged.Launcher bow() {
         return Ranged.Launcher.bow("a bow, full draw", FULL_DRAW, arrows());
     }
 
@@ -158,7 +158,7 @@ final class RangedSubSkillScenarios {
     }
 
     /** Server thread: {@code key.out} is {@code expected.apply(key.in)}. */
-    private static void scoreSeam(ScenarioContext ctx, String key, Function<Double, Double> expected, String name) {
+    static void scoreSeam(ScenarioContext ctx, String key, Function<Double, Double> expected, String name) {
         final double in = ctx.recallFloat(key + ".in");
         final double out = ctx.recallFloat(key + ".out");
         final double want = expected.apply(in);
@@ -170,7 +170,7 @@ final class RangedSubSkillScenarios {
      * A fresh sturdy husk {@link #RANGE} blocks down the lane, {@code skill} at {@code level}, {@code setup} run, every
      * roll OFF; shot until struck; then the seam's figures under {@code key}.
      */
-    private static Step shotRound(String what, String key, PrimarySkillType skill, ToIntFunction<ScenarioContext> level,
+    static Step shotRound(String what, String key, PrimarySkillType skill, ToIntFunction<ScenarioContext> level,
             Ranged.Launcher launcher, Consumer<ScenarioContext> setup) {
         final LivingEntity[] target = new LivingEntity[1];
         return Step.sequence(what, List.of(
@@ -185,11 +185,11 @@ final class RangedSubSkillScenarios {
                 Step.server(what + ": the seam", ctx -> readSeam(ctx, key, target[0]))));
     }
 
-    private static final Consumer<ScenarioContext> NOTHING = ctx -> {
+    static final Consumer<ScenarioContext> NOTHING = ctx -> {
     };
 
     /** A fresh sturdy husk at melee reach, {@code held} in hand, {@code setup} run; one full-charge swing. */
-    private static Step meleeRound(String what, String key, Supplier<ItemStack> held,
+    static Step meleeRound(String what, String key, Supplier<ItemStack> held,
             Consumer<ScenarioContext> setup) {
         final LivingEntity[] target = new LivingEntity[1];
         return Step.sequence(what, List.of(
@@ -212,7 +212,7 @@ final class RangedSubSkillScenarios {
     // --- Archery: Skill Shot / Crossbows: Powered Shot -------------------------------------------------------------
 
     /** {@code min(in × (1 + rank × perRank / 100), in + cap)}: Skill Shot's and Powered Shot's shared shape. */
-    private static double percentBonus(double in, int rank, double perRank, double cap) {
+    static double percentBonus(double in, int rank, double perRank, double cap) {
         return Math.min(in + in * rank * perRank / 100.0D, in + cap);
     }
 
@@ -475,11 +475,11 @@ final class RangedSubSkillScenarios {
     // --- Tridents: Impale -----------------------------------------------------------------------------------------
 
     /** {@code TridentsManager#impaleDamageBonus}: rank 1 is +1, rank r above it {@code 1 + 0.5r}. */
-    private static double impaleAt(int rank) {
+    static double impaleAt(int rank) {
         return rank <= 0 ? 0.0D : rank == 1 ? 1.0D : 1.0D + rank * 0.5D;
     }
 
-    private static Supplier<ItemStack> trident() {
+    static Supplier<ItemStack> trident() {
         return () -> new ItemStack(Items.TRIDENT);
     }
 

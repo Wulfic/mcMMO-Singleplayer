@@ -38,6 +38,18 @@ abstract class ControlAlchemyProbeMixin {
         }
     }
 
+    /**
+     * The Prevent_Hopper_Transfer_* switches (§87.E9) are judged in {@code BrewingStandBlockEntityMixin}, a common main-jar
+     * mixin the recorder's control mode never reaches, so without this cut a shut slot would stay shut under the
+     * control and {@code alchemy.hopper.prevent} would pass there.
+     */
+    @Inject(method = "hopperRefuses", at = @At("HEAD"), cancellable = true)
+    private static void mcmmoScenario$unhookedHopperRefusal(int slot, CallbackInfoReturnable<Boolean> cir) {
+        if (RecordingLoaderEvents.controlActive()) {
+            cir.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "isValidBrewOfTickingStand", at = @At("HEAD"), cancellable = true)
     private static void mcmmoScenario$unhookedBrewCheck(NonNullList<ItemStack> slots,
             CallbackInfoReturnable<Boolean> cir) {

@@ -7,19 +7,24 @@ import com.gmail.nossr50.clientsmoke.scenario.Brews.Brew;
 import com.gmail.nossr50.clientsmoke.scenario.Brews.Payment;
 import com.gmail.nossr50.clientsmoke.scenario.Brews.Row;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.mc.McMMOMod;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.GameType;
 
@@ -47,7 +52,7 @@ final class AlchemyScenarios {
 
     static List<Scenario> all() {
         return List.of(placeClick(), placeShiftClick(), placeHopper(), brewGate(), brewUnowned(), threeBottles(),
-                everyTransition(), creative());
+                everyTransition(), creative(), preventHopper());
     }
 
     // --- placement -------------------------------------------------------------------------------------------------
@@ -233,6 +238,114 @@ final class AlchemyScenarios {
      * Hoppers over four stands at once: the owner at tier 2 gets CARROT in and QUARTZ refused; an unowned stand (tier
      * 1) gets LILY_PAD in and CARROT refused. Then {@code Enabled_for_Hoppers: false}: LILY_PAD stays in the hopper.
      */
+    // --- Prevent_Hopper_Transfer_* (TODO.md §87.E9) -----------------------------------------------------------------
+
+    /** One stand's feed: a hopper above it with nether wart, a hopper on its west side with a water bottle and powder. */
+    private record SideFeed(BlockPos stand) {
+        BlockPos top() {
+            return stand.above();
+        }
+
+        BlockPos side() {
+            return stand.west();
+        }
+    }
+
+    /** Server thread: {@code feed}'s stand (its fuel slot empty, so powder has room) and both hoppers, loaded. */
+    private static void sideFeed(ScenarioContext ctx, SideFeed feed) {
+        Brews.placeStand(ctx, feed.stand());
+        Brews.stand(ctx, feed.stand()).setItem(Brews.FUEL, ItemStack.EMPTY);
+        ctx.place(feed.side(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
+        Brews.track(feed.side());
+        ctx.place(feed.top(), Blocks.HOPPER.defaultBlockState());
+        Brews.track(feed.top());
+        hopperAt(ctx, feed.top()).setItem(0, new ItemStack(Items.NETHER_WART));
+        final HopperBlockEntity side = hopperAt(ctx, feed.side());
+        side.setItem(0, PotionContents.createItemStack(Items.POTION, Potions.WATER));
+        side.setItem(1, new ItemStack(Items.BLAZE_POWDER));
+    }
+
+    private static HopperBlockEntity hopperAt(ScenarioContext ctx, BlockPos pos) {
+        final HopperBlockEntity hopper = ctx.level().getBlockEntity(pos) instanceof HopperBlockEntity h ? h : null;
+        require(hopper != null, "no hopper at " + pos);
+        return hopper;
+    }
+
+    private static boolean holds(HopperBlockEntity hopper, Item item) {
+        for (int slot = 0; slot < hopper.getContainerSize(); slot++) {
+            if (hopper.getItem(slot).is(item)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Server thread: null when the wart / bottle / powder each stayed or left as told, else what went wrong. */
+    private static String sideFeedWrong(ScenarioContext ctx, SideFeed feed, boolean wartStays, boolean bottleStays) {
+        final List<String> wrong = new ArrayList<>();
+        if (holds(hopperAt(ctx, feed.top()), Items.NETHER_WART) != wartStays) {
+            wrong.add("the nether wart " + (wartStays ? "went in" : "stayed in its hopper"));
+        }
+        if (holds(hopperAt(ctx, feed.side()), Items.POTION) != bottleStays) {
+            wrong.add("the water bottle " + (bottleStays ? "went in" : "stayed in its hopper"));
+        }
+        if (holds(hopperAt(ctx, feed.side()), Items.BLAZE_POWDER)) {
+            wrong.add("the blaze powder stayed in its hopper (fuel is never blocked)");
+        }
+        return wrong.isEmpty() ? null : String.join(", ", wrong);
+    }
+
+    private static Step sideFeedRound(String what, SideFeed[] feed, Consumer<ScenarioContext> config,
+            boolean wartStays, boolean bottleStays) {
+        return Step.sequence(what, List.of(
+                Step.server(what + ": the switches, a stand, two hoppers", ctx -> {
+                    config.accept(ctx);
+                    sideFeed(ctx, feed[0]);
+                }),
+                Step.waitTicks(HOPPER_SETTLE_TICKS),
+                Step.server(what + ": where everything is", ctx -> {
+                    final String wrong = sideFeedWrong(ctx, feed[0], wartStays, bottleStays);
+                    check(wrong == null, what + ": " + wrong);
+                })));
+    }
+
+    /**
+     * Both switches off: the wart (from above), the water bottle and the powder (from the side) all go in. Ingredients
+     * on: the wart stays in its hopper, the bottle and powder go in. Bottles on (Ingredients off): the bottle stays,
+     * the wart and powder go in. The switches shut slots, never fuel.
+     */
+    static Scenario preventHopper() {
+        final SideFeed[] off = new SideFeed[1];
+        final SideFeed[] ingredients = new SideFeed[1];
+        final SideFeed[] bottles = new SideFeed[1];
+        final String preventIngredients = "Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients";
+        final String preventBottles = "Skills.Alchemy.Prevent_Hopper_Transfer_Bottles";
+        return new Scenario("alchemy.hopper.prevent", "under the control a shut slot still takes from its hopper",
+                TIMEOUT_TICKS, List.of(
+                        Step.server("three spots", ctx -> {
+                            Brews.ready(ctx);
+                            off[0] = new SideFeed(ctx.at(3, 0, -3));
+                            ingredients[0] = new SideFeed(ctx.at(3, 0, 0));
+                            bottles[0] = new SideFeed(ctx.at(3, 0, 3));
+                        }),
+                        sideFeedRound("both switches off", off, ctx -> {
+                            ConfigOverrides.setGeneral(preventIngredients, false,
+                                    () -> !McMMOMod.getGeneralConfig().getPreventHopperTransferIngredients());
+                            ConfigOverrides.setGeneral(preventBottles, false,
+                                    () -> !McMMOMod.getGeneralConfig().getPreventHopperTransferBottles());
+                        }, false, false),
+                        sideFeedRound("Prevent_Hopper_Transfer_Ingredients on", ingredients,
+                                ctx -> ConfigOverrides.setGeneral(preventIngredients, true,
+                                        () -> McMMOMod.getGeneralConfig().getPreventHopperTransferIngredients()),
+                                true, false),
+                        sideFeedRound("Prevent_Hopper_Transfer_Bottles on, Ingredients off", bottles, ctx -> {
+                            ConfigOverrides.setGeneral(preventIngredients, false,
+                                    () -> !McMMOMod.getGeneralConfig().getPreventHopperTransferIngredients());
+                            ConfigOverrides.setGeneral(preventBottles, true,
+                                    () -> McMMOMod.getGeneralConfig().getPreventHopperTransferBottles());
+                        }, false, true)));
+    }
+
     static Scenario placeHopper() {
         final List<Feed> feeds = new ArrayList<>();
         final List<String> stillOut = new java.util.concurrent.CopyOnWriteArrayList<>();
