@@ -8,7 +8,6 @@ import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
-import com.gmail.nossr50.skills.spears.SpearsManager;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -48,6 +47,13 @@ final class MacesSpearsPassiveScenarios {
     private static final int PLAYER_IFRAME_TICKS = 25;
     /** An effect read in the step after the swing may have run this many ticks already. */
     private static final int EFFECT_READ_LAG = 10;
+    /**
+     * Momentum's Speed: III (amplifier 2) for 2 seconds per rank (TODO.md §87.E7b, the wiki's Skills page). Literals,
+     * never {@code SpearsManager}'s own methods: the harness runs in the same JVM as the jar under test, so an
+     * expectation read from that code moves with any change to it (T2's mutation (e) passed that way).
+     */
+    private static final int MOMENTUM_AMPLIFIER = 2;
+    private static final int MOMENTUM_TICKS_PER_RANK = 40;
     private static final int TIMEOUT_TICKS = 20 * 60 * 4;
     private static final String HIT = CombatScenarios.HIT;
 
@@ -363,9 +369,9 @@ final class MacesSpearsPassiveScenarios {
     private static void scoreSped(ScenarioContext ctx, String key, int rank) {
         check(ctx.recall(key + ".sped", Boolean.class), key + ": the won draw gave the player no Speed");
         final MobEffectInstance speed = ctx.recall(key + ".speed", MobEffectInstance.class);
-        final int length = SpearsManager.getMomentumTickDuration(rank);
-        check(speed.getAmplifier() == SpearsManager.getMomentumStrength(), key + ": Speed amplifier "
-                + speed.getAmplifier() + ", not " + SpearsManager.getMomentumStrength());
+        final int length = MOMENTUM_TICKS_PER_RANK * rank;
+        check(speed.getAmplifier() == MOMENTUM_AMPLIFIER, key + ": Speed amplifier "
+                + speed.getAmplifier() + ", not " + MOMENTUM_AMPLIFIER);
         check(speed.getDuration() <= length && speed.getDuration() >= length - EFFECT_READ_LAG, key + ": Speed has "
                 + speed.getDuration() + " ticks left, rank " + rank + " gives " + length);
         ctx.note(String.format("%s: Speed %d for %d ticks", key, speed.getAmplifier(), speed.getDuration()));

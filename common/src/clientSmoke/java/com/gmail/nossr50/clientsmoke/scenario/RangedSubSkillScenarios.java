@@ -11,7 +11,6 @@ import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.text.TextUtils;
-import com.gmail.nossr50.skills.crossbows.TrickShot;
 import com.gmail.nossr50.skills.crossbows.TrickShotArrow;
 import com.gmail.nossr50.skills.hunter.HunterManager;
 import java.util.ArrayList;
@@ -66,6 +65,8 @@ final class RangedSubSkillScenarios {
     private static final int RANGE = 10;
     private static final int FULL_DRAW = 25;
     private static final int TIMEOUT_TICKS = 20 * 60 * 4;
+    /** Trick Shot's relaunch speed, blocks a tick (ruling 35). */
+    private static final double RICOCHET_SPEED = 1.0D;
     private static final int DROP_SETTLE_TICKS = 2;
     private static final int SETTLE_TICKS = 10;
     private static final int CHAT_TICKS = 40;
@@ -456,9 +457,10 @@ final class RangedSubSkillScenarios {
                             scoreBounces(ctx, "trick.rank1", 1, "rank 1, glancing");
                             final double speed = ctx.recall("trick.rank1.speed", Double.class);
                             // The first poll after the relaunch reads it after that tick's drag and gravity.
-                            check(speed >= 0.85D * TrickShot.RELAUNCH_SPEED && speed <= 1.05D * TrickShot.RELAUNCH_SPEED,
-                                    String.format("the ricochet flew at %.4f a tick, the relaunch is %s", speed,
-                                            TrickShot.RELAUNCH_SPEED));
+                            // Ruling 35's 1.0, a literal: never the code under test's own constant.
+                            check(speed >= 0.85D * RICOCHET_SPEED && speed <= 1.05D * RICOCHET_SPEED,
+                                    String.format("the ricochet flew at %.4f a tick, ruling 35 says %s", speed,
+                                            RICOCHET_SPEED));
                             check(ctx.recall("trick.rank1.vy", Double.class) > 0.0D, "the ricochet off the floor "
                                     + "did not rise: vy " + ctx.recall("trick.rank1.vy", Double.class));
                             check(ctx.recall("trick.rank1.crit", Boolean.class), "the ricochet lost its crit");
@@ -535,8 +537,11 @@ final class RangedSubSkillScenarios {
      * (Archery 0: no Skill Shot). The counter is put back as it was.
      */
     static Scenario mobMastery() {
-        final int[] thresholds = HunterManager.MASTERY_THRESHOLDS;
-        final double[] bonus = HunterManager.MASTERY_DAMAGE_BONUS;
+        // Literals (TODO.md §87.E8; the bonuses are the 2026-07-30 ruling's halved +1 / +2 / +3), never HunterManager's
+        // arrays: the harness shares the JVM with the jar under test, so an expectation read from them moves with any
+        // change to them (T2's mutation (g) passed that way).
+        final int[] thresholds = {500, 2_500, 10_000};
+        final double[] bonus = {1.0, 2.0, 3.0};
         final Supplier<ItemStack> fist = () -> ItemStack.EMPTY;
         final List<Step> steps = new ArrayList<>();
         steps.add(Step.server("the arena, the husk counter kept", ctx -> {
