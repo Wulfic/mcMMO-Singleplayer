@@ -662,6 +662,11 @@ the storage blocks upstream meant).
 activates Super Breaker; vanilla control: no activation. **Mutation (predicted):** **B1** commit 1's `iron_block`
 reverted to `block_of_iron` → that scenario alone fails.
 
+**RESULT, R1 code (session 95): 77e337b32 (ships) + 899a53305 (harness).** Guard red first on HEAD with exactly
+the 60 ids plus one my literal scan missed: `mannequin` (an entity id) in the ability / tool blacklists, which are only
+ever checked against block ids. Gone too. `:common:26.3:build` exit 0, 2,154 tests (2,151 + 3), 0 failures;
+ScenarioRegistryTest at 189; `:fabric:26.3:compileJava` exit 0. ⬜ In-game proof (smoke, grid, control, B1): **T**.
+
 **NOT doing in E7a-3:** deriving the pickaxe list from vanilla's `mineable/pickaxe` tag (a design change, §88.C's
 ground); the copper chains / new 26.x blocks upstream never listed.
 
