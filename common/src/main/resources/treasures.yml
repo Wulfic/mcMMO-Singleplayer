@@ -221,9 +221,37 @@ Excavation:
 
 #
 #  Settings for Hylian Luck
-#  If you are in retro mode, Level_Requirement is multiplied by 10.
+#
+#  Breaking a flower, a bush (short grass, fern, dead bush, a sapling) or a flower pot with a sword
+#  can turn up one of these INSTEAD of the block's normal drop. Drop_Chance is the per-treasure roll,
+#  taken only AFTER the Hylian Luck sub-skill roll succeeds (advanced.yml Herbalism.HylianLuck).
+#
+#  The walk stops at the first treasure of the block's group (Drops_From) whose Level_Requirement is
+#  met and whose Drop_Chance rolls, in file order -- so put the rarest first. A row at 100 hides every
+#  row of its group below it. The shipped chances give, per won Hylian roll: Bushes 20 % cocoa beans,
+#  40 % pumpkin seeds, 40 % melon seeds; Flowers 20 % apple, 40 % potato, 40 % carrot; Pots 5 %
+#  diamond, 14.25 % emerald, 32.3 % gold nugget, 48.45 % copper nugget.
+#
+#  Level_Requirement has a separate value per mode; Retro_Mode is read when RetroMode is on.
+#  XP is read by nothing here (the find is the reward, as upstream).
 ###
 Hylian_Luck:
+    COCOA_BEANS:
+        Amount: 1
+        XP: 0
+        Drop_Chance: 20.0
+        Level_Requirement:
+            Standard_Mode: 0
+            Retro_Mode: 0
+        Drops_From: [Bushes]
+    PUMPKIN_SEEDS:
+        Amount: 1
+        XP: 0
+        Drop_Chance: 50.0
+        Level_Requirement:
+            Standard_Mode: 0
+            Retro_Mode: 0
+        Drops_From: [Bushes]
     MELON_SEEDS:
         Amount: 1
         XP: 0
@@ -232,22 +260,22 @@ Hylian_Luck:
             Standard_Mode: 0
             Retro_Mode: 0
         Drops_From: [Bushes]
-    PUMPKIN_SEEDS:
+    APPLE:
         Amount: 1
         XP: 0
-        Drop_Chance: 100.0
+        Drop_Chance: 20.0
         Level_Requirement:
             Standard_Mode: 0
             Retro_Mode: 0
-        Drops_From: [Bushes]
-    COCOA_BEANS:
+        Drops_From: [Flowers]
+    POTATO:
         Amount: 1
         XP: 0
-        Drop_Chance: 100.0
+        Drop_Chance: 50.0
         Level_Requirement:
             Standard_Mode: 0
             Retro_Mode: 0
-        Drops_From: [Bushes]
+        Drops_From: [Flowers]
     CARROT:
         Amount: 1
         XP: 0
@@ -256,34 +284,18 @@ Hylian_Luck:
             Standard_Mode: 0
             Retro_Mode: 0
         Drops_From: [Flowers]
-    POTATO:
+    DIAMOND:
         Amount: 1
         XP: 0
-        Drop_Chance: 100.0
-        Level_Requirement:
-            Standard_Mode: 0
-            Retro_Mode: 0
-        Drops_From: [Flowers]
-    APPLE:
-        Amount: 1
-        XP: 0
-        Drop_Chance: 100.0
-        Level_Requirement:
-            Standard_Mode: 0
-            Retro_Mode: 0
-        Drops_From: [Flowers]
-    EMERALD:
-        Amount: 1
-        XP: 0
-        Drop_Chance: 100.0
+        Drop_Chance: 5.0
         Level_Requirement:
             Standard_Mode: 0
             Retro_Mode: 0
         Drops_From: [Pots]
-    DIAMOND:
+    EMERALD:
         Amount: 1
         XP: 0
-        Drop_Chance: 100.0
+        Drop_Chance: 15.0
         Level_Requirement:
             Standard_Mode: 0
             Retro_Mode: 0
@@ -291,7 +303,7 @@ Hylian_Luck:
     GOLD_NUGGET:
         Amount: 1
         XP: 0
-        Drop_Chance: 100.0
+        Drop_Chance: 40.0
         Level_Requirement:
             Standard_Mode: 0
             Retro_Mode: 0
