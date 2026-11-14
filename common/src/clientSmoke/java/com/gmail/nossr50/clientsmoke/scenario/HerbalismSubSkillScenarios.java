@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
@@ -159,16 +160,16 @@ final class HerbalismSubSkillScenarios {
      * {@code level}, every draw {@code mode}; one right-click on it. Remembers {@code key.block} and, for each item in
      * {@code counted}, {@code key.<item>} = how many the click spent.
      */
-    private static Step useRound(String what, String key, Block block, ItemStack hand, ItemStack pack,
-            ToIntFunction<ScenarioContext> level, Rolls.Mode mode, List<Item> counted) {
+    private static Step useRound(String what, String key, Block block, Supplier<ItemStack> hand,
+            Supplier<ItemStack> pack, ToIntFunction<ScenarioContext> level, Rolls.Mode mode, List<Item> counted) {
         final int[] before = new int[counted.size()];
         return Step.sequence(what, List.of(
                 Step.server(what + ": the block, the hand, the level", ctx -> {
                     ctx.clearAround(spot(ctx), DROP_RADIUS);
                     ctx.place(spot(ctx), block.defaultBlockState());
                     ctx.setLevel(HERBALISM, level.applyAsInt(ctx));
-                    ctx.holdInMainHand(hand.copy());
-                    ctx.player().getInventory().setItem(otherSlot(ctx), pack.copy());
+                    ctx.holdInMainHand(hand.get());
+                    ctx.player().getInventory().setItem(otherSlot(ctx), pack.get());
                     for (int i = 0; i < counted.size(); i++) {
                         before[i] = carried(ctx, counted.get(i));
                     }
@@ -209,18 +210,21 @@ final class HerbalismSubSkillScenarios {
     static Scenario greenThumbBlock() {
         final SubSkillType greenThumb = SubSkillType.HERBALISM_GREEN_THUMB;
         final ToIntFunction<ScenarioContext> rank1 = ctx -> unlock(greenThumb, 1);
-        final ItemStack seeds = new ItemStack(Items.WHEAT_SEEDS, 4);
+        // Built per round, in game: an ItemStack made while the registry is built (client init) crashes, its
+        // components not bound yet.
+        final Supplier<ItemStack> seeds = () -> new ItemStack(Items.WHEAT_SEEDS, 4);
+        final Supplier<ItemStack> none = () -> ItemStack.EMPTY;
         final List<Item> counted = List.of(Items.WHEAT_SEEDS);
         return new Scenario("herbalism.green_thumb.block", "under the control no right-click with seeds converts",
                 TIMEOUT_TICKS, List.of(
                         Step.server("the arena", HerbalismSubSkillScenarios::arena),
                         useRound("cobblestone, one level below, rolls ON", "gtb.below", Blocks.COBBLESTONE, seeds,
-                                ItemStack.EMPTY, ctx -> unlock(greenThumb, 1) - 1, Rolls.Mode.ON, counted),
+                                none, ctx -> unlock(greenThumb, 1) - 1, Rolls.Mode.ON, counted),
                         useRound("cobblestone, rank 1, rolls ON", "gtb.won", Blocks.COBBLESTONE, seeds,
-                                ItemStack.EMPTY, rank1, Rolls.Mode.ON, counted),
+                                none, rank1, Rolls.Mode.ON, counted),
                         useRound("cobblestone, rank 1, rolls OFF", "gtb.lost", Blocks.COBBLESTONE, seeds,
-                                ItemStack.EMPTY, rank1, Rolls.Mode.OFF, counted),
-                        useRound("dirt, rank 1, rolls ON", "gtb.dirt", Blocks.DIRT, seeds, ItemStack.EMPTY, rank1,
+                                none, rank1, Rolls.Mode.OFF, counted),
+                        useRound("dirt, rank 1, rolls ON", "gtb.dirt", Blocks.DIRT, seeds, none, rank1,
                                 Rolls.Mode.ON, counted),
                         Step.server("score", ctx -> {
                             scoreUse(ctx, "gtb.below", Blocks.COBBLESTONE, Map.of(Items.WHEAT_SEEDS, 0),
@@ -241,8 +245,9 @@ final class HerbalismSubSkillScenarios {
      */
     static Scenario shroomThumb() {
         final ToIntFunction<ScenarioContext> level = ctx -> 100;
-        final ItemStack brown = new ItemStack(Items.BROWN_MUSHROOM, 4);
-        final ItemStack red = new ItemStack(Items.RED_MUSHROOM, 4);
+        final Supplier<ItemStack> brown = () -> new ItemStack(Items.BROWN_MUSHROOM, 4);
+        final Supplier<ItemStack> red = () -> new ItemStack(Items.RED_MUSHROOM, 4);
+        final Supplier<ItemStack> none = () -> ItemStack.EMPTY;
         final List<Item> counted = List.of(Items.BROWN_MUSHROOM, Items.RED_MUSHROOM);
         return new Scenario("herbalism.shroom_thumb", "under the control no mushroom click turns dirt to mycelium",
                 TIMEOUT_TICKS, List.of(
@@ -250,7 +255,7 @@ final class HerbalismSubSkillScenarios {
                         useRound("dirt, rolls ON", "st.won", Blocks.DIRT, brown, red, level, Rolls.Mode.ON, counted),
                         useRound("dirt, rolls OFF", "st.lost", Blocks.DIRT, brown, red, level, Rolls.Mode.OFF,
                                 counted),
-                        useRound("dirt, no red mushroom, rolls ON", "st.nored", Blocks.DIRT, brown, ItemStack.EMPTY,
+                        useRound("dirt, no red mushroom, rolls ON", "st.nored", Blocks.DIRT, brown, none,
                                 level, Rolls.Mode.ON, counted),
                         Step.server("score", ctx -> {
                             scoreUse(ctx, "st.won", Blocks.MYCELIUM, Map.of(Items.BROWN_MUSHROOM, 1,
@@ -319,7 +324,7 @@ final class HerbalismSubSkillScenarios {
                     draws[0] = Rolls.forcedDraws();
                     pin.accept(ctx);
                 }),
-                Actions.breakBlock(what + ": break it", HerbalismSubSkillScenarios::spot, FACE),
+                Actions.breakBlockMayCancel(what + ": break it", HerbalismSubSkillScenarios::spot, FACE),
                 Step.waitTicks(SETTLE_TICKS),
                 Step.server(what + ": scored", ctx -> {
                     ctx.remember(key + ".draws", Rolls.forcedDraws() - draws[0]);

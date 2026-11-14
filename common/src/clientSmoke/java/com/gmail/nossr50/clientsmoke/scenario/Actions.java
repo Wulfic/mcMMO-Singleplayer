@@ -97,6 +97,20 @@ public final class Actions {
      * the server has actually broken the block and run the break forward.
      */
     public static Step breakBlock(String what, Function<ScenarioContext, BlockPos> pos, Direction face) {
+        return breakBlock(what, pos, face, true);
+    }
+
+    /**
+     * {@link #breakBlock}, for a break mcMMO may cancel on purpose and finish itself (Hylian Luck sets the block to air
+     * and cancels the vanilla break, so vanilla's after-break forward never runs): only the attack forward and the
+     * block being gone are required. The caller's score must then prove what mcMMO did (the drop).
+     */
+    public static Step breakBlockMayCancel(String what, Function<ScenarioContext, BlockPos> pos, Direction face) {
+        return breakBlock(what, pos, face, false);
+    }
+
+    private static Step breakBlock(String what, Function<ScenarioContext, BlockPos> pos, Direction face,
+            boolean afterForward) {
         final int[] attacks = new int[1];
         final int[] breaks = new int[1];
         final int[] ticksNeeded = new int[1];
@@ -140,7 +154,8 @@ public final class Actions {
                 Step.server("the break reached mcMMO", ctx -> {
                     Verdict.require(ctx.forwards("attackBlock") > attacks[0], "the attackBlock forward never reached "
                             + "mcMMO for " + block[0]);
-                    Verdict.require(ctx.forwards("afterBlockBreak") > breaks[0], "the server broke " + block[0]
+                    Verdict.require(!afterForward || ctx.forwards("afterBlockBreak") > breaks[0], "the server broke "
+                            + block[0]
                             + " but the afterBlockBreak forward never reached mcMMO");
                 })));
     }
