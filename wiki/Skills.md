@@ -150,14 +150,16 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 
 Super ability: **Skull Splitter**.
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Skull Splitter | 1 | AoE damage. Super ability. |
-| Critical Strikes | 1 | Double damage. |
-| Axe Mastery | 4 | Bonus damage. |
-| Armor Impact | 20 | Strike hard enough to damage the target's armour. |
-| Greater Impact | 1 | Bonus damage to **unarmoured** foes. |
-| Axes Limit Break | 10 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Skull Splitter | 50 | AoE damage. Super ability. |
+| Critical Strikes | 1 | A chance, **0.0375 %** per Axes level up to **37.5 %** at Axes 1000, that an axe hit does **2x** damage. It doubles the hit after armour, with Axe Mastery and Greater Impact already in it. Less on a swing that is not fully charged. |
+| Axe Mastery | 50 | **+1** damage on every axe hit, one more at Axes 100, 150 and 200, so **+4** from Axes 200. Less on a swing that is not fully charged. |
+| Armor Impact | 1 | Against a creature that wears armour: every piece it wears has a **25 %** chance on each hit to lose **6.5** durability per rank, rounded down. 20 ranks: rank 2 at Axes 100, then one every 50 levels, so **130** at Axes 1000. Unbreaking lowers it (Unbreaking III: 70 %). It can wear a piece down to no durability left, but never breaks it on that hit. A turtle shell counts as armour. Less on a swing that is not fully charged. |
+| Greater Impact | 250 | Against a creature that wears **no** armour: a **25 %** chance on each hit of **+2** damage and a knockback along the way you are looking. Less on a swing that is not fully charged. |
+| Axes Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+
+Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
 ## Unarmed
 

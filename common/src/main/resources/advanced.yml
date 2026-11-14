@@ -191,11 +191,12 @@ Skills:
             BonusDamage: 2.0
 
         ArmorImpact:
-            # Multiplied against the skill rank to determine how much damage to do
+            # DamagePerRank: durability each armour piece loses when its roll succeeds, times the Armor Impact rank
+            # (20 ranks), then times 0.6 + 0.4 / (Unbreaking level + 1), rounded down. Never more than the piece's
+            # whole durability: a piece can be left with none, but this hit never breaks it.
             DamagePerRank: 6.5
-            # IncreaseLevel: Every <IncreaseLevel> the durability damage goes up with 1
-            # Chance: Chance of hitting with ArmorImpact
-            # MaxPercentageDurabilityDamage: Durability damage cap for ArmorImpact, 20% means that you can never destroy a piece of armor in less than 5 hits
+            # Chance: chance per armour piece the target wears, rolled separately for each piece on every axe hit,
+            # times the swing's charge
             Chance: 25.0
         SkullSplitter:
             # DamageModifier: Damage will get divided by this modifier

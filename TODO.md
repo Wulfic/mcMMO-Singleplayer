@@ -4033,6 +4033,15 @@ real formula and the cap; locale `Axes.Ability.Bonus.3` = durability off each pi
 first; the renderer test red on HEAD's renderer. Proof: gate 1 ×12, wiki guards fresh, loaders fresh, release SHA
 moves (anchor `sha-e7a2c2.keep`), gates 3 + 14 ×4 26.3.
 
+**RESULT, commit 2 (session 93):** `AxesWikiTest` 8 / 8 red on HEAD's docs, each on its own claim, 8 / 8 after;
+`SkillStatsRendererTest#axesShowsArmorImpactAsTheDurabilityTheHitTakes` red on HEAD's renderer, green after. The yml
+guard first matched `IncreaseLevel` file-wide and failed on the real `Ability.Length` key: it is now scoped to the
+ArmorImpact block, and seen red alone against HEAD's advanced.yml (a first attempt at that red was a compile error and
+an unswapped file: gotchas.md 2026-11-13). The SteelArmStyle block has the same kind of stale comment: an Open row.
+Gate 1 ×12 exit 0 (common 2151 / 2147 / 2147), wiki guards forced fresh 105 ×3, loaders fresh 9 / 9, probe jars rebuilt,
+release SHA moved (anchor `sha-e7a2c2.keep`), gates 3 + 14 exit 0 on Fabric, Quilt, NeoForge and Forge 26.3 (self-tests
+exit 0; persistence probe PASS 13 each).
+
 **Commit 3 (harness): `AxesSubSkillScenarios.java` (new), four scenarios, registry 184 → 188.** Sturdy NoAI
 zombies as E7a-1, every armour slot emptied first; Limit Break off asserted; numbers from the loaded configs; damage as
 the difference to the same hit one level below. `Actions.attack` also remembers the target's velocity in the poll that
@@ -4050,12 +4059,16 @@ reads the hit (`key.v`).
   91, legs and boots W + 130. A turtle shell alone at 250 (Armor Impact rank 5), all won but the crit → worn W + 32, no
   fling.
 
-**Mutations (fabric 26.3), predicted before any run, disjoint by scenario (D2's two Axes scenarios run too):** **B1:**
-(a) Axe Mastery's bonus drops the rank → `axe_mastery`; (b) the crit returns the total, not the delta →
-`critical_strikes`; (c) Armor Impact rolls once for all pieces → `armor_impact`; (d) Greater Impact flings nothing →
-`greater_impact`. **Predicted 4 fail.** **B2:** (e) Greater Impact runs on armoured targets too (not `else if`) →
-`greater_impact`; (f) Armor Impact drops the Unbreaking factor → `armor_impact`; (g) Critical Strikes ignores its unlock
-→ `critical_strikes`. **Predicted 3 fail.** Grid ×21 `--only axes.`, control ×4 (0 passes).
+**Mutations (fabric 26.3), predicted before any run (D2's two Axes scenarios run too and pass under every batch):**
+**B1:** (a) Axe Mastery's bonus drops the rank → `axe_mastery` (rank 4 adds 1); (b) the crit returns the total, not the
+delta → `critical_strikes` (3B); (c) Armor Impact rolls once for all pieces → `armor_impact` (rank 1: 2 draws, all four
+worn); (d) Greater Impact flings nothing → `greater_impact`. **Predicted 4 fail.** **B2:** (e) Greater Impact runs on
+armoured targets too (no armour gate, `if` not `else if`) → `greater_impact` (+2 and a fling on the helmeted zombie, 3
+draws) **and** `armor_impact` (one more draw on the all-won rounds); (g) Critical Strikes ignores its unlock →
+`critical_strikes` (Axes 0 draws 1). **Predicted 3 fail.** **B3:** (f) Armor Impact drops the Unbreaking factor →
+`armor_impact` (130, not 91). **Predicted 1 fail.** *(Revised before any run, session 93: (e) cannot be made disjoint
+from `armor_impact` without dropping its draw counts, so (f) moved to its own batch; `ai.locked` is a baseline and no
+longer counts draws, so (g) lands on `critical_strikes` alone.)* Grid ×21 `--only axes.`, control ×4 (0 passes).
 
 **NOT doing in E7a-2:** the other dead ids (E7a-3, ruling 30); Axes Limit Break (E9); Skull Splitter (D2 covers it);
 a swing not fully charged (every term's `× charge` is unit-proved; the harness swings at full charge); a player target
@@ -4210,6 +4223,9 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] ⚠️ **`Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients` / `_Bottles` are read by nothing** (found at 87.C6c,
       C6c-M6). config.yml now says so in their comments. Legacy cancelled the hopper move; wiring them is a few lines
       in `BrewingStandBlockEntityMixin`'s `canPlaceItem` hook plus tests. An 87.E row unless the owner wants it sooner.
+- [ ] ⚠️ **advanced.yml's SteelArmStyle comment names three keys nothing reads** (found at 87.E7a-2): `BonusMin`,
+      `BonusMax`, `IncreaseLevel` above `Damage_Override` (the formula is `UnarmedManager`'s, E7a-M1). Upstream's comment.
+      A docs fix with a guard scoped to that block (as `AxesWikiTest#armorImpactsCommentNamesOnlyKeysThatExist`); E9.
 - [ ] ⚠️ **The four enchant switches' OFF paths are untested anywhere** (found at 87.E2b): `Repair.May_Lose_Enchants`,
       `Repair.Downgrades_Enabled`, `Salvage.EnchantLossEnabled`, `Salvage.EnchantDowngradeEnabled`.
       `RepairManagerTest` / `SalvageManagerTest` assert only that they default to true; gate 15 runs them on. A player

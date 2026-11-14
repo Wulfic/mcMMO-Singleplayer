@@ -311,6 +311,21 @@ class SkillStatsRendererTest {
     }
 
     @Test
+    void axesShowsArmorImpactAsTheDurabilityTheHitTakes() {
+        // TODO.md §87.E7a-2: Armor Impact rank 3 (Axes 150) is 6.5 x 3 = 19.5, and
+        // SkillUtils.handleArmorDurabilityChange takes (int) 19 off a piece. The line used to read
+        // "Deal 19.5 Bonus DMG to armor": it is durability, never damage.
+        when(mmoPlayer.getSkillLevel(PrimarySkillType.AXES)).thenReturn(150);
+        final List<String> lines = render(new AxesStatsRenderer());
+        final int durability = (int) (McMMOMod.getAdvancedConfig().getImpactDurabilityDamageMultiplier() * 3);
+        assertTrue(lines.stream().anyMatch(line -> line.contains("Armor Impact")
+                        && line.contains("Up to " + durability + " durability")),
+                "Armor Impact must show the " + durability + " durability rank 3 takes: " + lines);
+        assertFalse(anyLineContains(lines, "Bonus DMG to armor"), "Armor Impact still calls durability damage: "
+                + lines);
+    }
+
+    @Test
     void combatRenderersEmitAStatsSectionAtMaxLevel() {
         when(mmoPlayer.getSkillLevel(PrimarySkillType.SWORDS)).thenReturn(1000);
         assertTrue(anyLineContains(render(new SwordsStatsRenderer()), "Stats"),

@@ -22,7 +22,8 @@ public final class AxesStatsRenderer extends SkillStatsRenderer {
     private boolean canCritical;
     private boolean canSkullSplitter;
 
-    private double impactDamage;
+    /** The durability one won Armor Impact roll takes from a piece without Unbreaking: the {@code (int)} the hit applies. */
+    private int impactDurability;
     private double axeMasteryDamage;
     private String critChance;
     private String skullSplitterLength;
@@ -39,7 +40,7 @@ public final class AxesStatsRenderer extends SkillStatsRenderer {
         canSkullSplitter = hasUnlocked(SubSkillType.AXES_SKULL_SPLITTER);
 
         if (canImpact) {
-            impactDamage = mmoPlayer.getAxesManager().getImpactDurabilityDamage();
+            impactDurability = (int) mmoPlayer.getAxesManager().getImpactDurabilityDamage();
         }
         if (canAxeMastery) {
             axeMasteryDamage = Axes.getAxeMasteryBonusDamage(mmoPlayer.getPlayer());
@@ -60,7 +61,7 @@ public final class AxesStatsRenderer extends SkillStatsRenderer {
         if (canImpact) {
             messages.add(LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Axes.Ability.Bonus.2"),
-                    LocaleLoader.getString("Axes.Ability.Bonus.3", impactDamage)));
+                    LocaleLoader.getString("Axes.Ability.Bonus.3", impactDurability)));
         }
         if (canAxeMastery) {
             messages.add(LocaleLoader.getString("Ability.Generic.Template",
