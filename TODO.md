@@ -610,14 +610,68 @@ line at E7a-2, corrected by §89; E6b: 75 / 1 / 35; E6a: 73 / 1 / 37; E5b: 65 / 
 | E8 | Skill Shot, Arrow Retrieval, Powered Shot, Trick Shot, Impale, Trophy Hunter, Quarry Sense, Mob Mastery | projectiles (C4's harness), `LivingEntityTrophyHunterMixin` |
 | E9 | Green Thumb, Hylian Luck, Shroom Thumb, Limit Break ×8 | herbalism right-clicks, `AllowPVE` |
 
-### 87.E7a-3 — the store's dead ids (ruling 30): measured, plan written at its start
+### §87's remainder — session 95 plan (owner, 2026-11-13: "work on the entire remaining items for 87, focus on getting the code portions done first so all the testing can be done at the end")
 
-E7a2-M6's list (its row is in the section-87-E7a-2 archive; restated): a script over `MaterialMapStore`'s literal ids
-against `scripts/mc-ids.txt` found 645 ids, 63 with no vanilla id: 18 harmless `gold_*` / `wood_*` aliases beside
-their `golden_*` / `wooden_*`; ~45 with no correct twin (Super Breaker's pickaxe list: `block_of_iron` …,
-`lapis_lazuli_block`, `red_netherbrick_*`; `ores`: `quartz_ore`, `lapis_lazuli_ore`; food `raw_beef` …; mossy
-`grass_path`). Re-measure at the start, never quote this. Correct each id to its vanilla name, drop the dead aliases, and a guard that every id in
-`MaterialMapStore` is a vanilla id in `scripts/mc-ids.txt` on a version the band ships.
+**Owner rulings asked first (decisions.md 2026-11-13 "§87 remainder"):** **31** Trick Shot is implemented (E8;
+upstream's ricochet, never ported; /mcstats and the wiki promised it). **32** a catch inside 1 s of the last keeps the
+port: only mcMMO's XP is refused, the vanilla catch and orb stay; documented. **33** bonus drops keep the port's
+whole-loot-table re-roll; the false `BlockDrops` javadoc is fixed and Differences-from-mcMMO.md gets a row.
+
+**Shape (my call under the delegation):** a **code phase** then a **test phase**. Each code stop = its fixes (red unit
+test first), its docs + wiki guard, and its gate 15 scenarios with each mutation batch *predicted in writing*. A code
+commit's proof is the cheap half of gate 1: `:common:26.3:build` (common's full suite on the active node), fabric 26.3
+compile, the probe jar compiles and `ScenarioRegistryTest` passes. **Deferred to the test phase (T):** gate 1 ×12, every
+new scenario's shakeout smoke, grid ×21 `--only` every family touched, control ×4, every predicted mutation batch, gates
+3 + 14 ×4 on the final release bytes. ⚠️ Risk, stated: harness defects (every stop so far found 1 – 3 in its shakeout)
+surface only at T, as fix-forward commits; a commit green on 26.3 could be red on another node (each code stop touches
+common code with no Stonecutter condition, so it is unlikely; T's gate 1 ×12 catches it).
+
+**Milestones, a stop after each:** **R1** E7a-3 code · **R2** E7b code · **R3** E8 code · **R4** E9 code (+ the 87.E open
+rows) · **T** the whole test phase · **F** 87.F (gate 15 into AGENTS.md; gate 6 kept or retired, with numbers).
+
+### 87.E7a-3 — the store's dead ids (ruling 30): measured + plan (session 95)
+
+| # | measured (how) | verdict |
+|---|---|---|
+| E7a3-M1 | (`deadids.py` over `MaterialMapStore`'s `<set>.add("…")` and quoted literals, comments stripped, against `scripts/mc-ids.txt` ∪ of 26.1 – 26.3) 642 ids, **60** absent on every version the band ships: 38 in `intendedToolPickAxe` (2 also `ores`), `quartz_ore` (`ores`), 16 `wood_*` / `gold_*` aliases, 7 `raw_*` foods, `grass_path` | all fixed |
+| E7a3-M2 | (read) `intendedToolPickAxe` feeds `BlockRules.affectedBySuperBreaker`: a pickaxe break of a listed block is **Mining's** branch (`BlockBreakXp.branch`: its bonus drops and XP, if configured) and a readied pickaxe strike on it **activates Super Breaker**. So `iron_block` etc. could not activate Super Breaker; after the fix they can (upstream's intent) | behaviour change, ruling 30 |
+| E7a3-M3 | (read; `grep isFood(`) `foodItemWhiteList` / `isFood` have **no caller** in any source set (FoodComponentMixin replaced legacy's probe) | delete the list + accessor (dead code, not a fix) |
+| E7a3-M4 | (read) the aliases' twins are present (`wooden_*`, `golden_*`, `dirt_path`); `ores` already has `nether_quartz_ore`, `lapis_ore` | drop the aliases |
+
+**Mapping (my calls):** `block_of_<x>` → `<x>_block` (redstone, iron, diamond, emerald, gold, netherite, coal, quartz,
+amethyst); `lapis_lazuli_block` / `_ore` → `lapis_block` / `lapis_ore`; `quartz_ore` → (twin present, dropped);
+`chain` → `iron_chain`; `enchantment_table` → `enchanting_table`; `red_netherbrick_*` → `red_nether_brick_*`; the 1.17
+snapshot copper names → today's (`lightly_weathered` → `exposed`, `semi_weathered` → `weathered`, and the old
+`weathered` meant today's `oxidized`, so `oxidized_cut_copper_slab` / `_stairs` and their waxed twins join); category
+names expand to their members **from the manifest**: `concrete` → the 16 `*_concrete`, `glazed_terracotta` → the 16
+`*_glazed_terracotta`, `colored_terracotta` → the 16 dyed `*_terracotta`, `copper_blocks` → `copper_block`,
+`{exposed,weathered,oxidized}_copper` and the 4 `waxed_` twins, `weighted_pressure_plates` → `light_` / `heavy_`.
+**Dropped, no Java id exists:** `element_constructor`, `compound_creator`, `material_reducer`, `heat_block` (Education
+Edition), `glowing_obsidian` (Pocket), `petrified_oak_stairs`, `smooth_stone_stairs`, `cut_sandstone_stairs`,
+`cut_red_sandstone_stairs` (never existed).
+
+**Commit 1 (ships):** the store fix. Tests: `MaterialMapStoreTest` (each corrected id is `isIntendedToolPickaxe`, the
+`lapis_ore` / `iron_chain` / `dirt_path` reads) and the guard **`MaterialMapStoreVanillaIdsTest`** (common, `guards`):
+every id in every `HashSet<String>` field of a live `MaterialMapStore` (reflection, so a new set is covered the day it is
+added; a floor of ≥ 600 ids and ≥ 20 sets against a vacuous pass) is a block or item id in `scripts/mc-ids.txt` on at
+least one version of the band (∪ every `supported_minecraft_versions.<node>` key). Red first on HEAD (60 ids named).
+Docs: none name a dead id (grep at the commit). Wiki Differences-from-mcMMO.md: one row (Super Breaker now readies on
+the storage blocks upstream meant).
+
+**Gate 15 (written at R1, run at T):** `mining.super_breaker.storage_blocks`: a readied pickaxe strike on `iron_block`
+activates Super Breaker; vanilla control: no activation. **Mutation (predicted):** **B1** commit 1's `iron_block`
+reverted to `block_of_iron` → that scenario alone fails.
+
+**NOT doing in E7a-3:** deriving the pickaxe list from vanilla's `mineable/pickaxe` tag (a design change, §88.C's
+ground); the copper chains / new 26.x blocks upstream never listed.
+
+### 87.E7b / E8 / E9 — measured at each stop's start (R2 – R4), plans written there
+
+Known going in (session 95 reading): **E8 Trick Shot is unported** (ruling 31); Archery's javadoc says combat XP is
+paid per kill (it is per hit); wiki Skills.md opens with "27 skills — 24 primary, 3 child" (`PrimarySkillType` has 26: 24
++ 2), and wiki/Home.md says 27. E9 carries the 87.E open rows: the SteelArmStyle comment, the four enchant switches' OFF
+paths, `Prevent_Hopper_Transfer_*` (my call: wire them, both ship `false`, so default play is unchanged), ruling 32's
+docs, ruling 33's javadoc + docs.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

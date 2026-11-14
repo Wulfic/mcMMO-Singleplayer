@@ -76,7 +76,8 @@ final class MiningScenarios {
                 doubleDropsRate(),
                 motherLodeRate(),
                 superBreakerDropRate(),
-                superBreaker());
+                superBreaker(),
+                superBreakerStorageBlocks());
     }
 
     // --- the block lists, from this Minecraft's registry and mcMMO's config ------------------------------------------
@@ -506,6 +507,34 @@ final class MiningScenarios {
                 Step.server("Super Breaker is on again", ctx -> check(ctx.mmo().getAbilityMode(
                         SuperAbilityType.SUPER_BREAKER), "Super Breaker did not activate after its cooldown")),
                 abilityEnds()));
+    }
+
+    /**
+     * Super Breaker readies on the blocks a pickaxe is meant for, by their registry ids (owner ruling 30, TODO.md
+     * §87.E7a-3): upstream listed the iron block as {@code block_of_iron}, so a readied pickaxe striking one never fired.
+     * The converse is in the scenario: the same readied strike on oak planks, which no pickaxe list names, fires nothing.
+     */
+    static Scenario superBreakerStorageBlocks() {
+        return new Scenario("mining.super_breaker.storage_blocks",
+                "the same readied strike on oak planks (no pickaxe block) leaves Super Breaker off", List.of(
+                Step.server("set up: Mining at Super Breaker's unlock, an iron pickaxe, oak planks and an iron block",
+                        ctx -> {
+                            ctx.setLevel(PrimarySkillType.MINING, Math.max(
+                                    RankUtils.getSuperAbilityUnlockRequirement(SuperAbilityType.SUPER_BREAKER),
+                                    Math.max(1, PlayerLevelUtils.EARLY_GAME_CUTOFF)));
+                            ctx.holdInMainHand(new ItemStack(Items.IRON_PICKAXE));
+                            ctx.place(first(ctx), Blocks.OAK_PLANKS.defaultBlockState());
+                            ctx.place(second(ctx), Blocks.IRON_BLOCK.defaultBlockState());
+                            Rolls.set(Rolls.Mode.OFF);
+                        }),
+                Abilities.readies("right-click the oak planks", BlockSweeps::first, FACE, ToolType.PICKAXE),
+                Actions.strike("strike the oak planks with the readied pickaxe", BlockSweeps::first, FACE),
+                Abilities.off(SuperAbilityType.SUPER_BREAKER, "a readied pickaxe striking oak planks"),
+                Step.server("put the pickaxe down", ctx -> ctx.mmo().setToolPreparationMode(ToolType.PICKAXE, false)),
+                Abilities.readies("right-click the iron block", BlockSweeps::second, FACE, ToolType.PICKAXE),
+                Actions.strike("strike the iron block with the readied pickaxe", BlockSweeps::second, FACE),
+                Abilities.on(SuperAbilityType.SUPER_BREAKER, "a readied pickaxe striking an iron block"),
+                Abilities.ends(SuperAbilityType.SUPER_BREAKER)));
     }
 
     private static int efficiency(ScenarioContext ctx, ItemStack stack) {
