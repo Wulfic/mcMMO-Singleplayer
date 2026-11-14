@@ -68,19 +68,31 @@ Earn XP by chopping logs with an axe. Super ability: **Tree Feller**.
 
 Earn XP by harvesting crops and plants, with any tool or none. Shroomlight and nether / warped wart blocks are Herbalism blocks, even cut with an axe. Super ability: **Green Terra**.
 
-| Sub-skill | Ranks | Effect |
+| Sub-skill | Unlocks at | Effect |
 |---|---|---|
-| Green Terra | 1 | Triple drops, boosts Green Thumb. Super ability. |
-| Green Thumb | 4 | Auto-replants crops when harvesting with a hoe. |
+| Green Terra | 50 | Triple drops (see Verdant Bounty), and Green Thumb's replant needs no roll and counts as one Green Thumb rank higher (up to 4). Super ability. |
+| Green Thumb | 250 | **Replant:** break a crop with a hoe (cocoa with an axe too), not sneaking, with its seed in your inventory: a chance, **0.1 %** per Herbalism level up to **100 %** at 1000, that it replants itself a second later for one seed. The rank (250 / 500 / 750 / 1000) sets how grown it comes back: wheat, carrots and potatoes at age 1 / 2 / 3 / 4, beetroots and nether wart at 0 / 1 / 2 / 2, cocoa and sweet berries at 0, then 1 from rank 2. An unripe crop comes back at age 0. **Block:** right-click cobblestone, a cobblestone wall or stone bricks with wheat seeds to make it mossy, or dirt or a dirt path to grow grass, at the same chance; the seed is spent even when it fails. Nothing below Herbalism 250, Green Terra included. |
 | Double Drops | 1 | Skilfully harvest double the loot. |
-| Verdant Bounty | 1 | While **Green Terra** is active, a successful Double Drop roll yields *triple* instead of double. It is a rider on Green Terra, not a roll of its own — so its chance **is** the Double Drop chance, and you tune it with `DoubleDrops`. |
-| Farmer's Diet | 5 | Improves hunger restored from farmed foods. |
-| Hylian Luck | — | Sword-breaking flowers, bushes, saplings and flower pots can turn up rare treasure **instead of** the normal drop. |
-| Shroom Thumb | — | Spread mycelium to dirt & grass. |
+| Verdant Bounty | 1000 | While **Green Terra** is active, a successful Double Drop roll yields *triple* instead of double. It is a rider on Green Terra, not a roll of its own — so its chance **is** the Double Drop chance, and you tune it with `DoubleDrops`. |
+| Farmer's Diet | 200 | Improves hunger restored from farmed foods. |
+| Hylian Luck | — | Break a small flower, short grass, a fern, a dead bush, a sapling or a flower pot with a sword: a chance, **0.01 %** per Herbalism level up to **10 %** at 1000, of a treasure **instead of** the normal drop (below). A flower pot struck on a lost roll breaks with no drop. |
+| Shroom Thumb | — | Right-click dirt, a grass block or a dirt path holding a brown or red mushroom, with one of each in your inventory: a chance, **0.05 %** per Herbalism level up to **50 %** at 1000, of turning it to mycelium. One brown and one red mushroom are spent even when it fails. |
+
+Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
 > **Note:** harvesting crops **from horseback pays no XP** (`Skills.Herbalism.Prevent_AFK_Leveling`, shipped on). This is an anti-AFK gate, not a bug.
 
-**Hylian Luck and Shroom Thumb have no rank ladder** and deliberately no `skillranks.yml` entry — both are available from level 1, gated by a chance that scales with Herbalism rather than by an unlock level. The same call Mob Mastery and Roll made.
+**Hylian Luck and Shroom Thumb have no rank ladder** and deliberately no `skillranks.yml` entry — they are gated by a chance that scales with Herbalism rather than by an unlock level. The same call Mob Mastery and Roll made.
+
+**What Hylian Luck turns up** (`treasures.yml`), as a share of each won roll:
+
+| Broken with a sword | Treasure |
+|---|---|
+| A small flower (poppy, dandelion, blue orchid, allium, azure bluet, any of the four tulips) | apple 20 %, potato 40 %, carrot 40 % |
+| Short grass, a fern, a dead bush or a sapling | cocoa beans 20 %, pumpkin seeds 40 %, melon seeds 40 % |
+| A flower pot | diamond 5 %, emerald 14.25 %, gold nugget 32.3 %, copper nugget 48.45 % |
+
+> ⚠️ **These shares are the 26.x jars' `treasures.yml`.** A `treasures.yml` written by an older jar keeps its own values, where every row is certain and only the first of each group (melon seeds, a carrot, an emerald) can ever drop. Delete that file to have it written fresh with these. The treasures are tried top to bottom and the first that rolls wins, so if you edit them, put the rarest first.
 
 ## Excavation
 
@@ -144,7 +156,7 @@ Super ability: **Serrated Strikes**.
 | Rupture | 1 | A chance that a sword hit which leaves the creature alive starts a bleed: **15 %** at rank 1, **33 %** at rank 2 (Swords 150), **40 %** at rank 3 (750), **66 %** at rank 4 (900), less on a swing that is not fully charged. The bleed takes **0.5** / **0.75** / **0.9** / **1** health (by rank) twice a second for **5** seconds; it ignores armour and never kills. Then it explodes once for **10** / **20** / **30** / **40** damage as your attack: armour reduces it and it can kill. A new hit on a bleeding creature restarts the bleed, so it explodes 5 seconds after your last hit. Neither the bleed nor the explosion pays Swords XP. |
 | Counter Attack | 200 | A chance, **6 %** at Swords 200 up to **30 %** at Swords 1000, that a creature hitting you in melee while you hold a sword takes back **1/2** of the damage you took. |
 | Stab | 750 | **+2.5** damage on every sword hit, **+4** from Swords 1000 (rank 2), less on a swing that is not fully charged. |
-| Swords Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Swords Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
@@ -159,7 +171,7 @@ Super ability: **Skull Splitter**.
 | Axe Mastery | 50 | **+1** damage on every axe hit, one more at Axes 100, 150 and 200, so **+4** from Axes 200. Less on a swing that is not fully charged. |
 | Armor Impact | 1 | Against a creature that wears armour: every piece it wears has a **25 %** chance on each hit to lose **6.5** durability per rank, rounded down. 20 ranks: rank 2 at Axes 100, then one every 50 levels, so **130** at Axes 1000. Unbreaking lowers it (Unbreaking III: 70 %). It can wear a piece down to no durability left, but never breaks it on that hit. A turtle shell counts as armour. Less on a swing that is not fully charged. |
 | Greater Impact | 250 | Against a creature that wears **no** armour: a **25 %** chance on each hit of **+2** damage and a knockback along the way you are looking. Less on a swing that is not fully charged. |
-| Axes Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Axes Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
@@ -173,7 +185,7 @@ Fighting with an empty hand. Super ability: **Berserk**. (Not to be confused wit
 | Steel Arm Style | 1 | Flat bonus damage on every punch, rising over 20 ranks: **+1** at Unarmed 1, **+13.5** at Unarmed 1000. Less on a swing that is not fully charged. |
 | Arrow Deflect | 200 | A chance, **10 %** at Unarmed 200 up to **50 %** at Unarmed 1000, that an arrow hitting you while your main hand is empty is deflected: no damage. Spectral arrows and tridents are not deflected. |
 | Block Cracker | 500 | Break rock with your fists: while Berserk is active, a bare-handed strike cracks stone bricks, deepslate bricks and tiles, polished blackstone bricks and nether bricks every time. |
-| Unarmed Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Unarmed Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
@@ -184,7 +196,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 | Skill Shot | 1 | **+10 %** bow damage per rank, 20 ranks: rank 2 at Archery 100, then every 50 levels to rank 20 at 1000 (**+200 %**). The bonus never adds more than **+9** damage to one arrow. |
 | Daze | — | **No effect in singleplayer.** Upstream it dazes only another *player* (PvP), so no shot here ever dazes, and `/mcstats archery` does not list it. |
 | Arrow Retrieval | 1 | A chance, **0.1 %** per Archery level, up to **100 %** at Archery 1000, that an arrow you loose is retrievable: if it strikes a creature, it drops when that creature dies. Decided when you loose it; an Infinity bow or a Piercing weapon never retrieves. |
-| Archery Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Archery Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 **Daze has no rank ladder** and no `skillranks.yml` entry. Its `advanced.yml` keys (`Skills.Archery.Daze`) are kept so an existing config still loads; they change nothing.
 
@@ -194,14 +206,14 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 |---|---|---|
 | Powered Shot | 1 | **+10 %** crossbow damage per rank, 20 ranks: rank 2 at Crossbows 100, then every 50 levels to rank 20 at 1000 (**+200 %**). The bonus never adds more than **+9** damage to one bolt (Skill Shot's cap: Powered Shot reads Archery's `SkillShot.MaxDamage`, as upstream does). |
 | Trick Shot | 50 | A bolt that hits a block at a **glancing** angle, at least **45°** off head-on, ricochets off it, keeping its crit, Piercing and potion; a steeper hit sticks, as any arrow does. **1** bounce at rank 1, **2** at Crossbows 200, **3** at 400; only the first bounce needs the glancing angle. A ricochet flies at **1** block a tick (a crossbow looses at about 3.15), so it hits for about a third of a direct shot, plus Powered Shot, and pays Crossbows XP. Spectral arrows, fireworks and a bow's arrows never ricochet. |
-| Crossbows Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Crossbows Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 ## Tridents
 
 | Sub-skill | Unlocks at | Effect |
 |---|---|---|
 | Impale | 50 | **+1** trident damage at rank 1, then **+(1 + 0.5 × rank)**: **+2** at rank 2 (Tridents 150), **+2.5** at rank 3 (250) … **+6** at rank 10 (1000). A thrown trident always gets the whole bonus; a melee swing that is not fully charged gets less. |
-| Tridents Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Tridents Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 ## Maces
 
@@ -209,7 +221,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 |---|---|---|
 | Crush | 100 | **+1.5** damage on every mace hit, one more per rank: **+2.5** at Maces 250, **+3.5** at 750, **+4.5** at 900. Less on a swing that is not fully charged. |
 | Cripple | 50 | A chance that a mace hit which leaves the creature alive slows it: **10 %** at rank 1, **15 %** at rank 2 (Maces 200), **20 %** at rank 3 (400), **33 %** at rank 4 (800), less on a swing that is not fully charged. **Slowness III** for **1.5** seconds; a creature that is already slowed is not crippled again. |
-| Maces Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Maces Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 ## Spears
 
@@ -221,7 +233,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 |---|---|---|
 | Spear Mastery | 50 | **+0.4** damage per rank on every spear hit: 8 ranks, at Spears 50, 150, 300, 450, 600, 750, 900 and 1000, so **+3.2** from Spears 1000. Less on a swing that is not fully charged. |
 | Momentum | 1 | A chance on each spear hit that **you** get **Speed III** for **2** seconds per rank: **5 %** at rank 1 up to **50 %** at rank 10 (Spears 950), which lasts **20** seconds. 10 ranks, 5 % more each. Less on a swing that is not fully charged. A Speed you already have that is stronger is kept. |
-| Spears Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000). Enable in Settings -> Abilities. |
+| Spears Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 Trained with any of the seven vanilla spears (wooden, stone, copper, iron, golden, diamond, netherite). XP is paid per hit on the damage that lands, like every other melee skill.
 
@@ -405,7 +417,7 @@ Earn XP by brewing potions.
 | 8 | golden apple |
 
 - **By hand**, a brewing stand's ingredient slot takes an mcMMO ingredient (click, right-click or shift-click) once **your** tier includes it.
-- **By hopper**, it takes one up to the tier of **whoever last used that stand**, or tier 1 if nobody has. `Skills.Alchemy.Enabled_for_Hoppers: false` in `config.yml` keeps hoppers to vanilla ingredients.
+- **By hopper**, it takes one up to the tier of **whoever last used that stand**, or tier 1 if nobody has. `Skills.Alchemy.Enabled_for_Hoppers: false` in `config.yml` keeps hoppers to vanilla ingredients. `Prevent_Hopper_Transfer_Ingredients: true` keeps hoppers, droppers and hopper minecarts out of the ingredient slot altogether, and `Prevent_Hopper_Transfer_Bottles: true` out of the three bottle slots; fuel always goes in (both ship `false`; 26.x jars).
 - **The brew** is judged at the tier of whoever last used the stand. An ingredient above that tier brews nothing of mcMMO's. Phantom membrane and rabbit's foot are also vanilla ingredients, so below their tier they still brew the vanilla way, for no Alchemy XP.
 
 > **v1.5.2 and older:** mcMMO's own ingredients cannot be put in a brewing stand at all, so most of the tree cannot be brewed, and the tiers are not applied.
