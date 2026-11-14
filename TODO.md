@@ -722,6 +722,10 @@ XP and E5b's Parkour / Stealth / Unarmored scenarios run beside them), control �
 ⚠️ **Risk for T:** the Smash rounds set the *server* player sprinting the tick before the client's attack packet; if
 the server clears the flag in between, the won round draws 0 and the scenario FAILs on its draw count, not silently.
 
+**RESULT, R2 code (session 95): 5726bf051 (docs, ships) + 66452c6f8 (harness).** Guard red first as recorded above.
+`:common:26.3:build` exit 0, 2,162 tests (2,154 + 8), 0 failures, every XML fresh; ScenarioRegistryTest at 196;
+`:fabric:26.3:compileJava` exit 0. ⬜ In-game proof (smoke, grid, control, B1 + B2): **T**.
+
 **NOT doing in E7b:** a spear's charged (kinetic) attack (the harness strikes with STAB, the path 87.C3 proved); a
 Cripple / Momentum swing that is not fully charged (unit-proved, `× charge`); Limit Break (E9).
 
