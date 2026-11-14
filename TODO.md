@@ -445,7 +445,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; the code of E7a-3, E7b, E8 and E9 done (R1 – R4), in-game proof at T; next T)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; the code of E7a-3, E7b, E8 and E9 done (R1 – R4); T1 shakeout done; next T2)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -918,6 +918,52 @@ back-fills every player's file through the comment-stripping writer, the Open ro
 existing `treasures.yml` to ruling 37's values (same writer; the wiki tells a player how to take them); Hylian XP (the
 `XP` field is read by nothing, legacy identical).
 
+### T — the test phase for R1 – R4: plan (session 98)
+
+R4 was accepted ("continue with the project", session 98). No owner question: T runs proofs whose shape R1 – R4 already
+wrote down. **My calls (owner's delegation):**
+- **Two stops.** **T1** shakeout: the 23 new scenarios on fabric 26.3 (release jars + probe jar rebuilt from HEAD),
+  harness defects fixed forward (one commit per cause), until 23 / 23 pass on one smoke run. **T2** the chain on the
+  final code: gate 1 ×12, loader tests forced fresh ×9, gate 2 (`mixin-allow-audit.py --check`, Fabric ×3 nodes),
+  probe jars fresh ×9 + shapecheck, release jars (SHA kept), gates 3 + 14 on 26.3 ×4 loaders (Trick Shot's new mixin,
+  the changed brewing-stand hook), the grid ×21, control ×4, the seven predicted mutation batches on fabric 26.3, release
+  SHA unchanged after; then the RESULT here.
+- **The grid's filter** (`--only`): the 23 new ids, plus every family whose **shipped** code R1 – R4 changed:
+  `mining.super_breaker` (R1's store feeds it), `herbalism.` (rulings 36 / 37), `alchemy.` (the hopper hook), `archery.`,
+  `crossbows.`, `tridents.`, `hunter.` (R3's arrow mixin and Hunter's three). R2 shipped docs only, so its families
+  (Maces, Spears, Parkour, Stealth, Unarmored) run their 7 new ids alone. Measured cost from past runs: ~16 min of
+  scenarios per cell. The control runs the same filter.
+- **The 23:** R1 `mining.super_breaker.storage_blocks`; R2 `maces.crush`, `maces.cripple`, `spears.spear_mastery`,
+  `spears.momentum`, `parkour.smash`, `stealth.assassin`, `unarmored.thorny_skin`; R3 `archery.skill_shot`,
+  `archery.arrow_retrieval`, `crossbows.powered_shot`, `crossbows.trick_shot`, `tridents.impale`, `hunter.mob_mastery`,
+  `hunter.trophy_hunter`, `hunter.quarry_sense`; R4 `herbalism.green_thumb.replant`, `herbalism.green_thumb.block`,
+  `herbalism.shroom_thumb`, `herbalism.hylian_luck`, `limit_break.melee`, `limit_break.ranged`, `alchemy.hopper.prevent`.
+- **Mutation batches** are exactly the predictions written at R1 (B1), R2 (B1, B2), R3 (B1, B2) and R4 (B1, B2). A
+  shakeout fix that moves a prediction is revised **here, in writing, before** T2 runs it.
+- A defect found in **mcMMO** (not the harness) stops T: it gets its own row and a red test first, and its ruling is
+  asked if it is a behaviour call.
+
+**NOT doing in T:** the full registry ×21 (85.J's release proof); gate 6; any new scenario.
+
+**RESULT, T1 (session 98): ✅ 23 / 23 PASS on fabric 26.3 in one run (smoke 4), after three harness commits:
+6bdca8f71, c260d5834, a43444f04.** Smoke 1: the client crashed at init (`greenThumbBlock` / `shroomThumb` built
+`ItemStack`s while the registry was built, before item components are bound; `ScenarioRegistryTest` bootstraps fully
+and cannot see it). Smoke 2: 20 / 23: `maces.cripple` FAIL (the 30-tick Slowness read after six swings had expired),
+`hunter.trophy_hunter` INCONCLUSIVE (a NATURAL zombie's armour 2 takes a fist to 0.94, so 1 health survived),
+`herbalism.hylian_luck` INCONCLUSIVE (a won Hylian cancels the vanilla break by design, so the after-break forward the
+generic break step required never runs). Smoke 3: 22 / 23, `herbalism.hylian_luck` INCONCLUSIVE **as R4 designed it**:
+the run dir's `treasures.yml` predates ruling 37. All 28 `run/real/*/*/*/client/game/config/mcmmo/treasures.yml`
+were byte-identical (the old default): backed up to the session scratchpad (hash-verified), then removed, so every
+cell regenerates ruling 37's file. Smoke 4: 23 / 23. **No mcMMO defect.** Measured in game, matching every plan
+number: Crush +1.5 / +2.5 / +4.5; Cripple Slowness amplifier 2, 27 ticks left at read; Spear Mastery +0.4 / +3.2;
+Momentum Speed 37 / 397 ticks; Smash +2.0 and +0.20 horizontal; Assassin ×1.4 / ×2.0; Thorny Skin 0.35 / 1.0, 0 with a
+helmet; Skill Shot / Powered Shot 9 → 9.9, 10 → 19 (the +9 cap); Trick Shot 0 / 1 / 0 / 3 / 0 / 0 bounces; Impale +1 /
++2 / +6, melee +6; Mob Mastery +1 / +2 / +3, ranged +3; Trophy Hunter 1 / 2 / 1 chicken, zombie 0 draws; Green Thumb
+replant at age 1 (rank 1) and 4 (rank 4), nothing at 249 / lost / sneaking; Hylian pot draws won / lost / lost / won →
+gold nugget (ruling 37's third row, reachable); Limit Break +10 per weapon, +10 ranged after the bonuses. Harness
+proof per commit: `ScenarioRegistryTest` 4 / 4, `:neoforge:26.3:probeJar`, `NeoForgeProbeMixinShapeTest` 2 / 2,
+`:forge:26.3:compileJava` exit 0. **No mutation prediction moved.** ⬜ NEXT: owner review → T2.
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -1020,8 +1066,8 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66). 87.A – 87.E7a-2 done
       (sessions 67 – 93; closed-sections table). The code of E7a-3, E7b, E8 and E9 is done (R1 – R4, sessions 95 –
-      97). **Left:** T (every in-game proof R1 – R4 deferred: smokes, grids, controls, the predicted mutation batches,
-      gates 3 + 14 for the new and changed main-jar mixins), then 87.F (gate 15 into AGENTS.md; gate 6 kept or
+      97). T1 (the 23 new scenarios' shakeout, fabric 26.3) done, session 98. **Left:** T2 (gate 1, the grid ×21,
+      control ×4, the seven predicted mutation batches, gates 3 + 14 for the new and changed main-jar mixins), then 87.F (gate 15 into AGENTS.md; gate 6 kept or
       retired). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
