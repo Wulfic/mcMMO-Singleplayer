@@ -270,6 +270,7 @@ public class HerbalismManager extends SkillManager {
      * on a {@link com.gmail.nossr50.platform.BlockUtils#canMakeMossy mossify-able} block) lives on
      * {@link com.gmail.nossr50.fabric.listeners.SuperAbilityListener}, as the MC-free/MC-typed split
      * requires; the {@link #rollGreenThumbBlockSuccess()} RNG then decides whether the block converts.
+     * The crop replant ({@link #rollGreenThumbReplant()}) checks it too (ruling 36).
      */
     public boolean canGreenThumbBlock() {
         return RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.HERBALISM_GREEN_THUMB)
@@ -426,15 +427,24 @@ public class HerbalismManager extends SkillManager {
     }
 
     /**
-     * Green Thumb replant RNG gate: succeeds automatically while Green Terra is active (legacy's
-     * {@code greenTerra} bypass in {@code processGreenThumbPlants}), otherwise rolls the
-     * {@code HERBALISM_GREEN_THUMB} subskill probability. Reads {@link #isGreenTerraActive()} on the
-     * manager (the same pattern as {@link #rollBonusDropCount()}) so the block-break glue only owns
-     * the MC-typed inventory read/consume and the block re-set.
+     * Green Thumb replant gate: refused outright below Green Thumb's rank 1, then succeeds
+     * automatically while Green Terra is active (legacy's {@code greenTerra} bypass in
+     * {@code processGreenThumbPlants}), otherwise rolls the {@code HERBALISM_GREEN_THUMB} subskill
+     * probability. Reads {@link #isGreenTerraActive()} on the manager (the same pattern as
+     * {@link #rollBonusDropCount()}) so the block-break glue only owns the MC-typed inventory
+     * read/consume and the block re-set.
+     *
+     * <p>⚠️ <b>The rank gate is not legacy's</b> (owner ruling 36, TODO.md §87.E9). Legacy rolled the
+     * replant with no rank check, so it fired from Herbalism 1 at a level-scaled chance (and always
+     * under Green Terra, which unlocks at 50) while {@code /mcstats} hid Green Thumb until 250. It is
+     * checked first, before Green Terra and before any draw, so a locked player spends no roll.
      *
      * @return whether the harvested crop should be replanted this break
      */
     public boolean rollGreenThumbReplant() {
+        if (!canGreenThumbBlock()) {
+            return false;
+        }
         return isGreenTerraActive()
                 || ProbabilityUtil.isSkillRNGSuccessful(SubSkillType.HERBALISM_GREEN_THUMB,
                 mmoPlayer);

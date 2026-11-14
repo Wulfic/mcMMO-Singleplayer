@@ -420,8 +420,9 @@ public final class BlockBreakListener {
      *
      * <p>Gate order is legacy's: not sneaking → the crop is a configured replantable
      * ({@code Green_Thumb_Replanting_Crops}) → a hoe (or an axe, cocoa only) in the main hand → the
-     * crop has a known replant seed → the Green Thumb roll succeeds (Green Terra bypasses it) → the
-     * seed is present (main or off hand). Only then is the seed consumed and the replant scheduled.
+     * crop has a known replant seed → Green Thumb is unlocked (rank 1, Herbalism 250: owner ruling 36,
+     * not legacy's) → the Green Thumb roll succeeds (Green Terra bypasses the roll, not the unlock) →
+     * the seed is present (main or off hand). Only then is the seed consumed and the replant scheduled.
      *
      * <p>PORT deviations, both forced by the {@code PlayerBlockBreakEvents.AFTER} seam (the block is
      * already broken and its drops spawned when we run, unlike legacy's cancellable pre-break

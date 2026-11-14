@@ -422,11 +422,37 @@ class HerbalismManagerTest {
 
     @Test
     void rollGreenThumbReplantBypassesRngWhileGreenTerraActive() {
-        // At level 0 the Green Thumb RNG can't succeed on its own; Green Terra must force the roll
-        // (legacy's greenTerra bypass in processGreenThumbPlants), independent of the probability.
-        atHerbalismLevel(0);
+        // Green Terra forces the replant roll (legacy's greenTerra bypass in processGreenThumbPlants),
+        // independent of the probability. At rank 1 (250) the roll alone succeeds only 25 % of the
+        // time, so 200 straight successes can only be the bypass. (This test used to run at level 0,
+        // which ruling 36 made a locked level: see the next test.)
+        atHerbalismLevel(250);
         when(mmoPlayer.getAbilityMode(SuperAbilityType.GREEN_TERRA)).thenReturn(true);
-        assertTrue(herbalismManager.rollGreenThumbReplant(),
-                "Green Terra active -> replant roll always succeeds");
+        for (int i = 0; i < 200; i++) {
+            assertTrue(herbalismManager.rollGreenThumbReplant(),
+                    "Green Terra active at rank 1 -> replant roll always succeeds");
+        }
+    }
+
+    @Test
+    void greenThumbNeverReplantsBelowItsUnlockEvenUnderGreenTerra() {
+        // Owner ruling 36 (TODO.md §87.E9): legacy rolled the replant from level 1 with no rank check,
+        // while /mcstats hid Green Thumb until rank 1. Below 250 it is locked on every path now:
+        // Green Terra (which unlocks at 50) does not open it either.
+        atHerbalismLevel(249);
+        when(mmoPlayer.getAbilityMode(SuperAbilityType.GREEN_TERRA)).thenReturn(true);
+        assertFalse(herbalismManager.rollGreenThumbReplant(),
+                "Green Terra at Herbalism 249 must not replant: Green Thumb is locked until 250");
+    }
+
+    @Test
+    void greenThumbsOwnRollNeverSucceedsBelowItsUnlock() {
+        // At 249 the configured chance is 24.9 %, so on the pre-ruling code roughly 500 of these
+        // 2,000 rolls succeed; the gate has to refuse before the draw, not merely make it unlikely.
+        atHerbalismLevel(249);
+        for (int i = 0; i < 2000; i++) {
+            assertFalse(herbalismManager.rollGreenThumbReplant(),
+                    "the Green Thumb replant roll succeeded at Herbalism 249 (roll " + i + ")");
+        }
     }
 }

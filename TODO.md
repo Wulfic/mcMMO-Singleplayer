@@ -821,13 +821,82 @@ B2, and gates 3 + 14 for the new main-jar mixin on every loader): **T**.
 Crossbows path, unit-reasoned, not placed in game); Limit Break (E9); Daze (ruling 16); Trophy Hunter on tiers 2 – 4
 loot (the tier gate is proven by the draw count; tier-2 loot has no fixed count to score).
 
-### 87.E9 — measured at R4's start, plan written there
+### 87.E9 — Green Thumb, Hylian Luck, Shroom Thumb, Limit Break ×8 + the 87.E open rows: measured + plan (session 97, R4)
 
-Known going in (session 95 reading): `Skills.Crossbows.PoweredShot.RankDamageMultiplier` is read with a default and
-absent from advanced.yml (left: adding a key back-fills every player's file through the comment-stripping writer, the
-Open row ruled for after §87). E9 carries the 87.E open rows: the SteelArmStyle comment, the four enchant switches' OFF
-paths, `Prevent_Hopper_Transfer_*` (my call: wire them, both ship `false`, so default play is unchanged), ruling 32's
-docs, ruling 33's javadoc + docs.
+R3 was accepted ("continue with the project", session 97). **Owner rulings asked first (decisions.md 2026-11-14
+"§87.E9"):** **36** Green Thumb's crop replant is gated at rank 1 (Herbalism 250), like rulings 17 and 34, Green Terra
+included; **37** Hylian Luck ships graded `Drop_Chance`s, rarest first (the owner's pick over a random pick in code;
+reaches new installs only, an existing `treasures.yml` keeps its values).
+
+| # | measured (read; legacy = `legacy/` HerbalismManager, BlockListener, PlayerListener, CombatUtils, InventoryListener) | verdict |
+|---|---|---|
+| E9-M1 | Green Thumb **replant**: neither legacy nor the port checks the rank (`processGreenThumbPlants` has no `hasUnlockedSubskill`), so below rank 1 a hoe-broken crop replants at `Herbalism / 10` % (ChanceMax 100 at 1000), at age 0 (stage 0), and Green Terra (unlock 50) forces it. `/mcstats` (legacy and port) hides Green Thumb until 250 | ruling 36 |
+| E9-M2 | Green Thumb **block** (wheat seeds on cobblestone, dirt, dirt path, stone bricks, cobblestone wall): rank-gated in both; one seed spent before the roll, so a lost roll costs it (legacy) | none; docs |
+| E9-M3 | Hylian Luck: main roll `Herbalism / 100` % (ChanceMax 10), then the group's treasures walked in file order, first whose level is met and whose `Drop_Chance` rolls wins (legacy, no shuffle). All ten ship `Drop_Chance: 100`, so only melon seeds / carrot / emerald can ever drop; 7 of 10 rows unreachable. A pot struck on a lost roll is consumed (kept, Differences) | ruling 37 |
+| E9-M4 | Shroom Thumb: a brown or red mushroom in hand, one of each in the pack, on dirt / grass block / dirt path; `Herbalism / 20` % (ChanceMax 50); the pair spent before the roll (legacy) | none; docs |
+| E9-M5 | Limit Break ×8: `bonus = rank` (1 per 100 levels RetroMode), only while `AllowPVE`; melee × attack charge, added last (`MeleeDamageBonus`); arrow / bolt / thrown trident flat, after Skill Shot / Powered Shot / Impale. Legacy line for line (the armour-quality table is the recorded singleplayer collapse) | none; docs (the charge and the order are unstated) |
+| E9-M6 | `Prevent_Hopper_Transfer_*`: legacy cancels any `InventoryMoveItemEvent` into a brewer by **item** (a non-potion = "ingredient", so it also blocks blaze-powder fuel and glass bottles). The port's hopper hook is `BrewingStandBlockEntity#canPlaceItem` HEAD, which (javap 26.1.2 / 26.2 / 26.3) no menu slot calls: only automation (hopper, dropper, hopper minecart, NeoForge/Forge item handlers) reaches it | my call: wire by **slot** (ingredient slot / the three bottle slots; fuel untouched), stated in config.yml |
+| E9-M7 | the four enchant switches: Repair's `May_Lose_Enchants` gate sits in `RepairSalvageListener` (MC-typed, untestable); the other three are inside the managers' `resolveEnchantOutcome` | my call: lift Repair's gate into `RepairManager#rollsArcaneForging(bypass)`; unit-test all four OFF |
+| E9-M8 | advanced.yml SteelArmStyle comment names `BonusMin` / `BonusMax` / `IncreaseLevel`; the code is `0.5 + rank / 2`, +1 more per rank from rank 18 (`UnarmedManager#getSteelArmStyleDamage`), `Damage_Override` reads `Override.Rank_N` with the formula as fallback | docs |
+| E9-M9 | ruling 32: a catch inside 1 s pays no Fishing XP and rolls no treasure; the catch and orb stay (`FishingListener`). Ruling 33: `BlockDrops`' javadoc claims "the only observable difference … is Fortune"; the port re-rolls the whole loot table per bonus round (a wheat's seeds double too) | docs |
+
+**Commits (each red first where it ships behaviour):**
+1. **c1 (ships, ruling 36):** `HerbalismManager#rollGreenThumbReplant` refuses below rank 1 before Green Terra's bypass and
+   before the draw. `HerbalismManagerTest`: the level-0 Green Terra test was the old answer, moved to 250; new: 249 +
+   Green Terra → no replant; 249 without Green Terra → no success in 2,000 rolls (red on HEAD: ~25 % succeed).
+2. **c2 (ships, ruling 37):** treasures.yml Hylian rows reordered rarest first with graded chances (bushes: cocoa beans
+   20, pumpkin seeds 50, melon seeds 100; flowers: apple 20, potato 50, carrot 100; pots: diamond 5, emerald 15, gold
+   nugget 40, copper nugget 100) and a header comment saying the walk is file order. Guard **`FirstMatchTreasuresReachableTest`**
+   (common, `guards`): in every first-match table (Hylian groups, Hidden Bounty verbs), no row follows a row of the
+   same group whose `Drop_Chance` is 100 and whose level requirement is ≤ its own. Red first on HEAD (7 rows).
+3. **c3 (ships, my call E9-M6):** `AlchemyListener#hopperRefuses(slot)` over a MC-free `AlchemyPotionBrewer#hopperRefuses(slot,
+   ingredients, bottles)`; the mixin's `canPlaceItem` handler answers `false` first, then its existing widen. Unit tests
+   on the rule (each slot × each switch; fuel never) and on the config getters reading a written `config.yml`. config.yml
+   comments say what each switch now does. `mixin-allow-audit.py --check` (no new injector).
+4. **c4 (ships; open rows):** `RepairManager#rollsArcaneForging`; OFF tests for all four switches; the SteelArmStyle comment
+   + `UnarmedSteelArmCommentTest`-style guard scoped to that block; `BlockDrops` javadoc (ruling 33); wiki: Skills.md
+   Fishing note + Configuration.md `Fishing` row (ruling 32); Differences rows for rulings 32, 33.
+5. **c5 (ships; docs):** Skills.md Herbalism table gets "Unlocks at" and every number (E9-M1..M4, rulings 36, 37, the
+   Hylian treasure table with each row's effective share); the eight Limit Break rows + the note say "× your attack
+   charge in melee, flat on an arrow / bolt / thrown trident, added after every other bonus"; Differences rows for
+   rulings 36, 37. Guard **`HerbalismLimitBreakWikiTest`** (every number from advanced.yml / skillranks.yml /
+   treasures.yml / the code's statics), red first on HEAD's docs.
+6. **c6 (harness): `HerbalismLimitBreakScenarios.java` (new)**, registry 204 → 211:
+   - `herbalism.green_thumb.replant`: mature wheat, an iron hoe, seeds in the pack. Herbalism 249, rolls ON → not
+     replanted, no seed spent; 250 ON → wheat back at age 1 within 60 ticks, one seed spent; 250 OFF → not replanted;
+     1000 ON → age 4; 250 ON sneaking → not replanted; an age-3 wheat at 250 ON → back at age 0.
+   - `herbalism.green_thumb.block`: seeds on cobblestone: 249 ON → stays, seed kept; 250 ON → mossy cobblestone, one
+     seed spent; 250 OFF → stays, one seed spent; dirt at 250 ON → grass block.
+   - `herbalism.shroom_thumb`: a brown mushroom in hand, a red one in the pack, on dirt: ON → mycelium, one of each
+     spent; OFF → dirt, one of each spent; no red mushroom, ON → dirt, nothing spent.
+   - `herbalism.hylian_luck`: an iron sword. A poppy, OFF → the poppy drops; a poppy, ON → an apple, no poppy; a flower
+     pot, OFF → gone, nothing drops; a pot, draws won / lost / lost / won → a gold nugget (ruling 37's reachability);
+     Herbalism 0, ON → the poppy drops (the main chance is 0).
+   - `limit_break.melee`: `AllowPVE` on through `ConfigOverrides`; per weapon (sword, axe, mace, trident, spear, fist)
+     at 1000, rolls OFF, the same full-charge hit with the switch off then on → + 10; Swords 99 on → + 0; 100 on → + 1.
+   - `limit_break.ranged`: a full-draw arrow, a crossbow bolt and a thrown trident at 1000, off → on: out rises by
+     exactly 10 over the probe's `out` (unscaled).
+   - `alchemy.hopper.prevent`: a hopper above a stand with nether wart, a hopper beside it with a water bottle and blaze
+     powder. Both switches off → all three move; Ingredients on → the wart stays, bottle and powder move; Bottles on →
+     the bottle stays, wart and powder move.
+   Control cuts as E8 if a scenario runs from a main-jar mixin (the hopper one does: `ControlHopperPreventProbeMixin`).
+
+**Mutations (fabric 26.3), predicted now, run at T, disjoint by scenario:** **B1:** (a) the rank gate removed from
+`rollGreenThumbReplant` → `herbalism.green_thumb.replant` only (249 replants); (b) Shroom Thumb skips spending the red
+mushroom → `herbalism.shroom_thumb` only; (c) Limit Break melee drops `× attackStrength` and adds 2 × rank →
+`limit_break.melee` only; (d) the hopper rule ignores the Bottles switch → `alchemy.hopper.prevent` only. **Predicted
+4 fail / 3 pass.** **B2:** (e) Green Thumb block skips spending the seed → `herbalism.green_thumb.block` only; (f) the
+Hylian walk always takes the last row → `herbalism.hylian_luck` only; (g) ranged Limit Break 0 → `limit_break.ranged`
+only. **Predicted 3 fail / 4 pass.** Grid ×21 `--only herbalism.,limit_break.,alchemy.` (C2's Herbalism XP, D's Green
+Terra, C6c's Alchemy beside them), control ×4 (0 passes).
+
+⚠️ **Risk for T:** `Rolls ON` forces every draw, so a mature wheat's Double Drops round also fires on the replant
+scenario; it asserts the replant and the seed count, never the wheat count.
+
+**NOT doing in E9:** `Skills.Crossbows.PoweredShot.RankDamageMultiplier` stays absent from advanced.yml (adding a key
+back-fills every player's file through the comment-stripping writer, the Open row ruled for after §87); migrating an
+existing `treasures.yml` to ruling 37's values (same writer; the wiki tells a player how to take them); Hylian XP (the
+`XP` field is read by nothing, legacy identical).
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
