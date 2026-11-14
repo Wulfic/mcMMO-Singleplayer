@@ -246,11 +246,30 @@ final class MacesSpearsPassiveScenarios {
         return advanced().getCrippleChanceToApplyOnHit(rank) / 100.0D;
     }
 
+    /** {@code key}'s husk's Slowness as {@link #crippleSwing} copied it right after the hit; null: none. */
     private static MobEffectInstance slowness(ScenarioContext ctx, String key) {
-        return target(ctx, key).getEffect(MobEffects.SLOWNESS);
+        return ctx.recall(key + ".crippled", Boolean.class) ? ctx.recall(key + ".slowness", MobEffectInstance.class)
+                : null;
     }
 
-    /** Server thread: {@code key}'s husk is slowed by Cripple's own effect, read right after the hit. */
+    /**
+     * The swing, then a copy of the husk's Slowness ({@code key.slowness}, flag {@code key.crippled}), taken at once:
+     * Cripple's Slowness lasts {@code Duration_Ticks} (30), so a read at the scenario's end finds it long gone (T1 smoke,
+     * fabric 26.3).
+     */
+    private static Step crippleSwing(String what, String key, Swing swing) {
+        return Step.sequence(what, List.of(
+                swing(what, key, swing),
+                Step.server(what + ": the husk's Slowness", ctx -> {
+                    final MobEffectInstance effect = target(ctx, key).getEffect(MobEffects.SLOWNESS);
+                    ctx.remember(key + ".crippled", effect != null);
+                    if (effect != null) {
+                        ctx.remember(key + ".slowness", new MobEffectInstance(effect));
+                    }
+                })));
+    }
+
+    /** Server thread: {@code key}'s husk was slowed by Cripple's own effect, as copied right after the hit. */
     private static void scoreCrippled(ScenarioContext ctx, String key) {
         final MobEffectInstance effect = slowness(ctx, key);
         check(effect != null, key + ": the won draw left the husk unslowed");
@@ -277,16 +296,16 @@ final class MacesSpearsPassiveScenarios {
         final Set<PrimarySkillType> none = EnumSet.noneOf(PrimarySkillType.class);
         return new Scenario("maces.cripple", "under the control no mace hit slows the husk", TIMEOUT_TICKS, List.of(
                 Step.server("the arena", ctx -> arena(ctx, PrimarySkillType.MACES)),
-                swing("one level below, rolls ON", "cripple.below", swingOf(PrimarySkillType.MACES,
+                crippleSwing("one level below, rolls ON", "cripple.below", swingOf(PrimarySkillType.MACES,
                         ctx -> unlock(SubSkillType.MACES_CRIPPLE, 1) - 1, mace(), ctx -> Rolls.set(Rolls.Mode.ON))),
-                swing("rank 1, a draw below p", "cripple.won", swingOf(PrimarySkillType.MACES, at, mace(), won)),
-                swing("rank 1, a draw above p", "cripple.lost", swingOf(PrimarySkillType.MACES, at, mace(),
+                crippleSwing("rank 1, a draw below p", "cripple.won", swingOf(PrimarySkillType.MACES, at, mace(), won)),
+                crippleSwing("rank 1, a draw above p", "cripple.lost", swingOf(PrimarySkillType.MACES, at, mace(),
                         ctx -> Rolls.force(crippleP(1) + Rolls.BOUNDARY))),
-                swing("rank 1, a husk already slowed, draws won", "cripple.slowed", new Swing(PrimarySkillType.MACES,
-                        at, mace(), won, slowed, PLAIN_PLAYER, false, none)),
-                swing("rank 1, a hit that kills, draws won", "cripple.lethal", new Swing(PrimarySkillType.MACES, at,
-                        mace(), won, weak, PLAIN_PLAYER, false, hunter)),
-                swing("rank 4, a draw below its p", "cripple.rank4", swingOf(PrimarySkillType.MACES,
+                crippleSwing("rank 1, a husk already slowed, draws won", "cripple.slowed",
+                        new Swing(PrimarySkillType.MACES, at, mace(), won, slowed, PLAIN_PLAYER, false, none)),
+                crippleSwing("rank 1, a hit that kills, draws won", "cripple.lethal",
+                        new Swing(PrimarySkillType.MACES, at, mace(), won, weak, PLAIN_PLAYER, false, hunter)),
+                crippleSwing("rank 4, a draw below its p", "cripple.rank4", swingOf(PrimarySkillType.MACES,
                         ctx -> unlock(SubSkillType.MACES_CRIPPLE, 4), mace(),
                         ctx -> Rolls.force(crippleP(4) - Rolls.BOUNDARY))),
                 Step.server("score", ctx -> {
