@@ -19,6 +19,8 @@ import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.UserManager;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -202,5 +204,40 @@ class SalvageManagerTest {
         assertNotEquals(LocaleLoader.getString("Salvage.Listener.Anvil"),
                 LocaleLoader.getString("Repair.Listener.Anvil"),
                 "the two anvil hints describe different blocks and must not share a message");
+    }
+
+    // --- the two switches OFF (TODO.md §87.E9, E9-M7; gate 15 runs them only ON) ---------------
+
+    /** advanced.yml with {@code key: true} rewritten to {@code false}, loaded the way the mod loads it. */
+    private static void withSwitchOff(Path dataFolder, String key) throws IOException {
+        final Path file = dataFolder.resolve("advanced.yml");
+        final String shipped = Files.readString(file);
+        assertTrue(shipped.contains(key + ": true"), "advanced.yml no longer ships " + key + ": true");
+        Files.writeString(file, shipped.replace(key + ": true", key + ": false"));
+        McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
+    }
+
+    @Test
+    void enchantLossOffExtractsEveryEnchantInFull(@TempDir Path dataFolder) throws IOException {
+        McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
+        assertEquals(SalvageManager.ArcaneOutcome.FAILED,
+                new SalvageManager(mmoPlayer).resolveEnchantOutcome(3, false, false),
+                "shipped: both rolls lost -> the enchant is lost");
+        withSwitchOff(dataFolder, "EnchantLossEnabled");
+        assertEquals(SalvageManager.ArcaneOutcome.FULL,
+                new SalvageManager(mmoPlayer).resolveEnchantOutcome(3, false, false),
+                "EnchantLossEnabled: false must extract it in full on the same lost rolls");
+    }
+
+    @Test
+    void enchantDowngradeOffHasNoPartialFallback(@TempDir Path dataFolder) throws IOException {
+        McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
+        assertEquals(SalvageManager.ArcaneOutcome.PARTIAL,
+                new SalvageManager(mmoPlayer).resolveEnchantOutcome(3, false, true),
+                "shipped: full roll lost, partial roll won -> one level lower");
+        withSwitchOff(dataFolder, "EnchantDowngradeEnabled");
+        assertEquals(SalvageManager.ArcaneOutcome.FAILED,
+                new SalvageManager(mmoPlayer).resolveEnchantOutcome(3, false, true),
+                "EnchantDowngradeEnabled: false must lose it on the same rolls, never a partial");
     }
 }

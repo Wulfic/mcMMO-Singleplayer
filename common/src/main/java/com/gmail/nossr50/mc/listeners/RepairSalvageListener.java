@@ -361,8 +361,8 @@ public final class RepairSalvageListener {
         // Arcane Forging: the repair may cost the item some or all of its enchantments. Legacy gates
         // the whole check on May_Lose_Enchants (off ⇒ repairs never touch enchantments) and on the
         // repair enchant-bypass perk, both outside the per-enchantment roll.
-        if (repairManager.isArcaneForgingEnchantLossEnabled()
-                && !Permissions.hasRepairEnchantBypassPerk(mmoPlayer.getPlayer())) {
+        if (repairManager.rollsArcaneForging(
+                Permissions.hasRepairEnchantBypassPerk(mmoPlayer.getPlayer()))) {
             applyArcaneForging(mmoPlayer, repairManager, item);
         }
 

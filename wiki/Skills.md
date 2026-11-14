@@ -105,6 +105,8 @@ Earn XP by fishing.
 | Ice Fishing | 1 | Reel in a hook resting on ice over water, with the ice in your crosshair, to melt a 3×3 fishing hole. |
 
 > Fishing has an **overfishing punishment**: casting repeatedly into the same small patch of water eventually stops paying and warns you. Move the boat.
+>
+> A catch landed **within 1 second of the last** pays no Fishing XP and rolls no treasure (the chat says *"Chaotic movements will scare fish!"*); you still keep the fish and its experience orb.
 
 ## Husbandry
 

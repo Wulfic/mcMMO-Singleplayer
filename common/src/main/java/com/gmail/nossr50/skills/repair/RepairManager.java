@@ -213,6 +213,19 @@ public class RepairManager extends SkillManager {
     }
 
     /**
+     * Whether a repair rolls Arcane Forging at all: legacy gates the whole {@code addEnchants} call on
+     * {@code May_Lose_Enchants} and on the repair enchant-bypass perk, outside any per-enchantment
+     * roll. Decided here rather than in the listener so the switch's OFF path is unit-testable
+     * (TODO.md §87.E9, E9-M7).
+     *
+     * @param enchantBypassPerk whether the player holds the repair enchant-bypass perk
+     * @return whether the repaired item's enchantments are rolled
+     */
+    public boolean rollsArcaneForging(boolean enchantBypassPerk) {
+        return isArcaneForgingEnchantLossEnabled() && !enchantBypassPerk;
+    }
+
+    /**
      * Resolve one enchantment's fate on repair. Both RNG draws are supplied by the caller (the
      * port's RNG convention — {@code ProbabilityUtil} has no test seam), so the branching itself is
      * deterministic and fully testable.

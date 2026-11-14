@@ -23,10 +23,16 @@ import org.jetbrains.annotations.Nullable;
  * fires <i>after</i> the block is gone and its vanilla drops have already spawned, so instead of
  * multiplying an existing drop we roll fresh loot and scatter the extra copies at the block position.
  *
- * <p>Each extra round is an independent {@link Block#getDroppedStacks} loot roll with the real
- * breaking context (block state, block entity, breaker, tool), so Fortune / Silk Touch behave exactly
- * as they did on the original break — the only observable difference from legacy is that a Fortune
- * bonus copy gets its own Fortune roll rather than duplicating the first roll's exact count.
+ * <p>Each extra round is an independent {@link Block#getDrops} loot roll with the real breaking
+ * context (block state, block entity, breaker, tool), so Fortune / Silk Touch behave exactly as they
+ * did on the original break.
+ *
+ * <p>⚠️ <b>Not legacy's model, kept on purpose (owner ruling 33, TODO.md §87.E9).</b> Legacy's
+ * {@code BlockListener#onBlockDropItemEvent} added a flat 1 (2 for a triple) to each dropped item
+ * <em>that is itself listed</em> under {@code Bonus_Drops}, and backed out when more than one block
+ * item dropped. Here a bonus round re-rolls the block's <em>whole</em> loot table, so everything the
+ * block drops comes again: a mature wheat's seeds as well as its wheat, and a Fortune ore's bonus copy
+ * gets its own Fortune roll rather than one more item. The wiki's Differences page says so.
  *
  * <p>Kept out of the skill managers (which stay MC-free/unit-tested): the managers decide
  * <i>whether</i> and <i>how many</i> extra drops to spawn; this class performs the vanilla-typed

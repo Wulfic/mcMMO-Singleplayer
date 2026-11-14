@@ -24,6 +24,8 @@ import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.skills.repair.repairables.Repairable;
 import com.gmail.nossr50.skills.repair.repairables.RepairableFactory;
 import com.gmail.nossr50.util.player.UserManager;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -243,5 +245,43 @@ class RepairManagerTest {
 
         assertTrue(repairManager.getPlacedAnvil(),
                 "the placed-anvil latch must set even with all feedback disabled");
+    }
+
+    // --- the two switches OFF (TODO.md §87.E9, E9-M7; gate 15 runs them only ON) ---------------
+
+    /** advanced.yml with {@code key: true} rewritten to {@code false}, loaded the way the mod loads it. */
+    private static void withSwitchOff(Path dataFolder, String key) throws IOException {
+        final Path file = dataFolder.resolve("advanced.yml");
+        final String shipped = Files.readString(file);
+        assertTrue(shipped.contains(key + ": true"), "advanced.yml no longer ships " + key + ": true");
+        Files.writeString(file, shipped.replace(key + ": true", key + ": false"));
+        McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
+    }
+
+    @Test
+    void mayLoseEnchantsOffSkipsArcaneForgingAltogether(@TempDir Path dataFolder) throws IOException {
+        McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
+        assertTrue(new RepairManager(mmoPlayer).rollsArcaneForging(false),
+                "shipped: a repair rolls Arcane Forging");
+        assertFalse(new RepairManager(mmoPlayer).rollsArcaneForging(true),
+                "the enchant-bypass perk skips it");
+        withSwitchOff(dataFolder, "May_Lose_Enchants");
+        assertFalse(new RepairManager(mmoPlayer).rollsArcaneForging(false),
+                "May_Lose_Enchants: false must leave every enchantment untouched (no roll at all)");
+    }
+
+    @Test
+    void downgradesOffKeepsASurvivingEnchantAtFullLevel(@TempDir Path dataFolder) throws IOException {
+        McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
+        assertEquals(RepairManager.ArcaneOutcome.DOWNGRADED,
+                new RepairManager(mmoPlayer).resolveEnchantOutcome(3, true, false),
+                "shipped: a kept level-3 enchant whose downgrade roll was not avoided drops a level");
+        withSwitchOff(dataFolder, "Downgrades_Enabled");
+        assertEquals(RepairManager.ArcaneOutcome.KEPT,
+                new RepairManager(mmoPlayer).resolveEnchantOutcome(3, true, false),
+                "Downgrades_Enabled: false must keep it at full level on the same rolls");
+        assertEquals(RepairManager.ArcaneOutcome.LOST,
+                new RepairManager(mmoPlayer).resolveEnchantOutcome(3, false, false),
+                "...but a lost keep roll still strips it (that is May_Lose_Enchants' job)");
     }
 }

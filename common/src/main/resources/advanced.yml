@@ -1162,9 +1162,10 @@ Skills:
                 RetroMode: 1000
 
         SteelArmStyle:
-            # BonusMin: Minimum bonus damage for unarmed
-            # BonusMax: Maximum bonus damage for unarmed
-            # IncreaseLevel: Bonus damage increases every increase level
+            # Bonus damage per unarmed hit, by Steel Arm Style rank (skillranks.yml): 0.5 + rank / 2,
+            # plus 1 more per rank from rank 18 on (+1 at rank 1, +13.5 at rank 20), scaled by your
+            # attack charge. Damage_Override: true uses the Override table below instead; a rank
+            # missing from it falls back to that formula. The shipped table equals the formula.
             Damage_Override: false
             Override:
                 Rank_1: 1

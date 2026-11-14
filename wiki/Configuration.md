@@ -267,7 +267,7 @@ unattended.
 | `EndermanEndermiteFarms` | Combat XP for an enderman that an endermite lured in. |
 | `COTWBreeding` | Husbandry XP for breeding your own Call of the Wild summons. |
 | `PreventArmorStandInteraction` / `PreventMannequinInteraction` | Combat XP for hitting a decoration. |
-| `Fishing` (+ `Fishing_ExploitFix_Options`) | Re-casting into the same spot forever. |
+| `Fishing` (+ `Fishing_ExploitFix_Options`) | Re-casting into the same spot forever, and Fishing XP and treasure for a catch landed within 1 second of the last (the fish and its orb are kept). |
 | `Movement` | Self-inflicted damage feeding fall and dodge XP in Parkour, Swimming and Flying. |
 | `TreeFellerReducedXP` | Full per-log XP when a whole tree comes down at once. |
 | `LimitTallPlantFarming` | XP from bone-mealed plants grown past natural height. |
