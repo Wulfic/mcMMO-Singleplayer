@@ -6,6 +6,7 @@ import com.gmail.nossr50.loader.LoaderEvents.BeforeBlockBreak;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -67,5 +68,14 @@ public final class ForgeMixinHooks {
             }
         }
         return true;
+    }
+
+    /**
+     * The tag {@code Entity.load} should assign: {@code loaded}, plus mcMMO's markers from {@code held} that it lacks
+     * ({@code ForgeEntityLoadMarkersMixin}, TODO.md 87.F D-87F-1).
+     */
+    public static @Nullable CompoundTag keepMarkersThroughLoad(@Nullable CompoundTag held,
+            @Nullable CompoundTag loaded) {
+        return ForgeEntityData.keepThroughLoad(held, loaded);
     }
 }

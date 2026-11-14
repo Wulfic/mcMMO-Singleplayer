@@ -321,9 +321,18 @@ final class CombatScenarios {
         return ctx.at(3, 0, 0);
     }
 
-    /** Where the dispenser stands: behind the spawn point, facing the player, so it fires its egg onto that point. */
-    private static BlockPos dispenser(ScenarioContext ctx) {
+    /**
+     * Where the spawner and then the dispenser stand: behind the spawn point. The dispenser faces the player, so it fires
+     * its egg onto that point.
+     */
+    private static BlockPos behindSpawn(ScenarioContext ctx) {
         return ctx.at(4, 0, 0);
+    }
+
+    /** Server thread: runs {@code command} on the server's own source, which the world's no-cheats setting doesn't gate. */
+    private static void serverCommand(ScenarioContext ctx, String command) {
+        ctx.server().getCommands().performPrefixedCommand(ctx.server().createCommandSourceStack().withLevel(ctx.level())
+                .withSuppressedOutput(), command);
     }
 
     /**
@@ -331,9 +340,12 @@ final class CombatScenarios {
      * ({@code EntityType#create(Level, EntitySpawnReason)}), so it proves the reason's mapping and never that a real
      * route still reaches the seam. mc/1.21.1 broke on exactly that, one route at a time, and NeoForge and Forge patch
      * spawn eggs and dispensers. So: a natural zombie pays Swords (the unhooked control fails here), then a zombie from
-     * each real route, {@code /summon}, a spawn egg used on the floor (a real use-on packet), a dispenser firing one, is
-     * struck once and pays experience.yml's {@code Eggs} multiplier, which must be below a natural zombie's 1.0 (it ships
-     * 0) or the routes cannot be told from a natural spawn. Gate 6's three spawn controls, ported (ruling 38).
+     * each real route, a spawner block, {@code /summon}, a spawn egg used on the floor (a real use-on packet), a
+     * dispenser firing one, is struck once and pays experience.yml's {@code Spawned} or {@code Eggs} multiplier, each of
+     * which must be below a natural zombie's 1.0 (both ship 0) or the routes cannot be told from a natural spawn. Gate
+     * 6's three spawn controls, ported (ruling 38), plus the spawner: the spawner and {@code /summon} create the mob and
+     * then load NBT into it, and Forge's {@code Entity.load} replaced the marker's tag there (TODO.md 87.F, D-87F-1), so
+     * the spawner leg runs first, being the farm the gate exists for.
      */
     static Scenario originRoutes() {
         final EntityType<?> zombie = Mobs.type("zombie");
@@ -346,23 +358,40 @@ final class CombatScenarios {
             final double eggs = McMMOMod.getExperienceConfig().getEggXpMultiplier();
             require(eggs < 1.0D, "experience.yml's Eggs multiplier is " + eggs + ": a zombie from a command, an egg or a "
                     + "dispenser pays what a natural one does, so no route can be told apart");
+            final double spawned = McMMOMod.getExperienceConfig().getSpawnedMobXpMultiplier();
+            require(spawned < 1.0D, "experience.yml's Spawned multiplier is " + spawned + ": a spawner's zombie pays "
+                    + "what a natural one does, so the spawner route cannot be told apart");
         }));
         steps.add(scoredHit("a natural zombie", EntitySpawnReason.NATURAL,
                 ctx -> creature(ctx, zombie, EntitySpawnReason.NATURAL), netheriteSword(), PrimarySkillType.SWORDS,
                 CombatScenarios::nothingElse));
+        steps.add(route("a spawner", EntitySpawnReason.SPAWNER, zombie, found, List.of(
+                Step.server("a spawner behind the spawn point, set to put one zombie on it", ctx -> {
+                    final BlockPos at = behindSpawn(ctx);
+                    final BlockPos to = routeSpawn(ctx);
+                    // Pos pins where the zombie lands; custom_spawn_rules {} lifts the light check (the arena is lit);
+                    // the long re-arm delay and MaxNearbyEntities 1 keep it to one zombie.
+                    serverCommand(ctx, "setblock " + at.getX() + " " + at.getY() + " " + at.getZ()
+                            + " minecraft:spawner{Delay:0s,MinSpawnDelay:32000,MaxSpawnDelay:32000,SpawnCount:1,"
+                            + "MaxNearbyEntities:1,RequiredPlayerRange:16,SpawnData:{entity:{id:\"minecraft:zombie\","
+                            + "Pos:[" + (to.getX() + 0.5D) + "d," + to.getY() + "d," + (to.getZ() + 0.5D) + "d]},"
+                            + "custom_spawn_rules:{}}}");
+                    require(ctx.level().getBlockState(at).is(Blocks.SPAWNER), "/setblock put no spawner at " + at);
+                }))));
+        steps.add(Step.server("take the spawner down",
+                ctx -> ctx.level().setBlockAndUpdate(behindSpawn(ctx), Blocks.AIR.defaultBlockState())));
         steps.add(route("/summon", EntitySpawnReason.COMMAND, zombie, found, List.of(
                 Step.server("summon a zombie on the server's command source", ctx -> {
                     final BlockPos at = routeSpawn(ctx);
-                    ctx.server().getCommands().performPrefixedCommand(ctx.server().createCommandSourceStack()
-                                    .withLevel(ctx.level()).withSuppressedOutput(),
-                            "summon minecraft:zombie " + (at.getX() + 0.5D) + " " + at.getY() + " " + (at.getZ() + 0.5D));
+                    serverCommand(ctx, "summon minecraft:zombie " + (at.getX() + 0.5D) + " " + at.getY() + " "
+                            + (at.getZ() + 0.5D));
                 }))));
         steps.add(route("a spawn egg", EntitySpawnReason.SPAWN_ITEM_USE, zombie, found, List.of(
                 Step.server("a zombie spawn egg in hand", ctx -> ctx.holdInMainHand(new ItemStack(Items.ZOMBIE_SPAWN_EGG))),
                 Actions.useItemOn("use it on the floor", ctx -> routeSpawn(ctx).below(), Direction.UP))));
         steps.add(route("a dispenser", EntitySpawnReason.DISPENSER, zombie, found, List.of(
                 Step.server("a dispenser facing the player, holding a zombie spawn egg; power it", ctx -> {
-                    final BlockPos at = dispenser(ctx);
+                    final BlockPos at = behindSpawn(ctx);
                     ctx.place(at, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.WEST));
                     require(ctx.level().getBlockEntity(at) instanceof DispenserBlockEntity, "the dispenser has no "
                             + "block entity");
@@ -371,8 +400,8 @@ final class CombatScenarios {
                     ctx.place(at.above(), Blocks.REDSTONE_BLOCK.defaultBlockState());
                 }))));
         steps.add(Step.server("take the dispenser down", ctx -> {
-            ctx.level().setBlockAndUpdate(dispenser(ctx).above(), Blocks.AIR.defaultBlockState());
-            ctx.level().setBlockAndUpdate(dispenser(ctx), Blocks.AIR.defaultBlockState());
+            ctx.level().setBlockAndUpdate(behindSpawn(ctx).above(), Blocks.AIR.defaultBlockState());
+            ctx.level().setBlockAndUpdate(behindSpawn(ctx), Blocks.AIR.defaultBlockState());
         }));
         return new Scenario("combat.xp.origin.routes", "the unhooked control: the natural zombie pays nothing either",
                 List.copyOf(steps));

@@ -1091,6 +1091,40 @@ Deleting it is recoverable: `git checkout <F2's parent> -- <paths>`, recorded be
 registry ×21 (85.J); any shipped-code change; the Trophy Hunter row in *Deferred* (gate 15's `hunter.trophy_hunter`
 covers it since R3; F2 closes the row).
 
+**F1's first chain (0e9a0536f, 16:19 – 17:27):** every prediction held except one, on **every Forge cell (5 of 5)**:
+`combat.xp.origin.routes` FAILED at `/summon` (a summoned zombie paid Swords **157.0**, legacy's figure 0.0). Fabric,
+Quilt and NeoForge passed it on all 16 of their cells. So the "NOT doing: any shipped-code change" line above is
+overridden by a defect, my call: an mcMMO defect found by the new scenario is fixed here, not deferred.
+
+**🔴 D-87F-1 (mcMMO on Forge, every pin): a mob that is created and then loaded from NBT loses its origin mark.**
+Read in Forge's own patched source, on all three pins (64.1.5, 65.1.5, 66.1.0): `Entity.load(ValueInput)` runs
+`this.persistentData = input.read("ForgeData", ...).orElse(null)` **unconditionally**, and ruling 8 keeps mcMMO's
+two markers (`mcmmo:mob_origin`, `mcmmo:bred_by`) in that tag. The stamp happens inside `EntityType.create`, and
+`EntityType.create(ValueInput, ...)` / `loadEntityRecursive` call `entity.load(input)` right after. Two vanilla routes
+go that way: `SummonCommand` (COMMAND) and **`BaseSpawner.serverTick`** (SPAWNER, `BaseSpawner:139` on 66.1.0).
+**So on Forge, a spawner's mobs pay full XP and count toward mob mastery: the anti-farm gate is off for the farm
+it exists for.** Spawn eggs and dispensers create without loading (no custom NBT on the egg), so they held.
+`combat.xp.origin` missed it because it calls `create(level, reason)` itself; gate 3's Forge probe stamps markers
+with `setMobOrigin` directly; gate 6 was Fabric only. **No scenario drove a real spawner, on any loader.**
+- **The red test:** `combat.xp.origin.routes` gains a **spawner** leg, run before `/summon`: a spawner block set
+  behind the spawn point by `/setblock` (on the server's source), its spawn data's entity tag carrying `Pos` (so the
+  zombie lands on the point), `custom_spawn_rules: {}` (the arena is lit), `Delay 0`, a 32000-tick re-arm,
+  `MaxNearbyEntities 1`. The mob comes from `BaseSpawner.serverTick`, the real route. Registry stays 213.
+  **Predicted before the fix** (`--only combat.xp.origin.routes`, release jars unchanged, probe jars rebuilt):
+  fabric 26.3 PASS; forge 26.3 FAIL at **"a spawner"**, Swords 157.0 against 0.0.
+- **The fix, my call: Forge-only, at the root cause.** `ForgeEntityLoadMarkersMixin` wraps that one `PUTFIELD` in
+  `Entity.load` (`@WrapOperation`, `allow = 1`): mcMMO's two keys the entity held before the load are carried into the
+  loaded tag **only where the loaded tag lacks them**, so a saved mob's own `ForgeData` still wins (chunk loads,
+  `/data merge`). The merge is a static on `ForgeEntityData` with a JUnit test. **Rejected:** re-stamping in common at
+  the `EntityType.create(ValueInput, ...)` returns (it patches two entry points, and any other create-then-load route
+  would stay broken on Forge); moving the markers off `persistentData` (a world-data migration, Tier 2, and ruling 8's).
+- **Predicted after:** forge 26.3 `combat.xp.origin.routes` PASS (all four routes); the grid ×21 `--only F1` 3 / 3
+  every cell; control ×4 0 passes; B1 / B2 as before (the spawner leg passes in both: neither mutation touches
+  SPAWNER); **B3, new, on forge 26.3:** the mixin's merge returns the loaded tag unchanged → `combat.xp.origin.routes`
+  FAILS at "a spawner", the other two pass. The release jars change (the Forge jar inside each), so F1's SHA is
+  re-recorded, not compared with T2's. Gate 2 (`mixin-allow-audit.py --check`) on the Forge pins, and gate 3 with
+  the Forge probe on 26.3 (boot 2 re-reads markers through this very `load`).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.

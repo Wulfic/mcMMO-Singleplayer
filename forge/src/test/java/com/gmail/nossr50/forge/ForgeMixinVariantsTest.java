@@ -44,6 +44,8 @@ class ForgeMixinVariantsTest {
     private static final Map<String, String> REPLACEMENTS = new LinkedHashMap<>();
     /** Forge-only mixins that fire a seam hook, not a stand-in for a common mixin. */
     private static final Set<String> SEAM = Set.of("ForgeAllowDamageMixin", "ForgeBlockBreakMixin");
+    /** Forge-only mixins that keep ruling 8's markers alive through one of Forge's own patches (TODO.md 87.F). */
+    private static final Set<String> STORAGE = Set.of("ForgeEntityLoadMarkersMixin");
 
     static {
         COPIES.put("ForgeBowShootMixin", "BowShootMixin");
@@ -128,6 +130,8 @@ class ForgeMixinVariantsTest {
                     + " loaded: " + original + ". Exactly one of them must, or the behaviour runs twice or never");
         }
         assertTrue(forgeNames.containsAll(SEAM), "the built mcmmo.forge.mixins.json lacks a seam mixin: " + forgeNames);
+        assertTrue(forgeNames.containsAll(STORAGE), "the built mcmmo.forge.mixins.json lacks a storage mixin: "
+                + forgeNames);
     }
 
     @Test
@@ -140,7 +144,8 @@ class ForgeMixinVariantsTest {
         }
         final Set<String> known = new TreeSet<>(variants().keySet());
         known.addAll(SEAM);
-        assertEquals(known, sources, "every forge mixin must be a copy, a replacement or a seam mixin here, so "
+        known.addAll(STORAGE);
+        assertEquals(known, sources, "every forge mixin must be a copy, a replacement, a seam or a storage mixin here, so "
                 + "nothing ships unchecked");
         assertEquals(known, mixinNames(Path.of(prop("mcmmo.repoRoot"),
                 "forge/src/main/resources/mcmmo.forge.mixins.json")), "mcmmo.forge.mixins.json must list every one");
