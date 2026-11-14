@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +60,34 @@ class MaterialMapStoreTest {
         assertTrue(store.isEnchantable("turtle_helmet"));
         assertFalse(store.isArmor("turtle_shell"));
         assertFalse(store.isEnchantable("turtle_shell"));
+    }
+
+    /**
+     * Upstream's pickaxe list named blocks by their wiki titles, 1.17 snapshot names and category names, none of which
+     * is a registry id, so Super Breaker never readied on them (owner ruling 30, TODO.md §87.E7a-3). Each corrected
+     * family is read here by its real id; {@code MaterialMapStoreVanillaIdsTest} guards the whole store.
+     */
+    @Test
+    void thePickaxeBlocksUpstreamMeantAreListedByTheirRegistryIds() {
+        for (String id : List.of("iron_block", "gold_block", "diamond_block", "emerald_block", "netherite_block",
+                "redstone_block", "coal_block", "quartz_block", "amethyst_block", "lapis_block", "lapis_ore",
+                "iron_chain", "enchanting_table", "light_weighted_pressure_plate", "heavy_weighted_pressure_plate",
+                "copper_block", "waxed_oxidized_copper", "white_concrete", "black_concrete", "red_glazed_terracotta",
+                "blue_terracotta", "red_nether_brick_slab", "red_nether_brick_stairs", "exposed_cut_copper_slab",
+                "oxidized_cut_copper_stairs", "waxed_oxidized_cut_copper_slab")) {
+            assertTrue(store.isIntendedToolPickaxe(id), id);
+        }
+        for (String dead : List.of("block_of_iron", "concrete", "chain", "lapis_lazuli_ore",
+                "semi_weathered_cut_copper_slab", "heat_block")) {
+            assertFalse(store.isIntendedToolPickaxe(dead), dead);
+        }
+        assertTrue(store.isOre("lapis_ore"));
+        assertTrue(store.isOre("nether_quartz_ore"));
+        assertFalse(store.isOre("quartz_ore"));
+        assertTrue(store.isMossyWhiteListed("dirt_path"));
+        assertFalse(store.isMossyWhiteListed("grass_path"));
+        assertTrue(store.isGoldTool("golden_sword"));
+        assertFalse(store.isGoldTool("gold_sword"));
     }
 
     @Test

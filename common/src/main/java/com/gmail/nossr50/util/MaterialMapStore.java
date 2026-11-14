@@ -3,6 +3,7 @@ package com.gmail.nossr50.util;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -17,6 +18,10 @@ import org.jetbrains.annotations.NotNull;
  */
 public class MaterialMapStore {
 
+    /** The sixteen dye colours, in vanilla's order: the prefixes of every dyed block family. */
+    private static final @NotNull List<String> DYE_COLORS = List.of("white", "orange", "magenta", "light_blue",
+            "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black");
+
     private final @NotNull HashSet<String> abilityBlackList;
     private final @NotNull HashSet<String> toolBlackList;
     private final @NotNull HashSet<String> mossyWhiteList;
@@ -26,7 +31,6 @@ public class MaterialMapStore {
     private final @NotNull HashSet<String> canMakeShroomyWhiteList;
     private final @NotNull HashSet<String> multiBlockPlant;
     private final @NotNull HashSet<String> multiBlockHangingPlant;
-    private final @NotNull HashSet<String> foodItemWhiteList;
     private final @NotNull HashSet<String> glassBlocks;
     private final @NotNull HashSet<String> hylianLuckFlowers;
     private final @NotNull HashSet<String> hylianLuckBushBlocks;
@@ -79,7 +83,6 @@ public class MaterialMapStore {
         canMakeShroomyWhiteList = new HashSet<>();
         multiBlockPlant = new HashSet<>();
         multiBlockHangingPlant = new HashSet<>();
-        foodItemWhiteList = new HashSet<>();
         glassBlocks = new HashSet<>();
         hylianLuckFlowers = new HashSet<>();
         hylianLuckBushBlocks = new HashSet<>();
@@ -136,7 +139,6 @@ public class MaterialMapStore {
         fillShroomyWhiteList();
         fillMultiBlockPlantSet();
         fillMultiBlockHangingPlantSet();
-        fillFoodWhiteList();
         fillGlassBlockWhiteList();
         fillHylianLuckFlowers();
         fillHylianLuckBushBlocks();
@@ -239,11 +241,9 @@ public class MaterialMapStore {
         ores.add("coal_ore");
         ores.add("diamond_ore");
         ores.add("nether_quartz_ore");
-        ores.add("quartz_ore"); //Pre 1.13
         ores.add("gold_ore");
         ores.add("iron_ore");
         ores.add("lapis_ore");
-        ores.add("lapis_lazuli_ore");
         ores.add("redstone_ore");
         ores.add("emerald_ore");
         ores.add("ancient_debris");
@@ -258,7 +258,6 @@ public class MaterialMapStore {
         ores.add("deepslate_emerald_ore");
         ores.add("deepslate_iron_ore");
         ores.add("deepslate_gold_ore");
-//        ores.add("deepslate_lapis_lazuli_ore");
         ores.add("deepslate_lapis_ore");
         ores.add("copper_ore");
     }
@@ -266,7 +265,6 @@ public class MaterialMapStore {
     private void fillIntendedTools() {
         intendedToolPickAxe.addAll(ores);
 
-        intendedToolPickAxe.add("lapis_lazuli_ore");
         intendedToolPickAxe.add("packed_mud");
         intendedToolPickAxe.add("mud_bricks");
         intendedToolPickAxe.add("reinforced_deepslate");
@@ -276,34 +274,40 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("frosted_ice");
         intendedToolPickAxe.add("anvil");
         intendedToolPickAxe.add("bell");
-        intendedToolPickAxe.add("block_of_redstone");
+        intendedToolPickAxe.add("redstone_block");
         intendedToolPickAxe.add("brewing_stand");
         intendedToolPickAxe.add("cauldron");
-        intendedToolPickAxe.add("chain");
+        // `chain` until 1.21.9 renamed it when the copper chains arrived (TODO.md §87.E7a-3).
+        intendedToolPickAxe.add("iron_chain");
         intendedToolPickAxe.add("hopper");
         intendedToolPickAxe.add("iron_bars");
         intendedToolPickAxe.add("iron_door");
         intendedToolPickAxe.add("iron_trapdoor");
         intendedToolPickAxe.add("lantern");
-        intendedToolPickAxe.add("weighted_pressure_plates");
-        intendedToolPickAxe.add("block_of_iron");
-        intendedToolPickAxe.add("copper_blocks");
+        intendedToolPickAxe.add("light_weighted_pressure_plate");
+        intendedToolPickAxe.add("heavy_weighted_pressure_plate");
+        intendedToolPickAxe.add("iron_block");
+        intendedToolPickAxe.add("copper_block");
+        intendedToolPickAxe.add("exposed_copper");
+        intendedToolPickAxe.add("weathered_copper");
+        intendedToolPickAxe.add("oxidized_copper");
+        intendedToolPickAxe.add("waxed_copper_block");
+        intendedToolPickAxe.add("waxed_exposed_copper");
+        intendedToolPickAxe.add("waxed_weathered_copper");
+        intendedToolPickAxe.add("waxed_oxidized_copper");
         intendedToolPickAxe.add("cut_copper");
         intendedToolPickAxe.add("cut_copper_slab");
         intendedToolPickAxe.add("cut_copper_stairs");
-        intendedToolPickAxe.add("lapis_lazuli_block");
+        intendedToolPickAxe.add("lapis_block");
         intendedToolPickAxe.add("lightning_rod");
-        intendedToolPickAxe.add("block_of_diamond");
-        intendedToolPickAxe.add("block_of_emerald");
-        intendedToolPickAxe.add("block_of_gold");
-        intendedToolPickAxe.add("block_of_netherite");
+        intendedToolPickAxe.add("diamond_block");
+        intendedToolPickAxe.add("emerald_block");
+        intendedToolPickAxe.add("gold_block");
+        intendedToolPickAxe.add("netherite_block");
         intendedToolPickAxe.add("piston");
         intendedToolPickAxe.add("sticky_piston");
         intendedToolPickAxe.add("conduit");
         intendedToolPickAxe.add("shulker_box");
-        intendedToolPickAxe.add("element_constructor"); //be & ee
-        intendedToolPickAxe.add("compound_creator"); //be & ee
-        intendedToolPickAxe.add("material_reducer"); //be & ee
         intendedToolPickAxe.add("activator_rail");
         intendedToolPickAxe.add("detector_rail");
         intendedToolPickAxe.add("powered_rail");
@@ -316,25 +320,28 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("polished_basalt");
         intendedToolPickAxe.add("blackstone");
         intendedToolPickAxe.add("blast_furnace");
-        intendedToolPickAxe.add("block_of_coal");
-        intendedToolPickAxe.add("block_of_quartz");
+        intendedToolPickAxe.add("coal_block");
+        intendedToolPickAxe.add("quartz_block");
         intendedToolPickAxe.add("bricks");
         intendedToolPickAxe.add("cobblestone");
         intendedToolPickAxe.add("cobblestone_wall");
-        intendedToolPickAxe.add("concrete");
+        for (String color : DYE_COLORS) {
+            intendedToolPickAxe.add(color + "_concrete");
+        }
         intendedToolPickAxe.add("dark_prismarine");
         intendedToolPickAxe.add("diorite");
         intendedToolPickAxe.add("dispenser");
         intendedToolPickAxe.add("dripstone_block");
         intendedToolPickAxe.add("dropper");
-        intendedToolPickAxe.add("enchantment_table");
+        intendedToolPickAxe.add("enchanting_table");
         intendedToolPickAxe.add("end_stone");
         intendedToolPickAxe.add("ender_chest");
         intendedToolPickAxe.add("furnace");
-        intendedToolPickAxe.add("glazed_terracotta");
+        for (String color : DYE_COLORS) {
+            intendedToolPickAxe.add(color + "_glazed_terracotta");
+        }
         intendedToolPickAxe.add("granite");
         intendedToolPickAxe.add("grindstone");
-        intendedToolPickAxe.add("heat_block"); //be & ee
         intendedToolPickAxe.add("lodestone");
         intendedToolPickAxe.add("mossy_cobblestone");
         intendedToolPickAxe.add("nether_bricks");
@@ -357,7 +364,9 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("spawner");
         intendedToolPickAxe.add("stonecutter");
 //        intendedToolPickAxe.add("slabs");
-        intendedToolPickAxe.add("colored_terracotta");
+        for (String color : DYE_COLORS) {
+            intendedToolPickAxe.add(color + "_terracotta");
+        }
 //        intendedToolPickAxe.add("stairs");
         intendedToolPickAxe.add("smooth_stone");
         intendedToolPickAxe.add("stone");
@@ -367,11 +376,10 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("terracotta");
         intendedToolPickAxe.add("ancient_debris");
         intendedToolPickAxe.add("crying_obsidian");
-        intendedToolPickAxe.add("glowing_obsidian"); //be
         intendedToolPickAxe.add("obsidian");
         intendedToolPickAxe.add("respawn_anchor");
 
-        //slabs
+        //slabs (cut_copper_slab is listed above with the other cut copper)
         intendedToolPickAxe.add("petrified_oak_slab");
         intendedToolPickAxe.add("stone_slab");
         intendedToolPickAxe.add("smooth_stone_slab");
@@ -395,7 +403,7 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("prismarine_brick_slab");
         intendedToolPickAxe.add("dark_prismarine_slab");
         intendedToolPickAxe.add("nether_brick_slab");
-        intendedToolPickAxe.add("red_netherbrick_slab");
+        intendedToolPickAxe.add("red_nether_brick_slab");
         intendedToolPickAxe.add("quartz_slab");
         intendedToolPickAxe.add("smooth_quartz_slab");
         intendedToolPickAxe.add("purpur_slab");
@@ -403,17 +411,16 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("blackstone_slab");
         intendedToolPickAxe.add("polished_blackstone_slab");
         intendedToolPickAxe.add("polished_blackstone_brick_slab");
-        intendedToolPickAxe.add("lightly_weathered_cut_copper_slab");
-        intendedToolPickAxe.add("semi_weathered_cut_copper_slab");
-        intendedToolPickAxe.add("waxed_semi_weathered_cut_copper_slab");
+        intendedToolPickAxe.add("exposed_cut_copper_slab");
         intendedToolPickAxe.add("weathered_cut_copper_slab");
+        intendedToolPickAxe.add("oxidized_cut_copper_slab");
         intendedToolPickAxe.add("waxed_cut_copper_slab");
-        intendedToolPickAxe.add("waxed_lightly_weathered_cut_copper_slab");
+        intendedToolPickAxe.add("waxed_exposed_cut_copper_slab");
+        intendedToolPickAxe.add("waxed_weathered_cut_copper_slab");
+        intendedToolPickAxe.add("waxed_oxidized_cut_copper_slab");
 
-        //stairs (not all of these exist, just copied the above list and replaced slab with stairs)
-        intendedToolPickAxe.add("petrified_oak_stairs");
+        //stairs
         intendedToolPickAxe.add("stone_stairs");
-        intendedToolPickAxe.add("smooth_stone_stairs");
         intendedToolPickAxe.add("cobblestone_stairs");
         intendedToolPickAxe.add("mossy_cobblestone_stairs");
         intendedToolPickAxe.add("stone_brick_stairs");
@@ -425,16 +432,14 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("granite_stairs");
         intendedToolPickAxe.add("polished_granite_stairs");
         intendedToolPickAxe.add("sandstone_stairs");
-        intendedToolPickAxe.add("cut_sandstone_stairs");
         intendedToolPickAxe.add("smooth_sandstone_stairs");
         intendedToolPickAxe.add("red_sandstone_stairs");
-        intendedToolPickAxe.add("cut_red_sandstone_stairs");
         intendedToolPickAxe.add("smooth_red_sandstone_stairs");
         intendedToolPickAxe.add("brick_stairs");
         intendedToolPickAxe.add("prismarine_brick_stairs");
         intendedToolPickAxe.add("dark_prismarine_stairs");
         intendedToolPickAxe.add("nether_brick_stairs");
-        intendedToolPickAxe.add("red_netherbrick_stairs");
+        intendedToolPickAxe.add("red_nether_brick_stairs");
         intendedToolPickAxe.add("quartz_stairs");
         intendedToolPickAxe.add("smooth_quartz_stairs");
         intendedToolPickAxe.add("purpur_stairs");
@@ -442,17 +447,18 @@ public class MaterialMapStore {
         intendedToolPickAxe.add("blackstone_stairs");
         intendedToolPickAxe.add("polished_blackstone_stairs");
         intendedToolPickAxe.add("polished_blackstone_brick_stairs");
-        intendedToolPickAxe.add("lightly_weathered_cut_copper_stairs");
-        intendedToolPickAxe.add("semi_weathered_cut_copper_stairs");
-        intendedToolPickAxe.add("waxed_semi_weathered_cut_copper_stairs");
+        intendedToolPickAxe.add("exposed_cut_copper_stairs");
         intendedToolPickAxe.add("weathered_cut_copper_stairs");
+        intendedToolPickAxe.add("oxidized_cut_copper_stairs");
         intendedToolPickAxe.add("waxed_cut_copper_stairs");
-        intendedToolPickAxe.add("waxed_lightly_weathered_cut_copper_stairs");
+        intendedToolPickAxe.add("waxed_exposed_cut_copper_stairs");
+        intendedToolPickAxe.add("waxed_weathered_cut_copper_stairs");
+        intendedToolPickAxe.add("waxed_oxidized_cut_copper_stairs");
 
         //1.17 Mining (non-ores)
         intendedToolPickAxe.add("calcite");
         intendedToolPickAxe.add("smooth_basalt");
-        intendedToolPickAxe.add("block_of_amethyst");
+        intendedToolPickAxe.add("amethyst_block");
         intendedToolPickAxe.add("small_amethyst_bud");
         intendedToolPickAxe.add("medium_amethyst_bud");
         intendedToolPickAxe.add("large_amethyst_bud");
@@ -581,60 +587,50 @@ public class MaterialMapStore {
     }
 
     private void fillSwords() {
-        swords.add("wood_sword");
         swords.add("wooden_sword");
         swords.add("stone_sword");
         swords.add("copper_sword");
         swords.add("iron_sword");
-        swords.add("gold_sword");
         swords.add("golden_sword");
         swords.add("diamond_sword");
         swords.add("netherite_sword");
     }
 
     private void fillAxes() {
-        axes.add("wood_axe");
         axes.add("wooden_axe");
         axes.add("stone_axe");
         axes.add("copper_axe");
         axes.add("iron_axe");
-        axes.add("gold_axe");
         axes.add("golden_axe");
         axes.add("diamond_axe");
         axes.add("netherite_axe");
     }
 
     private void fillPickAxes() {
-        pickAxes.add("wood_pickaxe");
         pickAxes.add("wooden_pickaxe");
         pickAxes.add("stone_pickaxe");
         pickAxes.add("copper_pickaxe");
         pickAxes.add("iron_pickaxe");
-        pickAxes.add("gold_pickaxe");
         pickAxes.add("golden_pickaxe");
         pickAxes.add("diamond_pickaxe");
         pickAxes.add("netherite_pickaxe");
     }
 
     private void fillHoes() {
-        hoes.add("wood_hoe");
         hoes.add("wooden_hoe");
         hoes.add("stone_hoe");
         hoes.add("copper_hoe");
         hoes.add("iron_hoe");
-        hoes.add("gold_hoe");
         hoes.add("golden_hoe");
         hoes.add("diamond_hoe");
         hoes.add("netherite_hoe");
     }
 
     private void fillShovels() {
-        shovels.add("wood_shovel");
         shovels.add("wooden_shovel");
         shovels.add("stone_shovel");
         shovels.add("copper_shovel");
         shovels.add("iron_shovel");
-        shovels.add("gold_shovel");
         shovels.add("golden_shovel");
         shovels.add("diamond_shovel");
         shovels.add("netherite_shovel");
@@ -669,10 +665,6 @@ public class MaterialMapStore {
     }
 
     private void fillGoldArmorWhiteList() {
-        goldArmor.add("gold_helmet");
-        goldArmor.add("gold_chestplate");
-        goldArmor.add("gold_leggings");
-        goldArmor.add("gold_boots");
 
         //Gold became Golden post 1.13
         goldArmor.add("golden_helmet");
@@ -696,11 +688,6 @@ public class MaterialMapStore {
     }
 
     private void fillWoodToolsWhiteList() {
-        woodTools.add("wood_sword");
-        woodTools.add("wood_axe");
-        woodTools.add("wood_hoe");
-        woodTools.add("wood_pickaxe");
-        woodTools.add("wood_shovel");
 
         //Wood became wooden post 1.13
         woodTools.add("wooden_sword");
@@ -745,11 +732,6 @@ public class MaterialMapStore {
     }
 
     private void fillGoldToolsWhiteList() {
-        goldTools.add("gold_sword");
-        goldTools.add("gold_axe");
-        goldTools.add("gold_hoe");
-        goldTools.add("gold_pickaxe");
-        goldTools.add("gold_shovel");
 
         //Gold became golden post 1.13
         goldTools.add("golden_sword");
@@ -813,45 +795,6 @@ public class MaterialMapStore {
         glassBlocks.add("white_stained_glass_pane");
         glassBlocks.add("yellow_stained_glass");
         glassBlocks.add("yellow_stained_glass_pane");
-    }
-
-    private void fillFoodWhiteList() {
-        foodItemWhiteList.add("apple");
-        foodItemWhiteList.add("baked_potato");
-        foodItemWhiteList.add("beetroot");
-        foodItemWhiteList.add("beetroot_soup");
-        foodItemWhiteList.add("bread");
-        foodItemWhiteList.add("cake");
-        foodItemWhiteList.add("carrot");
-        foodItemWhiteList.add("chorus_fruit");
-        foodItemWhiteList.add("cooked_chicken");
-        foodItemWhiteList.add("cooked_cod");
-        foodItemWhiteList.add("cooked_mutton");
-        foodItemWhiteList.add("cooked_porkchop");
-        foodItemWhiteList.add("cooked_rabbit");
-        foodItemWhiteList.add("cooked_salmon");
-        foodItemWhiteList.add("cookie");
-        foodItemWhiteList.add("dried_kelp");
-        foodItemWhiteList.add("golden_apple");
-        foodItemWhiteList.add("enchanted_golden_apple");
-        foodItemWhiteList.add("golden_carrot");
-        foodItemWhiteList.add("melon_slice");
-        foodItemWhiteList.add("mushroom_stew");
-        foodItemWhiteList.add("poisonous_potato");
-        foodItemWhiteList.add("potato");
-        foodItemWhiteList.add("pumpkin_pie");
-        foodItemWhiteList.add("rabbit_stew");
-        foodItemWhiteList.add("raw_beef");
-        foodItemWhiteList.add("raw_chicken");
-        foodItemWhiteList.add("raw_cod");
-        foodItemWhiteList.add("raw_mutton");
-        foodItemWhiteList.add("raw_porkchop");
-        foodItemWhiteList.add("raw_rabbit");
-        foodItemWhiteList.add("raw_salmon");
-        foodItemWhiteList.add("rotten_flesh");
-        foodItemWhiteList.add("suspicious_stew");
-        foodItemWhiteList.add("sweet_berries");
-        foodItemWhiteList.add("tropical_fish");
     }
 
     /**
@@ -1008,10 +951,6 @@ public class MaterialMapStore {
         return glassBlocks.contains(id);
     }
 
-    public boolean isFood(@NotNull String id) {
-        return foodItemWhiteList.contains(id);
-    }
-
     private void fillMultiBlockPlantSet() {
         //Multi-Block Plants
         multiBlockPlant.add("cactus");
@@ -1110,13 +1049,11 @@ public class MaterialMapStore {
     private void fillMossyWhiteList() {
         mossyWhiteList.add("cobblestone");
         mossyWhiteList.add("dirt");
-        // PORT (§F upstream-bug fix): upstream still lists only "grass_path", the pre-1.17 name of
-        // this block. Against a modern registry that entry matches nothing, so a dirt path could
-        // never be mossified even though the conversion table maps it (see
-        // Herbalism#greenTerraConversionTarget). Both names are listed: "dirt_path" is what actually
-        // matches, "grass_path" is kept so an operator's pre-1.17 expectations still read true.
+        // PORT (§F upstream-bug fix): upstream lists only "grass_path", the pre-1.17 name of this block, which matches
+        // nothing in a modern registry, so a dirt path could never be mossified even though the conversion table maps it
+        // (see Herbalism#greenTerraConversionTarget). The dead name is gone too (TODO.md §87.E7a-3,
+        // MaterialMapStoreVanillaIdsTest): an id no version has can only ever read false.
         mossyWhiteList.add("dirt_path");
-        mossyWhiteList.add("grass_path");
         mossyWhiteList.add("stone_bricks");
         mossyWhiteList.add("cobblestone_wall");
     }
@@ -1410,7 +1347,6 @@ public class MaterialMapStore {
         blackList.add("dropper");
         blackList.add("hopper");
         blackList.add("armor_stand");
-        blackList.add("mannequin");
     }
 
     private void fillAbilityBlackList() {
