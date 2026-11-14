@@ -445,7 +445,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3 + E7b code done, in-game proof at T; next R3 = 87.E8)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3, E7b + E8 code done, in-game proof at T; next R4 = 87.E9)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -802,6 +802,20 @@ scenarios beside them), control ×4 (0 passes).
 ⚠️ **Risk for T:** the Trick Shot floor bounce depends on vanilla's arrow physics after the relaunch (spread is random,
 ±~1°); the bounce count is read from the duck, not inferred from where the arrow lands, so geometry only has to keep
 each hop on the floor.
+
+**RESULT, R3 code (session 96): b8e9d8e64 (Trick Shot, ships) + 7a5c0a169 (docs, ships) + 769236f94 (harness).**
+c1: 11 tests red first on stubs (the two "never bounces" cases pass on a stub that always refuses; B2 (e) is their
+proof); `:common:26.3:build` 2,175 / 0; `mixin-allow-audit.py --check` (26.3) OK 68, both new injectors computed 1;
+`:fabric:26.3:compileJava` + `probeJar` exit 0. c2: guard red first 8 / 8; the caveat pass also found the in-game
+description ("Richochet arrows with steep angles", the same backwards claim), fixed and guarded; 2,183 / 0. c3:
+ScenarioRegistryTest at 204; `:fabric:26.3:probeJar`, `:neoforge:26.3:probeJar`, `:forge:26.3:compileJava`,
+NeoForgeProbeMixinShapeTest exit 0. **Changed from the plan while writing c3:** Trick Shot and Trophy Hunter run from
+main-jar mixins, which the unhooked control does not reach, so both scenarios would have passed under it: two control
+cuts (`ControlTrickShotProbeMixin`, `ControlTrophyHunterProbeMixin`) added. Mob Mastery writes the husk counter
+through `PlayerProfileProbeAccessor` and restores it; each E8 scenario's arena heals a counter left at mastery (a
+failed run would otherwise add +3 to every later husk hit). Arrow Retrieval asserts ≥ 1 draw per round, not "1 per
+launch": `Ranged.shot` does not report how many launches a strike took. ⬜ In-game proof (smoke, grid, control, B1 +
+B2, and gates 3 + 14 for the new main-jar mixin on every loader): **T**.
 
 **NOT doing in E8:** a ricochet that then strikes a creature (the weapon stays the crossbow, so it is the ordinary
 Crossbows path, unit-reasoned, not placed in game); Limit Break (E9); Daze (ruling 16); Trophy Hunter on tiers 2 – 4
