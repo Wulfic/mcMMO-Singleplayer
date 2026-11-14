@@ -99,6 +99,7 @@ public final class RecordingLoaderEvents implements LoaderEvents {
     public void onAllowDamage(AllowDamage handler) {
         delegate.onAllowDamage((entity, source, amount) -> {
             ProbeRecorder.record("allowDamage");
+            ProbeRecorder.recordDamage(entity.getId(), entity.getHealth());
             return unhooked || handler.allowDamage(entity, source, amount);
         });
     }

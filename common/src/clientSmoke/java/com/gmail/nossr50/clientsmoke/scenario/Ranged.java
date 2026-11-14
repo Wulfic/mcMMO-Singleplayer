@@ -245,6 +245,7 @@ public final class Ranged {
                     && projectile.getOwner() == ctx.player() && !known.contains(projectile.getUUID())) {
                 shot[0] = projectile;
                 rememberDraw(ctx, key, launcher);
+                Health.atTheHit(ctx, key, living.getId(), damages[0]);
                 ctx.remember(key + ".after", living.isAlive() ? living.getHealth() : 0.0F);
                 ctx.remember(key + ".forwards", ctx.forwards("allowDamage") - damages[0]);
                 projectile.discard();
