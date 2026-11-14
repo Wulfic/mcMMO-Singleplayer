@@ -155,11 +155,11 @@ Skills:
         # Concoctions tier of the player who last used that stand (tier 1 if nobody has).
         # Vanilla ingredients always go in. false = hoppers feed vanilla ingredients only.
         Enabled_for_Hoppers: true
-        # Prevent Hoppers from transferring ingredients into Brewing Stands
-        # (not honoured by this port yet: hoppers transfer as above whatever this says)
+        # true = no hopper, dropper or hopper minecart puts anything in a Brewing Stand's ingredient
+        # slot (vanilla ingredients included). Your own hand still can. Fuel is never blocked.
         Prevent_Hopper_Transfer_Ingredients: false
-        # Prevent Hoppers from transferring bottles into Brewing Stands
-        # (not honoured by this port yet: hoppers transfer bottles whatever this says)
+        # true = no hopper, dropper or hopper minecart puts anything in a Brewing Stand's three bottle
+        # slots (potions, water bottles, glass bottles). Your own hand still can.
         Prevent_Hopper_Transfer_Bottles: false
         Level_Cap: 0
     Archery:

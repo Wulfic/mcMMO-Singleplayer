@@ -28,7 +28,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *
  * <p>Every brew check is judged at a Concoctions tier: the stand owner's, tier 1 with no owner
  * ({@code AlchemyListener#tierOf}). A fourth, instance injection on {@code canPlaceItem} lets hoppers
- * feed mcMMO's own ingredients (TODO.md §87.C6c).
+ * feed mcMMO's own ingredients (TODO.md §87.C6c) and honours config.yml's
+ * {@code Prevent_Hopper_Transfer_*} switches (§87.E9).
  *
  * <p>Three injections into {@code static} vanilla methods (hence the {@code static} handlers):
  * <ul>
@@ -119,19 +120,25 @@ public abstract class BrewingStandBlockEntityMixin {
     }
 
     /**
-     * Lets a hopper (anything that asks the stand's {@code canPlaceItem}) feed an mcMMO ingredient
-     * vanilla does not know, at the stand owner's Concoctions tier (owner ruling 4, TODO.md §87.C6c).
-     * A {@code true} here only widens: every other slot and every refusal fall through to vanilla's
-     * own check.
+     * Judges what automation (anything that asks the stand's {@code canPlaceItem}: a hopper, a
+     * dropper, a loader's item handler; javap shows no brewing-menu slot calls it) may put in the
+     * stand. First config.yml's {@code Prevent_Hopper_Transfer_*} switches shut a slot outright
+     * ({@link AlchemyListener#hopperRefuses}, TODO.md §87.E9); then the ingredient slot is widened to
+     * an mcMMO ingredient vanilla does not know, at the stand owner's Concoctions tier (owner ruling
+     * 4, TODO.md §87.C6c). Everything else falls through to vanilla's own check.
      */
     @Inject(method = "canPlaceItem", allow = 1, at = @At("HEAD"), cancellable = true)
-    private void mcmmo$acceptMcMMOIngredientFromHopper(int slot, ItemStack stack,
+    private void mcmmo$judgeHopperPlacement(int slot, ItemStack stack,
             CallbackInfoReturnable<Boolean> cir) {
-        if (slot != AlchemyPotionBrewer.INGREDIENT_SLOT) {
+        final BrewingStandBlockEntity self = (BrewingStandBlockEntity) (Object) this;
+        if (!(self.getLevel() instanceof ServerLevel)) {
             return;
         }
-        final BrewingStandBlockEntity self = (BrewingStandBlockEntity) (Object) this;
-        if (self.getLevel() instanceof ServerLevel
+        if (AlchemyListener.hopperRefuses(slot)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (slot == AlchemyPotionBrewer.INGREDIENT_SLOT
                 && AlchemyListener.mayPlaceByHopper(self.getBlockPos(), stack)) {
             cir.setReturnValue(true);
         }

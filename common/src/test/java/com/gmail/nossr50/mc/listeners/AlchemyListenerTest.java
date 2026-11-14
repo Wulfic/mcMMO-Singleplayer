@@ -157,6 +157,48 @@ class AlchemyListenerTest {
         assertFalse(AlchemyListener.mayPlaceByHopper(STAND_POS, new ItemStack(Items.CARROT)));
     }
 
+    // --- Prevent_Hopper_Transfer_* (TODO.md §87.E9, E9-M6) -------------------------------------
+
+    @Test
+    void preventIngredientsShutsTheStandsIngredientSlotToAutomation(@TempDir Path dataFolder)
+            throws Exception {
+        // End to end through the applied mixin: the stand's own canPlaceItem, which only automation
+        // asks (javap: no brewing-menu slot calls it). Sugar is a tier-1 mcMMO ingredient that the
+        // existing widen would otherwise accept, so a "true" here is mcMMO's widen winning over the
+        // switch; with the switch honoured it must be "false" before vanilla is consulted at all.
+        withGeneralConfig(dataFolder, "Prevent_Hopper_Transfer_Ingredients");
+        assertFalse(standAt(STAND_POS).canPlaceItem(3, new ItemStack(Items.SUGAR)),
+                "Prevent_Hopper_Transfer_Ingredients: true must keep a hopper out of the ingredient slot");
+    }
+
+    @Test
+    void preventBottlesShutsTheThreeBottleSlotsToAutomation(@TempDir Path dataFolder) throws Exception {
+        withGeneralConfig(dataFolder, "Prevent_Hopper_Transfer_Bottles");
+        final BrewingStandBlockEntity stand = standAt(STAND_POS);
+        for (int slot = 0; slot < 3; slot++) {
+            assertFalse(stand.canPlaceItem(slot, new ItemStack(Items.POTION)),
+                    "Prevent_Hopper_Transfer_Bottles: true must keep a hopper out of bottle slot " + slot);
+        }
+    }
+
+    /** A config.yml with {@code key} switched on, loaded the way the mod loads it. */
+    private static void withGeneralConfig(Path dataFolder, String key) throws Exception {
+        new GeneralConfig(dataFolder);
+        final Path file = dataFolder.resolve("config.yml");
+        final String shipped = java.nio.file.Files.readString(file);
+        assertTrue(shipped.contains(key + ": false"), "config.yml no longer ships " + key + ": false");
+        java.nio.file.Files.writeString(file, shipped.replace(key + ": false", key + ": true"));
+        McMMOMod.setGeneralConfig(new GeneralConfig(dataFolder));
+    }
+
+    /** A real brewing stand in a (mocked) server level, so the mixin's server-side branch runs. */
+    private BrewingStandBlockEntity standAt(BlockPos pos) {
+        final BrewingStandBlockEntity stand = new BrewingStandBlockEntity(pos,
+                net.minecraft.world.level.block.Blocks.BREWING_STAND.defaultBlockState());
+        stand.setLevel(world);
+        return stand;
+    }
+
     // --- the brew gate before 26.3 (only the slots are passed) ---------------------------------
 
     @Test

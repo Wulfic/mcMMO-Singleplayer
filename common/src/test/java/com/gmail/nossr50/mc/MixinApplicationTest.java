@@ -220,7 +220,7 @@ class MixinApplicationTest {
                         + "BrewingStandBlockEntity — every brew would run at vanilla speed in-game");
 
         final boolean hasHopperHook = Arrays.stream(BrewingStandBlockEntity.class.getDeclaredMethods())
-                .anyMatch(method -> method.getName().contains("acceptMcMMOIngredientFromHopper"));
+                .anyMatch(method -> method.getName().contains("judgeHopperPlacement"));
         assertTrue(hasHopperHook,
                 "BrewingStandBlockEntityMixin's canPlaceItem injector did not apply — hoppers could "
                         + "never feed mcMMO's own ingredients in-game (TODO.md §87.C6c)");

@@ -226,4 +226,26 @@ class AlchemyPotionBrewerTest {
         assertTrue(slots.get(AlchemyPotionBrewer.INGREDIENT_SLOT).isEmpty(), "the golden apple was consumed");
         verify(alchemyManager).handlePotionBrewSuccesses(PotionStage.TWO, 1);
     }
+
+    // --- Prevent_Hopper_Transfer_* by slot (TODO.md §87.E9, E9-M6) -----------------------------
+
+    @Test
+    void hopperRefusesShutsOnlyTheSlotEachSwitchNames() {
+        for (int slot = 0; slot < 5; slot++) {
+            assertFalse(AlchemyPotionBrewer.hopperRefuses(slot, false, false),
+                    "both switches off (the shipped default): slot " + slot + " must stay open");
+        }
+        assertTrue(AlchemyPotionBrewer.hopperRefuses(AlchemyPotionBrewer.INGREDIENT_SLOT, true, false));
+        for (int bottle = 0; bottle < 3; bottle++) {
+            assertFalse(AlchemyPotionBrewer.hopperRefuses(bottle, true, false),
+                    "Ingredients must not shut bottle slot " + bottle);
+            assertTrue(AlchemyPotionBrewer.hopperRefuses(bottle, false, true),
+                    "Bottles must shut bottle slot " + bottle);
+        }
+        assertFalse(AlchemyPotionBrewer.hopperRefuses(AlchemyPotionBrewer.INGREDIENT_SLOT, false, true),
+                "Bottles must not shut the ingredient slot");
+        // Legacy refused every non-potion item under Ingredients, blaze powder included: the fuel
+        // slot is never shut here, by either switch.
+        assertFalse(AlchemyPotionBrewer.hopperRefuses(4, true, true), "the fuel slot is never shut");
+    }
 }

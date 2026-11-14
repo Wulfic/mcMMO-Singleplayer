@@ -53,6 +53,33 @@ public final class AlchemyPotionBrewer {
     private AlchemyPotionBrewer() {
     }
 
+    /**
+     * Whether automation (a hopper, a dropper, a loader's item handler: anything that asks the stand's
+     * {@code canPlaceItem}) is refused {@code slot} by config.yml's {@code Prevent_Hopper_Transfer_*}
+     * switches (TODO.md §87.E9). Ingredients shuts the ingredient slot, Bottles the three bottle slots;
+     * the fuel slot is never shut.
+     *
+     * <p>⚠️ By <b>slot</b>, where legacy refused by <b>item</b>: its {@code InventoryMoveItemEvent}
+     * handler counted every non-potion as an "ingredient", so its Ingredients switch also starved the
+     * stand of blaze-powder fuel and glass bottles. Neither is what the key names.
+     *
+     * @param slot the stand slot asked about
+     * @param preventIngredients {@code Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients}
+     * @param preventBottles {@code Skills.Alchemy.Prevent_Hopper_Transfer_Bottles}
+     * @return whether the placement must be refused whatever the item
+     */
+    public static boolean hopperRefuses(int slot, boolean preventIngredients, boolean preventBottles) {
+        if (slot == INGREDIENT_SLOT) {
+            return preventIngredients;
+        }
+        for (int bottleSlot : BOTTLE_SLOTS) {
+            if (slot == bottleSlot) {
+                return preventBottles;
+            }
+        }
+        return false;
+    }
+
     /** Whether the item is absent (null / empty). */
     public static boolean isEmpty(@Nullable PlatformItem item) {
         return item == null || item.isEmpty();

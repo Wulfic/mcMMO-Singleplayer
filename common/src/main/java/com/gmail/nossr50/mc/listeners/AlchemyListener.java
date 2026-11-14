@@ -149,6 +149,21 @@ public final class AlchemyListener {
     }
 
     /**
+     * Whether config.yml shuts {@code slot} of a brewing stand to automation, read live
+     * ({@link AlchemyPotionBrewer#hopperRefuses}). Checked before {@link #mayPlaceByHopper}: a shut
+     * slot is shut to vanilla's ingredients too. No config loaded yet ⇒ nothing is shut.
+     */
+    public static boolean hopperRefuses(int slot) {
+        final var generalConfig = McMMOMod.getGeneralConfig();
+        if (generalConfig == null) {
+            return false;
+        }
+        return AlchemyPotionBrewer.hopperRefuses(slot,
+                generalConfig.getPreventHopperTransferIngredients(),
+                generalConfig.getPreventHopperTransferBottles());
+    }
+
+    /**
      * Whether a hopper (or anything else that asks the stand's {@code canPlaceItem}) may put
      * {@code stack} in the ingredient slot of the stand at {@code pos}, beyond what vanilla accepts:
      * an mcMMO ingredient at the stand owner's tier, tier 1 for a stand nobody clicked (owner ruling
