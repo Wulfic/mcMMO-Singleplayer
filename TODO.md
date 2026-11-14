@@ -445,7 +445,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; the code of E7a-3, E7b, E8 and E9 done (R1 – R4); T1 shakeout done; next T2)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3, E7b, E8 and E9 done and proven in game (R1 – R4, T1, T2); next 87.F)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -964,6 +964,74 @@ gold nugget (ruling 37's third row, reachable); Limit Break +10 per weapon, +10 
 proof per commit: `ScenarioRegistryTest` 4 / 4, `:neoforge:26.3:probeJar`, `NeoForgeProbeMixinShapeTest` 2 / 2,
 `:forge:26.3:compileJava` exit 0. **No mutation prediction moved.** ⬜ NEXT: owner review → T2.
 
+**T2 runbook (session 99, written before the run).** T1 was accepted ("continue with the project"). No owner question.
+One chain, stopping at the first red step: anchors (the 26 edits apply once each, source tree clean) → gate 1 ×12
+(fresh XML per build) → loader tests `--rerun` ×9 → gate 2 (`--self-test`, then `MCMMO_NODE=<n> --mc <n> --check` for
+26.3, 26.2, 26.1.2) → probe jars `--rerun` ×9, none older than the newest source, + shapecheck → `releaseJars`, SHA kept
+→ gates 3 + 14 on 26.3 ×4 loaders (self-tests first; 10 × exit 0 wanted) → grid ×21 → control ×4 (0 passes wanted)
+→ the seven batches on fabric 26.3 → final rebuild, SHA equal to the kept one, the 14 target files clean.
+**My calls:** the grid filter is the plan's, spelled `mining.super_breaker,herbalism.,alchemy.,archery.,crossbows.,
+tridents.,hunter.,limit_break.,` + R2's seven ids. Each batch runs `--only` **its own R's new ids** (the predictions
+count those: 7 / 8 / 7), and R1 B1 runs `--only mining.super_breaker` so "that scenario alone" has siblings to stay
+green. Two predictions read literally: R4 (c) "drops × attackStrength and adds 2 × rank" = the melee bonus `× 2`
+instead of `× attackStrength` (the bonus is 1 per rank, so +20 at rank 10, full charge); R4 (g) "ranged Limit Break
+0" zeroes all three ranged arms (arrow, bolt, thrown trident). 26 edits in 14 files; each batch restores its files
+from copies taken first and `cmp`s them. Runner: session 99 scratchpad `chain-t2.sh`, `mut-t2.sh`, `mutt2_edits.py`.
+
+**Prediction revised mid-run (session 99, written after R2B2's result and BEFORE R3B2 ran):** R2B2 (e) was masked:
+`spears.momentum` passed with Speed 17 / 197 ticks (37 / 397 at T1), because `scoreSped` takes its expected length
+from `SpearsManager.getMomentumTickDuration`, the code under test, loaded from the same mutated jar. An audit of the
+six files holding the 23 for oracles that call mcMMO code found one more of the same shape: `hunter.mob_mastery`
+reads `HunterManager.MASTERY_DAMAGE_BONUS` at run time, the array R3B2 (g) mutates. **So R3B2 is now predicted 4 fail
+/ 4 pass: (g) masked, `hunter.mob_mastery` passes.** (`TrickShot.RELAUNCH_SPEED` is a compile-time constant, inlined
+into the probe jar, so no mutation run can move it; same shape, fixed with the others.)
+
+**Re-proof after the two harness fixes (session 99, written before it ran):** both fixes are harness-only, so the
+release jars must keep the chain's SHA. The forward-health read runs through each loader's own `allowDamage` binding,
+so one cell per loader plus the failed one: the grid filter on fabric-26.3, quilt-26.3, neo-26.3, forge-26.3 and
+quilt-26.1.2 (51 / 51 each wanted); control on fabric-26.3 (0 passes); R2B2 and R3B2 again on fabric-26.3, now
+predicted as R2 / R3 first wrote them: **R2B2 3 fail / 4 pass, R3B2 5 fail / 3 pass**. Not re-run: the other 16
+grid cells and the five batches whose scenarios the fixes do not touch (their oracles were not the code under test).
+
+**RESULT, T2 (session 99, 2026-11-14): ✅ T DONE. No mcMMO defect; two harness defects, fixed forward
+(bf6b47f63, 79dfa28e0).** The chain on HEAD 8943f780e, one run, 02:41 → 10:37, stopped at nothing:
+- Anchors: 26 edits / 7 batches / 14 files, source tree clean.
+- **Gate 1 ×12: exit 0 ×12, 0 failures, every XML fresh:** common 2,205 / 2,201 / 2,201 (26.3 / 26.2 / 26.1.2),
+  fabric 54, neoforge 18, forge 21 per node. **Loader tests `--rerun` ×9:** exit 0, same totals, 0 stale XML.
+- **Gate 2:** `--self-test` 0; `--check` exit 0 on 26.3, 26.2, 26.1.2 ("every injector declares an allow, every allow
+  reproduces, and none resolves to 0 sites").
+- **Probe jars:** `probeJar --rerun` 0, 9 / 9, none older than the newest source; shapecheck 369 mixin classes,
+  45 widened injectors, bad 0.
+- **Release jars** (kept): 26.1-26.1.2 `85f056c7…`, 26.2 `c38285b5…`, 26.3 `edfbd115…`.
+- **Gates 3 + 14 on 26.3, ×4 loaders: 10 / 10 exit 0** (both self-tests; boot-check `--probe` PASS 13 on Fabric,
+  Quilt, NeoForge 26.3.0.99, Forge 66.1.0; client-world-check PASSED on each). Trick Shot's new mixin and the changed
+  brewing-stand hook boot and join on every loader.
+- **Grid ×21, 51 scenarios a cell: 20 cells 51 / 51; quilt-26.1.2 50 / 51**: `hunter.xp.every_entity` paid Swords 24
+  for a zombie horse where the formula said 12, one damage forward: **harness defect 2** below, mcMMO was right.
+- **Control ×4: 0 passes** (45 FAIL + 6 INCONCLUSIVE each).
+- **Mutations on fabric-26.3, each batch `--only` its R's ids, sources restored and `cmp`'d after each:** R1B1 1 / 2
+  (storage_blocks alone) ✅; R2B1 4 / 3 ✅; **R2B2 2 / 5 ✗ (predicted 3 / 4: (e) Momentum masked)**; R3B1 4 / 4 ✅;
+  R3B2 4 / 4 (the revision written before it ran; (g) masked as predicted); R4B1 4 / 3 ✅; R4B2 3 / 4 ✅. Final
+  rebuild = the kept SHA; the 14 files clean.
+- **Harness defect 1 (bf6b47f63): an oracle read from the code under test.** `spears.momentum` took its expected
+  length from `SpearsManager.getMomentumTickDuration` and `hunter.mob_mastery` its bonuses from
+  `HunterManager.MASTERY_DAMAGE_BONUS`; the harness shares the JVM with the jar under test, so a mutation moved the
+  expectation with it. Literals now (Speed III, 40 ticks a rank; +1 / +2 / +3 at 500 / 2,500 / 10,000; ruling 35's
+  relaunch 1.0 too).
+- **Harness defect 2 (79dfa28e0): a stale "before" health.** `AbstractHorse.aiStep` heals 1 in 1 of 900 ticks
+  (bytecode, 26.1.2); the scenario read the 1-health horse while it waited for a full charge, and it was at 2 when
+  struck. Same cause as 87.C3's camel (Open rows, closed below). The probe now records each victim's health at its
+  `allowDamage` forward (before `actuallyHurt` on all three loaders) and both strike polls take `.before` from the
+  target's first forward after the strike. `ProbeRecorderDamageHealthTest` 3 / 3, red 2 / 3 with the lookup taking
+  the mark's own forward. common 2,208 / 2,204 / 2,204, 0 failures; probe jars 9 / 9; NeoForgeProbeMixinShapeTest 2 / 2.
+- **Re-proof (12:38):** release SHA unchanged; the grid filter on fabric-26.3, quilt-26.3, neo-26.3, forge-26.3 and
+  quilt-26.1.2: **51 / 51 ×5**; control fabric-26.3 0 passes; **R2B2 3 / 4 and R3B2 5 / 3, exactly R2's and R3's
+  original predictions** (Momentum "17 ticks left, rank 1 gives 40"; Mastery "left at 2.5, expected 2.0"). Release
+  SHA unchanged after (the runner's own "MOVED" line was its check reading 6 SHA lines: a Windows `mv` of the old
+  results dir was refused, so both runs appended to one file; the last 3 and the jars on disk equal the kept SHA).
+- **Not proven / left:** the 16 grid cells not re-run after the harness fixes (their scenarios' oracles and the
+  forward binding are the same code the 5 cells ran); gate 6; the full registry ×21 (85.J). ⬜ NEXT: 87.F.
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -1066,12 +1134,12 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66). 87.A – 87.E7a-2 done
       (sessions 67 – 93; closed-sections table). The code of E7a-3, E7b, E8 and E9 is done (R1 – R4, sessions 95 –
-      97). T1 (the 23 new scenarios' shakeout, fabric 26.3) done, session 98. **Left:** T2 (gate 1, the grid ×21,
-      control ×4, the seven predicted mutation batches, gates 3 + 14 for the new and changed main-jar mixins), then 87.F (gate 15 into AGENTS.md; gate 6 kept or
-      retired). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
-- [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
-      `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
-      two hits, or one hit paid twice. The score line now names the damage forwards per swing; read it on the next one.
+      97), proven in game by T1 (session 98) and T2 (session 99: gates 1, 2, 3 + 14, the grid ×21, control, the seven
+      mutation batches; RESULT under "T"). **Left:** 87.F (gate 15 into AGENTS.md; gate 6 kept or retired). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
+- [x] **A camel kill paid Swords twice, once in 28 runs** (87.C3). ✅ **Closed, T2 (session 99): not a defect in
+      mcMMO.** A zombie horse did it again on quilt-26.1.2 with one damage forward: `AbstractHorse` heals 1 in 1 of 900
+      ticks, so the 1-health target was at 2 when struck and mcMMO correctly paid for 2. The harness read "before" too
+      early; 79dfa28e0 reads it at the hit's own damage forward.
 - [ ] 🔴 **Forge 26.1.x duplicates shears on every mooshroom shear** (found by gate 15, 87.C5b, session 74; NOT an
       mcMMO defect, mcMMO pays correctly). Forge 62.0.9, 63.0.2 and 64.1.5 patch `MushroomCow.shearInternal`; its drop
       collector `lambda$shearInternal$2(list, tool, level, drop)` runs `list.add(tool)` (bytecode `aload_1`), so the five
