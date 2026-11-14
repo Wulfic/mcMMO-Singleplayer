@@ -670,13 +670,70 @@ ScenarioRegistryTest at 189; `:fabric:26.3:compileJava` exit 0. ⬜ In-game proo
 **NOT doing in E7a-3:** deriving the pickaxe list from vanilla's `mineable/pickaxe` tag (a design change, §88.C's
 ground); the copper chains / new 26.x blocks upstream never listed.
 
-### 87.E7b / E8 / E9 — measured at each stop's start (R2 – R4), plans written there
+### 87.E7b — Crush, Cripple, Spear Mastery, Momentum, Smash, Assassin, Thorny Skin: measured + plan (session 95, R2)
+
+87.E7a-3's R1 was accepted ("proceed", session 95). No owner question: the code matches its config and legacy (Crush,
+Cripple, Spear Mastery, Momentum: legacy line for line, with the port's charge scaling already recorded in the managers'
+javadoc; Smash, Assassin, Thorny Skin: port-original, D-S3). Every gap is in the docs.
+
+| # | measured (read) | verdict |
+|---|---|---|
+| E7b-M1 | Crush `0.5 + rank` (`MacesManager`, no key), ranks at Maces 100 / 250 / 750 / 900 → +1.5 … +4.5, × charge in `MeleeDamageBonus`. Spear Mastery `Rank_Damage_Multiplier 0.4 × rank`, 8 ranks (50 … 1000) → +3.2, × charge | none |
+| E7b-M2 | Cripple: rank 1 at Maces 50 (50 / 200 / 400 / 800), `Chance_To_Apply_On_Hit` 10 / 15 / 20 / 33 % × charge, static; only a hit the target survives (checked against the weapon-boosted damage), never on a target already slowed (checked before the rank and the draw); Slowness `Slowness_Level 2` (III) for `Duration_Ticks 30` | none |
+| E7b-M3 | Momentum: rank 1 at Spears 1, 10 ranks (… 950); 5 … 50 % × charge, static; Speed amplifier 2 (III) for `20 × rank × 2` ticks (2 – 20 s), on the player, killing hit included; `addEffect` keeps a stronger Speed | none |
+| E7b-M4 | Smash: unlock Parkour 1000, `ChanceMax 25` at `MaxBonusLevel 1000` (so 25 % at the unlock, Standard too), server `isSprinting()` and a direct melee hit with anything in hand; +`BonusDamage 2.0` flat (not × charge), extra `knockback(KnockbackStrength 0.8)` away from the player | docs: Movement-Skills.md said "up to +2" |
+| E7b-M5 | Assassin: unlock Stealth 400, sneaking (`isShiftKeyDown`), no damage taken for `NoDamageWindowTicks 100`, × `1 + MaxDamageBonus 1.0 × level / 1000` (×1.4 at 400, ×2 at 1000) on the running total after Smash, before Mob Mastery | docs: Hunter.md's worked example used a ×3 backstab the shipped config cannot reach |
+| E7b-M6 | Thorny Skin: unlock Unarmored 350, every armour slot empty, a **direct** living attacker; `MaxReflectDamage 1.0 × level / 1000` (0.35 at 350) through `safeDealDamage` (the player's attack: armour applies, no XP); no roll | none |
+| E7b-M7 | Skills.md: Maces and Spears tables "Bonus damage." / "Chance to cripple your target." and a Ranks column; Smash / Assassin / Thorny Skin rows with no number | commit 1 |
+
+**Commit 1 (ships; docs):** Skills.md's Maces and Spears tables get "Unlocks at" and every number (E7b-M1..M3); the Smash,
+Assassin and Thorny Skin rows state theirs (M4..M6); Movement-Skills.md's Smash row drops "up to"; Hunter.md's example
+uses ×2. Guard `MacesSpearsPassivesWikiTest` (common, 8 tests), every number from advanced.yml / skillranks.yml or the
+code's own statics. Red first on HEAD's docs: 8 / 8, each on its own claim; the two secondary assertions (Movement-Skills,
+Hunter.md) seen red alone with only those two pages reverted (2 / 8).
+
+**Commit 2 (harness): `MacesSpearsPassiveScenarios.java` (new), seven scenarios, registry 189 → 196.** Sturdy NoAI husks
+(nothing worn, armour 0, 100 health); Limit Break off asserted; damage as the difference to the same hit one level below.
+- `maces.crush`: Maces 99 → d; 100 / 250 / 900 → d + 1.5 / 2.5 / 4.5. Rolls OFF.
+- `maces.cripple`: Maces 49, rolls ON → no Slowness, 0 draws; 50, p − ε → Slowness III, ≤ 30 ticks (read lag 10), 1 draw;
+  p + ε → none, 1 draw; a husk already in Slowness I, won → still I, 0 draws; a 1-health husk, won → dead, 0 draws; 800,
+  p₄ − ε → slowed, 1 draw.
+- `spears.spear_mastery`: Spears 49 → d; 50 → d + 0.4; 1000 → d + 3.2 (an iron spear's STAB).
+- `spears.momentum`: Spears 0, ON → no Speed, 0 draws; 1, p − ε → the player has Speed III ≤ 40 ticks, 1 draw; p + ε →
+  none; 950, p₁₀ − ε → ≤ 400 ticks.
+- `parkour.smash`: a netherite sword at Swords 0, the server player set sprinting: Parkour 999, ON → d, 0 draws; 1000,
+  p + ε → d, 1 draw; p − ε → d + 2.0 and the husk's horizontal speed higher than the lost round's (bound > 0.05, the
+  measured gain is noted and the bound tightened at T: vanilla's own hurt and sprint knockbacks halve it after Smash's);
+  walking, won → d, 0 draws.
+- `stealth.assassin`: the same sword, 210 ticks with no damage first; sneaking (the client's shift key): Stealth 399 → d;
+  400 → d × 1.4; 1000 → d × 2; upright at 1000 → d; sneaking at 1000 right after a 1.0 generic hit → d.
+- `unarmored.thorny_skin`: NORMAL, a husk's `doHurtTarget` on the bare player: Unarmored 349 → the husk loses 0; 350 →
+  0.35; 1000 → 1.0; a leather helmet at 1000 → 0.
+
+**Mutations (fabric 26.3), predicted now, run at T, disjoint by scenario:** **B1:** (a) Crush drops its rank (`0.5 +
+rank * 0`) → `maces.crush` only; (b) Cripple skips its "already slowed" return → `maces.cripple` only (the slowed round
+draws 1 and its Slowness becomes III); (c) Spear Mastery doubled → `spears.spear_mastery` only; (d) Thorny Skin skips its
+`isUnarmored` return → `unarmored.thorny_skin` only (the helmet round stings). **Predicted 4 fail / 3 pass.** **B2:** (e)
+Momentum lasts `20 × rank` ticks → `spears.momentum` only; (f) Smash ignores `isSprinting` → `parkour.smash` only (the
+walking round draws 1 and gains +2); (g) Assassin ignores the damage window → `stealth.assassin` only (the hurt round is
+×2). **Predicted 3 fail / 4 pass.** Grid ×21 `--only maces.,spears.,parkour.,stealth.,unarmored.` (87.C3's Maces / Spears
+XP and E5b's Parkour / Stealth / Unarmored scenarios run beside them), control ×4 (0 passes).
+
+⚠️ **Risk for T:** the Smash rounds set the *server* player sprinting the tick before the client's attack packet; if
+the server clears the flag in between, the won round draws 0 and the scenario FAILs on its draw count, not silently.
+
+**NOT doing in E7b:** a spear's charged (kinetic) attack (the harness strikes with STAB, the path 87.C3 proved); a
+Cripple / Momentum swing that is not fully charged (unit-proved, `× charge`); Limit Break (E9).
+
+### 87.E8 / E9 — measured at each stop's start (R3 – R4), plans written there
 
 Known going in (session 95 reading): **E8 Trick Shot is unported** (ruling 31); Archery's javadoc says combat XP is
 paid per kill (it is per hit); wiki Skills.md opens with "27 skills — 24 primary, 3 child" (`PrimarySkillType` has 26: 24
-+ 2), and wiki/Home.md says 27. E9 carries the 87.E open rows: the SteelArmStyle comment, the four enchant switches' OFF
-paths, `Prevent_Hopper_Transfer_*` (my call: wire them, both ship `false`, so default play is unchanged), ruling 32's
-docs, ruling 33's javadoc + docs.
++ 2), and wiki/Home.md says 27. `Skills.Crossbows.PoweredShot.RankDamageMultiplier` is read with a default and absent
+from advanced.yml (left: adding a key back-fills every player's file through the comment-stripping writer, the Open row
+ruled for after §87). E9 carries the 87.E open rows: the SteelArmStyle comment, the four enchant switches' OFF paths,
+`Prevent_Hopper_Transfer_*` (my call: wire them, both ship `false`, so default play is unchanged), ruling 32's docs,
+ruling 33's javadoc + docs.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
