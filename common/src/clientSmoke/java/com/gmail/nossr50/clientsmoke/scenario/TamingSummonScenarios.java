@@ -109,7 +109,7 @@ final class TamingSummonScenarios {
     }
 
     /** Client: the newest chat message now, so a later read sees only what came after. */
-    private static Step markChat(String key) {
+    static Step markChat(String key) {
         return Step.client("mark the chat", ctx -> {
             final List<GuiMessage> all = messages(ctx);
             ctx.remember(key, new ChatMark(all.isEmpty() ? null : all.get(0)));
@@ -120,7 +120,7 @@ final class TamingSummonScenarios {
     }
 
     /** Client: every chat line after {@code key}'s mark, oldest first, as plain text. */
-    private static List<String> chatSince(ScenarioContext ctx, String key) {
+    static List<String> chatSince(ScenarioContext ctx, String key) {
         final GuiMessage mark = ctx.recall(key, ChatMark.class).newest();
         final List<String> lines = new ArrayList<>();
         for (GuiMessage message : messages(ctx)) {
