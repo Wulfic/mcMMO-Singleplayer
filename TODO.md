@@ -812,7 +812,7 @@ touching `.agent/memory/` beyond the session checkpoint.
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-1 done; 87.E7a-2 Axes in progress, then 87.E7a-3 the store's dead ids)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; next 87.E7a-3 the store's dead ids)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -4043,7 +4043,7 @@ release SHA moved (anchor `sha-e7a2c2.keep`), gates 3 + 14 exit 0 on Fabric, Qui
 exit 0; persistence probe PASS 13 each).
 
 **Commit 3 (harness): `AxesSubSkillScenarios.java` (new), four scenarios, registry 184 → 188.** Sturdy NoAI
-zombies as E7a-1, every armour slot emptied first; Limit Break off asserted; numbers from the loaded configs; damage as
+husks (planned as zombies, as in E7a-1; see RESULT), every armour slot emptied first; Limit Break off asserted; numbers from the loaded configs; damage as
 the difference to the same hit one level below. `Actions.attack` also remembers the target's velocity in the poll that
 reads the hit (`key.v`).
 - `axes.axe_mastery`: rolls OFF; Axes 49 → d; 50 → d + 1; 200 → d + 4.
@@ -4066,9 +4066,27 @@ worn); (d) Greater Impact flings nothing → `greater_impact`. **Predicted 4 fai
 armoured targets too (no armour gate, `if` not `else if`) → `greater_impact` (+2 and a fling on the helmeted zombie, 3
 draws) **and** `armor_impact` (one more draw on the all-won rounds); (g) Critical Strikes ignores its unlock →
 `critical_strikes` (Axes 0 draws 1). **Predicted 3 fail.** **B3:** (f) Armor Impact drops the Unbreaking factor →
-`armor_impact` (130, not 91). **Predicted 1 fail.** *(Revised before any run, session 93: (e) cannot be made disjoint
+`armor_impact` (130, not 91). **Predicted 1 fail.** **B4:** (h) commit 1 reverted (the store's `turtle_shell` back)
+→ `armor_impact` (the turtle shell takes 0 and is flung). **Predicted 1 fail.** *(Revised before any run, session 93: (e) cannot be made disjoint
 from `armor_impact` without dropping its draw counts, so (f) moved to its own batch; `ai.locked` is a baseline and no
 longer counts draws, so (g) lands on `critical_strikes` alone.)* Grid ×21 `--only axes.`, control ×4 (0 passes).
+
+**RESULT, commit 3 (session 93): ✅ 87.E7a-2 done.** Smoke 1 (fabric 26.3) failed `armor_impact` on its helmet rounds
+(the turtle shell 32 where 33 was expected; the iron helmet 27 where 32 was expected). The cause is vanilla, not mcMMO: in
+26.3 a hit never wears a mob's armour (`LivingEntity.hurtArmor` is empty, and `Mob` does not override it), but
+`Mob#burnUndead` wears a sun-sensitive mob's helmet by `random.nextInt(2)` every daylight tick, and fire resistance does
+not stop it. The scenarios now spawn **husks**, which are not sun-sensitive, and each round asserts that its vanilla twin
+wore **0**. Smoke 2: 6 / 6. Measured in game: Axe Mastery 10 → 11 (Axes 50) → 14 (200); a won crit at Axes 249 took 14 →
+28; Greater Impact 14 → 16 with velocity x 0.40 → 1.15 (a gain of 0.75: 1.5 × look, halved by vanilla's knockback); Armor
+Impact rank 1 wore feet and chest 6 each and legs and head 0; at rank 20, boots and leggings took 130 each, the Unbreaking
+III chestplate 91, and the leather helmet 55 / 55 (at max, not broken); the turtle shell at rank 5 took 32; on the
+armoured rounds, 2 draws and no fling. Gate 1 ×12 exit 0 (common 2151 / 2147 / 2147, unchanged: the harness is not in
+gate 1), loaders fresh 9 / 9, shapecheck bad = 0, release SHA = commit 2's. Grid ×21 `--only axes.`: 6 / 6 on every cell
+(E7a-2's four plus D2's two). Control ×4 (Fabric, Quilt, NeoForge, Forge 26.3): 0 / 6 each. Mutations, **every batch as
+predicted**: B1 4 fail (`axe_mastery` 11 not 14; `critical_strikes` 33 not 22; `greater_impact` gain 0; `armor_impact`
+2 draws not 5); B2 3 fail (`critical_strikes` locked drew 1; `greater_impact` armoured drew 3; `armor_impact` 6 draws not
+5); B3 1 fail (the chestplate took 130, not 91); B4 1 fail (the turtle shell took 0, not 32). Every mutated file was
+restored byte-exact (clean `git status`), and the release SHA after the final rebuild = commit 2's.
 
 **NOT doing in E7a-2:** the other dead ids (E7a-3, ruling 30); Axes Limit Break (E9); Skull Splitter (D2 covers it);
 a swing not fully charged (every term's `× charge` is unit-proved; the harness swings at full charge); a player target

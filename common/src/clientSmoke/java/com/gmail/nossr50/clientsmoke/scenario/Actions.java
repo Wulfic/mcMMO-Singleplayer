@@ -192,6 +192,8 @@ public final class Actions {
                     final boolean ours = !living.isAlive() || (last != null && last.getEntity() == ctx.player());
                     if (ctx.forwards("allowDamage") > damages[0] && ours) {
                         ctx.remember(key + ".after", living.getHealth());
+                        // Its velocity in the same poll: Greater Impact's fling (TODO.md §87.E7a-2).
+                        ctx.remember(key + ".v", living.getDeltaMovement());
                         // How many damage forwards the swing produced (1 is one hit): named when a score fails.
                         ctx.remember(key + ".forwards", ctx.forwards("allowDamage") - damages[0]);
                         return true;

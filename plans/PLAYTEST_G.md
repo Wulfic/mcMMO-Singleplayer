@@ -151,7 +151,8 @@ these; if one never fires in ~20 hits, that's a fail worth logging.
 - [ ] **Swords → Counter Attack** — a mob attacking you takes reflected damage
 - [ ] **Axes → Critical Strikes** — occasional doubled damage
 - [ ] **Axes → Greater Impact** — an *unarmored* mob gets knocked back hard
-- [ ] **Axes → Armor Impact** — an *armored* mob (zombie in iron) loses armor durability, no bonus damage
+- [ ] **Axes → Armor Impact** — an *armored* mob (zombie in iron) loses armor durability, no bonus damage; a zombie in
+      a turtle shell counts as armored too (26.x jars): its shell wears, it is never knocked back by Greater Impact
 - [ ] **Unarmed → Arrow Deflect** — arrows deflected while bare-handed
       (Disarm and Iron Grip were removed: both only ever applied to another *player*.)
 - [ ] **Archery → Skill Shot** — increased bow damage at level
