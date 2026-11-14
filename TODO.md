@@ -445,7 +445,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3, E7b + E8 code done, in-game proof at T; next R4 = 87.E9)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; the code of E7a-3, E7b, E8 and E9 done (R1 – R4), in-game proof at T; next T)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -893,6 +893,26 @@ Terra, C6c's Alchemy beside them), control ×4 (0 passes).
 ⚠️ **Risk for T:** `Rolls ON` forces every draw, so a mature wheat's Double Drops round also fires on the replant
 scenario; it asserts the replant and the seed count, never the wheat count.
 
+**RESULT, R4 code (session 97): 1a7691087 (ruling 36, ships) + b919bef0e (ruling 37, ships) + cef4c0991 (hopper
+switches, ships) + edc667512 (open rows) + 6b22cc472 (docs) + e9e8481db (harness).** Every guard red first on HEAD:
+HerbalismManagerTest 2 new (Green Terra at 249; 2,000 rolls at 249), FirstMatchTreasuresReachableTest 7 rows × 2 modes,
+AlchemyListenerTest 2 end-to-end on a real `BrewingStandBlockEntity` (the ingredient slot answered true, the bottle
+slots fell through to vanilla), SteelArmStyleCommentTest 2 / 2 and FishingDropsHopperDocsTest 3 / 4 with HEAD's files
+swapped in (the fourth guards c3's config.yml), HerbalismLimitBreakWikiTest 6 / 6. The enchant-switch OFF tests pass on
+HEAD by design (coverage of unproven branches): each asserts the shipped outcome and the OFF outcome on the same rolls,
+so it cannot pass vacuously. `:common:26.3:build` 2,205 / 0 (2,183 + 22); `mixin-allow-audit.py --check` (26.3) OK 68;
+`:fabric:26.3:compileJava`, `:neoforge:26.3:compileJava`, `:forge:26.3:compileJava`, both probe jars,
+NeoForgeProbeMixinShapeTest 2 / 2, ScenarioRegistryTest 4 / 4 at 211. **Changed from the plan while writing:** c6 is
+three files, not one (`HerbalismSubSkillScenarios` ×4, `LimitBreakScenarios` ×2, `alchemy.hopper.prevent` in
+`AlchemyScenarios` beside its hopper helpers); the Green Thumb replant rounds assert the replant and its age, never a
+seed count (the broken crop drops its own seeds, which the player may pick up); Hylian Luck's expected treasure is
+walked from the LOADED treasures.yml with the round's draws, INCONCLUSIVE when that file predates ruling 37 (a run dir
+keeps its config between runs); Limit Break melee scores the same hit with the switch off then on (whatever else the
+weapon adds cancels), tolerance 0.02 for the two charges. Open rows closed by R4: the fast catch (ruling 32), bonus
+drops vs legacy (ruling 33), `Prevent_Hopper_Transfer_*`, the SteelArmStyle comment, the four enchant switches' OFF
+paths. ⬜ In-game proof (smoke, grid `--only herbalism.,limit_break.,alchemy.`, control ×4, B1 + B2, and gates 3 + 14
+for the changed brewing-stand mixin on every loader): **T**.
+
 **NOT doing in E9:** `Skills.Crossbows.PoweredShot.RankDamageMultiplier` stays absent from advanced.yml (adding a key
 back-fills every player's file through the comment-stripping writer, the Open row ruled for after §87); migrating an
 existing `treasures.yml` to ruling 37's values (same writer; the wiki tells a player how to take them); Hylian XP (the
@@ -999,11 +1019,10 @@ stayed in the archive).*
 per-line releases, 85.M docs. The plan is §85 *The plan*.
 
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66). 87.A – 87.E7a-2 done
-      (sessions 67 – 93; closed-sections table). **Left:** 87.E7a-3 the store's ~45 dead ids + a guard (ruling 30),
-      E7b (Crush, Cripple, Spear Mastery, Momentum, Smash, Assassin, Thorny Skin), E8 (Skill Shot, Arrow Retrieval,
-      Powered Shot, Trick Shot, Impale, Trophy Hunter, Quarry Sense, Mob Mastery), E9 (Green Thumb, Hylian Luck,
-      Shroom Thumb, Limit Break ×8), then 87.F (gate 15 into AGENTS.md; gate 6 kept or retired). Per-stop grids run
-      `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
+      (sessions 67 – 93; closed-sections table). The code of E7a-3, E7b, E8 and E9 is done (R1 – R4, sessions 95 –
+      97). **Left:** T (every in-game proof R1 – R4 deferred: smokes, grids, controls, the predicted mutation batches,
+      gates 3 + 14 for the new and changed main-jar mixins), then 87.F (gate 15 into AGENTS.md; gate 6 kept or
+      retired). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
 - [ ] ⚠️ **A camel kill paid Swords twice, once in 28 runs** (87.C3, mutation (e)'s run on fabric-26.3:
       `hunter.xp.every_entity`, 24 XP where the formula says 12; not reproduced in 3 dedicated re-runs). Cause unknown:
       two hits, or one hit paid twice. The score line now names the damage forwards per swing; read it on the next one.
@@ -1015,14 +1034,6 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       a drafted upstream report the owner files** (87.C6a). Gate 15 accepts that delivery by name and notes it in the
       PASS line. **Delivered (87.C6a):** the wiki entry, and the report drafted and handed to the owner; open until
       the owner files it. Re-check at 85.J whether a later 26.1.2 build (64.1.6 is `-latest` today) still carries the patch.
-- [ ] ⚠️ **A catch inside 1 s of the last, for 87.E** (found reading `legacy/` at 87.C5a, C5-M5): both refuse its
-      Fishing XP (`isFishingTooOften`), but legacy also deleted the caught item and zeroed the orb, and the port keeps
-      both. An owner question when 87.E reaches the exploit gates.
-- [ ] ⚠️ **Bonus drops vs legacy, for 87.E** (found reading `legacy/` at 87.C2): legacy re-checked `Bonus_Drops` against
-      each **dropped item's** type (`BlockListener#onBlockDropItem`) and backed out when more than one block item
-      dropped; the port re-rolls the whole loot table (`BlockDrops.dropBonusLoot`), so a mature wheat's bonus round
-      doubles its seeds too, and that class's javadoc claim "the only observable difference … is Fortune" is false.
-      Measure at 87.E; it may be an owner question.
 - [ ] 🔴 **THE LIVE PLAY-TEST — owner only. Oldest debt in the queue.** **Taming:** shoot a zombie at ~25 blocks
       with a wolf at your heels in **passive** mode and watch it close; then sneak-right-click it with a bone.
       **Skills tab:** neither the tab, nor a locked row, nor the greyed state has ever been seen rendered. Next suspect
@@ -1072,16 +1083,6 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       how every config is written. **Ruled (owner, session 79, ruling 10): its own stop after §87, before 85.J**:
       a comment-keeping round trip, written to a temp file then moved over, and a test that a migrated file keeps
       its comments.
-- [ ] ⚠️ **`Skills.Alchemy.Prevent_Hopper_Transfer_Ingredients` / `_Bottles` are read by nothing** (found at 87.C6c,
-      C6c-M6). config.yml now says so in their comments. Legacy cancelled the hopper move; wiring them is a few lines
-      in `BrewingStandBlockEntityMixin`'s `canPlaceItem` hook plus tests. An 87.E row unless the owner wants it sooner.
-- [ ] ⚠️ **advanced.yml's SteelArmStyle comment names three keys nothing reads** (found at 87.E7a-2): `BonusMin`,
-      `BonusMax`, `IncreaseLevel` above `Damage_Override` (the formula is `UnarmedManager`'s, E7a-M1). Upstream's comment.
-      A docs fix with a guard scoped to that block (as `AxesWikiTest#armorImpactsCommentNamesOnlyKeysThatExist`); E9.
-- [ ] ⚠️ **The four enchant switches' OFF paths are untested anywhere** (found at 87.E2b): `Repair.May_Lose_Enchants`,
-      `Repair.Downgrades_Enabled`, `Salvage.EnchantLossEnabled`, `Salvage.EnchantDowngradeEnabled`.
-      `RepairManagerTest` / `SalvageManagerTest` assert only that they default to true; gate 15 runs them on. A player
-      who turns one off gets the ported branch unproven. Unit tests on the managers' off branches; an 87.E9 row.
 - [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
       list, modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
       Sequenced last; re-ask at its start whether any must ship in the first 26.x release.
