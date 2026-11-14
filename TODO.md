@@ -445,7 +445,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; next 87.E7a-3 the store's dead ids)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3 + E7b code done, in-game proof at T; next R3 = 87.E8)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -729,15 +729,91 @@ the server clears the flag in between, the won round draws 0 and the scenario FA
 **NOT doing in E7b:** a spear's charged (kinetic) attack (the harness strikes with STAB, the path 87.C3 proved); a
 Cripple / Momentum swing that is not fully charged (unit-proved, `× charge`); Limit Break (E9).
 
-### 87.E8 / E9 — measured at each stop's start (R3 – R4), plans written there
+### 87.E8 — Skill Shot, Arrow Retrieval, Powered Shot, Trick Shot, Impale, Trophy Hunter, Quarry Sense, Mob Mastery: measured + plan (session 96, R3)
 
-Known going in (session 95 reading): **E8 Trick Shot is unported** (ruling 31); Archery's javadoc says combat XP is
-paid per kill (it is per hit); wiki Skills.md opens with "27 skills — 24 primary, 3 child" (`PrimarySkillType` has 26: 24
-+ 2), and wiki/Home.md says 27. `Skills.Crossbows.PoweredShot.RankDamageMultiplier` is read with a default and absent
-from advanced.yml (left: adding a key back-fills every player's file through the comment-stripping writer, the Open row
-ruled for after §87). E9 carries the 87.E open rows: the SteelArmStyle comment, the four enchant switches' OFF paths,
-`Prevent_Hopper_Transfer_*` (my call: wire them, both ship `false`, so default play is unchanged), ruling 32's docs,
-ruling 33's javadoc + docs.
+R2 was accepted ("continue with the project", session 96). **Owner rulings asked first (decisions.md 2026-11-14
+"§87.E8"):** **34** Trick Shot is gated at rank 1 (no ricochet below Crossbows 50; upstream's cap check skips the first
+bounce, so a locked player got one); **35** a ricochet relaunches at upstream's speed 1.0 with spread 1.0 (a bolt flies
+at 3.15).
+
+| # | measured (how) | verdict |
+|---|---|---|
+| E8-M1 | (read upstream `CrossbowsManager` at e52371aeb, the newest in history; `Crossbows.processTrickShot`) a crossbow `Arrow` (Bukkit: not a spectral arrow) that hits a **block** spawns a new arrow at the hit point along `v − 2(v·n)n`, speed 1, spread 1; refused on the **first** bounce when the angle between `v` and the inward normal is under 45° (a head-on hit sticks, a glancing one bounces); later bounces have no angle check; capped at `bounces >= rank`, **checked only from the second bounce on** (ruling 34); copies crit, pierce, pickup, knockback, potion, custom effects, mcMMO's arrow metadata, and marks it a crossbow shot (upstream fix #5153: no Archery XP) | port it, in place |
+| E8-M2 | (read 26.3 `AbstractArrow`, sources jar) `stepMoveAndHit` sets the arrow at the hit point, then `hitTargetOrDeflectSelf` → `onHit` → `onHitBlock`: `Projectile#onHitBlock` (the block's `onProjectileHit`: target block, bell), then the stick: back 0.05 × sign(v), velocity zero, hit sound, `IN_GROUND`, crit off, pierce 0, sound → `ARROW_HIT`. The next tick moves on from the velocity | **my call: reflect the arrow in place.** HEAD captures v, crit, pierce, sound; TAIL (vanilla's block effects and sound done, as upstream's event let them run) un-sticks it and `shoot(r, 1.0, 1.0)`. Every property upstream copies is simply kept; `getWeaponItem()` stays the crossbow, so a ricochet hit is Crossbows (Powered Shot + XP, never Archery) with no marker |
+| E8-M3 | (read) the port's Skill Shot / Powered Shot: `min(in × (1 + rank × RankDamageMultiplier / 100), in + MaxDamage)`, 10 % per rank, 20 ranks, cap +9 (Powered Shot reads Archery's `SkillShot.MaxDamage`, as upstream does); no roll (`isNonRNGSkillActivationSuccessful`). Impale: rank 1 +1, rank r > 1 `1 + 0.5r` (+6 at 10), × charge in melee, flat thrown | none; docs |
+| E8-M4 | (read) Arrow Retrieval: rolled **at launch** (`ProjectileListener`, chance to 100 % at Archery 1000), credited on the first hit, a stack dropped when the creature dies; unlock Archery 1 | none; docs |
+| E8-M5 | (read) Hunter's three are port-original and Hunter.md states every number (mastery 500 / 2,500 / 10,000 → +1 / +2 / +3, melee × charge, ranged × `Ranged_Damage_Multiplier`; Trophy Hunter rank = mob tier, `ChanceMax 50`; Quarry Sense crouch + bone) | none |
+| E8-M6 | (read) Skills.md's Archery / Crossbows / Tridents rows: "Increases bow damage." etc., no unlock, no number; Trick Shot "Ricochet arrows off steep angles" (backwards: steep hits stick). Skills.md line 3 + Home.md "27 skills … 3 child" (26 = 24 + 2; Skills.md's own table lists 2) | commit 2 |
+| E8-M7 | (read) stale javadocs: `ArcheryManager` (Daze dropped "until the combat phase", distance XP "no consumer, paid per kill"), `CrossbowsManager` (ricochet "dropped until the combat phase"), `CrossbowsStatsRenderer` ("Limit Break omitted"), `EntityDamageListener#applyProjectileAttackBonus` ("Limit Break is dropped") + `applyPoweredShot` ("Archery's still owes its force half") | commit 2 |
+
+**Commit 1 (ships): Trick Shot.** `CrossbowsManager#canTrickShot(bouncesSoFar, incidenceRadians)`: rank ≥ 1, the
+sub-skill enabled, `bouncesSoFar < rank`, and on the first bounce an angle ≥ π/4 (ruling 34: the cap checked on every
+bounce). `TrickShot` (MC-free statics: `reflect`, `incidenceAngle`, `RELAUNCH_SPEED = 1.0`, `RELAUNCH_SPREAD = 1.0`,
+`MIN_FIRST_ANGLE = π/4`). `TrickShotArrow` (a duck: `mcmmo$trickShotBounces()`), implemented by the new common mixin
+**`AbstractArrowTrickShotMixin`** (`onHitBlock` HEAD + TAIL, `allow = 1` each; server only; an `Arrow`, not spectral;
+the weapon a crossbow; the owner a loaded `ServerPlayer`). Registered in `mcmmo.mixins.json`. Tests, red first:
+`CrossbowsManagerTest` (locked → no bounce; rank 1 glancing → bounce, steep → none; the cap at rank 1 / 3; angle only on
+the first), `TrickShotTest` (reflection off each face, the 45° edge both sides, a zero normal refused),
+`MixinApplicationTest#trickShotMixinApplies` (`AbstractArrow` carries the hook and implements the duck).
+`mixin-allow-audit.py --check` on 26.3. Gates 3 + 14 run at T (a new mixin on every loader).
+
+**Commit 2 (ships; docs):** Skills.md's three ranged tables get "Unlocks at" and every number (M3, M4); Trick Shot's
+row says what bounces (a glancing hit, ≥ 45° off head-on; the first bounce only), the speed (ruling 35), the cap, and
+that a spectral arrow or a bow shot never ricochets; "26 skills — 24 primary, 2 child" (Skills.md, Home.md);
+Differences-from-mcMMO.md: Trick Shot gated at its unlock (ruling 34). The M7 javadocs. Guard
+**`RangedSubSkillsWikiTest`** (common, every number from advanced.yml / skillranks.yml / the code's statics), red first
+on HEAD's docs.
+
+**Commit 3 (harness): `RangedSubSkillScenarios.java` (new), eight scenarios, registry 196 → 204,** and
+`DamageForwardProbeMixin` (probe jars only: `EntityDamageListener#onModifyAppliedDamage` HEAD / RETURN record the last
+projectile hit's vanilla figure and mcMMO's result, so a bonus is scored exactly although an arrow's damage is random:
+crit, spread). Sturdy NoAI husks as E7b. Shots are the client's own (`Ranged.shot`), except Trick Shot's: server-made
+crossbow arrows with a fixed velocity, because the hook reads only the arrow's weapon and owner and a hand-aimed
+glancing hit cannot be placed.
+- `archery.skill_shot`: Archery at rank 1's unlock − 1 → out = in; rank 1 → `min(in × 1.1, in + 9)`; rank 20 →
+  `min(in × 3, in + 9)`. 0 draws.
+- `archery.arrow_retrieval`: Archery 0, won draw → the husk killed, no arrow dropped; Archery 1, `p − ε` → 1 arrow;
+  `p + ε` → none; 1 draw per launch (a missed shot re-draws; counted per launch).
+- `crossbows.powered_shot`: as Skill Shot, with Crossbows and Powered Shot's ladder.
+- `crossbows.trick_shot` (a stone floor laid along the lane): Crossbows 49, a glancing shot (30° down) → sticks, 0
+  bounces; 50 → 1 bounce (up, speed in [0.9, 1.05] the tick after), the next hit sticks, crit kept, the weapon still a
+  crossbow; 50, steep (70° down) → sticks; 400 → 3 bounces then sticks; 400, a bow's arrow → sticks; 400, a spectral
+  arrow from a crossbow → sticks.
+- `tridents.impale`: thrown, Tridents at rank 1 − 1 → out = in; rank 1 → in + 1; rank 2 → in + 2; rank 10 → in + 6.
+  Melee (a full-charge STAB-less trident swing): one level below vs rank 10 → + 6.
+- `hunter.mob_mastery`: husk kills 499 → d; 500 / 2,500 / 10,000 → d + 1 / 2 / 3 (a full-charge fist); a full-draw
+  arrow at 10,000 → out = in + 3 × `Ranged_Damage_Multiplier`.
+- `hunter.trophy_hunter`: a NATURAL chicken at 1 health, killed by a fist (raw chicken: exactly 1 per roll): Hunter
+  rank 1 − 1, won → 1 raw chicken, 0 draws; rank 1, `p − ε` → 2, 1 draw; `p + ε` → 1, 1 draw; rank 1 on a zombie
+  (tier 2), won → 0 draws.
+- `hunter.quarry_sense`: a bone, sneaking → the husk loses 0 and the client's chat shows the hunt log line with its
+  kill count; a bone, upright → the hit lands, no line.
+
+**Mutations (fabric 26.3), predicted now, run at T, disjoint by scenario:** **B1:** (a) Trick Shot skips its angle check
+→ `crossbows.trick_shot` only (the steep round bounces); (b) Skill Shot's multiplier ×2 → `archery.skill_shot` only;
+(c) Impale rank 1 = +2 → `tridents.impale` only; (d) Trophy Hunter ignores the tier gate → `hunter.trophy_hunter` only
+(the zombie round draws 1). **Predicted 4 fail / 4 pass.** **B2:** (e) Trick Shot's cap checked only from the second
+bounce (upstream's quirk) → `crossbows.trick_shot` only (the Crossbows 49 round bounces once); (f) Powered Shot's
+multiplier ×2 → `crossbows.powered_shot` only; (g) mastery tier 1 = +1.5 → `hunter.mob_mastery` only; (h) Quarry Sense
+ignores the crouch → `hunter.quarry_sense` only; (i) Arrow Retrieval never credits → `archery.arrow_retrieval` only.
+**Predicted 5 fail / 3 pass.** Grid ×21 `--only archery.,crossbows.,tridents.,hunter.` (C4's ranged XP and the Hunter
+scenarios beside them), control ×4 (0 passes).
+
+⚠️ **Risk for T:** the Trick Shot floor bounce depends on vanilla's arrow physics after the relaunch (spread is random,
+±~1°); the bounce count is read from the duck, not inferred from where the arrow lands, so geometry only has to keep
+each hop on the floor.
+
+**NOT doing in E8:** a ricochet that then strikes a creature (the weapon stays the crossbow, so it is the ordinary
+Crossbows path, unit-reasoned, not placed in game); Limit Break (E9); Daze (ruling 16); Trophy Hunter on tiers 2 – 4
+loot (the tier gate is proven by the draw count; tier-2 loot has no fixed count to score).
+
+### 87.E9 — measured at R4's start, plan written there
+
+Known going in (session 95 reading): `Skills.Crossbows.PoweredShot.RankDamageMultiplier` is read with a default and
+absent from advanced.yml (left: adding a key back-fills every player's file through the comment-stripping writer, the
+Open row ruled for after §87). E9 carries the 87.E open rows: the SteelArmStyle comment, the four enchant switches' OFF
+paths, `Prevent_Hopper_Transfer_*` (my call: wire them, both ship `false`, so default play is unchanged), ruling 32's
+docs, ruling 33's javadoc + docs.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 

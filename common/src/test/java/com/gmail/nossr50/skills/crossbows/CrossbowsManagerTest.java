@@ -97,4 +97,44 @@ class CrossbowsManagerTest {
         atCrossbowsLevel(200); // Trick Shot rank 2
         assertEquals(2, crossbowsManager.getTrickShotMaxBounceCount(), "rank 2 → 2 bounces");
     }
+
+    // --- Trick Shot's ricochet gate (TODO.md §87.E8; owner rulings 34 + 35) ------------------------------------------
+
+    private static final double GLANCING = Math.toRadians(60.0D);
+    private static final double STEEP = Math.toRadians(30.0D);
+
+    @Test
+    void trickShotNeverBouncesBelowItsUnlock() {
+        // Ruling 34: upstream checked the cap only from the second bounce, so Crossbows 0 got one ricochet.
+        atCrossbowsLevel(49);
+        assertFalse(crossbowsManager.canTrickShot(0, GLANCING), "Crossbows 49: Trick Shot is locked");
+        atCrossbowsLevel(0);
+        assertFalse(crossbowsManager.canTrickShot(0, Math.toRadians(89.0D)), "Crossbows 0, the shallowest graze");
+    }
+
+    @Test
+    void trickShotsFirstBounceWantsAGlancingHit() {
+        atCrossbowsLevel(50);
+        assertTrue(crossbowsManager.canTrickShot(0, GLANCING), "60 degrees off head-on bounces");
+        assertFalse(crossbowsManager.canTrickShot(0, STEEP), "30 degrees off head-on sticks");
+        assertTrue(crossbowsManager.canTrickShot(0, Math.PI / 4.0D), "45 exactly is not 'too steep'");
+        assertFalse(crossbowsManager.canTrickShot(0, Double.NaN), "an angle that cannot be measured never bounces");
+    }
+
+    @Test
+    void trickShotBouncesUpToItsRankAndOnlyTheFirstIsAngleChecked() {
+        atCrossbowsLevel(50); // rank 1
+        assertFalse(crossbowsManager.canTrickShot(1, GLANCING), "rank 1: a second bounce is over the cap");
+
+        atCrossbowsLevel(400); // rank 3
+        assertTrue(crossbowsManager.canTrickShot(1, STEEP), "a later bounce has no angle check");
+        assertTrue(crossbowsManager.canTrickShot(2, Double.NaN), "nor needs a measurable angle");
+        assertFalse(crossbowsManager.canTrickShot(3, GLANCING), "rank 3: a fourth bounce is over the cap");
+    }
+
+    @Test
+    void trickShotRefusesANegativeBounceCount() {
+        atCrossbowsLevel(400);
+        assertFalse(crossbowsManager.canTrickShot(-1, GLANCING));
+    }
 }

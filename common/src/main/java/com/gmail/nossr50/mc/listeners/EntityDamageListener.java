@@ -1013,8 +1013,11 @@ public final class EntityDamageListener {
      * by another mod — the case legacy's own "some plugins spawn arrows and assign them to players"
      * comment describes) would otherwise NPE here, inside the vanilla damage pipeline. A missing
      * weapon reads as a bow shot, which is the correct fallback: "not a crossbow → Archery".
+     *
+     * <p>Public because it is the one answer to "is this a crossbow shot": Trick Shot's ricochet
+     * ({@code AbstractArrowTrickShotMixin}) asks the same question, and two copies could disagree.
      */
-    private static boolean isCrossbowShot(AbstractArrow projectile) {
+    public static boolean isCrossbowShot(AbstractArrow projectile) {
         final ItemStack weapon = projectile.getWeaponItem();
         return weapon != null && weapon.is(Items.CROSSBOW);
     }

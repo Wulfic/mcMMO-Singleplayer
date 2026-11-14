@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.mc.listeners.BrewingIngredientSlotPlayer;
 import com.gmail.nossr50.mc.mixin.BrewingStandBrewTimeAccessor;
+import com.gmail.nossr50.skills.crossbows.TrickShotArrow;
 //? if <26.3 {
 /*import com.gmail.nossr50.mc.mixin.HoeTillingActionsAccessor;
 *///?}
@@ -37,6 +38,7 @@ import net.minecraft.world.entity.animal.golem.SnowGolem;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
 //? if <26.3 {
@@ -98,6 +100,21 @@ class MixinApplicationTest {
         // Arrow Retrieval marks in-game.
         assertDoesNotThrow(() -> Class.forName(Projectile.class.getName(), true,
                 MixinApplicationTest.class.getClassLoader()));
+    }
+
+    @Test
+    void trickShotMixinApplies() {
+        // AbstractArrowTrickShotMixin (TODO.md §87.E8) hooks AbstractArrow#onHitBlock at HEAD and TAIL. Loading the
+        // class applies it (defaultRequire=1 throws on a drifted descriptor); the duck interface and the hook methods
+        // prove it was transformed rather than merely loaded, which no boot can show: nothing hits a block at boot.
+        final Class<?> arrow = assertDoesNotThrow(() -> Class.forName(AbstractArrow.class.getName(), true,
+                MixinApplicationTest.class.getClassLoader()));
+        assertTrue(TrickShotArrow.class.isAssignableFrom(arrow),
+                "AbstractArrow does not implement TrickShotArrow: the Trick Shot mixin did not apply");
+        final long hooks = Arrays.stream(arrow.getDeclaredMethods())
+                .filter(method -> method.getName().contains("trickShot")).count();
+        assertTrue(hooks >= 2, "the Trick Shot capture and relaunch hooks are missing from AbstractArrow (" + hooks
+                + " found): no crossbow bolt would ever ricochet in-game");
     }
 
     @Test

@@ -4,6 +4,7 @@
   "package": "com.gmail.nossr50.mc.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractArrowTrickShotMixin",
     "AbstractFurnaceSmeltMixin",
     "AbstractHorseBondMixin",
     "AnimalLovePlayerMixin",
