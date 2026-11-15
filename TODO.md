@@ -1430,7 +1430,7 @@ section's work); touching world NBT; any frozen band; the release.
 ### The road to 2.0 (ruling 39; the order is my call, with the reason given)
 
 1. ✅ **§90**: 90.A → stop → 90.B (with the test list for the owner) → stop → 90.C → stop. Done session 105.
-2. **§88**: 88.B, then 88.A, then 88.D (A and D share the per-skill token parser), then 88.C and 88.E, each opening
+2. **§88**: 88.B (✅ session 106), then 88.A, then 88.D (A and D share the per-skill token parser), then 88.C and 88.E, each opening
    with its own Tier 2 design stop.
 3. **The open rows I can close:** the comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per
    node, or retire with a reason); re-check the Forge mooshroom shears patch; the stated coverage gaps, each closed or
@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — ⬜ NOT STARTED; before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done, session 106); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1468,6 +1468,46 @@ code, a test that fails when it breaks, the dev smoke, and a gate 15 scenario wh
 | 88.C | **modded items and blocks**: sensible defaults for mods nobody configured, and a simple file a mod author ships in their own mod that mcMMO picks up, so their ores / weapons get real XP values | the YAML configs key on registry ids and `platform/Materials` already accepts a namespaced id; nothing reads another mod's file, and nothing gives an unconfigured modded block or item any value. Legacy had per-mod configs (`mods/*.yml`, `datatypes/mods/CustomTool`) edited by the server owner, not shipped by the mod | **Tier 2** (a new data format other mods depend on). Candidate shape, to be decided with the owner: a **data-pack path** (`data/<namespace>/mcmmo/…json`) a mod ships as a plain resource, read on every loader by a reload listener, no compile dependency on mcMMO; precedence user config > mod's file > defaults. Defaults from **tags** (`c:ores`, `minecraft:logs`, `minecraft:mineable/*`, `c:tools/*`, the weapon tags) and from item components (tool, weapon damage). Scope: which tables (XP per skill, bonus drops, repair / salvage, alchemy ingredients, fishing loot?); a published schema + example page for mod authors; a validator that logs every rejected entry (never silent) |
 | 88.D | **a detailed description for every sub-skill**: `/mcstats mining blast-mining` and `/mining blast-mining` | every sub-skill has `<Skill>.SubSkill.<Name>.Name` / `.Description` / `.Stat` locale keys (126 `Description` lines in `locale_en_US.properties`); legacy had `/mmoinfo <subskill>` (`MmoInfoCommand`, `Commands.MmoInfo.*` keys, 9 kept) | the token spelling (`blast-mining` from `BLAST_MINING`, tab-completion per skill); content per sub-skill: description, rank ladder and the player's rank, the current chance / value from `advanced.yml`, what unlocks next; **all 111** (`SubSkillType`), with a test that every one renders non-empty and the version-gated ones say why they are off |
 | 88.E | **design and implement the five placeholder super abilities** (owner ruling 12, session 80, 2026-11-11; asked during 87.D with "assert inert" recommended): Explosive Shot (Archery), Super Shotgun (Crossbows), Tridents', Maces', Spears' | registered `SuperAbilityType` constants with no behaviour, no `SubSkillType`, no rank ladder, no config, no `/mcstats` line; upstream never shipped any (87.D D-M1; `PlaceholderSuperAbilityTest` pins the set; wiki Super-Abilities "Not implemented") | **Tier 2**, a design stop first: what each does (no upstream design exists to port), the ready gesture per weapon (a bow / crossbow / trident right-click is already the weapon's own use), unlock ranks, cooldown + `Max_Seconds` keys, locale, `/mcstats` + plaques, Spears' version gate; then one gate 15 scenario per ability (as 87.D); `PlaceholderSuperAbilityTest` shrinks deliberately; the wiki's "Not implemented" sections |
+
+### 88.B — child skills in the `/mcstats` list (session 106, Tier 1) — ✅ DONE (local commit)
+
+**Restore point:** `754a61c01`. Undo while unpushed: `git revert` the 88.B commit (new files + small edits only).
+
+**Measured:** `McMMOCommands.stats` loops `SkillTools.NON_CHILD_SKILLS`, so Salvage and Smelting never appear;
+`/mcstats salvage` works. A child's level is the mean of its parents' (capped) levels (`PlayerProfile.getChildSkillLevel`)
+and its XP reads 0 (`getSkillXpLevel`). The power level sums `NON_CHILD_SKILLS` only. `PrimarySkillType` is declared
+alphabetically, so Salvage / Smelting fall between Repair and Spears.
+
+**Decisions (mine, owner delegated technical calls, session 106):**
+1. One alphabetical list in `PrimarySkillType.values()` order; children in place, not a separate section.
+2. A child's line is `<Name>: Lv.N (child of <Parent> + <Parent>)`, no XP figures (it has none; `0/0 XP` would read as
+   broken). Parents named from `SkillTools.getChildSkillParents`, never re-listed.
+3. Power level unchanged: children are not counted (legacy; counting them double-counts the parents). Pinned by a test.
+4. A child is shown or hidden by its own `SkillGating.isSkillEnabled`, exactly as `/mcstats salvage` answers.
+5. The list moves out of `McMMOCommands` into a Minecraft-free `commands/skills/SkillListRenderer` (§-coded lines,
+   like `SkillStatsRenderer`), so it is unit-testable with a mocked player.
+
+**Proof:** `SkillListRendererTest`: every `PrimarySkillType` enabled here is listed exactly once (walks `values()`, so a
+new child cannot go missing silently); children carry no XP figure and name their parents; a disabled child is not
+listed; the power line equals the sum over non-children. Mutation: restore the `NON_CHILD_SKILLS` loop -> red. In
+game: gate 14's `ClientSmoke` also runs bare `/mcstats` in world 1 and requires a Salvage and a Smelting line.
+Gate 1 (common ×3 exact totals + loaders 26.3), gate 14 one cell per loader. `wiki/Commands.md` + caveat grep.
+
+**NOT doing:** per-skill commands (88.A), a child XP bar, any change to the power level or the per-skill screen.
+
+- **RESULT (session 106, 2026-11-15): done.** In game (Forge 26.3, gate 14's log): `SALVAGE: Lv.0 (child of REPAIR +
+  FISHING)`, `SMELTING: Lv.3 (child of MINING + REPAIR)` with Mining 7, `Power Level: 7`; 29 lines, all 26 skills.
+  - `SkillListRendererTest` 5/5. Mutations 4/4 red (scratchpad `mut88b/mut.py`): M1 list loops `NON_CHILD_SKILLS`
+    (3 fail), M2 child line takes the XP branch, M3 gating check dropped, M4 power level counts children.
+  - Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2178 / 2174 / 2174** (90.C's 2173 / 2169 / 2169 + 5), loaders
+    26.3 fabric / neoforge / forge = **54 / 18 / 29**; all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) on the rebuilt release jar + probes, exit **0** on Fabric 0.19.5, Quilt 0.30.2,
+    NeoForge 26.3.0.99, Forge 66.1.0 (Minecraft 26.3); each PASS line says "/mcstats listed every child skill".
+  - Gate 14's new check, mutated: a Fabric 26.3 jar built with M1 -> gate 14 exit **1**, `FAIL: STATS (world 1): /mcstats
+    does not list the child skill SALVAGE`. Source restored (hash-checked), node jar rebuilt.
+  - Not run, stated: gate 3 (no server boot path changed) and gate 15 (no gameplay changed); the 26.1.x / 26.2 cells of
+    gate 14 (the release proof runs every cell). Docs: wiki Commands + Skills (the power-level sentence was wrong for the
+    two children since they existed), README.
 
 ---
 
@@ -1580,8 +1620,8 @@ stayed in the archive).*
       have no comments either, measured there):
       a comment-keeping round trip, written to a temp file then moved over, and a test that a migrated file keeps
       its comments.
-- [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
-      list, modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
+- [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), ~~child skills in the `/mcstats`
+      list~~ (88.B ✅ session 106), modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
       Next on the road to 2.0 (ruling 39: all of it ships before 2.0); scope answers at §88 (session 105).
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 

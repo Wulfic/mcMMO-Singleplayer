@@ -121,7 +121,7 @@ All commands are Brigadier‑registered, so tab‑completion works everywhere.
 | Command | What it does |
 |---|---|
 | `/mcmmo` | Mod + version banner. |
-| `/mcstats` | Level, current XP and XP‑to‑next for every skill, plus your **power level**. |
+| `/mcstats` | Level, current XP and XP‑to‑next for every skill (the child skills show their level and parents), plus your **power level**. |
 | `/mcstats <skill>` | The full per‑skill screen — XP‑gain methods, sub‑skill ranks, and the *live computed values* of every sub‑skill effect at your current level (chance to activate, damage bonus, duration, drop rates…). This is the port's equivalent of legacy mcMMO's `/mining`, `/swords`, `/archery`, … commands. |
 | `/mcability` | Toggle whether super abilities may be readied/activated at all. Useful when you're building and don't want Super Breaker firing. |
 

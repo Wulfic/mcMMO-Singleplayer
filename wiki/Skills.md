@@ -10,7 +10,7 @@
 | **Misc** | [Stealth](#stealth), [Unarmored](#unarmored), [Repair](#repair), [Alchemy](#alchemy), [Cooking](#cooking) |
 | **Child** | [Salvage](#salvage-child), [Smelting](#smelting-child) |
 
-Your **power level** is the sum of all skill levels.
+Your **power level** is the sum of all skill levels except the two child skills: a child's level is the mean of its parents', so counting it would count them twice.
 
 > ### ⚠️ Read this before the tables
 >

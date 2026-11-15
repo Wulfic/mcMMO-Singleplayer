@@ -42,7 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * "Save and Quit" call, and the disconnect forward ran and the player's data reached the disk.
  *
  * <p><b>settings.toml, both polarities, in one launch</b> (TODO.md 85.R-am, ruling 18). Before any world the spec must
- * be loaded and {@code skills.mining_enabled} on. In world 1 the joined player's {@code /mcstats mining} renders
+ * be loaded and {@code skills.mining_enabled} on. In world 1 the joined player's bare {@code /mcstats} lists every
+ * child skill (TODO.md 88.B) and their {@code /mcstats mining} renders
  * Mining's screen. Back at the title screen the smoke switches Mining off through the spec and saves, which is what
  * the settings screen does, then creates a SECOND new world, where the same command answers "Mining is disabled.".
  * Whatever the outcome, the switch it turned off is turned back on and saved before the client quits. A loader
@@ -87,6 +88,8 @@ public final class ClientSmoke implements ClientDriver {
     /** The settings.toml row world 2 turns off: Mining's master switch. */
     private static final String MINING_SWITCH = "mining_enabled";
     private static final String STATS_COMMAND = "mcstats mining";
+    /** The bare list, run in world 1 only: it must name every child skill (TODO.md 88.B). */
+    private static final String LIST_COMMAND = "mcstats";
     /** After the skill's LOCALIZED name, which is the locale's spelling ("MINING" in en_US, measured), not the enum's. */
     private static final String DISABLED_SUFFIX = " is disabled.";
 
@@ -119,6 +122,7 @@ public final class ClientSmoke implements ClientDriver {
     private volatile int expectedMining = -1;
     private volatile int advancementsLoaded;
     private volatile List<String> statsOutput;
+    private volatile List<String> listOutput;
 
     private ClientSmoke(Path result, ToIntFunction<String> forwardCount, @Nullable ScreenCheck screenCheck) {
         this.result = result;
@@ -252,7 +256,8 @@ public final class ClientSmoke implements ClientDriver {
                     if (round == 2) {
                         finish(minecraft, "PASS: two new worlds were created and joined, mcMMO's session was each "
                                 + "one's server, all " + advancementsLoaded + " of mcMMO's advancements loaded, the "
-                                + "player had a profile; /" + STATS_COMMAND + " rendered Mining with "
+                                + "player had a profile; /" + LIST_COMMAND + " listed every child skill; /"
+                                + STATS_COMMAND + " rendered Mining with "
                                 + "skills.mining_enabled on and answered that it is disabled, naming that key, once "
                                 + "the smoke switched it off in settings.toml; " + (screenCheck == null
                                 ? "no loader screen check on this loader" : "the loader's screen check held")
@@ -385,10 +390,21 @@ public final class ClientSmoke implements ClientDriver {
     }
 
     /**
-     * Server thread: {@code /mcstats mining} dispatched the way the player typing it is, through the server's command
-     * dispatcher on the player's own command stack, with its output recorded instead of sent to chat.
+     * Server thread: in world 1 the bare {@code /mcstats} list first, then {@code /mcstats mining}. {@link #statsOutput}
+     * is written last because the client thread reads it as the signal that both have run.
      */
     private void runStats(IntegratedServer server) {
+        if (round == 1) {
+            listOutput = perform(server, LIST_COMMAND);
+        }
+        statsOutput = perform(server, STATS_COMMAND);
+    }
+
+    /**
+     * Server thread: {@code command} dispatched the way the player typing it is, through the server's command
+     * dispatcher on the player's own command stack, with its output recorded instead of sent to chat.
+     */
+    private List<String> perform(IntegratedServer server, String command) {
         final List<String> lines = new ArrayList<>();
         final CommandSource recorder = new CommandSource() {
             @Override
@@ -411,10 +427,25 @@ public final class ClientSmoke implements ClientDriver {
                 return false;
             }
         };
-        server.getCommands().performPrefixedCommand(serverPlayer.createCommandSourceStack().withSource(recorder), STATS_COMMAND);
-        McMMOMod.LOGGER.info("mcMMO client smoke: /{} in world {} answered {} line(s): {}", STATS_COMMAND, round,
+        server.getCommands().performPrefixedCommand(serverPlayer.createCommandSourceStack().withSource(recorder), command);
+        McMMOMod.LOGGER.info("mcMMO client smoke: /{} in world {} answered {} line(s): {}", command, round,
                 lines.size(), lines);
-        statsOutput = List.copyOf(lines);
+        return List.copyOf(lines);
+    }
+
+    /**
+     * TODO.md 88.B: the bare list names every child skill, with its level and parents and no XP figure. The list once
+     * looped the non-child skills only, so Salvage and Smelting were missing while {@code /mcstats salvage} worked.
+     */
+    private void checkList(List<String> lines) {
+        final List<PrimarySkillType> children = McMMOMod.getSkillTools().getChildSkills();
+        check(!children.isEmpty(), "there are no child skills, so /" + LIST_COMMAND + " proves nothing about them");
+        for (PrimarySkillType child : children) {
+            final String name = McMMOMod.getSkillTools().getLocalizedSkillName(child);
+            check(lines.stream().anyMatch(line -> line.startsWith(name + ": Lv.") && line.contains("(child of ")
+                            && !line.contains(" XP)")),
+                    "/" + LIST_COMMAND + " does not list the child skill " + name + " (TODO.md 88.B): " + lines);
+        }
     }
 
     private void checkStats(List<String> lines) {
@@ -427,6 +458,7 @@ public final class ClientSmoke implements ClientDriver {
             // The screen's header names the skill; a refusal ("has not loaded yet", "Unknown skill") does not.
             check(lines.size() > 1 && lines.get(0).contains(name), "/" + STATS_COMMAND + " did not render "
                     + name + "'s screen: " + lines);
+            checkList(listOutput);
         } else {
             check(disabled, "skills." + MINING_SWITCH + " is false in settings.toml, but /" + STATS_COMMAND
                     + " did not answer '" + disabledLine + "': " + lines);

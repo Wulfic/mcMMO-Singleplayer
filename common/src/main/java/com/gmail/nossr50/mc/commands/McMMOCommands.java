@@ -3,6 +3,7 @@ package com.gmail.nossr50.mc.commands;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
+import com.gmail.nossr50.commands.skills.SkillListRenderer;
 import com.gmail.nossr50.commands.skills.SkillStatsRenderer;
 import com.gmail.nossr50.config.CoreSkillsConfig;
 import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
@@ -48,7 +49,8 @@ import org.jetbrains.annotations.VisibleForTesting;
  *
  * <ul>
  *   <li>{@code /mcmmo} — mod + version banner.</li>
- *   <li>{@code /mcstats} — the caller's level and XP for every skill, plus power level.</li>
+ *   <li>{@code /mcstats} — the caller's level and XP for every skill (a child skill shows its
+ *       level and parents, it has no XP), plus power level; rendered by {@link SkillListRenderer}.</li>
  *   <li>{@code /mcstats <skill>} — the full-detail per-skill screen (legacy {@code /<skillname>}):
  *       XP-gain method, level/XP, sub-skill ranks, and each sub-skill's current effect values,
  *       rendered by {@link SkillStatsRenderer}.</li>
@@ -205,35 +207,9 @@ public final class McMMOCommands {
             return 0;
         }
 
-        final SkillTools skillTools = McMMOMod.getSkillTools();
-        source.sendSuccess(() -> Component.literal("--- mcMMO Stats ---").withStyle(ChatFormatting.GOLD),
-                false);
-
-        for (PrimarySkillType skill : SkillTools.NON_CHILD_SKILLS) {
-            // GitHub #10: a skill the player switched off is not listed at all. Their level is still
-            // stored and still counts toward the power level below — disabling is a pause, not a
-            // reset — but a line reading "Mining: Lv.412" for a skill that pays nothing and procs
-            // nothing is exactly the half-disabled state the issue warns about.
-            if (!SkillGating.isSkillEnabled(skill)) {
-                continue;
-            }
-            final int level = mmoPlayer.getSkillLevel(skill);
-            final int xp = mmoPlayer.getProfile().getSkillXpLevel(skill);
-            final int xpToLevel = mmoPlayer.getProfile().getXpToLevel(skill);
-            final String name = skillTools.getLocalizedSkillName(skill);
-            source.sendSuccess(() -> Component.literal(name + ": ").withStyle(ChatFormatting.YELLOW)
-                    .append(Component.literal("Lv." + level).withStyle(ChatFormatting.GREEN))
-                    .append(Component.literal(" (" + xp + "/" + xpToLevel + " XP)")
-                            .withStyle(ChatFormatting.GRAY)), false);
-        }
-
-        final int power = mmoPlayer.getPowerLevel();
-        source.sendSuccess(() -> Component.literal("Power Level: ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(String.valueOf(power)).withStyle(ChatFormatting.GREEN)), false);
-        source.sendSuccess(() -> Component.literal("Use ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal("/mcstats <skill>").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal(" for a skill's full details.").withStyle(ChatFormatting.GRAY)),
-                false);
+        // Every skill, child skills included (TODO.md 88.B), rendered Minecraft-free so a test can walk
+        // it; this is the boundary where its §-coded lines become vanilla text.
+        SkillListRenderer.render(mmoPlayer, line -> source.sendSuccess(() -> TextUtils.toText(line), false));
         return 1;
     }
 

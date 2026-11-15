@@ -11,7 +11,7 @@ The command list is **much shorter than upstream mcMMO's**. Most of the legacy t
 | Command | What it does |
 |---|---|
 | `/mcmmo` | Mod + version banner. |
-| `/mcstats` | Level, current XP and XP-to-next for **every** skill, plus your **power level**. |
+| `/mcstats` | Level, current XP and XP-to-next for **every** skill, plus your **power level**. The child skills (Salvage, Smelting) are listed too, with their level and the two parents it comes from; they have no XP of their own, and the power level does not count them. |
 | `/mcstats <skill>` | The full per-skill screen — see below. |
 | `/mcstats <skill> keep` | Toggle a running chat readout of that skill's XP gains, **totalled and printed once every 5 seconds** rather than one line per gain. Run it again to stop. Not remembered across a restart. |
 | `/mcability` | Toggle whether super abilities may be readied/activated **at all**. |
