@@ -1255,7 +1255,7 @@ cell.
 
 ---
 
-## §90 — 2.0's clean break (ruling 40) and the comment-keeping writer (ruling 10) — ⬜ IN PROGRESS (session 103)
+## §90 — 2.0's clean break (ruling 40) and the comment-keeping writer (ruling 10) — ✅ DONE (session 105, local commits)
 
 **Why now:** ruling 10 (session 79) put the comment fix "after §87, before 85.J", and §87 is done. Ruling 40 changes
 the ground under it: three of the four `save()` call sites exist only to migrate 1.x files. So the clean break goes
@@ -1389,6 +1389,34 @@ through `TestConfig`.
   comment line (the multiset of trimmed comment text) and its data; a back-filled key carries the default's comment;
   a player's own comment survives; an injected write failure leaves the original byte-identical with no temp left
   behind, for a config and for a profile. Mutations: drop the comment transfer, write in place.
+- **RESULT (session 105, 2026-11-15): ✅ 90.C done, `0338d6474`.** Restore point `2b925f02a`. `config/AtomicWrite`
+  (temp in the target's directory, **forced to disk**, then `ATOMIC_MOVE`; the force is new over session 104's draft,
+  because without it a power cut after the rename can leave an empty file). `YamlConfiguration` keeps the composed
+  comment tree and its indent; `save(file, fallback)` transfers key and value comments, keeps inline lists inline.
+  `ConfigLoader`: a missing file is the jar resource's bytes; a back-fill saves with the defaults as comment fallback;
+  `RankConfig`'s reset the same; `FlatFileProfileStore` saves through `AtomicWrite` (a package-private ctor takes the
+  mover). `PlacedBlockStore` already had its own temp + move and is unchanged. **Tests:** `ConfigWriterTest` 9 (every
+  shipped file's fresh write byte-equal, all 12 round-trips keep every comment, the data and the indent; back-fill
+  comment; player comment kept; deleted comment stays deleted; move failure and write failure leave the file
+  byte-identical with no temp; success leaves only the target; a whitespace-only line in a multi-line value survives)
+  + `FlatFileProfileStoreTest` 1 (a failed save leaves the previous profile whole). **Mutations 9/9 red**: drop the
+  transfer, write in place, keep the temp, re-dump a fresh file, back-fill without the fallback, value-node and
+  key-node fallback preference (the first key-node mutant was mis-scoped and stayed green; gotchas 2026-11-15), the
+  profile ignoring the mover, a fixed indent. The force has no test (it takes a power cut); code review only.
+  **Gate 2** PASS. **Gate 1** exit 0, totals now ENFORCED by the chain (session 104's chain declared them and never
+  compared): common 26.3 / 26.2 / 26.1.2 = **2173 / 2169 / 2169** (= 2163 / 2159 / 2159 + 10), fabric / neoforge /
+  forge 26.3 = **54 / 18 / 29**, 0 stale XML. **Dev-server smoke** Fabric 26.3 on a PLANTED 1.x config root (the
+  2.0 root with its marker removed; a hash-checked copy kept): exit 0, 8 / 8 `@expect` (the move, `-1.x-backup-2`, the
+  way back, "writing the shipped file"); the backup byte-identical (14 files); **all 11 written configs byte-equal to
+  the jar's** (`hidden.yml` is jar-only by design); `config.yml` 237 comment lines where the old re-dump had 0; 0
+  ERROR. settings-off / settings-on exit 0, the YAML still byte-equal after. Wiki: Configuration's "one thing to know
+  first" says a regenerated file has its comments and a save keeps yours; the caveat grep found no stale warning.
+- **§90 closing proof (session 105): gates 3 + 14 on one cell per loader, 26.3**, release jars rebuilt at `0338d6474`.
+  Run 1: every cell exit 1, **only** the YAML-unchanged guard, as planned: 77 / 77 FAIL lines are a pre-2.0 file
+  replaced by the shipped bytes (each new hash == the resource's), nothing else. Guard not edited. **Run 2, all exit
+  0:** fabric (Loader 0.19.5), quilt (0.30.2), neoforge (26.3.0.99), forge (66.1.0): gate 3 PASS with persistence PASS
+  13 on both boots and 0 ERROR lines; gate 14 PASSED (real client, new world). Self-tests exit 0. A real client's
+  `config.yml` (fabric, forge) is the shipped file with 237 comment lines. NOT the release proof (that is 85.J's).
 
 **Proof for §90 (not the release proof):** gate 2; gate 1 on common × 3 nodes and each loader's 26.3 node;
 `dev-server-smoke.sh` on Fabric 26.3 with a planted 1.x config root (`@expect` the move line, the backup, and a
@@ -1401,7 +1429,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ### The road to 2.0 (ruling 39; the order is my call, with the reason given)
 
-1. **§90**: 90.A → stop → 90.B (with the test list for the owner) → stop → 90.C → stop.
+1. ✅ **§90**: 90.A → stop → 90.B (with the test list for the owner) → stop → 90.C → stop. Done session 105.
 2. **§88**: 88.B, then 88.A, then 88.D (A and D share the per-skill token parser), then 88.C and 88.E, each opening
    with its own Tier 2 design stop.
 3. **The open rows I can close:** the comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per
@@ -1424,6 +1452,14 @@ section's work); touching world NBT; any frozen band; the release.
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
 first 26.x release (that would move it before 85.J). Each is its own stop: measure + plan (Tier 2 for 88.C), then
 code, a test that fails when it breaks, the dev smoke, and a gate 15 scenario where it is in-game behaviour.
+
+**Owner answers (session 105, 2026-11-15), asked at the session's start:**
+- **88.E:** I propose a design per ability at 88.E's design stop (effect, gesture, unlock rank, cooldown); no code
+  before the owner's yes.
+- **88.C: full scope** for 2.0: the mod-author file covers XP, bonus drops, repair and salvage, not XP only (my
+  recommendation was XP only). The schema is a public contract, so 88.C's design stop fixes it with versioning first.
+- The *"re-ask whether any of it must ship in the first release"* line above is closed by ruling 39: all of §88 ships
+  before 2.0.
 
 | # | request (owner's words, condensed) | what exists today (measured 2026-11-10) | open at its stop |
 |---|---|---|---|
@@ -1533,7 +1569,9 @@ stayed in the archive).*
 - [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
-- [ ] ⚠️ **A config migration strips the player's comments** (found at 87.C6c-2). `YamlConfiguration.save` re-dumps
+- [x] ✅ **Closed by §90.C (`0338d6474`, session 105):** fresh files are the shipped bytes, saves keep comments, every
+      save is temp + force + atomic move. Original row kept below for the record.
+      ⚠️ **A config migration strips the player's comments** (found at 87.C6c-2). `YamlConfiguration.save` re-dumps
       the whole file through snakeyaml: every comment and the original indent are gone, and it writes the file in place
       (no temp + replace, so a crash mid-write truncates it). It runs on every `MovedPath`, `Retune` and
       `copyMissingDefaults` back-fill; the TALL_GRASS -> FERN move (304a708af) is the first since the YAML guard to
@@ -1544,7 +1582,7 @@ stayed in the archive).*
       its comments.
 - [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
       list, modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
-      Sequenced last; re-ask at its start whether any must ship in the first 26.x release.
+      Next on the road to 2.0 (ruling 39: all of it ships before 2.0); scope answers at §88 (session 105).
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 
 ---
