@@ -48,6 +48,11 @@ public final class PlayerSessionListener {
                 McMMOMod.LOGGER.warn(
                         "No mcMMO profile store bound on join for {}; skill data will not load.",
                         player.getName());
+                // TODO.md §90.A: a refused world says so where the player looks, not only in the log.
+                final String refusal = McMMOMod.getWorldRefusal();
+                if (refusal != null) {
+                    player.sendMessage("[mcMMO] mcMMO is inactive in this world: " + refusal);
+                }
                 return;
             }
 

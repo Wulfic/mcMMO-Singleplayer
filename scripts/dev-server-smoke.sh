@@ -173,7 +173,15 @@ settings_target() {  # repo run-dir
 }
 
 settings_apply() {  # toml-file text-file backup-file: keep the old file aside (verified), then write the new one
-    local toml="$1" text="$2" backup="$3"
+    local toml="$1" text="$2" backup="$3" root
+    root="$(dirname "$toml")"
+    # TODO.md §90.A: mcMMO 2 moves an unmarked, non-empty config/mcmmo aside at boot, and this file with it, so the
+    # check would run on the defaults and could still pass. Refuse before anything is kept aside or written.
+    if [[ -d "$root" && ! -f "$root/mcmmo-format.txt" && -n "$(ls -A -- "$root" 2>/dev/null)" ]]; then
+        echo "refusing @settings: $root holds mcMMO 1.x data (no mcmmo-format.txt), which mcMMO 2 moves aside at boot." \
+            "Boot this run dir once without @settings, then re-run" >&2
+        return 2
+    fi
     rm -f -- "$backup" "$backup.absent"
     if [[ -f "$toml" ]]; then
         cp -- "$toml" "$backup" && cmp -s -- "$toml" "$backup" \
@@ -183,7 +191,13 @@ settings_apply() {  # toml-file text-file backup-file: keep the old file aside (
         : > "$backup.absent" || return 2
         echo "dev-server-smoke: @settings: no $toml before this run; it is removed after" >&2
     fi
-    mkdir -p -- "$(dirname "$toml")" && cp -- "$text" "$toml.part" && mv -f -- "$toml.part" "$toml" \
+    mkdir -p -- "$root" || { echo "could not create $root" >&2; return 2; }
+    # A folder this function creates is a 2.x root by construction; mark it as mcMMO would (§90.A).
+    if [[ ! -f "$root/mcmmo-format.txt" ]]; then
+        printf '2\n' > "$root/mcmmo-format.txt.part" && mv -f -- "$root/mcmmo-format.txt.part" "$root/mcmmo-format.txt" \
+            || { echo "could not write $root/mcmmo-format.txt" >&2; return 2; }
+    fi
+    cp -- "$text" "$toml.part" && mv -f -- "$toml.part" "$toml" \
         || { echo "could not write $toml" >&2; return 2; }
     echo "dev-server-smoke: @settings: $toml written ($(grep -c ' = ' "$text") key(s))" >&2
 }
@@ -511,7 +525,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
     done
     settings_target "" run/fabric/26.3/server >/dev/null 2>&1; schk "an empty repo is refused" 2 $?
     # The round trip, both ways: an existing file comes back byte-equal; a file that was absent is gone again.
-    mkdir -p "$tmp/rd/config/mcmmo"; printf '[skills]\n\tmining_enabled = true\n\t# the player kept a comment\n' > "$tmp/rd/config/mcmmo/settings.toml"
+    mkdir -p "$tmp/rd/config/mcmmo"; printf '2\n' > "$tmp/rd/config/mcmmo/mcmmo-format.txt"
+    printf '[skills]\n\tmining_enabled = true\n\t# the player kept a comment\n' > "$tmp/rd/config/mcmmo/settings.toml"
     cp "$tmp/rd/config/mcmmo/settings.toml" "$tmp/original.toml"
     settings_toml "$tmp/cmds.set" > "$tmp/want.toml"
     settings_apply "$tmp/rd/config/mcmmo/settings.toml" "$tmp/want.toml" "$tmp/kept" 2>/dev/null
@@ -532,6 +547,14 @@ if [[ "${1:-}" == "--self-test" ]]; then
     printf 'original\n' > "$tmp/rd/config/mcmmo/settings.toml"; mkdir -p "$tmp/kept-is-a-dir"
     settings_apply "$tmp/rd/config/mcmmo/settings.toml" "$tmp/want.toml" "$tmp/kept-is-a-dir" >/dev/null 2>&1; rc=$?
     [[ "$rc" == 2 && "$(cat "$tmp/rd/config/mcmmo/settings.toml")" == original ]]; schk "a failed keep-aside writes nothing (fail closed)" 0 $?
+    # §90.A: a 1.x config/mcmmo (no marker) is refused with nothing written; an absent one is created marked.
+    mkdir -p "$tmp/rd1x/config/mcmmo"; printf 'General: {}\n' > "$tmp/rd1x/config/mcmmo/config.yml"
+    settings_apply "$tmp/rd1x/config/mcmmo/settings.toml" "$tmp/want.toml" "$tmp/kept1x" >/dev/null 2>&1; rc=$?
+    [[ "$rc" == 2 && "$(ls -A "$tmp/rd1x/config/mcmmo")" == config.yml && ! -e "$tmp/kept1x" && ! -e "$tmp/kept1x.absent" ]]
+    schk "a config/mcmmo holding 1.x data is refused and nothing is written" 0 $?
+    settings_apply "$tmp/rdnew/config/mcmmo/settings.toml" "$tmp/want.toml" "$tmp/keptnew" 2>/dev/null
+    [[ "$(head -1 "$tmp/rdnew/config/mcmmo/mcmmo-format.txt" 2>/dev/null)" == 2 ]] && cmp -s "$tmp/want.toml" "$tmp/rdnew/config/mcmmo/settings.toml"
+    schk "an absent config/mcmmo is created with the 2.x marker and the check's TOML" 0 $?
 
     echo "dev-server-smoke self-test: the leaked server JVM (ruling 10)"
     repo_w='C:\Users\tyler\Repos\mcMMO-Singleplayer'

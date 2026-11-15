@@ -1316,6 +1316,21 @@ A **data root** is `<configDir>/mcmmo/` or `<world>/mcmmo/`. 2.0 marks each root
   attachments). Nothing promises they carry over, but nothing strips them either. `placed_blocks.dat` moves with
   `<world>/mcmmo/`, so blocks placed under 1.x count as natural under 2.0. That is accepted under ruling 40, and the
   release notes say so.
+- **RESULT (session 103, 2026-11-15): ✅ 90.A done.** `config/DataFormatFence` + `DataFormatFenceTest` (12). The config
+  fence runs in `McMMOMod.init` before `settings.toml` registers, and a refusal throws, which stops mod init. The world
+  fence runs first in `onServerStarting`: a refusal leaves mcMMO inactive in that world and tells the joining player
+  in chat. The profile store is now unbound at every start, so a refused world can't inherit the last world's store.
+  `dev-server-smoke.sh`'s `@settings` refuses (2) a run dir holding unmarked 1.x data, because the check would
+  silently run on the defaults, and marks a folder it creates (self-test 90/90; the refusal mutant goes red).
+  **Mutations 6/6 red**, each caught by its own test: the post-move check, reusing a taken backup name, the marker
+  written before the move, any marker accepted, no file-root check, no marker after the move. ⚠️ The first batch
+  "passed" all six: the runner hit WSL's `bash` and read a stale XML (gotchas 2026-11-15).
+  **Gate 1** exit 0: common 26.3 / 26.2 / 26.1.2 = **2220 / 2216 / 2216** (= session 102's 2208 / 2204 / 2204 + 12),
+  fabric / neoforge / forge 26.3 = 54 / 18 / 29 (unchanged), 0 failures, 0 stale XML. Gate 2 not run: no mixin
+  changed. **Dev-server smoke** Fabric 26.3 exit 0, on the run dir's REAL 1.x roots: `config/mcmmo` (17 files) and
+  `world/mcmmo` were each moved to `*-1.x-backup`, **byte-identical by SHA-256**, and the fresh roots are marked `2`.
+  The new `config.yml` is still the comment-free re-dump (410 lines); 90.C fixes that. Gates 3 + 14 are deferred to
+  §90's end, as planned.
 
 ### 90.B — delete the 1.x migration code
 

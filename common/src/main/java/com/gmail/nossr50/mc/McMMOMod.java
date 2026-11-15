@@ -12,6 +12,7 @@ import com.gmail.nossr50.config.SoundConfig;
 import com.gmail.nossr50.mc.commands.McMMOCommands;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.database.FlatFileProfileStore;
+import com.gmail.nossr50.config.DataFormatFence;
 import com.gmail.nossr50.database.PlacedBlockStore;
 import com.gmail.nossr50.database.ProfileStore;
 import com.gmail.nossr50.event.EventBus;
@@ -172,6 +173,8 @@ public class McMMOMod {
      * degrades to a no-op). Replaces the legacy {@code DatabaseManager} singleton.
      */
     private static volatile ProfileStore profileStore;
+    /** See {@link #getWorldRefusal()}. */
+    private static volatile String worldRefusal;
 
     private static volatile GeneralConfig generalConfig;
     private static volatile ExperienceConfig experienceConfig;
@@ -196,6 +199,10 @@ public class McMMOMod {
      */
     public static void init(LoaderEvents events) {
         LOGGER.info("mcMMO ({}) initializing.", Loader.services().name());
+
+        // TODO.md §90.A (ruling 40): set 1.x data aside BEFORE settings.toml registers, so no loader opens a 1.x file
+        // in that folder first. A refusal stops the game here: nothing may read or write that folder.
+        fenceConfigRoot(Loader.services().configDir().resolve(MOD_ID));
 
         // settings.toml (TODO.md 85.R-am) before any listener: the loader must know the config while mods are still
         // being constructed, which is when it loads COMMON configs.
@@ -289,8 +296,21 @@ public class McMMOMod {
         // whose stop handler never ran (a crash) leaves the old store bound, and if this start then
         // failed part-way the autosave would write THIS world's flags into THAT world's file.
         placedBlockStore = null;
+        // The same for the profile store: a refused world (below) must not inherit the last world's store.
+        setProfileStore(null);
+        worldRefusal = null;
         try {
             LOGGER.info("mcMMO enabling for server session.");
+            // TODO.md §90.A (ruling 40): this world's 1.x data is set aside before anything reads it. Refused, mcMMO
+            // stays inactive in this world: no config load, no store, no timers, so nothing writes to it.
+            final Path modDataDir = startingServer.getWorldPath(LevelResource.ROOT).resolve(MOD_ID);
+            try {
+                DataFormatFence.ensure(modDataDir);
+            } catch (DataFormatFence.Refused refused) {
+                worldRefusal = refused.getMessage();
+                LOGGER.error("mcMMO is inactive in this world: {}", refused.getMessage());
+                return;
+            }
             // Phase 8: load config files from <configDir>/mcmmo. Resolved via the loader so the
             // configs live alongside every other mod's config, not inside the world save.
             ConfigBootstrap.loadAll(Loader.services().configDir().resolve(MOD_ID));
@@ -310,7 +330,6 @@ public class McMMOMod {
             pruneConfigEntriesUnavailableOnThisVersion();
             // Phase 5: bind the per-world profile store under <worldRoot>/mcmmo/players/. Player
             // profiles load lazily on join (PlayerSessionListener), not eagerly here.
-            final Path modDataDir = startingServer.getWorldPath(LevelResource.ROOT).resolve(MOD_ID);
             McMMOMod.setProfileStore(new FlatFileProfileStore(modDataDir.resolve("players")));
             // §A/K9: load this world's hand-placed-block flags before any block can be broken, so a
             // block placed in a previous session is still ineligible for gathering rewards. Bound
@@ -539,6 +558,23 @@ public class McMMOMod {
             }
         }
         return local;
+    }
+
+    /**
+     * Why mcMMO refused this world's data root (TODO.md §90.A), or {@code null} when it did not. Read on join, so the
+     * player is told in chat rather than only in a log they never open.
+     */
+    public static @Nullable String getWorldRefusal() {
+        return worldRefusal;
+    }
+
+    /** The config-root half of TODO.md §90.A: a refusal stops mod init, so nothing reads or writes that folder. */
+    static void fenceConfigRoot(@NotNull Path configRoot) {
+        try {
+            DataFormatFence.ensure(configRoot);
+        } catch (DataFormatFence.Refused refused) {
+            throw new IllegalStateException("mcMMO cannot start: " + refused.getMessage(), refused);
+        }
     }
 
     /**
