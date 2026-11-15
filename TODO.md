@@ -81,6 +81,16 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
 - **R-n** `.agent/` is not committed · **R-x** no `1.20` line · **R-c / P2-a…e** the platform seal · **R-d** the
   playtest's build (ruled before R-ae; which branch it uses now is asked when the playtest happens) · **P16-1** a `--check` is read-only.
 - **Push hold (owner, session 26):** no push unless the owner says so, or a live test needs it.
+- 🔴 **Ruling 39 (owner, session 103, 2026-11-15):** *"everything in the todo list needs to be completed, and when
+  released it will move to version 2.0"*. **No release until every open row and every section here is done**, §88
+  included. The first `mc/26.x` release is **`2.0.0`**, not 1.6.0. Order: *The road to 2.0* (§90).
+- 🔴 **Ruling 40 (owner, session 103): 2.0 is a CLEAN BREAK** (asked with "data carries over" recommended; owner chose
+  the clean break). 2.0 does not read 1.5.2 player profiles or configs. The 1.x migration code (MovedPath, Retunes,
+  the YAML → `settings.toml` seed, legacy profile keys) is deleted, and players start fresh. How the 1.x files are
+  handled (set aside, never deleted) is §90.A.
+- **Ruling 41 (owner, session 103):** re-document comment-free config files once (my rec). **Superseded by ruling
+  40**: 1.x files are set aside, and 2.0 writes every file fresh with its comments, so there is nothing to
+  re-document. No code.
 
 ---
 
@@ -381,8 +391,8 @@ The new band branch is cut in 85.D. Until then everything is a measurement or ha
 85.J release    port CTCL's tools/release.py + ci.yml shape to mc/26.x: a run on each band push;
                 verify matrix = loader x pin; publish refuses unless the staged jars == the planned
                 jars and each jar's metadata declares <version>+<range>. One tag
-                `v<mod>+26.1-26.3` and ONE release carrying every jar. First release: MINOR
-                (1.6.0 — new loaders are a feature). Reconcile with R-t's stale-version gate before
+                `v<mod>+26.1-26.3` and ONE release carrying every jar. First release: 2.0.0
+                (ruling 39; was MINOR 1.6.0), only after everything else here (§90's road). Reconcile with R-t's stale-version gate before
                 porting (CTCL takes the version from tags). AGENTS.md hard rule before the push:
                 client + built-jar checks on every loader x version, recorded here.
 85.K master     AFTER 85.J's first release is published and read back:
@@ -1245,7 +1255,119 @@ cell.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — ⬜ NOT STARTED, sequenced last
+## §90 — 2.0's clean break (ruling 40) and the comment-keeping writer (ruling 10) — ⬜ IN PROGRESS (session 103)
+
+**Why now:** ruling 10 (session 79) put the comment fix "after §87, before 85.J", and §87 is done. Ruling 40 changes
+the ground under it: three of the four `save()` call sites exist only to migrate 1.x files. So the clean break goes
+first and the writer last, which leaves the writer the least code to cover. Tier 2: it moves player data on disk and
+deletes migration code.
+
+**Measured (session 103, 2026-11-15), before any edit:**
+- 🔴 **Worse than the Open row says.** `ConfigLoader.initConfig` writes a **fresh** file through
+  `defaultConfig.save()` too, so a new install's `config.yml` has **0 comment lines**. The shipped file has 237
+  (`build/boot-check/26.3/config/mcmmo/config.yml` against `common/src/main/resources/config.yml`). The 12 shipped
+  files hold ~1,700 comment lines at a 4-space indent; every file a player has was written at 2 spaces with none.
+- 🔴 **Player profiles** (`<world>/mcmmo/players/<uuid>.yml`, `FlatFileProfileStore:320`) go through the same in-place
+  `save()`, so a crash mid-write truncates a player's progress. `RankConfig:199` too.
+- ✅ **snakeyaml 2.3 keeps comments at the node level.** Spike (session-103 scratchpad `spike/Spike.java`): compose with
+  `LoaderOptions.setProcessComments(true)` + serialize at indent 4 / indicator 4, then trim whitespace-only lines.
+  **All 12 shipped files keep every comment with the data unchanged** (`Yaml.load` equal). Differing lines per file: 0
+  – 15, every one a comment re-indented to the following key's level. No block scalars in any shipped file.
+- Where the 1.x data lives: configs `<configDir>/mcmmo/` (global; `settings.toml` is in there and registers at mod
+  init, `McMMOMod:202`); profiles + `placed_blocks.dat` `<world>/mcmmo/` (per world, bound at server start,
+  `McMMOMod:313`).
+- Live 1.x-compat code: `ConfigRetunes` (whole), `SkillRenames` (moved paths, legacy sections / paths / enum names),
+  `ConfigLoader` (`applyRetunedDefaults`, `migrateMovedPaths`, `warnOnRenamed*`), `FlatFileProfileStore`
+  (`savedKeyFor`, the re-save of a migrated profile), `McMMOSettingsSpec` (the seed: `markFresh`, `ensureSeeded`,
+  `seedValue`, and its three loader-client callers), `AdvancedConfig:873`. Every other "legacy" / "migration" hit is
+  a comment about the Bukkit plugin, not 1.x data.
+- Tests that exercise it: whole files `SkillRenamesTest` (5), `NoRetuneTargetsMovedKeyTest` (2), `SettingsSeedTest`
+  (8). Methods inside `ConfigLoaderTest`, `FlatFileProfileStoreTest`, `GeneralConfigTest`, `ExperienceConfigTest`,
+  `PetFollowTeleportTest`, `HusbandryManagerTest`: the exact list is read at 90.B.
+- The repo is **public**, so standard GitHub runners cost no minutes. **R2 (CI time) closes** on that.
+
+### 90.A — the data-format fence (1.x data is set aside, never read, never deleted)
+
+A **data root** is `<configDir>/mcmmo/` or `<world>/mcmmo/`. 2.0 marks each root it owns with a file
+`mcmmo-format.txt` holding `2`.
+
+| root state at startup | action |
+|---|---|
+| absent, or an empty directory | create it, write the marker |
+| holds the marker with `2` | nothing |
+| holds anything, **no marker** (= 1.x data) | **move the whole root** to a sibling `mcmmo-1.x-backup` (`-2`, `-3` … if taken; refuse past 99), then create it fresh with the marker |
+| holds the marker with another value (a newer mcMMO) | **refuse**: mcMMO does not start; nothing moved, nothing written |
+| the move fails (a locked file) | **refuse**: same. ERROR names both paths and the manual fix |
+
+- **Where:** the config fence runs at mod init **before** `settings.toml` registers (`McMMOMod:202`), so no loader
+  opens a 1.x file first. The world fence runs in `onServerStarting` **before** the profile store and
+  `placed_blocks.dat` bind. One class in `common`, `config/DataFormatFence`, with the mover injected so the failure
+  path is testable.
+- **Guards:** move, never delete; never overwrite an existing backup; the root and the backup are asserted to be
+  direct children of the intended parent (a root that resolves to the parent itself, or to a drive root, is refused);
+  fail closed. A WARN before the move (what, where to, how many files) and an INFO after it (the backup path, and how
+  to go back: rename it to `mcmmo` and use a 1.5.2 jar). There is no dry-run flag, because this is not a tool someone
+  runs. The guards are the move-not-delete and the refusals.
+- **Tests, each seen red by mutation:** 1.x root moved, backup byte-identical, fresh root marked; a marked root left
+  alone across two starts (gate 3's boot 2 depends on this); a taken backup name goes to `-2` with the first backup
+  untouched; an injected move failure moves nothing, writes nothing, and refuses; an unknown marker refuses; an
+  absent root just gets marked; a root outside its parent refuses.
+- **What the clean break does not touch:** mcMMO's marks inside the world's own NBT (mob origin markers, the
+  attachments). Nothing promises they carry over, but nothing strips them either. `placed_blocks.dat` moves with
+  `<world>/mcmmo/`, so blocks placed under 1.x count as natural under 2.0. That is accepted under ruling 40, and the
+  release notes say so.
+
+### 90.B — delete the 1.x migration code
+
+The code listed under *Measured*, its resource stamps (`Config_Version`), and the comments that cite it. 🔴 **Deleting
+a test is an AGENTS absolute stop:** the exact files and methods are quoted to the owner at this stop and deleted only
+on an explicit yes. A test that also covers 2.0 behaviour is cut down to that part, not deleted. Restore point: 90.B's
+parent commit, named in its RESULT. The caveat pass greps the wiki for the symptom ("migrated", "renamed",
+"Config_Version", "your old config").
+
+### 90.C — the writer (ruling 10)
+
+- **A fresh file is the shipped resource, byte for byte**: copied from the jar, not re-dumped.
+- **Saving an existing file keeps its comments.** `YamlConfiguration` holds the comment-bearing node tree it loaded.
+  `save` represents the current data, copies each key's comments from that tree, and takes a back-filled key's
+  comments from the defaults' tree, so a new option arrives documented. The indent comes from the loaded file.
+- **Every save writes a temp file in the same directory, then moves it over the target**
+  (`ATOMIC_MOVE` + `REPLACE_EXISTING`). On failure the temp is removed, the original is untouched, and the
+  `IOException` reaches the caller, which already logs. This covers configs, `RankConfig` and player profiles.
+- **Tests:** every shipped file's fresh write is byte-equal to the resource; every shipped file's round trip keeps every
+  comment line (the multiset of trimmed comment text) and its data; a back-filled key carries the default's comment;
+  a player's own comment survives; an injected write failure leaves the original byte-identical with no temp left
+  behind, for a config and for a profile. Mutations: drop the comment transfer, write in place.
+
+**Proof for §90 (not the release proof):** gate 2; gate 1 on common × 3 nodes and each loader's 26.3 node;
+`dev-server-smoke.sh` on Fabric 26.3 with a planted 1.x config root (`@expect` the move line, the backup, and a
+fresh `config.yml` with comments); gates 3 + 14 on one cell per loader. ⚠️ The first gate 3 / 14 run on a reused
+cell moves that cell's 1.x root aside and trips the YAML-unchanged guard once. That is expected; re-run, and never
+edit the guard to allow it.
+
+**NOT doing in §90:** removing the YAML rows that `settings.toml` overrides (a candidate for later, not this
+section's work); touching world NBT; any frozen band; the release.
+
+### The road to 2.0 (ruling 39; the order is my call, with the reason given)
+
+1. **§90**: 90.A → stop → 90.B (with the test list for the owner) → stop → 90.C → stop.
+2. **§88**: 88.B, then 88.A, then 88.D (A and D share the per-skill token parser), then 88.C and 88.E, each opening
+   with its own Tier 2 design stop.
+3. **The open rows I can close:** the comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per
+   node, or retire with a reason); re-check the Forge mooshroom shears patch; the stated coverage gaps, each closed or
+   given a written disposition (respawn on NeoForge / Forge gets a gate 15 death scenario); the `Backport-of:`
+   trailer row (closed as not applicable: frozen history is never rewritten).
+4. **Owner-only rows, which block the release under ruling 39:** the live play-test, and filing the Forge upstream
+   report.
+5. **85.J release:** CTCL's `release.py` + `ci.yml`, `mod_version=2.0.0`, tag `v2.0.0+26.1-26.3`, release notes that
+   lead with the clean break, and the jar-name docs (moved up from 85.M, because they must be true on release day).
+   Then the full release proof (gates 3, 14, 15 on every loader × version, plus control), recorded here. **Push on
+   the owner's go only.**
+6. **85.K, 85.L, 85.M** after the release is published and read back, as planned.
+
+---
+
+## §88 — owner feature requests (session 77, 2026-11-10) — ⬜ NOT STARTED; before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1300,8 +1422,9 @@ archive); editing archived text; touching any frozen band's copy; any code.
 carried (the Fabric installer literal, both 85.B script bugs and the audit's MISSING row are already fixed, and
 stayed in the archive).*
 
-**The §85 work still ahead:** 85.I is done (M29 C, session 66); **§87** (owner ruling, session 66) done in session 102; next 85.J release plumbing, 85.K `master` strip, 85.L the old
-per-line releases, 85.M docs. The plan is §85 *The plan*.
+**The §85 work still ahead:** 85.I is done (M29 C, session 66); **§87** (owner ruling, session 66) done in session 102. **Ruling 39
+(session 103): every row here is done before 2.0.0 ships**, in the order of §90's *The road to 2.0*: §90, §88, these rows, then
+85.J release plumbing (2.0.0), 85.K `master` strip, 85.L the old per-line releases, 85.M docs.
 
 - [x] ✅ **§87 — in-game feature tests on every loader × version** (owner, session 66). 87.A – 87.E7a-2 done
       (sessions 67 – 93; closed-sections table). The code of E7a-3, E7b, E8 and E9 is done (R1 – R4, sessions 95 –
@@ -1364,7 +1487,8 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       (no temp + replace, so a crash mid-write truncates it). It runs on every `MovedPath`, `Retune` and
       `copyMissingDefaults` back-fill; the TALL_GRASS -> FERN move (304a708af) is the first since the YAML guard to
       reach players' `potions.yml`. The data is right (verified leaf-for-leaf); the formatting is lost. A fix changes
-      how every config is written. **Ruled (owner, session 79, ruling 10): its own stop after §87, before 85.J**:
+      how every config is written. **Ruled (owner, session 79, ruling 10): its own stop after §87, before 85.J** — that stop is **§90.C** (session 103; fresh installs
+      have no comments either, measured there):
       a comment-keeping round trip, written to a temp file then moved over, and a test that a migrated file keeps
       its comments.
 - [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), child skills in the `/mcstats`
@@ -1411,7 +1535,7 @@ retired with the propagation guards (R-al). Open:
 
 | # | Risk | State |
 |---|---|---|
-| R2 | CI time | ⚠️ 85.J: CTCL measured ~146 runner-minutes per push for a 14-job matrix against the 2,000-minute free tier. Ours will be similar |
+| R2 | CI time | ✅ closed (session 103): the repo is public, so standard GitHub runners cost no minutes. The ~146 runner-minutes per push CTCL measured cost wall-clock time, not money |
 | R11 | A release fails and nobody finds out | 🟡 `ci-watch.sh` reports four states, but it is still a person running a command. A real close needs a notification |
 | R12 | A skill is inert on a version and nothing says so | 🟡 `SkillAvailability`'s registry-probed `GATED` map + `SkillGatePartitionTest`. The map is hand-maintained; forgetting it is loud. Only `SPEARS` fires on a real version |
 | R15 | A wrong per-node pick fails at **runtime**, past every compile and unit test | 🔴 the only guard is booting every version in each jar's range on every loader (gates 3 + 14), which 85.I and 85.J do |
