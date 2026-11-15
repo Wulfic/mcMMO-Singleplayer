@@ -1100,9 +1100,8 @@ Experience_Values:
             # something players do in short bursts rather than to get anywhere, so it is priced for
             # the attention it costs rather than the distance it covers.
             #
-            # Raised AFTER release, so the change is declared in ConfigRetunes and carried onto an
-            # existing config on the next load -- editing this line alone would reach nobody who has
-            # already run the mod. See that class before changing any shipped value here.
+            # A changed value here reaches only a new experience.yml: mcMMO adds missing keys to an
+            # existing file but never changes one that is already there.
             Baseline_Xp_Per_Second: 50.0
 
             # Blocks per second sneaking pays full rate at. Sneaking faster than this -- with

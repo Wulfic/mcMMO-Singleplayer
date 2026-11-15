@@ -287,16 +287,13 @@ class PetFollowTeleportTest {
         verify(wolf, never()).tryToTeleportToOwner();
     }
 
-    // --- the radius default, written down in four places ------------------------------------------
+    // --- the radius default, written down in two places -------------------------------------------
 
     @Test
     void everyPlaceThePetRadiusDefaultIsWrittenDownAgrees(@TempDir java.nio.file.Path dataFolder) {
-        // ⚠️ GitHub #12 MOVED THIS NUMBER, AND IT IS SPELLED OUT FOUR TIMES: the bundled config.yml,
-        // GeneralConfig's getDouble fallback, DEFAULT_RADIUS here (used when no config is loaded at
-        // all) and the ConfigRetunes newDefault that carries it onto an existing file. Nothing makes
-        // them agree and every disagreement is SILENT — the retune one worst of all, because it would
-        // strand returning players on a value the code calls the default while every other test
-        // passed.
+        // ⚠️ GitHub #12 MOVED THIS NUMBER, AND IT IS SPELLED OUT MORE THAN ONCE: the bundled
+        // config.yml, GeneralConfig's getDouble fallback and DEFAULT_RADIUS here (used when no config
+        // is loaded at all). Nothing makes them agree and every disagreement is SILENT.
         //
         // 🔑 This exact drift already happened once: Stealth's ModMenu "reset to default" offered
         // 30.0 long after the YAML had been halved to 15.0, and nothing noticed because each side was
@@ -306,16 +303,6 @@ class PetFollowTeleportTest {
         assertEquals(128.0D, shipped, 1.0E-9, "the value the bundled config.yml actually ships");
         assertEquals(shipped, PetFollowTeleport.DEFAULT_RADIUS, 1.0E-9,
                 "the no-config fallback must be the shipped value, not a stale copy of it");
-
-        final List<com.gmail.nossr50.config.ConfigRetunes.Retune> retunes =
-                com.gmail.nossr50.config.ConfigRetunes.forFile("config.yml").stream()
-                        .filter(r -> r.path().equals("Skills.Taming.Pets_Follow_Teleport_Radius"))
-                        .toList();
-        assertEquals(1, retunes.size(), "exactly one retune moves this key");
-        assertEquals(shipped, ((Number) retunes.get(0).newDefault()).doubleValue(), 1.0E-9,
-                "the retune must carry existing configs to the value the mod now ships");
-        assertEquals(32.0D, ((Number) retunes.get(0).oldDefault()).doubleValue(), 1.0E-9,
-                "…from the value it used to ship, or files still holding 32 are never migrated");
     }
 
     @Test

@@ -1340,6 +1340,42 @@ on an explicit yes. A test that also covers 2.0 behaviour is cut down to that pa
 parent commit, named in its RESULT. The caveat pass greps the wiki for the symptom ("migrated", "renamed",
 "Config_Version", "your old config").
 
+**Owner yes (session 104, 2026-11-15), to this exact list.** Restore point `3821f49a7`. Session 103's count
+("ConfigLoaderTest 7") was low: it counted code lines naming the classes, not the moved-path / retune tests that run
+through `TestConfig`.
+- **Whole files (15):** `SkillRenamesTest` (5), `NoRetuneTargetsMovedKeyTest` (2), `SettingsSeedTest` (8).
+- **Methods (34):** `ConfigLoaderTest` 23 of 26 (`anAcrobaticsSectionIsDetected…` through `neverInventsAKey…`; kept:
+  `writesDefaultsToDiskWhenUserFileMissing`, `backfillsKeysMissingFromUserFile`,
+  `preservesExistingUserValuesWithoutRewriteWhenComplete`); `GeneralConfigTest` 2 (pet radius migration);
+  `ExperienceConfigTest` 4 (sneak baseline migration ×3, `aFreshExperienceConfigIsStamped…`); `FlatFileProfileStoreTest`
+  4 (`savedKeyFor`); `SettingsRegistrationTest.anExistingFileIsNotFresh`.
+- **Cut down (5):** `PetFollowTeleportTest.everyPlaceThePetRadiusDefaultIsWrittenDownAgrees` (retune half),
+  `HusbandryManagerTest.theRadiusIsTheOnlyBoundOnTheSpread` (`SkillRenames` assertion), `SettingsRegistrationTest`'s
+  other two freshness tests (`isFresh` lines), `FlatFileProfileStoreTest.agilityProgressIsNotMigrated…` (ACROBATICS
+  legacy-key half; the unknown-key half stays).
+- **My call, owner agreed:** `ConfigRetunes` goes whole with every `Config_Version` stamp; a 2.x default change that
+  needs it restores it from `3821f49a7`.
+- **Second owner yes (session 104), after gate 1 found them:** `PotionConfigTest.aFileWrittenBeforeTheFernFix…` and
+  `…WindChargingFixMovesItsSection`. They reach the deleted table through a pre-fix `potions.yml` on disk and never
+  name it, so no symbol grep lists them (gotchas 2026-11-15). The census was the red suite on every node and loader,
+  run with `--continue`: these two, on all three common nodes, and nothing else.
+- **RESULT (session 104, 2026-11-15): ✅ 90.B done.** Restore point `3821f49a7` (`git checkout 3821f49a7 -- <path>`).
+  Deleted `ConfigRetunes`, `SkillRenames`, `ConfigLoader`'s retune / moved-path / renamed-section code,
+  `FlatFileProfileStore.savedKeyFor` and its re-save, and `McMMOSettingsSpec`'s seed with its four callers
+  (`ConfigBootstrap` + the Fabric / NeoForge / Forge client entry points). Comments that cited them now state the 2.0
+  fact: a changed shipped default reaches only a new file, and renaming a `PrimarySkillType` constant loses progress
+  unless a migration comes with it. **Caveat pass** (grep for "migrat", "renamed", "Config_Version", "retune"):
+  Configuration (retune section and "Renamed and moved sections" → "Configs from mcMMO 1.x"), Installation (new "From
+  mcMMO 1.x to 2.0 — a clean break": what moves where, how to go back, the refusals), Troubleshooting, Movement-Skills,
+  Stealth, Building-from-Source, README. ⚠️ Building-from-Source's ask for bug reports had been satisfying
+  `ModContactLinksTest` only through the deleted SkillRenames line ("…instead of a bug report"); its real request now
+  says "File bug reports as [Issues]…". **Gate 1** exit 0, every XML fresh: common 26.3 / 26.2 / 26.1.2 =
+  **2163 / 2159 / 2159** (= 2220 / 2216 / 2216 − 57, the count predicted from the old XML), fabric / neoforge / forge
+  26.3 = 54 / 18 / 29. **Dev-server smoke** Fabric 26.3 on the marked 2.0 roots: boot, settings-off, settings-on all
+  exit 0 (PROVEN; the YAML untouched, settings.toml put back byte-equal). Gate 2 not run: no mixin changed. No new
+  behaviour test: the deleted code had no 2.0 input to act on, and 90.A's fence tests are what hold "no 1.x data is
+  read".
+
 ### 90.C — the writer (ruling 10)
 
 - **A fresh file is the shipped resource, byte for byte**: copied from the jar, not re-dumped.

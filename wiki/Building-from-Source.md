@@ -65,7 +65,7 @@ Some behaviour needs a mixin because Fabric has no event for it. Three hard-won 
 
 `PrimarySkillType.name()` **is** the on-disk save key and the milestone advancement filename. Renaming a constant silently orphans player data — the profile loader falls back to the starting level and the plaque simply stops firing, with no error.
 
-**Renames go through `util/skills/SkillRenames`.** It costs one line there instead of a bug report.
+**So don't rename one.** Since 2.0 there is no rename table (`SkillRenames` was removed with the 1.x migration code), so a rename needs a migration written for it, with a test.
 
 ### Sub-skill parents come from the enum name prefix
 
@@ -118,7 +118,7 @@ Releases are published per band and tagged `mc<minecraft version>-v<mod version>
 
 ## Contributing
 
-[Issues](https://github.com/Wulfic/mcMMO-Singleplayer/issues) and PRs welcome — **on this repo, not upstream mcMMO**, which maintains the Bukkit/Spigot plugin and cannot act on a single-player Fabric report. Two things that make a PR much easier to take:
+File bug reports as [Issues](https://github.com/Wulfic/mcMMO-Singleplayer/issues); PRs are welcome too — **on this repo, not upstream mcMMO**, which maintains the Bukkit/Spigot plugin and cannot act on a single-player Fabric report. Two things that make a PR much easier to take:
 
 1. **Tests.** New mechanics need unit coverage; bug fixes need a test that fails without the fix.
 2. **Say what you observed, not what you expected.** "Seems fine" isn't a verification — a `/mcstats` delta, a message on screen, or a block that changed is.

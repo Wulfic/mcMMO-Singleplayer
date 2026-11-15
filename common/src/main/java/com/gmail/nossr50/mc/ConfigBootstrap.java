@@ -57,12 +57,11 @@ public final class ConfigBootstrap {
     /**
      * {@link #loadAll(Path)} with the settings spec named, for tests.
      *
-     * <p>settings.toml first (TODO.md 85.R-am): seeded from the YAML if it is new and nothing has seeded it yet, then
-     * snapshotted and installed for every config built below, and uninstalled afterwards whatever happens.
+     * <p>settings.toml first (TODO.md 85.R-am): snapshotted and installed for every config built below, and uninstalled
+     * afterwards whatever happens.
      */
     static void loadAll(@NotNull Path dataFolder, @NotNull McMMOSettingsSpec settings) throws IOException {
         Files.createDirectories(dataFolder);
-        settings.ensureSeeded(dataFolder);
         final SettingsOverlay overlay = settingsOverlay(settings);
         if (overlay != null) {
             SettingsOverlay.install(overlay);

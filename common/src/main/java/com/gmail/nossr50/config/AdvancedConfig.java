@@ -870,8 +870,6 @@ public class AdvancedConfig extends ConfigLoader {
     // spread is now unbounded inside the radius, and the gate it used to be moved onto the XP payout
     // as ExploitFix.Husbandry.Breed_Xp_Awards_Per_Window in experience.yml -- see
     // HusbandryManager#DEFAULT_BREED_XP_AWARDS_PER_WINDOW for why capping the item never worked.
-    // SkillRenames.LEGACY_CONFIG_PATHS carries the warning for anyone whose advanced.yml still has
-    // the old key, since copyMissingDefaults leaves an orphaned key sitting there looking effective.
 
     /**
      * What fraction of a newborn's childhood Accelerated Growth skips at max level.

@@ -16,7 +16,8 @@ package com.gmail.nossr50.datatypes.skills;
  * {@code experience.<NAME>} in {@code FlatFileProfileStore}) <b>and</b> the milestone
  * advancement file name ({@code Milestones.key()}). Both fail <em>silently</em> when a
  * constant is renamed — the profile loader falls back to the starting level and the
- * plaque simply stops firing. Renames go through {@code util/skills/SkillRenames}.
+ * plaque simply stops firing. 2.0 has no rename table (TODO.md §90.B removed {@code SkillRenames}),
+ * so renaming a constant loses every player's progress in that skill unless a migration comes with it.
  */
 public enum PrimarySkillType {
     // AGILITY -- RETIRED 2026-08-17, and there is deliberately no constant here. It was a CHILD

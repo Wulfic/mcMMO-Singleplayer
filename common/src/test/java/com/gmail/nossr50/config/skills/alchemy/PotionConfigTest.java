@@ -18,8 +18,6 @@ import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.util.McTestRegistries;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -231,40 +229,6 @@ class PotionConfigTest {
     }
 
     @Test
-    void aFileWrittenBeforeTheFernFixMovesItsTallGrassBrewsToFern(@TempDir Path root) throws IOException {
-        // A player who ran the mod before ruling 6 has potions.yml on disk naming TALL_GRASS. The
-        // splash brew is the old default; the lingering one the player re-pointed themselves, and
-        // that choice must survive the move rather than being reset to the new default.
-        final InputStream in = PotionConfigTest.class.getResourceAsStream("/" + PotionConfig.FILENAME);
-        assertNotNull(in, "potions.yml is not on the test classpath");
-        final String shipped;
-        try (InputStream stream = in) {
-            shipped = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
-        final String splash = "FERN: SPLASH_POTION_OF_SATURATION";
-        final String lingering = "FERN: LINGERING_POTION_OF_SATURATION";
-        assertEquals(1, shipped.split(splash, -1).length - 1, "the shipped splash Saturation brew");
-        assertEquals(1, shipped.split(lingering, -1).length - 1, "the shipped lingering Saturation brew");
-        final String before = shipped.replace(splash, "TALL_GRASS: SPLASH_POTION_OF_SATURATION")
-                .replace(lingering, "TALL_GRASS: LINGERING_POTION_OF_WATER");
-        final Path dir = Files.createDirectories(root.resolve("before-the-fix"));
-        Files.writeString(dir.resolve(PotionConfig.FILENAME), before, StandardCharsets.UTF_8);
-
-        final PotionConfig migrated = new PotionConfig(dir);
-        McMMOMod.setPotionConfig(migrated);
-
-        final PlatformItem fern = new PlatformItem(new ItemStack(Items.FERN));
-        assertEquals("SPLASH_POTION_OF_SATURATION",
-                migrated.getPotion("SPLASH_POTION_OF_AWKWARD").getChild(fern).getPotionConfigName(),
-                "the old default moved to FERN");
-        assertEquals("LINGERING_POTION_OF_WATER",
-                migrated.getPotion("LINGERING_POTION_OF_AWKWARD").getChild(fern).getPotionConfigName(),
-                "the player's own choice moved to FERN, not reset to the new default");
-        final String after = Files.readString(dir.resolve(PotionConfig.FILENAME), StandardCharsets.UTF_8);
-        assertFalse(after.contains("TALL_GRASS"), "the dead TALL_GRASS keys are gone from the file");
-    }
-
-    @Test
     void everyChildABrewNamesIsADefinedPotion() throws IOException {
         // TODO.md §87.C7, owner ruling 8. A child name with no section resolves to nothing, so the
         // brew stays vanilla's and pays no XP: LINGERING_POTION_OF_WIND_CHARGING was one (its section
@@ -301,34 +265,4 @@ class PotionConfigTest {
         assertTrue(child.isLingering(), "the child is a lingering potion");
     }
 
-    @Test
-    void aFileWrittenBeforeTheWindChargingFixMovesItsSection(@TempDir Path root) throws IOException {
-        // A player who ran the mod before ruling 8 has the misspelt section on disk, and may have
-        // edited it. The section moves whole: the edit survives, the old key goes.
-        final InputStream in = PotionConfigTest.class.getResourceAsStream("/" + PotionConfig.FILENAME);
-        assertNotNull(in, "potions.yml is not on the test classpath");
-        final String shipped;
-        try (InputStream stream = in) {
-            shipped = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
-        final String section = "    LINGERING_POTION_OF_WIND_CHARGING:\n        Name: Lingering Potion of Wind Charging";
-        assertEquals(1, shipped.replace("\r\n", "\n").split(section, -1).length - 1,
-                "the shipped lingering Wind Charging section");
-        final String before = shipped.replace("\r\n", "\n").replace(section,
-                "    LINGERING_POTION_WIND_CHARGING:\n        Name: Gusty Brew");
-        final Path dir = Files.createDirectories(root.resolve("before-the-fix"));
-        Files.writeString(dir.resolve(PotionConfig.FILENAME), before, StandardCharsets.UTF_8);
-
-        final PotionConfig migrated = new PotionConfig(dir);
-        McMMOMod.setPotionConfig(migrated);
-
-        final AlchemyPotion child = migrated.getPotion("SPLASH_POTION_OF_WIND_CHARGING")
-                .getChild(new PlatformItem(new ItemStack(Items.DRAGON_BREATH)));
-        assertNotNull(child, "the migrated file brews lingering Wind Charging");
-        assertEquals("LINGERING_POTION_OF_WIND_CHARGING", child.getPotionConfigName());
-        final YamlConfiguration after = YamlConfiguration.loadConfiguration(dir.resolve(PotionConfig.FILENAME));
-        assertEquals("Gusty Brew", after.getString("Potions.LINGERING_POTION_OF_WIND_CHARGING.Name"),
-                "the player's own edit moved with the section");
-        assertFalse(after.contains("Potions.LINGERING_POTION_WIND_CHARGING"), "the misspelt key is gone");
-    }
 }

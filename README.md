@@ -438,12 +438,9 @@ clean, but it is **young** — expect rough edges and please [file issues](https
 
 > ⚠️ **Existing Acrobatics or Agility progress does not carry over.** Movement is three skills now —
 > Parkour, Swimming and Flying — and neither of the names that came before them has a save key left
-> to read, so old progress is deliberately allowed to zero out. Train the three instead. Your
-> *tuning* is a different matter and is not thrown away: mcMMO relocates a stranded `Agility:` block
-> to whichever movement skill now owns each setting, on the next load, and logs what it moved. For
-> anything it cannot move safely — and for an older `Acrobatics:` section — it logs a warning naming
-> where the values belong rather than silently rewriting a file you own. See
-> [Troubleshooting](../../wiki/Troubleshooting) for the full picture.
+> to read, so old progress is deliberately allowed to zero out. Train the three instead. mcMMO 2.0
+> does not read 1.x configs or progress at all: it moves them aside to `mcmmo-1.x-backup` and starts
+> fresh (see [Installation](../../wiki/Installation)).
 
 Deliberately **not** ported (and not coming back):
 

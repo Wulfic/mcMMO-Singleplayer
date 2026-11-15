@@ -122,4 +122,15 @@ Replace the jar. Config files are **not** overwritten.
 >
 > To pick up a changed default, delete the key (or the whole file) and let it regenerate.
 
-If a skill was renamed between releases, mcMMO logs a warning naming the old and new config section rather than rewriting your file for you. Your config is yours; a silent rewriter is a worse failure mode than a log line.
+### From mcMMO 1.x to 2.0 — a clean break
+
+**mcMMO 2.0 does not read anything mcMMO 1.x wrote**, neither configs nor skill progress. Nothing is deleted. On its first start, 2.0 moves the 1.x data aside whole and starts fresh:
+
+- `config/mcmmo/` (every config) is moved to `config/mcmmo-1.x-backup/`, when the game starts.
+- `<world save>/mcmmo/` (that world's skill progress and placed-block record) is moved to `<world save>/mcmmo-1.x-backup/`, the first time you open that world. Blocks you placed under 1.x count as natural under 2.0.
+- If that backup name is taken, the next free one is used (`-2`, `-3` …); an existing backup is never overwritten.
+- The log names each move, the number of files, and how to go back.
+
+**To go back:** stop the game, delete the new `mcmmo` folder, rename `mcmmo-1.x-backup` to `mcmmo`, and use a 1.x jar.
+
+2.0 marks every folder it owns with a `mcmmo-format.txt` file. If it cannot move a 1.x folder (a file is locked), or finds a folder marked by a newer mcMMO, it moves and writes nothing and does not start: for a config folder the game stops at load, and in a world, mcMMO stays off and tells you why in chat.

@@ -62,7 +62,7 @@ class SettingsRegistrationTest {
     }
 
     @Test
-    void aNewInstallIsFreshEvenThoughRegisteringCreatesTheFile(@TempDir Path dir) {
+    void registeringHandsTheLoaderTheSettingsFile(@TempDir Path dir) {
         final McMMOSettingsSpec settings = new McMMOSettingsSpec(McMMOSettings.all());
         final CreatingLoader loader = new CreatingLoader(dir);
 
@@ -70,7 +70,6 @@ class SettingsRegistrationTest {
 
         assertEquals(List.of(McMMOSettingsSpec.FILE_NAME), loader.registered);
         assertTrue(Files.exists(dir.resolve(McMMOSettingsSpec.FILE_NAME)), "the fake loader must create the file");
-        assertTrue(settings.isFresh(), "fresh was read after the loader created the file: the seed would never run");
     }
 
     /**
@@ -82,9 +81,7 @@ class SettingsRegistrationTest {
         final McMMOSettingsSpec settings = new McMMOSettingsSpec(McMMOSettings.all());
         final Path file = dir.resolve(McMMOSettingsSpec.FILE_NAME);
 
-        settings.markFresh(!Files.exists(file));
         assertTrue(McMMOSettingsSpec.writeCorrected(settings.spec(), file), "a missing file must be written");
-        assertTrue(settings.isFresh(), "writing the file must not make a new install look like an existing one");
         // Read RAW: SettingsFixture.loaded corrects and saves the file itself, which would hide a writer that wrote
         // nothing (the mutation that first survived this test, M25 C4).
         assertTrue(settings.spec().isCorrect(raw(file)), "the written file is not correct for the spec");
@@ -155,16 +152,5 @@ class SettingsRegistrationTest {
             config.load();
             return config;
         }
-    }
-
-    @Test
-    void anExistingFileIsNotFresh(@TempDir Path dir) throws IOException {
-        Files.createDirectories(dir.resolve(McMMOSettingsSpec.FILE_NAME).getParent());
-        Files.writeString(dir.resolve(McMMOSettingsSpec.FILE_NAME), "[general]\n");
-        final McMMOSettingsSpec settings = new McMMOSettingsSpec(McMMOSettings.all());
-
-        settings.register(new CreatingLoader(dir));
-
-        assertFalse(settings.isFresh(), "an existing settings.toml would be re-seeded over the player's edits");
     }
 }

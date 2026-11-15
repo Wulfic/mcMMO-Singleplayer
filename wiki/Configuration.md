@@ -16,21 +16,9 @@ You can edit them by hand, or use the [in-game settings screen](Optional-Integra
 
 **A key that's absent from your file is back-filled. A key that's present is yours.**
 
-On load, mcMMO copies in any keys your file doesn't have — that's how new options reach an existing config. Keys already on disk are left exactly as they are. So a **new** setting arrives automatically; a **changed default** for a setting you already have does not, unless it's declared as a retune (below).
+On load, mcMMO copies in any keys your file doesn't have — that's how new options reach an existing config. Keys already on disk are left exactly as they are. So a **new** setting arrives automatically; a **changed default** for a setting you already have does not. To pick one up, delete the key (or the whole file) and let it regenerate.
 
 If a documented default doesn't match what you're seeing in game, check your on-disk file first.
-
----
-
-## When a shipped default changes
-
-Some releases retune a value that already exists in your config — sneak XP went from 25 to 50/s in the §G pass, for example. Deleting your file to pick that up would throw away every other edit you'd made, so mcMMO carries those changes across for you:
-
-- **If the value on disk is still the old shipped default** — you never had an opinion about it — it's updated, and the log says so at INFO with the reason.
-- **If you changed it to anything else**, it is left alone. The log notes that it kept your value and what the default moved to, so "the docs say 50 but mine says 30" has a visible answer.
-- **Each retune runs once, ever.** Setting a value back to the old default afterwards keeps it — the file records which retunes have already been applied, in a `Config_Version` key at its root. Don't delete that key unless you want the retunes reconsidered.
-
-Only files that have actually been retuned carry a `Config_Version`. Today that is **`experience.yml`** (sneak XP, 25 → 50/s) and **`config.yml`** (the pet follow radius, 32 → 128).
 
 ---
 
@@ -182,7 +170,7 @@ Skills:
 
 On by default. `false` restores vanilla behaviour exactly — pets left outside your simulation distance stop being ticked and never catch up. The radius is measured from where you *left*, not where you arrived. A sitting, leashed or ridden pet is never moved either way, and cross-world moves are not covered.
 
-The radius was **32** before, and was raised to 128 because a pet pathing after a sprinting or flying owner is routinely further back than 32 blocks at the moment the teleport lands — so it simply wasn't collected. If your `config.yml` still says 32, it is updated for you on the next load; a value you typed yourself is left alone.
+The radius was **32** before, and was raised to 128 because a pet pathing after a sprinting or flying owner is routinely further back than 32 blocks at the moment the teleport lands — so it simply wasn't collected. A `config.yml` that already holds the key keeps its value: mcMMO never changes a key already on disk.
 
 ### Change how your pets pick their fights
 
@@ -317,25 +305,9 @@ A few things (`/mcability`, `/mcrefresh`) are runtime toggles and apply immediat
 
 ---
 
-## Renamed and moved sections
+## Configs from mcMMO 1.x
 
-Two different things can happen to a key between releases, and they are handled differently on purpose.
-
-### A renamed or retired *skill* — warned, never rewritten
-
-If a whole skill section is no longer read, your config is **not** silently rewritten — you get a **log warning** naming where those values belong now. Your config file is yours, and a rewriter that quietly moves your tuning around is a worse failure mode than a line in the log.
-
-Currently that applies to an `Acrobatics:` section, from a config written before that skill was replaced.
-
-The same warn-don't-rewrite rule covers any single key whose destination **means something different** from the key it came from — a rank ladder that lost its upper ranks, or a threshold the code stopped reading. Migrating those would move your tuning somewhere it is just as ignored while implying it now works, so you are told instead.
-
-### A *sub-skill* that changed parent — migrated for you
-
-When a sub-skill is re-parented, its config path moves with it, and the values you tuned would otherwise be stranded at a path nothing reads. Those **are** carried across, and the dead keys are deleted, with an INFO line per path saying so.
-
-The movement skills are where most of this has happened: every perk now sits on the skill that earns it, so `advanced.yml`, `skillranks.yml`, `config.yml` and `experience.yml` all pick up moved paths on the next load. **[Troubleshooting](Troubleshooting#acrobatics-is-gone--agility-is-gone) has the key-by-key table** of what moves itself and what you have to move by hand.
-
-If you had tuned **both** the old and the new path, the value the game was already using wins and the old one is discarded — with a `WARN` naming both numbers, so the choice is never silent. The scan is driven by what your file actually contains rather than by a version stamp, so a migration that fails to save is simply retried next boot.
+mcMMO 2.0 does not read a 1.x config. It moves the whole 1.x `config/mcmmo/` folder aside to `config/mcmmo-1.x-backup/` and writes fresh files, so there are no renamed or moved keys to carry over. [Installation](Installation#from-mcmmo-1x-to-20--a-clean-break) has the details and the way back. Copy any tuning you want to keep from the backup by hand.
 
 ---
 

@@ -1,7 +1,5 @@
 package com.gmail.nossr50.fabric.client;
 
-import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
-import com.gmail.nossr50.loader.Loader;
 import com.gmail.nossr50.mc.McMMOMod;
 import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
 import net.fabricmc.api.ClientModInitializer;
@@ -18,11 +16,7 @@ public class McMMOClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // The seed runs before the screen is built (M24 design point B): a player who opens it at the title menu, before
-        // any world, sees their own YAML values on a new settings.toml, not the defaults.
-        ConfigScreenFactoryRegistry.INSTANCE.register(McMMOMod.MOD_ID, (modId, parent) -> {
-            McMMOSettingsSpec.get().ensureSeeded(Loader.services().configDir().resolve(McMMOMod.MOD_ID));
-            return new ConfigurationScreen(modId, parent);
-        });
+        ConfigScreenFactoryRegistry.INSTANCE.register(McMMOMod.MOD_ID,
+                (modId, parent) -> new ConfigurationScreen(modId, parent));
     }
 }

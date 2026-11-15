@@ -112,8 +112,8 @@ public class CookingManager extends SkillManager {
      * <p><b>Fixed at one hour by the config key's own name</b> ({@code Max_Cooks_Per_Hour}), and
      * deliberately not configurable: the flat one-hour shape was chosen over Husbandry's
      * {@code Awards_Per_Window} + {@code _Window_Seconds} pair, which was offered and declined.
-     * Renaming or splitting this later needs a {@code ConfigRetunes}-style migration, so it is not a
-     * change to make casually.
+     * Renaming or splitting this later strands the value every existing config holds (nothing
+     * migrates config keys since 2.0, TODO.md §90.B), so it is not a change to make casually.
      */
     public static final int COOK_RATE_WINDOW_SECONDS = 3600;
 

@@ -24,7 +24,6 @@ import com.gmail.nossr50.datatypes.treasure.HusbandryTreasure;
 import com.gmail.nossr50.datatypes.treasure.ItemSpec;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformPlayer;
-import com.gmail.nossr50.util.skills.SkillRenames;
 import com.gmail.nossr50.util.skills.SkillTools;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -482,15 +481,6 @@ class HusbandryManagerTest {
         // love, which taxed the mechanic instead of the reward and — fatally — bounded XP per item
         // rather than per unit of time, so a wheat farm walked straight through it. The gate now
         // lives on the payout (see the award-cap tests above), leaving the radius alone out here.
-        //
-        // Pinned as a config-surface assertion rather than a comment: a user who deliberately tuned
-        // the removed key is left with an edited-looking value the game no longer reads, and the
-        // orphan warning is the only thing that says so. (That the shipped advanced.yml no longer
-        // DEFINES the key is pinned by ConfigLoaderTest, which asserts nothing is stranded in a file
-        // mcMMO authored itself.)
-        assertTrue(SkillRenames.legacyConfigPaths()
-                        .containsKey("Skills.Husbandry.MultiBreed.MaxAdditionalAnimals"),
-                "a user who tuned the removed key must be warned it is being ignored");
         setHusbandryLevel(1000);
         assertEquals(HusbandryManager.DEFAULT_MULTI_BREED_MAX_RADIUS, manager.getMultiBreedRadius(),
                 1e-9, "the radius is what bounds the spread now, and it still scales");

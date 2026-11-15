@@ -127,7 +127,7 @@ Four things follow from that, and all of them are live:
 - **Fleet Footed's speed bonus scales on its own skill.** Swimming fast is a Swimming reward.
 - **Dodge, Roll and fall XP** read Parkour, the skill those events already pay into.
 
-> **Your existing config is migrated automatically** on the next load. Tuning you had set moves to the paths the code now reads and the dead keys are removed; the log names every move it makes. The few settings that could not be carried across safely are named in the log instead — see [Configuration](Configuration#renamed-and-moved-sections).
+> **A 1.x config is not carried over.** mcMMO 2.0 starts every config fresh and moves the 1.x files aside; see [Configuration](Configuration#configs-from-mcmmo-1x).
 
 ### Second Wind — the super ability
 

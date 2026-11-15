@@ -27,7 +27,7 @@ Two likely causes:
 
 Skill data is stored **per world** in `<world save>/mcmmo/players/`. A different world means different skills; there is no global profile.
 
-If it's the *same* world, check the log for a warning about a renamed skill section.
+If it's the *same* world and you just moved from mcMMO 1.x to 2.0, that is the clean break: 2.0 does not read 1.x progress, and it moved the world's old `mcmmo` folder to `mcmmo-1.x-backup`. See [Installation](Installation#from-mcmmo-1x-to-20--a-clean-break).
 
 ## "Acrobatics is gone / Agility is gone"
 
@@ -37,18 +37,7 @@ Movement is **three skills** now — [Parkour, Swimming and Flying](Movement-Ski
 
 **Your old levels are gone and that is deliberate.** Neither name has a save key left for the profile loader to read, so there is nothing for old progress to migrate *to*. Train the three instead — and they level fast, because Fleet Footed now unlocks at level 1 in each of them.
 
-**Your tuning is mostly not gone.** On the next load mcMMO relocates what it safely can and logs every move:
-
-| What you had | What happens |
-|---|---|
-| `Skills.Agility.<sub-skill>` in `advanced.yml` | **Moved automatically** to the movement skill that now owns that perk. |
-| `Agility.<sub-skill>` in `skillranks.yml` | **Moved automatically**, same rule. |
-| `Skills.Agility.Second_Wind_Item`, `.XP_After_Teleport_Cooldown` | **Moved automatically** to `Skills.Movement` — a neutral root, not a skill. |
-| `Experience_Values.Agility.*` | **Moved automatically** to `Experience_Values.Movement.*`; the inner travel block is now `Travel`. |
-| `ExploitFix.Agility` | **Moved automatically** to `ExploitFix.Movement`. |
-| `Agility.FleetFooted` / `Agility.SecondWind` rank ladders | **Not moved — you are warned instead.** They were three ranks on one ladder and are now a single rank in each of three skills, so `Rank_2` and `Rank_3` no longer mean anything. Set the new `Rank_1` values yourself if you had tuned them. |
-| `Skills.Agility.Level_Cap`, `.Enabled_For_PVP`, `.Enabled_For_PVE` | **Gone.** Those are per-skill keys and there is no skill. Cap `Skills.Parkour`, `Skills.Swimming` and `Skills.Flying` individually. |
-| An `Acrobatics:` section (a config older than 2026-07-25) | **Not moved — you are warned instead**, naming where each value belongs. mcMMO does not rewrite a file you hand-authored. |
+**Your tuning is not carried over either.** mcMMO 2.0 starts every config fresh and moves the 1.x files aside, so no `Agility` or `Acrobatics` key reaches it. Set the three skills' keys yourself; the old values are in `config/mcmmo-1.x-backup/`.
 
 Why any of this happened is on [Movement Skills](Movement-Skills#why-every-perk-sits-on-the-skill-that-earns-it) — short version, gating a perk on the average of three skills made some of them literally unreachable for a specialist.
 

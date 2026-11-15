@@ -30,8 +30,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>That default is also what makes the storage change free in both directions.
  * {@code FlatFileProfileStore} reads {@code data.<CONSTANT>} with a default of {@code 0}, so a
  * profile written before this feature existed loads as {@code 0} — which is {@link #PASSIVE}, which
- * is exactly the behaviour that profile last saw. No schema bump, no migration, no
- * {@code ConfigRetunes} row.
+ * is exactly the behaviour that profile last saw. No schema bump and no migration.
  *
  * <p>Minecraft-free on purpose: no wolf, no entity and no world reaches this file. The MC-typed half
  * (who is a valid target, and how far a pet will chase one) lives on

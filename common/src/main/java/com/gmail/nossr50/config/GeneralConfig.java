@@ -401,9 +401,7 @@ public class GeneralConfig extends ConfigLoader {
      *
      * <p>Lives under the neutral {@code Skills.Movement} root rather than any one parent: it guards
      * the movement-XP pipeline as a whole and applies identically to Parkour, Swimming and Flying,
-     * so filing it under one of them would read as a lie in the other two. It was under
-     * {@code Skills.Agility} until that skill was retired on 2026-08-17; {@code SkillRenames}
-     * migrates an existing config.
+     * so filing it under one of them would read as a lie in the other two.
      */
     public int getXPAfterTeleportCooldown() {
         return config.getInt("Skills.Movement.XP_After_Teleport_Cooldown", 5);
@@ -608,9 +606,9 @@ public class GeneralConfig extends ConfigLoader {
      * {@code fabric.listeners.PetFollowTeleport} for why this is a radius rather than "every pet you
      * own".
      *
-     * <p>⚠️ <b>32 → 128 (GitHub #12).</b> Changing this literal alone reaches nobody: it is
-     * {@code ConfigRetunes} that carries the new value onto a {@code config.yml} that already exists,
-     * and the two must be edited together or returning players keep 32 forever.
+     * <p>⚠️ Changing the shipped default reaches only a new {@code config.yml}: the loader back-fills
+     * absent keys and never changes one already on disk (TODO.md §90.B removed the retune mechanism).
+     * This fallback and the bundled config.yml must still agree.
      */
     public double getPetFollowTeleportRadius() {
         return config.getDouble("Skills.Taming.Pets_Follow_Teleport_Radius", 128.0D);

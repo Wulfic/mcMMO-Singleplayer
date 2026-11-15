@@ -19,9 +19,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Round-trips {@link PlayerProfile} data through the {@link FlatFileProfileStore} (MC-free, temp
  * directory). Verifies fresh-profile creation, save→reload fidelity of levels/xp, forward-compat
- * back-fill for skills absent from an old file, the legacy-save-key migration for a skill that has
- * been renamed ({@link com.gmail.nossr50.util.skills.SkillRenames}), and that
- * {@link PlayerProfile#save} is a no-op when no store is bound.
+ * back-fill for skills absent from an old file, that a key naming no current skill is dropped, and
+ * that {@link PlayerProfile#save} is a no-op when no store is bound.
  */
 class FlatFileProfileStoreTest {
 
@@ -104,65 +103,11 @@ class FlatFileProfileStoreTest {
         }
     }
 
-    // --- Renamed-skill migration --------------------------------------------------------------
-    //
-    // A skill's name() IS its save key, so a rename silently resets every profile written before it:
-    // the new key is absent, the default wins, and nothing is logged. SkillRenames + savedKeyFor are
-    // the fix, and these pin the whole contract — legacy key honoured, current key preferred when a
-    // mixed-version file carries both, never-renamed skills unaffected.
-    //
-    // They drive savedKeyFor with an EXPLICIT legacy name rather than a real PrimarySkillType. The
-    // only rename the mod has ever had (ACROBATICS -> AGILITY) was retired on 2026-07-27 when Agility
-    // became a child skill, since a child has no save key to migrate to — so SkillRenames is now
-    // empty, and a test routed through a live skill would pass by doing nothing and keep passing if
-    // savedKeyFor were deleted outright.
-
-    private static YamlConfiguration profileDoc(String body) throws Exception {
-        final Path file = Files.createTempFile("profile", ".yml");
-        Files.writeString(file, body);
-        return YamlConfiguration.loadConfiguration(file);
-    }
-
     @Test
-    void readsRenamedSkillFromItsLegacySaveKey() throws Exception {
-        final YamlConfiguration yc = profileDoc("skills:\n  OLDNAME: 47\n");
-
-        assertEquals("OLDNAME",
-                FlatFileProfileStore.savedKeyFor(yc, "NEWNAME", "OLDNAME", "Veteran"));
-    }
-
-    @Test
-    void prefersCurrentSaveKeyOverLegacyWhenBothPresent() throws Exception {
-        // A file touched by both a pre- and post-rename build. The current key is authoritative.
-        final YamlConfiguration yc = profileDoc("skills:\n  OLDNAME: 47\n  NEWNAME: 63\n");
-
-        assertEquals("NEWNAME",
-                FlatFileProfileStore.savedKeyFor(yc, "NEWNAME", "OLDNAME", "Mixed"));
-    }
-
-    @Test
-    void defaultsToTheCurrentKeyWhenNeitherIsPresent() throws Exception {
-        final YamlConfiguration yc = profileDoc("skills:\n  MINING: 9\n");
-
-        assertEquals("NEWNAME",
-                FlatFileProfileStore.savedKeyFor(yc, "NEWNAME", "OLDNAME", "Fresh"));
-    }
-
-    @Test
-    void aSkillThatWasNeverRenamedAlwaysUsesItsCurrentKey() throws Exception {
-        final YamlConfiguration yc = profileDoc("skills:\n  MINING: 9\n");
-
-        assertEquals("MINING", FlatFileProfileStore.savedKeyFor(yc, "MINING", null, "Fresh"));
-        assertEquals("SWORDS", FlatFileProfileStore.savedKeyFor(yc, "SWORDS", null, "Fresh"));
-    }
-
-    @Test
-    void agilityProgressIsNotMigratedBecauseAChildSkillHasNoSaveKey(@TempDir Path dir)
+    void anUnknownSkillKeyIsIgnoredOnReadAndNotWrittenBack(@TempDir Path dir)
             throws Exception {
-        // The 2026-07-27 ruling, pinned so it cannot be undone by accident, and re-checked when
-        // AGILITY was retired outright on 2026-08-17. A stored AGILITY key is an ORPHAN, not a
-        // rename: a child skill never had a level of its own to migrate, so the key is ignored on
-        // read and never written back.
+        // A key that names no current skill (AGILITY and ACROBATICS are two old spellings; since
+        // 2.0 nothing reads either, TODO.md §90.B) is ignored on read and never written back.
         //
         // ⚠️ Both halves matter and only one is obvious. Load ignores it because the loader
         // iterates SkillTools.NON_CHILD_SKILLS; SAVE drops it because saveProfile builds a FRESH
@@ -178,12 +123,10 @@ class FlatFileProfileStoreTest {
         McMMOMod.setProfileStore(store);
         final PlayerProfile profile = store.loadProfile(uuid, "Veteran", STARTING_LEVEL);
 
-        // The derived-Agility assertion that stood here was deleted 2026-08-17 with the constant
-        // itself; there is no skill left to derive. The two orphan-key assertions below are the
-        // ones this test exists for and they are deliberately untouched.
+        assertEquals(30, profile.getSkillLevel(PrimarySkillType.PARKOUR),
+                "an unknown key must not be read into a current skill");
 
-        // Dirty the profile so save() actually rewrites — nothing marks it dirty on load any more,
-        // which is itself the point: there is no migration left to perform.
+        // Dirty the profile so save() actually rewrites: nothing marks it dirty on load.
         profile.addLevels(PrimarySkillType.MINING, 1);
         profile.save(true);
 
