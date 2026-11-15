@@ -193,12 +193,15 @@ public class RankConfig extends ConfigLoader {
         saveConfig();
     }
 
-    /** Persists the in-memory config back to disk (replaces the Bukkit {@code updateFile()}). */
+    /**
+     * Persists the in-memory config back to disk (replaces the Bukkit {@code updateFile()}), keeping the file's
+     * comments; a reset key that was missing takes the shipped comment (TODO.md §90.C).
+     */
     private void saveConfig() {
         try {
-            config.save(getFile());
+            config.save(getFile(), defaultConfig);
         } catch (IOException e) {
-            LOGGER.error("Failed to save config file: {}", fileName, e);
+            LOGGER.error("Failed to save config file {}; the file on disk is unchanged", fileName, e);
         }
     }
 

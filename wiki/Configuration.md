@@ -18,6 +18,8 @@ You can edit them by hand, or use the [in-game settings screen](Optional-Integra
 
 On load, mcMMO copies in any keys your file doesn't have — that's how new options reach an existing config. Keys already on disk are left exactly as they are. So a **new** setting arrives automatically; a **changed default** for a setting you already have does not. To pick one up, delete the key (or the whole file) and let it regenerate.
 
+From mcMMO 2.0, a regenerated file is the shipped one, comments and all. When a back-fill saves your file, your own comments stay and each new key arrives with its shipped comment. A save writes a new copy and then swaps it in, so a crash mid-save leaves your old file intact.
+
 If a documented default doesn't match what you're seeing in game, check your on-disk file first.
 
 ---

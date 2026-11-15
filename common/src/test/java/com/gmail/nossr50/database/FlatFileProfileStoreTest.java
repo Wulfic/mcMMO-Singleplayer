@@ -1,7 +1,9 @@
 package com.gmail.nossr50.database;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.config.YamlConfiguration;
@@ -9,9 +11,13 @@ import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.skills.SkillTools;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -313,5 +319,32 @@ class FlatFileProfileStoreTest {
         profile.save(true);
 
         assertFalse(store.hasProfile(uuid));
+    }
+
+    @Test
+    void aSaveThatFailsLeavesThePreviousProfileWholeWithNoTempBehind(@TempDir Path dir) throws IOException {
+        // TODO.md §90.C: a profile used to be written in place, so a failure part-way through truncated a player's
+        // progress. Save once for real, then fail the next save at its final step.
+        final UUID uuid = UUID.randomUUID();
+        final FlatFileProfileStore good = new FlatFileProfileStore(dir);
+        final PlayerProfile profile = good.loadProfile(uuid, "Crash", STARTING_LEVEL);
+        profile.modifySkill(PrimarySkillType.MINING, 12);
+        good.saveProfile(profile);
+        final Path file = dir.resolve(uuid + ".yml");
+        final byte[] before = Files.readAllBytes(file);
+
+        final FlatFileProfileStore failing = new FlatFileProfileStore(dir, (from, to) -> {
+            throw new IOException("injected: the move failed");
+        });
+        profile.modifySkill(PrimarySkillType.MINING, 99);
+        final UncheckedIOException thrown = assertThrows(UncheckedIOException.class,
+                () -> failing.saveProfile(profile));
+
+        assertEquals("injected: the move failed", thrown.getCause().getMessage(), "the caller must see the cause");
+        assertArrayEquals(before, Files.readAllBytes(file), "a failed save changed the profile on disk");
+        try (Stream<Path> files = Files.list(dir)) {
+            assertEquals(List.of(file), files.toList(), "a failed save left a temp file beside the profile");
+        }
+        assertEquals(12, good.loadProfile(uuid, "Crash", STARTING_LEVEL).getSkillLevel(PrimarySkillType.MINING));
     }
 }

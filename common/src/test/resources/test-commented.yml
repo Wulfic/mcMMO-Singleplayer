@@ -1,0 +1,7 @@
+# A fixture for ConfigWriterTest (TODO.md §90.C): every key carries a comment, at a 4-space indent like the
+# shipped configs, so a save's comment transfer and the back-fill's fallback are both visible.
+General:
+    # Whether the fixture is on.
+    Enabled: true
+    # How fast things go, in blocks per second.
+    Speed: 4.5

@@ -1,5 +1,6 @@
 package com.gmail.nossr50.database;
 
+import com.gmail.nossr50.config.AtomicWrite;
 import com.gmail.nossr50.config.YamlConfiguration;
 import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.datatypes.player.UniqueDataType;
@@ -52,12 +53,20 @@ public final class FlatFileProfileStore implements ProfileStore {
     private static final Logger LOGGER = LoggerFactory.getLogger("mcMMO/ProfileStore");
 
     private final @NotNull Path playersDir;
+    /** The final step of every save; a test injects a failing one (TODO.md §90.C). */
+    private final @NotNull AtomicWrite.Mover mover;
 
     /**
      * @param playersDir the directory that holds the {@code <uuid>.yml} files. Created on demand.
      */
     public FlatFileProfileStore(@NotNull Path playersDir) {
+        this(playersDir, AtomicWrite.REPLACE);
+    }
+
+    /** With the save's final move named, so a test can make it fail and check the old profile survives. */
+    FlatFileProfileStore(@NotNull Path playersDir, @NotNull AtomicWrite.Mover mover) {
         this.playersDir = playersDir;
+        this.mover = mover;
         try {
             Files.createDirectories(playersDir);
         } catch (IOException e) {
@@ -248,8 +257,9 @@ public final class FlatFileProfileStore implements ProfileStore {
             yc.set("kills", kills);
         }
 
+        // Whole or not at all (TODO.md §90.C): a crash mid-save leaves the previous profile, never a truncated one.
         try {
-            yc.save(fileFor(uuid));
+            yc.save(fileFor(uuid), null, mover);
             LogUtils.debug("Saved mcMMO profile for " + profile.getPlayerName());
         } catch (IOException e) {
             LOGGER.error("Failed to save mcMMO profile for {} ({})",

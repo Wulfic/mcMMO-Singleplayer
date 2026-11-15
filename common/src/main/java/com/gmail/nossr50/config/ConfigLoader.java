@@ -1,11 +1,13 @@
 package com.gmail.nossr50.config;
 
 import com.gmail.nossr50.config.settings.SettingsOverlay;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,7 +17,12 @@ import org.slf4j.LoggerFactory;
  * <p>Behaviour is preserved from the plugin: on construction it loads the bundled default copy
  * (from the jar, i.e. the classpath root) and the on-disk user copy, writing the defaults out if
  * the user file is missing, then back-filling any keys the user file is missing so configs stay
- * forward-compatible when new options are added. Subclasses read their typed values by calling
+ * forward-compatible when new options are added.
+ *
+ * <p><b>Writes keep the documentation</b> (TODO.md §90.C, ruling 10). A missing file is written as the shipped
+ * resource, byte for byte, so a new install gets every comment. A back-fill re-saves the player's file with the
+ * player's own comments, and the new keys arrive with the shipped file's comments. Both writes replace the file
+ * whole or not at all ({@link AtomicWrite}). Subclasses read their typed values by calling
  * {@link #loadKeys()} themselves (matching the legacy contract, which does not call it in the
  * constructor).
  *
@@ -50,28 +57,48 @@ public abstract class ConfigLoader {
         }
     }
 
-    /** The bundled default config shipped inside the jar at the classpath root. */
-    private @NotNull YamlConfiguration loadDefaults() {
+    /** The bundled default config's bytes, from the jar's classpath root; {@code null} when it cannot be read. */
+    private byte @Nullable [] shippedBytes() {
         final InputStream in = ConfigLoader.class.getResourceAsStream("/" + fileName);
         if (in == null) {
             LOGGER.error("Missing bundled default config resource: {}", fileName);
+            return null;
+        }
+        try (InputStream stream = in) {
+            return stream.readAllBytes();
+        } catch (IOException e) {
+            LOGGER.error("Failed to read bundled default config: {}", fileName, e);
+            return null;
+        }
+    }
+
+    /** The bundled default config shipped inside the jar at the classpath root. */
+    private @NotNull YamlConfiguration loadDefaults() {
+        final byte[] shipped = shippedBytes();
+        if (shipped == null) {
             return YamlConfiguration.empty();
         }
         try {
-            return YamlConfiguration.loadConfiguration(in);
+            return YamlConfiguration.loadConfiguration(new ByteArrayInputStream(shipped));
         } catch (IOException e) {
             LOGGER.error("Failed to read bundled default config: {}", fileName, e);
             return YamlConfiguration.empty();
         }
     }
 
-    /** Loads the user config from disk, first writing out the defaults if it does not exist. */
+    /**
+     * Loads the user config from disk, first writing the shipped file out if it does not exist. The shipped file is
+     * copied, never re-dumped from the parsed defaults: a re-dump keeps the data and loses every comment.
+     */
     private @NotNull YamlConfiguration initConfig() {
         final Path configFile = getFile();
         try {
             if (!Files.exists(configFile)) {
-                LOGGER.info("Config {} not found, writing defaults to disk.", fileName);
-                defaultConfig.save(configFile);
+                final byte[] shipped = shippedBytes();
+                if (shipped != null) {
+                    LOGGER.info("Config {} not found, writing the shipped file to disk.", fileName);
+                    AtomicWrite.write(configFile, out -> out.write(shipped));
+                }
             }
             return YamlConfiguration.loadConfiguration(configFile);
         } catch (IOException e) {
@@ -97,9 +124,11 @@ public abstract class ConfigLoader {
         }
         if (updated) {
             try {
-                config.save(getFile());
+                // The defaults' tree is the comment fallback: a back-filled key arrives documented.
+                config.save(getFile(), defaultConfig);
             } catch (IOException e) {
-                LOGGER.error("Failed to save merged defaults into config: {}", fileName, e);
+                LOGGER.error("Failed to save merged defaults into config {}; the file on disk is unchanged", fileName,
+                        e);
             }
         }
     }
