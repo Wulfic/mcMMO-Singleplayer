@@ -43,8 +43,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p><b>settings.toml, both polarities, in one launch</b> (TODO.md 85.R-am, ruling 18). Before any world the spec must
  * be loaded and {@code skills.mining_enabled} on. In world 1 the joined player's bare {@code /mcstats} lists every
- * child skill (TODO.md 88.B) and their {@code /mcstats mining} renders
- * Mining's screen. Back at the title screen the smoke switches Mining off through the spec and saves, which is what
+ * child skill (TODO.md 88.B), {@code /acrobatics} says where that retired skill went, their {@code /mcstats mining}
+ * renders Mining's screen, and {@code /mining} answers exactly the same lines in both worlds (TODO.md 88.A). Back at the title screen the smoke switches Mining off through the spec and saves, which is what
  * the settings screen does, then creates a SECOND new world, where the same command answers "Mining is disabled.".
  * Whatever the outcome, the switch it turned off is turned back on and saved before the client quits. A loader
  * adapter may also hand in a {@link ScreenCheck}, run on the title screen before world 1 (Fabric / Quilt: mcMMO's
@@ -90,6 +90,10 @@ public final class ClientSmoke implements ClientDriver {
     private static final String STATS_COMMAND = "mcstats mining";
     /** The bare list, run in world 1 only: it must name every child skill (TODO.md 88.B). */
     private static final String LIST_COMMAND = "mcstats";
+    /** The per-skill command (TODO.md 88.A), run in both worlds: its lines must equal {@link #STATS_COMMAND}'s. */
+    private static final String SKILL_COMMAND = "mining";
+    /** The server plugin's name for a skill this port retired, run in world 1: it must say where the perks went. */
+    private static final String RETIRED_COMMAND = "acrobatics";
     /** After the skill's LOCALIZED name, which is the locale's spelling ("MINING" in en_US, measured), not the enum's. */
     private static final String DISABLED_SUFFIX = " is disabled.";
 
@@ -123,6 +127,8 @@ public final class ClientSmoke implements ClientDriver {
     private volatile int advancementsLoaded;
     private volatile List<String> statsOutput;
     private volatile List<String> listOutput;
+    private volatile List<String> skillCommandOutput;
+    private volatile List<String> retiredOutput;
 
     private ClientSmoke(Path result, ToIntFunction<String> forwardCount, @Nullable ScreenCheck screenCheck) {
         this.result = result;
@@ -256,8 +262,9 @@ public final class ClientSmoke implements ClientDriver {
                     if (round == 2) {
                         finish(minecraft, "PASS: two new worlds were created and joined, mcMMO's session was each "
                                 + "one's server, all " + advancementsLoaded + " of mcMMO's advancements loaded, the "
-                                + "player had a profile; /" + LIST_COMMAND + " listed every child skill; /"
-                                + STATS_COMMAND + " rendered Mining with "
+                                + "player had a profile; /" + LIST_COMMAND + " listed every child skill; /" + RETIRED_COMMAND
+                                + " named where its perks went; /" + SKILL_COMMAND + " answered exactly as /"
+                                + STATS_COMMAND + ", which rendered Mining with "
                                 + "skills.mining_enabled on and answered that it is disabled, naming that key, once "
                                 + "the smoke switched it off in settings.toml; " + (screenCheck == null
                                 ? "no loader screen check on this loader" : "the loader's screen check held")
@@ -327,6 +334,8 @@ public final class ClientSmoke implements ClientDriver {
         serverPlayer = null;
         statsRequested = false;
         statsOutput = null;
+        skillCommandOutput = null;
+        retiredOutput = null;
         joinsBefore = forwardCount.applyAsInt("playerJoin");
         createWorld(minecraft, shown);
         next(Step.WORLD);
@@ -390,13 +399,16 @@ public final class ClientSmoke implements ClientDriver {
     }
 
     /**
-     * Server thread: in world 1 the bare {@code /mcstats} list first, then {@code /mcstats mining}. {@link #statsOutput}
-     * is written last because the client thread reads it as the signal that both have run.
+     * Server thread: in world 1 the bare {@code /mcstats} list and {@code /acrobatics} first, then {@code /mining} and
+     * {@code /mcstats mining}. {@link #statsOutput} is written last because the client thread reads it as the signal
+     * that all of them have run.
      */
     private void runStats(IntegratedServer server) {
         if (round == 1) {
             listOutput = perform(server, LIST_COMMAND);
+            retiredOutput = perform(server, RETIRED_COMMAND);
         }
+        skillCommandOutput = perform(server, SKILL_COMMAND);
         statsOutput = perform(server, STATS_COMMAND);
     }
 
@@ -449,6 +461,9 @@ public final class ClientSmoke implements ClientDriver {
     }
 
     private void checkStats(List<String> lines) {
+        // TODO.md 88.A: /mining is /mcstats mining with the token fixed, in both worlds (world 2: the disabled answer).
+        check(lines.equals(skillCommandOutput), "/" + SKILL_COMMAND + " did not answer what /" + STATS_COMMAND
+                + " did (TODO.md 88.A): " + skillCommandOutput + " vs " + lines);
         final String name = McMMOMod.getSkillTools().getLocalizedSkillName(PrimarySkillType.MINING);
         final String disabledLine = name + DISABLED_SUFFIX;
         final boolean disabled = lines.stream().anyMatch(line -> line.startsWith(disabledLine));
@@ -459,6 +474,9 @@ public final class ClientSmoke implements ClientDriver {
             check(lines.size() > 1 && lines.get(0).contains(name), "/" + STATS_COMMAND + " did not render "
                     + name + "'s screen: " + lines);
             checkList(listOutput);
+            check(retiredOutput.size() == 1 && retiredOutput.get(0).startsWith("Acrobatics is not a skill")
+                            && retiredOutput.get(0).contains("Parkour"),
+                    "/" + RETIRED_COMMAND + " did not say where the retired skill went (TODO.md 88.A): " + retiredOutput);
         } else {
             check(disabled, "skills." + MINING_SWITCH + " is false in settings.toml, but /" + STATS_COMMAND
                     + " did not answer '" + disabledLine + "': " + lines);

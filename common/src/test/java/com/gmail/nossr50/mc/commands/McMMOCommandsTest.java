@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.util.McTestRegistries;
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.tree.CommandNode;
 import java.io.IOException;
 import java.io.InputStream;
@@ -129,6 +132,64 @@ class McMMOCommandsTest {
                                 + " is missing from: " + message);
             }
         }
+    }
+
+    /**
+     * TODO.md 88.A: {@code /<skill>} for every skill, children included, walked from {@code values()} so a new skill
+     * cannot go without its command. Each carries {@code keep} like {@code /mcstats <skill>}, and none is op-gated.
+     */
+    @Test
+    void everySkillHasItsOwnUngatedCommandWithKeep() {
+        final CommandDispatcher<CommandSourceStack> dispatcher = registered();
+        for (PrimarySkillType skill : PrimarySkillType.values()) {
+            final String name = skill.name().toLowerCase(Locale.ROOT);
+            final CommandNode<CommandSourceStack> node = dispatcher.getRoot().getChild(name);
+            assertNotNull(node, "/" + name + " is not registered (TODO.md 88.A)");
+            assertNotNull(node.getCommand(), "/" + name + " does nothing on its own; it must render the skill screen");
+            assertNotNull(node.getChild("keep"), "/" + name + " keep is missing; /mcstats " + name + " keep has it");
+            assertNotEquals(McMMOCommands.CHEAT_COMMAND, node.getRequirement(), "/" + name + " is read-only");
+        }
+    }
+
+    /**
+     * TODO.md 88.A: the plugin's {@code /acrobatics} and 1.x's {@code /agility} answer where the skill went instead of
+     * "Unknown command". A retired name has no XP to echo, so it carries no {@code keep}.
+     */
+    @Test
+    void retiredSkillNamesAreCommandsTooWithoutKeep() {
+        final CommandDispatcher<CommandSourceStack> dispatcher = registered();
+        assertTrue(McMMOCommands.retiredSkills().containsKey("acrobatics"),
+                "the server plugin's /acrobatics must answer where Roll and Dodge went (TODO.md 88.A)");
+        for (String retired : McMMOCommands.retiredSkills().keySet()) {
+            final CommandNode<CommandSourceStack> node = dispatcher.getRoot().getChild(retired);
+            assertNotNull(node, "/" + retired + " is not registered");
+            assertNotNull(node.getCommand(), "/" + retired + " must print its retirement line");
+            assertTrue(node.getChildren().isEmpty(), "/" + retired + " has sub-commands it cannot honour");
+        }
+    }
+
+    /**
+     * TODO.md 88.A, the collision rule: a name Minecraft or another mod registered first is left exactly as it was.
+     * Brigadier merges a second registration into the first node and replaces its command, so registering over it would
+     * silently break the other mod's command. The other skills must still register.
+     */
+    @Test
+    void aSkillNameAlreadyTakenIsLeftAloneAndTheRestStillRegister() {
+        final CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
+        final Command<CommandSourceStack> foreign = ctx -> 42;
+        dispatcher.register(LiteralArgumentBuilder.<CommandSourceStack>literal("fishing")
+                .executes(foreign));
+        final CommandNode<CommandSourceStack> before = dispatcher.getRoot().getChild("fishing");
+
+        McMMOCommands.registerAll(dispatcher);
+
+        final CommandNode<CommandSourceStack> after = dispatcher.getRoot().getChild("fishing");
+        assertSame(before, after, "the foreign /fishing node was replaced");
+        assertSame(foreign, after.getCommand(), "mcMMO overrode the other mod's /fishing command");
+        assertTrue(after.getChildren().isEmpty(), "mcMMO grafted sub-commands onto the other mod's /fishing: "
+                + after.getChildren());
+        assertNotNull(dispatcher.getRoot().getChild("mining"), "one taken name stopped the other skills registering");
+        assertNotNull(dispatcher.getRoot().getChild("mcstats"), "one taken name stopped /mcstats registering");
     }
 
     /**

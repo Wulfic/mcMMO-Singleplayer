@@ -1430,7 +1430,7 @@ section's work); touching world NBT; any frozen band; the release.
 ### The road to 2.0 (ruling 39; the order is my call, with the reason given)
 
 1. ✅ **§90**: 90.A → stop → 90.B (with the test list for the owner) → stop → 90.C → stop. Done session 105.
-2. **§88**: 88.B (✅ session 106), then 88.A, then 88.D (A and D share the per-skill token parser), then 88.C and 88.E, each opening
+2. **§88**: 88.B (✅ session 106), 88.A (✅ session 107), then 88.D (A and D share the per-skill token parser), then 88.C and 88.E, each opening
    with its own Tier 2 design stop.
 3. **The open rows I can close:** the comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per
    node, or retire with a reason); re-check the Forge mooshroom shears patch; the stated coverage gaps, each closed or
@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done, session 106); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1508,6 +1508,69 @@ Gate 1 (common ×3 exact totals + loaders 26.3), gate 14 one cell per loader. `w
   - Not run, stated: gate 3 (no server boot path changed) and gate 15 (no gameplay changed); the 26.1.x / 26.2 cells of
     gate 14 (the release proof runs every cell). Docs: wiki Commands + Skills (the power-level sentence was wrong for the
     two children since they existed), README.
+
+### 88.A — `/mining`, `/woodcutting`, … beside `/mcstats <skill>` (session 107, Tier 1) — ✅ DONE (local commit)
+
+**Restore point:** `6578b80f3`. Undo while unpushed: `git revert` the 88.A commit (edits + one new locale key).
+
+**Measured:** `/mcstats <skill>` runs `statsForSkill(source, token)` (retired table first, then `matchSkill`, then the
+disabled answer, then `SkillStatsRenderer`), with a `keep` sub-literal (GitHub #17.1). `matchSkill` matches enum names
+only. Each loader's command hook (`FabricLoaderEvents:107`, `NeoForgeLoaderEvents:237`, `ForgeLoaderEvents:216`) hands
+`registerAll` the server dispatcher after vanilla has registered. Legacy's per-skill commands
+(`legacy/…/commands/skills/*Command.java`): Acrobatics, Alchemy, Archery, Axes, Crossbows, Excavation, Fishing,
+Herbalism, Maces, Mining, Repair, Salvage, Smelting, Spears, Swords, Taming, Tridents, Unarmed, Woodcutting. The one
+legacy name with no live skill is **Acrobatics** (→ Agility → retired 2026-08-17 into Parkour / Swimming / Flying).
+`McMMOCommandsTest#everyRegisteredCommandIsAccountedFor` fails on any command not in `commandGating()`.
+
+**Decisions (mine, owner delegated technical calls, session 107):**
+1. **One command per `PrimarySkillType.values()`** (26, children included), named `skill.name().toLowerCase(ROOT)`,
+   ungated like `/mcstats`. Each is `/mcstats <skill>` with the token fixed: it calls the same `statsForSkill`, so a
+   disabled or version-gated skill (Spears, Maces) answers exactly as `/mcstats spears` does. Built from `values()`, so
+   a new skill gets its command with no edit here.
+2. **`/<skill> keep`** too: the same sub-literal, so the subtree is identical. 88.D adds the sub-skill argument to
+   both through one builder.
+3. **Collision: skip + log, never override.** A root child of that name already in the dispatcher (vanilla, or a mod
+   that registered first) → mcMMO does not touch it, logs one WARN naming the command and pointing at `/mcstats
+   <skill>`. One INFO line per registration: how many per-skill commands registered, how many skipped. ⚠️ Stated
+   limit: a mod registering the same name **after** mcMMO merges into mcMMO's node (Brigadier `addChild`), and mcMMO
+   cannot see that. Not fixable from our side without a hook into the other mod; written in `wiki/Commands.md`.
+4. **Retired names answer, not "Unknown command":** `/acrobatics` (the plugin's name) and `/agility` (1.x's) both
+   print their retirement line. `acrobatics` joins `RETIRED_SKILLS` with a new key
+   `Commands.Skills.Retired.Acrobatics`, so `/mcstats acrobatics` answers too instead of "Unknown skill" + a WARN.
+   Ruling 40 is about data; a plugin player's muscle memory is exactly 88.A's request.
+5. **`commandGating()` is derived**, not hand-listed for the 28 new names: the 6 fixed commands plus every skill
+   command plus every retired alias, all `false`. The existing audit test then covers them.
+6. In passing, in the same file: `/mcmmo`'s banner says *"(Fabric singleplayer port)"* on all four loaders → drop
+   "Fabric", and name `/<skill>`; one orphaned Javadoc above `keepXpUpdates` removed.
+
+**Proof:** `McMMOCommandsTest` new cases: every `PrimarySkillType` has a root command with a `keep` child and no
+op gate; every retired alias is registered; a dispatcher pre-seeded with a foreign `/fishing` keeps that exact node
+(same `Command` instance, no mcMMO `keep` grafted on) and every other skill still registers. Mutations: (M1) register
+from `NON_CHILD_SKILLS` → red; (M2) drop the collision check → red; (M3) drop `acrobatics` from the table → red. In
+game: gate 14's `ClientSmoke` runs `/mining` beside `/mcstats mining` in both worlds and requires **identical lines**
+(world 2 = the disabled answer), and `/acrobatics` in world 1 requires the retirement line. Gate 1 (common ×3 exact
+totals + loaders 26.3), gate 14 one cell per loader. `wiki/Commands.md`, README + caveat grep for "Unknown skill" and
+"Fabric singleplayer port".
+
+**NOT doing:** sub-skill detail (88.D), localized command names, a setting to switch the aliases off (nothing to
+switch off: a collision is already skipped), `/mmoinfo`.
+
+- **RESULT (session 107, 2026-11-15): done.** In game, on every loader: `registered 28 per-skill command(s); skipped 0
+  already taken: []` (26 skills + `acrobatics` + `agility`; no vanilla or loader command holds a skill name on 26.3).
+  - `McMMOCommandsTest` 7/7 (3 new). Mutations 3/3 red, each by its own test (scratchpad `mut88a/mut.py`, which now
+    refuses a stale XML and a mutant with no failing testcase): M1 commands from `NON_CHILD_SKILLS`, M2 collision check
+    dropped, M3 `acrobatics` row dropped.
+  - Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2181 / 2177 / 2177** (88.B's 2178 / 2174 / 2174 + 3), loaders
+    26.3 fabric / neoforge / forge = **54 / 18 / 29**; all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) on the rebuilt release jar + probes, exit **0** on Fabric 0.19.5, Quilt 0.30.2,
+    NeoForge 26.3.0.99, Forge 66.1.0 (Minecraft 26.3); each PASS line says `/acrobatics named where its perks went;
+    /mining answered exactly as /mcstats mining`.
+  - Gate 14's new check, mutated: a Fabric 26.3 jar that never registers the per-skill commands -> gate 14 exit **1**,
+    `FAIL: STATS (world 1): /mining did not answer what /mcstats mining did`. Source restored (hash-checked), node jar
+    rebuilt.
+  - Not run, stated: gate 3 (no server boot path changed), gate 15 (no gameplay changed), the 26.1.x / 26.2 cells of
+    gate 14 (the release proof runs every cell). Docs: wiki Commands (the per-skill section said they were gone),
+    Differences-from-mcMMO (same claim), Troubleshooting, README; `/mcmmo`'s banner no longer says "Fabric".
 
 ---
 
@@ -1620,8 +1683,8 @@ stayed in the archive).*
       have no comments either, measured there):
       a comment-keeping round trip, written to a temp file then moved over, and a test that a migrated file keeps
       its comments.
-- [ ] **§88 — owner feature requests (session 77)**: per-skill commands (`/mining`), ~~child skills in the `/mcstats`
-      list~~ (88.B ✅ session 106), modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
+- [ ] **§88 — owner feature requests (session 77)**: ~~per-skill commands (`/mining`)~~ (88.A ✅ session 107), ~~child
+      skills in the `/mcstats` list~~ (88.B ✅ session 106), modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
       Next on the road to 2.0 (ruling 39: all of it ships before 2.0); scope answers at §88 (session 105).
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 

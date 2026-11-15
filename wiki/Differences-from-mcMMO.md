@@ -64,9 +64,9 @@ So it is a deliberate opt-in. **While it is off it is completely invisible**: no
 
 > ⚠️ Once on, the bonus applies to **every non-player entity**. If you run mods that add humanoid NPCs, those NPCs take the full bonus too.
 
-### `/mcstats <skill>` replaced the per-skill commands
+### The per-skill screen shows more
 
-Legacy's `/mining`, `/swords`, `/archery`, … all collapsed into one command that shows strictly more: not just your ranks, but the **live computed value of every sub-skill effect at your current level**.
+`/mining`, `/swords`, `/archery`, … work as they do upstream, and `/mcstats <skill>` is the same screen. It shows strictly more than upstream's: not just your ranks, but the **live computed value of every sub-skill effect at your current level**. `/acrobatics` says where that skill's perks went. See [Commands](Commands#per-skill-commands-mining-swords-).
 
 ### Skill data is per world
 

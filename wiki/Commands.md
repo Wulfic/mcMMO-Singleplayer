@@ -2,7 +2,7 @@
 
 All commands are **Brigadier-registered**, so tab-completion works everywhere — in chat, in command blocks, and in the dedicated-server console.
 
-The command list is **much shorter than upstream mcMMO's**. Most of the legacy tree was multiplayer or database tooling and went away with it. Don't go looking for `/mctop`, `/inspect`, `/skillreset`, `/mcconvert`, or the per-skill commands (`/mining`, `/swords`, …) — see [what replaced them](#what-happened-to-the-per-skill-commands) below.
+The command list is **much shorter than upstream mcMMO's**. Most of the legacy tree was multiplayer or database tooling and went away with it. Don't go looking for `/mctop`, `/inspect`, `/skillreset` or `/mcconvert`. The per-skill commands (`/mining`, `/swords`, …) **are** here — see [Per-skill commands](#per-skill-commands-mining-swords-) below.
 
 ---
 
@@ -14,11 +14,13 @@ The command list is **much shorter than upstream mcMMO's**. Most of the legacy t
 | `/mcstats` | Level, current XP and XP-to-next for **every** skill, plus your **power level**. The child skills (Salvage, Smelting) are listed too, with their level and the two parents it comes from; they have no XP of their own, and the power level does not count them. |
 | `/mcstats <skill>` | The full per-skill screen — see below. |
 | `/mcstats <skill> keep` | Toggle a running chat readout of that skill's XP gains, **totalled and printed once every 5 seconds** rather than one line per gain. Run it again to stop. Not remembered across a restart. |
+| `/<skill>` | The same per-skill screen: `/mining` is `/mcstats mining`. One for every skill, Salvage and Smelting included. |
+| `/<skill> keep` | The same as `/mcstats <skill> keep`. |
 | `/mcability` | Toggle whether super abilities may be readied/activated **at all**. |
 
 ### `/mcstats <skill>`
 
-This is the port's replacement for legacy mcMMO's per-skill commands, and it does more than they did. It shows:
+This is the screen legacy mcMMO's per-skill commands showed, and it does more than they did. `/<skill>` shows the same one. It shows:
 
 - your level and XP in that skill
 - **how you earn XP** in it
@@ -55,9 +57,12 @@ These require **permission level 2** — op level 2 on a server, or a single-pla
 
 ---
 
-## What happened to the per-skill commands?
+## Per-skill commands (`/mining`, `/swords`, …)
 
-Legacy mcMMO had one command per skill (`/mining`, `/archery`, `/herbalism`, …) that printed that skill's stats. All of them collapsed into **`/mcstats <skill>`**, which shows strictly more information.
+Upstream mcMMO has one command per skill (`/mining`, `/archery`, `/herbalism`, …), so they are here too: every skill has one, named after the skill, and each answers exactly what `/mcstats <skill>` does — the same screen, and the same reply for a skill that is switched off or that your Minecraft version cannot run.
+
+- **`/acrobatics`** (upstream's name) and **`/agility`** (this port's old name) are not skills here any more. Typing either tells you where the perks went — Parkour, Swimming and Flying — instead of "Unknown command". See [Troubleshooting](Troubleshooting#acrobatics-is-gone--agility-is-gone).
+- **Another mod already has the name?** mcMMO never takes over a command that Minecraft or another mod registered first: it leaves that one alone, writes a warning to the log naming it, and `/mcstats <skill>` still works. ⚠️ If the other mod registers the same name **after** mcMMO, Minecraft merges the two and the other mod's handler wins; mcMMO cannot see that happen. Use `/mcstats <skill>` there.
 
 ## Not ported
 

@@ -33,7 +33,7 @@ If it's the *same* world and you just moved from mcMMO 1.x to 2.0, that is the c
 
 Working as intended, and this page is the one place the whole story is written down.
 
-Movement is **three skills** now — [Parkour, Swimming and Flying](Movement-Skills) — and it got there in two steps. Upstream mcMMO's Acrobatics was first renamed Agility; Agility was then retired on 2026-08-17 and its last two perks, **Fleet Footed** and **Second Wind**, given to each of the three separately. `/mcstats agility` tells you the same thing in-game rather than answering "unknown skill".
+Movement is **three skills** now — [Parkour, Swimming and Flying](Movement-Skills) — and it got there in two steps. Upstream mcMMO's Acrobatics was first renamed Agility; Agility was then retired on 2026-08-17 and its last two perks, **Fleet Footed** and **Second Wind**, given to each of the three separately. `/agility`, `/acrobatics`, `/mcstats agility` and `/mcstats acrobatics` tell you the same thing in-game rather than answering "unknown skill".
 
 **Your old levels are gone and that is deliberate.** Neither name has a save key left for the profile loader to read, so there is nothing for old progress to migrate *to*. Train the three instead — and they level fast, because Fleet Footed now unlocks at level 1 in each of them.
 

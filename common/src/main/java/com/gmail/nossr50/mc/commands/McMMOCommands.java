@@ -23,12 +23,17 @@ import com.gmail.nossr50.loader.LoaderEvents;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
@@ -54,6 +59,8 @@ import org.jetbrains.annotations.VisibleForTesting;
  *   <li>{@code /mcstats <skill>} — the full-detail per-skill screen (legacy {@code /<skillname>}):
  *       XP-gain method, level/XP, sub-skill ranks, and each sub-skill's current effect values,
  *       rendered by {@link SkillStatsRenderer}.</li>
+ *   <li>{@code /<skill>} ({@code /mining}, {@code /salvage}, …) — the same screen, one command per skill
+ *       (TODO.md 88.A); {@code /acrobatics} and {@code /agility} say where the retired skill went.</li>
  *   <li>{@code /mcability} — toggle whether super abilities may be readied/activated.</li>
  *   <li>{@code /mcrefresh} — clear the caller's super-ability cooldowns and active modes
  *       (op level 2; it removes the entire cost model of the super abilities).</li>
@@ -81,7 +88,19 @@ public final class McMMOCommands {
     private static final Map<String, String> RETIRED_SKILLS = Map.of(
             // Retired 2026-08-17. Fleet Footed and Second Wind became six single-rank sub-skills,
             // two under each of Parkour, Swimming and Flying.
-            "agility", "Commands.Skills.Retired.Agility");
+            "agility", "Commands.Skills.Retired.Agility",
+            // The server plugin's name for the skill this port renamed Agility and then retired (TODO.md 88.A):
+            // a player who knows the plugin types /acrobatics, and "Unknown command" would read as a broken mod.
+            "acrobatics", "Commands.Skills.Retired.Acrobatics");
+
+    /** The six commands that are not one skill's own; each skill command and retired alias is derived. */
+    private static final Map<String, Boolean> FIXED_COMMAND_GATING = Map.of(
+            "mcmmo", false,
+            "mcstats", false,
+            "mcability", false,
+            "mcrefresh", true,
+            "addlevels", true,
+            "addxp", true);
 
     /** "all" targets every non-child skill in the level/xp admin commands. */
     private static final String ALL_TOKEN = "all";
@@ -125,17 +144,9 @@ public final class McMMOCommands {
         dispatcher.register(literal("mcmmo").executes(ctx -> info(ctx.getSource())));
         dispatcher.register(literal("mcstats")
                 .executes(ctx -> stats(ctx.getSource()))
-                .then(argument("skill", StringArgumentType.word())
-                        .suggests(skillOnlySuggestions())
-                        .executes(ctx -> statsForSkill(ctx.getSource(),
-                                StringArgumentType.getString(ctx, "skill")))
-                        // GitHub #17.1: /mcstats <skill> keep toggles a chat echo of that skill's
-                        // XP gains. A sub-literal under the existing skill argument rather than a
-                        // command of its own, so it is discoverable from the command the player is
-                        // already typing.
-                        .then(literal("keep")
-                                .executes(ctx -> keepXpUpdates(ctx.getSource(),
-                                        StringArgumentType.getString(ctx, "skill"))))));
+                .then(skillScreen(argument("skill", StringArgumentType.word()).suggests(skillOnlySuggestions()),
+                        ctx -> StringArgumentType.getString(ctx, "skill"))));
+        registerSkillCommands(dispatcher);
         // Also ungated on purpose: /mcability only ever RESTRICTS the caller (it is the build-mode
         // switch that stops Super Breaker firing while you place blocks). Gating a self-imposed
         // restriction behind op would be a worse game with no cheat closed.
@@ -163,25 +174,82 @@ public final class McMMOCommands {
     }
 
     /**
-     * Every command this class registers, and whether it needs the {@link #CHEAT_COMMAND} gate.
-     *
-     * <p>Exists so the audit is a data structure a test can walk rather than six registration calls
-     * somebody has to re-read. Adding a command without adding it here fails
-     * {@code McMMOCommandsTest#everyRegisteredCommandIsAccountedFor} — which is the point: GitHub #8
-     * happened because a cheat command was registered and nobody re-checked the list.
+     * What {@code /mcstats <skill>} and {@code /<skill>} both do once the skill token is known: the per-skill screen,
+     * and {@code keep} (GitHub #17.1: a chat echo of that skill's XP gains, a sub-literal so it is discoverable from
+     * the command the player is already typing). One builder, so the two spellings cannot drift apart.
      */
+    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T skillScreen(
+            T node, Function<CommandContext<CommandSourceStack>, String> token) {
+        return node.executes(ctx -> statsForSkill(ctx.getSource(), token.apply(ctx)))
+                .then(literal("keep").executes(ctx -> keepXpUpdates(ctx.getSource(), token.apply(ctx))));
+    }
+
+    /**
+     * TODO.md 88.A: {@code /mining}, {@code /salvage}, … — one command per skill, children included, so a player who
+     * knows the server plugin need not relearn anything — plus the retired names, which answer where the skill went.
+     *
+     * <p>⚠️ <b>Never overrides.</b> Brigadier merges a second registration of a name into the first node, replacing its
+     * command, so registering over a name vanilla or another mod already holds would break that command. Such a name is
+     * skipped with a warning; {@code /mcstats <skill>} still works. A mod that registers the same name <em>after</em>
+     * mcMMO merges into mcMMO's node instead, which nothing on this side can see.
+     */
+    private static void registerSkillCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        int registered = 0;
+        final List<String> skipped = new ArrayList<>();
+        for (Map.Entry<String, String> command : skillCommandTokens().entrySet()) {
+            final String name = command.getKey();
+            if (dispatcher.getRoot().getChild(name) != null) {
+                McMMOMod.LOGGER.warn("mcMMO: /{} is already registered by Minecraft or another mod, so mcMMO leaves it "
+                        + "alone; use /mcstats {} instead", name, command.getValue());
+                skipped.add(name);
+                continue;
+            }
+            final String token = command.getValue();
+            // A retired name answers where the skill went and nothing else: it has no XP to keep an echo of.
+            dispatcher.register(RETIRED_SKILLS.containsKey(token)
+                    ? literal(name).executes(ctx -> statsForSkill(ctx.getSource(), token))
+                    : skillScreen(literal(name), ctx -> token));
+            registered++;
+        }
+        McMMOMod.LOGGER.info("mcMMO: registered {} per-skill command(s); skipped {} already taken: {}", registered,
+                skipped.size(), skipped);
+    }
+
+    /**
+     * Every per-skill command name and the {@code /mcstats} token it stands for: one per {@link PrimarySkillType}
+     * (walked from {@code values()}, so a new skill cannot be missed) and one per {@link #RETIRED_SKILLS} name.
+     */
+    @VisibleForTesting
+    static @NotNull Map<String, String> skillCommandTokens() {
+        final Map<String, String> tokens = new LinkedHashMap<>();
+        for (PrimarySkillType skill : PrimarySkillType.values()) {
+            final String name = skill.name().toLowerCase(Locale.ROOT);
+            tokens.put(name, name);
+        }
+        for (String retired : new TreeSet<>(RETIRED_SKILLS.keySet())) {
+            tokens.put(retired, retired);
+        }
+        return tokens;
+    }
+
     static @NotNull Map<String, String> retiredSkills() {
         return RETIRED_SKILLS;
     }
 
+    /**
+     * Every command this class registers, and whether it needs the {@link #CHEAT_COMMAND} gate.
+     *
+     * <p>Exists so the audit is a data structure a test can walk rather than registration calls somebody has to
+     * re-read. Adding a command without adding it here fails {@code McMMOCommandsTest#everyRegisteredCommandIsAccountedFor}
+     * — which is the point: GitHub #8 happened because a cheat command was registered and nobody re-checked the list.
+     * The per-skill commands only ever show the caller their own data, so each is ungated.
+     */
     static @NotNull Map<String, Boolean> commandGating() {
-        return Map.of(
-                "mcmmo", false,
-                "mcstats", false,
-                "mcability", false,
-                "mcrefresh", true,
-                "addlevels", true,
-                "addxp", true);
+        final Map<String, Boolean> gating = new LinkedHashMap<>(FIXED_COMMAND_GATING);
+        for (String name : skillCommandTokens().keySet()) {
+            gating.put(name, false);
+        }
+        return gating;
     }
 
     // --- /mcmmo -------------------------------------------------------------
@@ -189,11 +257,14 @@ public final class McMMOCommands {
     private static int info(CommandSourceStack source) {
         source.sendSuccess(() -> Component.literal("mcMMO")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                .append(Component.literal(" (Fabric singleplayer port)").withStyle(ChatFormatting.GRAY)),
+                .append(Component.literal(" (singleplayer port)").withStyle(ChatFormatting.GRAY)),
                 false);
         source.sendSuccess(() -> Component.literal("Use ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal("/mcstats").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal(" to view your skills.").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" to view your skills, or ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("/<skill>").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal(" (such as /mining) for one of them.").withStyle(ChatFormatting.GRAY)),
+                false);
         return 1;
     }
 
@@ -215,8 +286,6 @@ public final class McMMOCommands {
 
     // --- /mcstats <skill> ---------------------------------------------------
 
-    /** Full-detail per-skill screen (legacy {@code /<skillname>}), rendered by {@link
-     * SkillStatsRenderer}. */
     /**
      * {@code /mcstats <skill> keep} — toggle a chat echo of that skill's XP gains (GitHub #17.1).
      *
@@ -266,6 +335,10 @@ public final class McMMOCommands {
         return " Your level (" + level + ") is saved and will come back untouched — re-enable it with " + where + ".";
     }
 
+    /**
+     * Full-detail per-skill screen (legacy {@code /<skillname>}), rendered by {@link SkillStatsRenderer}: the handler of
+     * both {@code /mcstats <skill>} and {@code /<skill>}.
+     */
     private static int statsForSkill(CommandSourceStack source, String token)
             throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
