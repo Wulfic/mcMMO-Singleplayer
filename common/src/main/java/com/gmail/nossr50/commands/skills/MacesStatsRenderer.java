@@ -10,7 +10,8 @@ import java.util.List;
 
 /**
  * {@code /mcstats maces} — port of legacy {@code MacesCommand}. Shows Cripple (apply chance +
- * duration) and Crush damage. Limit Break omitted (dropped from the port).
+ * duration), Crush damage and Shockwave's length (88.E E.1; legacy had no Maces super). Limit Break
+ * omitted (dropped from the port).
  *
  * <p>⚠️ The Cripple duration line used to read "…&e{0}s&a vs Players, &e{1}s&a vs Mobs", printing a
  * PvP number in a singleplayer mod. The "vs Players" half is gone along with the player-target
@@ -21,6 +22,8 @@ public final class MacesStatsRenderer extends SkillStatsRenderer {
     private boolean canCripple;
     private String crippleChanceToApply;
     private String crippleLengthMobs;
+    private boolean canShockwave;
+    private String shockwaveLength;
 
     public MacesStatsRenderer() {
         super(PrimarySkillType.MACES);
@@ -34,6 +37,10 @@ public final class MacesStatsRenderer extends SkillStatsRenderer {
             crippleLengthMobs = String.valueOf(MacesManager.getCrippleTickDuration() / 20.0D);
             crippleChanceToApply =
                     McMMOMod.getAdvancedConfig().getCrippleChanceToApplyOnHit(crippleRank) + "%";
+        }
+        canShockwave = hasUnlocked(SubSkillType.MACES_SHOCKWAVE);
+        if (canShockwave) {
+            shockwaveLength = calculateLength(skillValue);
         }
     }
 
@@ -49,6 +56,9 @@ public final class MacesStatsRenderer extends SkillStatsRenderer {
         if (hasUnlocked(SubSkillType.MACES_CRUSH)) {
             messages.add(getStatMessage(SubSkillType.MACES_CRUSH,
                     String.valueOf(mmoPlayer.getMacesManager().getCrushDamage())));
+        }
+        if (canShockwave) {
+            messages.add(getStatMessage(SubSkillType.MACES_SHOCKWAVE, shockwaveLength));
         }
 
         return messages;

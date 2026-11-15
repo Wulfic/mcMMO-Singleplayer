@@ -100,6 +100,7 @@ Abilities:
         Herdsmans_Call: 240
         Second_Wind: 240
         Serrated_Strikes: 240
+        Shockwave: 240
         Skull_Splitter: 240
         Smoke_Bomb: 240
         Super_Breaker: 240
@@ -112,6 +113,7 @@ Abilities:
         Herdsmans_Call: 0
         Second_Wind: 0
         Serrated_Strikes: 0
+        Shockwave: 0
         Skull_Splitter: 0
         Smoke_Bomb: 0
         Super_Breaker: 0

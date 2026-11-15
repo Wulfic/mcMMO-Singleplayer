@@ -222,6 +222,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 | Crush | 100 | **+1.5** damage on every mace hit, one more per rank: **+2.5** at Maces 250, **+3.5** at 750, **+4.5** at 900. Less on a swing that is not fully charged. |
 | Cripple | 50 | A chance that a mace hit which leaves the creature alive slows it: **10 %** at rank 1, **15 %** at rank 2 (Maces 200), **20 %** at rank 3 (400), **33 %** at rank 4 (800), less on a swing that is not fully charged. **Slowness III** for **1.5** seconds; a creature that is already slowed is not crippled again. |
 | Maces Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
+| **Shockwave** | 50 | **Super ability, new in this port.** Ready the mace with a right-click, then hit: for the ability's length every mace hit also strikes the hostile mobs within **3** blocks of your target (**6** on a falling smash attack) for **50 %** of your hit's damage, knocks them back, and pays Maces XP for each. Never you, your pets, passive animals or villagers. 240-second cooldown. See [Super Abilities](Super-Abilities#shockwave-who-else-gets-hit). |
 
 ## Spears
 
@@ -237,7 +238,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 
 Trained with any of the seven vanilla spears (wooden, stone, copper, iron, golden, diamond, netherite). XP is paid per hit on the damage that lands, like every other melee skill.
 
-> **Spears has no super ability** — the `SuperAbilityType` constant is a registered placeholder with no behaviour, the same as the Tridents and Maces ones. This is not a Fabric limitation; upstream never shipped one either.
+> **Spears has no super ability yet** — the `SuperAbilityType` constant is a registered placeholder with no behaviour, the same as the Tridents one. This is not a Fabric limitation; upstream never shipped one either. A design is approved and in the build queue (Maces' Shockwave was the first of these to land).
 >
 > ⚠️ **Fixed in GitHub #7:** before that, spears paid **no XP and no bonus damage at all** — the combat dispatch had no arm for them, on a stale belief that spears weren't vanilla items. If you swung a spear on an older build, none of it counted.
 

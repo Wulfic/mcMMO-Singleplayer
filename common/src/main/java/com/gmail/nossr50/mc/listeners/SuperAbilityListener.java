@@ -612,10 +612,15 @@ public final class SuperAbilityListener {
         return -1;
     }
 
-    /** Ready the six shared tool skills (Herbalism is gated separately by its caller). */
+    /**
+     * Ready the seven shared tool skills (Herbalism is gated separately by its caller). Maces joined
+     * with Shockwave (88.E E.1): a mace has no right-click use of its own, so the plain ready gesture
+     * is free for it, exactly as for a sword.
+     */
     private static void readyToolSkills(McMMOPlayer mmoPlayer) {
         mmoPlayer.processAbilityActivation(PrimarySkillType.AXES);
         mmoPlayer.processAbilityActivation(PrimarySkillType.EXCAVATION);
+        mmoPlayer.processAbilityActivation(PrimarySkillType.MACES);
         mmoPlayer.processAbilityActivation(PrimarySkillType.MINING);
         mmoPlayer.processAbilityActivation(PrimarySkillType.SWORDS);
         mmoPlayer.processAbilityActivation(PrimarySkillType.UNARMED);

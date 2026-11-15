@@ -4,6 +4,8 @@ import com.gmail.nossr50.datatypes.interactions.NotificationType;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.skills.SkillManager;
@@ -32,6 +34,41 @@ import org.jetbrains.annotations.NotNull;
 public class MacesManager extends SkillManager {
     public MacesManager(McMMOPlayer mmoPlayer) {
         super(mmoPlayer, PrimarySkillType.MACES);
+    }
+
+    /**
+     * Whether this hit may turn Shockwave on: the mace was readied (right-click), the Swords /
+     * Axes shape. The rank, cooldown and "already on" gates are {@code checkAbilityActivation}'s.
+     */
+    public boolean canActivateAbility() {
+        return mmoPlayer.getToolPreparationMode(ToolType.MACES);
+    }
+
+    /** Whether Shockwave is unlocked and on, so this mace hit sends one (88.E E.1). */
+    public boolean canUseShockwave() {
+        if (!RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.MACES_SHOCKWAVE)) {
+            return false;
+        }
+        return mmoPlayer.getAbilityMode(SuperAbilityType.SHOCKWAVE);
+    }
+
+    /**
+     * How far the shockwave reaches past the struck target's box, in blocks. A falling smash attack
+     * (vanilla's {@code MACE_SMASH} damage) multiplies it.
+     *
+     * @param smash whether the hit is a mace smash attack
+     */
+    public static double getShockwaveRadius(boolean smash) {
+        final double radius = McMMOMod.getAdvancedConfig().getShockwaveRadius();
+        return smash ? radius * McMMOMod.getAdvancedConfig().getShockwaveSmashRadiusMultiplier() : radius;
+    }
+
+    /**
+     * The damage each mob in the shockwave takes: {@code Damage_Fraction} of the hit's damage (the
+     * damage the struck target takes, after mcMMO's own bonuses).
+     */
+    public static double getShockwaveDamage(double hitDamage) {
+        return hitDamage * McMMOMod.getAdvancedConfig().getShockwaveDamageFraction();
     }
 
     /**

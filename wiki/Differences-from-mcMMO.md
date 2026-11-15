@@ -118,15 +118,17 @@ Stored in `<world save>/mcmmo/players/`, not in a global profile or a database. 
 
 - **Chimaera Wing**
 - **Flux Mining** — never ported. Its config knobs were culled rather than left as switches over nothing.
-- **Five super abilities** — see below.
+- **Four super abilities** — see below.
 
 ---
 
-## The five unimplemented super abilities
+## The four unimplemented super abilities
 
-**Explosive Shot** (Archery), **Super Shotgun** (Crossbows), and the **Tridents**, **Maces** and **Spears** abilities are registered `SuperAbilityType` constants with **no behaviour**. Upstream never shipped any of them either — this is not a Fabric limitation.
+**Explosive Shot** (Archery), **Super Shotgun** (Crossbows), and the **Tridents** and **Spears** abilities are registered `SuperAbilityType` constants with **no behaviour yet**. Upstream never shipped any of them either — this is not a Fabric limitation. Each has an approved design and is being built one at a time.
 
 They are listed here for completeness rather than as a warning, because **there is nothing to level toward and nothing to see**: they have no rank ladders in `skillranks.yml`, no tuning block in `advanced.yml`, and no `/mcstats` line. Apart from their locale strings, the constants are invisible from inside the game.
+
+**Maces' Shockwave is new in this port**, not upstream's: upstream had the same empty slot for Maces. See [Super Abilities](Super-Abilities#shockwave-who-else-gets-hit).
 
 ---
 

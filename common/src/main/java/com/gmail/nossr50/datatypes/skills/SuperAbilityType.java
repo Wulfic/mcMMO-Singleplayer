@@ -80,13 +80,18 @@ public enum SuperAbilityType {
             "Placeholder",
             "Placeholder",
             "Placeholder"),
-    MACES_SUPER_ABILITY(
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder"),
+    /**
+     * Maces' super ability (88.E E.1, owner-approved design; upstream never designed one): while it
+     * is on, every mace hit sends a shockwave through the hostile mobs around the one struck. Readied
+     * like the tool supers (right-click), fired by the next mace hit.
+     */
+    SHOCKWAVE(
+            "Maces.Skills.Shockwave.On",
+            "Maces.Skills.Shockwave.Off",
+            "Maces.Skills.Shockwave.Other.On",
+            "Maces.Skills.Shockwave.Refresh",
+            "Maces.Skills.Shockwave.Other.Off",
+            "Maces.SubSkill.Shockwave.Name"),
     SPEARS_SUPER_ABILITY(
             "Placeholder",
             "Placeholder",
@@ -169,6 +174,7 @@ public enum SuperAbilityType {
         SKULL_SPLITTER.subSkillTypeDefinition = SubSkillType.AXES_SKULL_SPLITTER;
         TREE_FELLER.subSkillTypeDefinition = SubSkillType.WOODCUTTING_TREE_FELLER;
         SERRATED_STRIKES.subSkillTypeDefinition = SubSkillType.SWORDS_SERRATED_STRIKES;
+        SHOCKWAVE.subSkillTypeDefinition = SubSkillType.MACES_SHOCKWAVE;
         // ⚠️ NOMINAL binding, and the only one in this map that is. Second Wind has THREE sub-skills
         // (PARKOUR_/SWIMMING_/FLYING_SECOND_WIND, one per medium) because a sub-skill's parent is
         // derived from its enum name prefix and no one constant can span three parents -- but it is

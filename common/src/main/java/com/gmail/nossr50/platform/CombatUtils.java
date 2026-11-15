@@ -10,11 +10,13 @@ import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.skills.CombatXp;
+import com.gmail.nossr50.skills.maces.MacesManager;
 import com.gmail.nossr50.platform.MobOrigins;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
@@ -247,6 +249,62 @@ public final class CombatUtils {
             safeDealDamage(livingEntity, damageAmount, attacker);
             numberOfTargets--;
         }
+    }
+
+    /**
+     * Maces' <b>Shockwave</b> (88.E E.1, an owner-approved design: upstream never designed this
+     * ability). While it is on, a mace hit also strikes every hostile mob within the radius of the
+     * struck target's box for a share of the hit's damage, and knocks it away from the target.
+     *
+     * <p>Differs from {@link #applyAbilityAoE} on purpose, as approved: there is no tier cap, only
+     * {@link Enemy} mobs are struck (never a passive animal or a villager), and each one struck
+     * <b>pays Maces' per-hit XP</b>. The XP is paid first because {@code processCombatXP} reads the
+     * victim's pre-hit health; the damage then goes through {@link #safeDealDamage}, which mcMMO's own
+     * seam passes through untouched, so no bonus is applied twice and no second XP is paid.
+     *
+     * @param attacker  the attacking player
+     * @param mmoPlayer the attacking player's mcMMO profile
+     * @param target    the entity that was hit (the shockwave spreads from it and never re-strikes it)
+     * @param source    the hit's damage source (the knockback carries it on Minecraft versions that ask)
+     * @param hitDamage the damage the struck target takes, after mcMMO's own bonuses
+     * @param smash     whether the hit was a falling smash attack (vanilla's {@code MACE_SMASH})
+     * @return how many mobs the shockwave struck
+     */
+    public static int applyShockwave(@NotNull ServerPlayer attacker, @NotNull McMMOPlayer mmoPlayer,
+            @NotNull LivingEntity target, @NotNull DamageSource source, double hitDamage,
+            boolean smash) {
+        final double radius = MacesManager.getShockwaveRadius(smash);
+        final double damage = MacesManager.getShockwaveDamage(hitDamage);
+        final double knockback = McMMOMod.getAdvancedConfig().getShockwaveKnockbackStrength();
+        int struck = 0;
+        for (Entity entity : target.level().getEntities(target,
+                target.getBoundingBox().inflate(radius), e -> true)) {
+            if (!(entity instanceof LivingEntity living) || !isShockwaveTarget(attacker, living)) {
+                continue;
+            }
+            processCombatXP(mmoPlayer, living, PrimarySkillType.MACES, damage);
+            safeDealDamage(living, damage, attacker);
+            if (knockback > 0 && living.isAlive()) {
+                // Away from the struck target: knockback's x/z point FROM the source of the push.
+                living.knockback(knockback,
+                        //? if >=26.2 {
+                        target.getX() - living.getX(), target.getZ() - living.getZ(),
+                        source, (float) damage);
+                        //?} else {
+                        /*target.getX() - living.getX(), target.getZ() - living.getZ());
+                        *///?}
+            }
+            struck++;
+        }
+        return struck;
+    }
+
+    /**
+     * Whether Shockwave strikes {@code living}: a live hostile mob ({@link Enemy}) that the shared
+     * AoE rule spares neither (never a player, never the attacker's own pet).
+     */
+    static boolean isShockwaveTarget(@NotNull ServerPlayer attacker, @NotNull LivingEntity living) {
+        return living instanceof Enemy && living.isAlive() && shouldBeAffected(attacker, living);
     }
 
     /**

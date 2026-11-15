@@ -1225,6 +1225,15 @@ Skills:
             # player-target pair is not shipped -- Cripple can only ever hit a mob in singleplayer.
             Duration_Ticks: 30
             Slowness_Level: 2
+        # Shockwave, Maces' super ability: while it is on, a mace hit also strikes every hostile mob
+        # within Radius blocks of the target's box for Damage_Fraction of the hit's damage, and knocks
+        # it away from the target. A falling smash attack multiplies the radius. Players, your own
+        # pets, passive mobs and villagers are never struck.
+        Shockwave:
+            Radius: 3.0
+            Smash_Radius_Multiplier: 2.0
+            Damage_Fraction: 0.5
+            Knockback_Strength: 0.6
     Spears:
         SpearMastery:
             Rank_Damage_Multiplier: 0.4

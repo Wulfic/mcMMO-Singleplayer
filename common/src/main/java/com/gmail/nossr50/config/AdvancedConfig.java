@@ -438,6 +438,16 @@ public class AdvancedConfig extends ConfigLoader {
             reason.add("Skills.Swords.SerratedStrikes.DamageModifier should be at least 1!");
         }
 
+        /* MACES */
+
+        for (ShockwaveKey key : ShockwaveKey.values()) {
+            final double configured = config.getDouble(key.path(), key.fallback);
+            if (!key.accepts(configured)) {
+                reason.add(key.path() + " is " + configured + "; it " + key.rule + ". Using "
+                        + key.fallback + " instead.");
+            }
+        }
+
         /* TAMING */
 
         if (getMaximumProbability(SubSkillType.TAMING_GORE) < 1) {
@@ -1478,6 +1488,68 @@ public class AdvancedConfig extends ConfigLoader {
      */
     public int getCrippleSlownessLevel() {
         return config.getInt("Skills.Maces.Cripple.Slowness_Level", 2);
+    }
+
+    /**
+     * Shockwave's four tunables (88.E E.1), each with the range it must sit in. A value outside it is
+     * <b>refused back to the default</b>, never honoured: a negative radius would silently strike
+     * nobody and a fraction of 5 would make every shockwave hit five times harder than the blow. The
+     * refusal is logged once, at load, by {@link #validateKeys()}; the getters below run on every hit,
+     * so they refuse silently.
+     */
+    enum ShockwaveKey {
+        RADIUS("Radius", 3.0D, "must be greater than 0"),
+        SMASH_RADIUS_MULTIPLIER("Smash_Radius_Multiplier", 2.0D, "must be at least 1"),
+        DAMAGE_FRACTION("Damage_Fraction", 0.5D, "must be greater than 0 and at most 1"),
+        KNOCKBACK_STRENGTH("Knockback_Strength", 0.6D, "must be at least 0");
+
+        private final String key;
+        final double fallback;
+        final String rule;
+
+        ShockwaveKey(String key, double fallback, String rule) {
+            this.key = key;
+            this.fallback = fallback;
+            this.rule = rule;
+        }
+
+        String path() {
+            return "Skills.Maces.Shockwave." + key;
+        }
+
+        boolean accepts(double value) {
+            return switch (this) {
+                case RADIUS -> value > 0;
+                case SMASH_RADIUS_MULTIPLIER -> value >= 1;
+                case DAMAGE_FRACTION -> value > 0 && value <= 1;
+                case KNOCKBACK_STRENGTH -> value >= 0;
+            };
+        }
+    }
+
+    private double getShockwave(ShockwaveKey key) {
+        final double configured = config.getDouble(key.path(), key.fallback);
+        return key.accepts(configured) ? configured : key.fallback;
+    }
+
+    /** Shockwave's reach around the struck target's box, in blocks. @see ShockwaveKey */
+    public double getShockwaveRadius() {
+        return getShockwave(ShockwaveKey.RADIUS);
+    }
+
+    /** How much farther a falling smash attack's shockwave reaches: the radius is multiplied by this. */
+    public double getShockwaveSmashRadiusMultiplier() {
+        return getShockwave(ShockwaveKey.SMASH_RADIUS_MULTIPLIER);
+    }
+
+    /** The share of the hit's damage each mob in the shockwave takes, in (0, 1]. */
+    public double getShockwaveDamageFraction() {
+        return getShockwave(ShockwaveKey.DAMAGE_FRACTION);
+    }
+
+    /** Vanilla knockback strength applied to each mob in the shockwave, away from the target. */
+    public double getShockwaveKnockbackStrength() {
+        return getShockwave(ShockwaveKey.KNOCKBACK_STRENGTH);
     }
 
     /* SPEARS */

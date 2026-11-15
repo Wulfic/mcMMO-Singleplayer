@@ -20,8 +20,9 @@ Most abilities use mcMMO's traditional **ready → activate** gesture:
 | **Berserk** | Unarmed | Empty hand | +50 % damage, breaks weak materials. |
 | **Serrated Strikes** | Swords | Sword | AoE damage with a chance to apply Rupture. |
 | **Skull Splitter** | Axes | Axe | AoE damage. |
+| **Shockwave** | Maces | Mace | Each hit also strikes the hostile mobs around your target. **New in this port.** |
 
-The three **combat** abilities (Serrated Strikes, Skull Splitter, Berserk) also arm on a right-click, then fire on your **next hit** rather than on a block.
+The four **combat** abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right-click, then fire on your **next hit** rather than on a block.
 
 ### Serrated Strikes and Skull Splitter: who else gets hit
 
@@ -36,6 +37,19 @@ While one is running, each hit on a creature also strikes others within **2.5 bl
 
 - **Never** you, and never your own pets.
 - Only the creature you struck pays XP; the others pay nothing.
+
+### Shockwave: who else gets hit
+
+Maces' super ability, **new in this port** (upstream mcMMO never designed one). It unlocks at **Maces 50** (RetroMode, the default; **5** in Standard), lasts as long as the other supers, and has a **240-second** cooldown. Ready the mace with a right-click (on a block or in the air), then hit a creature.
+
+While it is running, each mace hit also strikes the **hostile mobs** within **3 blocks** of the creature you hit, and knocks them away from it. The hit that turns it on counts too.
+
+- **Damage to each:** **half** the damage your hit dealt (after mcMMO's own bonuses such as Crush).
+- **A falling smash attack** (the mace's own fall-damage blow) reaches **twice as far**: 6 blocks.
+- **How many:** every hostile mob in range. There is no cap by weapon, unlike the table above.
+- **Never** you, your own pets, passive animals, or villagers: only hostile mobs.
+- **Each one struck pays Maces XP**, like a hit of its own. (Serrated Strikes and Skull Splitter pay only for the creature you struck.)
+- Tune it in `advanced.yml` under `Skills.Maces.Shockwave`: `Radius`, `Smash_Radius_Multiplier`, `Damage_Fraction` (0 to 1) and `Knockback_Strength`. A value outside its range is refused, with a warning in the log, and the default is used.
 
 > **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From mcMMO's first 26.x release, copper counts as stone (vanilla gives the two the same damage bonus).
 
@@ -180,11 +194,11 @@ Abilities:
 
 ## Not implemented
 
-**Five** `SuperAbilityType` constants are registered placeholders with no behaviour: **Explosive Shot** (Archery), **Super Shotgun** (Crossbows), and the Tridents, Maces and Spears abilities.
+**Four** `SuperAbilityType` constants are still registered placeholders with no behaviour: **Explosive Shot** (Archery), **Super Shotgun** (Crossbows), and the Tridents and Spears abilities. Each has an approved design and is being built, one at a time; Maces' [Shockwave](#shockwave-who-else-gets-hit) was the first.
 
-Upstream mcMMO never shipped a behaviour for any of the five — they are named slots waiting on a design, not ports that were dropped. Maces and Tridents are fully playable without one, as is Spears on the Minecraft versions that have spear items (see the note below); so are Swords and Axes' *sub-skills*, which is most of what a super ability adds.
+Upstream mcMMO never shipped a behaviour for any of them: they are named slots, not ports that were dropped. Tridents is fully playable without one, as is Spears on the Minecraft versions that have spear items (see the note below).
 
-**There is nothing to level toward and nothing to see.** None of the five has a rank ladder in `skillranks.yml`, a tuning block in `advanced.yml`, or a `/mcstats` line. Apart from their locale strings they are invisible from inside the game.
+**Until each one lands there is nothing to level toward and nothing to see.** None of the four has a rank ladder in `skillranks.yml`, a tuning block in `advanced.yml`, or a `/mcstats` line. Apart from their locale strings they are invisible from inside the game.
 
 Separately, **any skill not named in the tables above has no super ability at all**, by design rather than by omission — the ranged skills, the processing skills (Repair, Alchemy, [Cooking](Cooking), Salvage, Smelting), Fishing, Taming, [Hunter](Hunter), [Unarmored](Unarmored), and the child skills. The three movement skills do have one — the shared [Second Wind](#second-wind) — and it is counted above. None of the rest is planned.
 

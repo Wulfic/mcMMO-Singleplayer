@@ -108,7 +108,7 @@ public final class McMMOSettings {
      */
     private static final String[] COOLDOWN_ABILITIES = {
         "Berserk", "Blast_Mining", "Giga_Drill_Breaker", "Green_Terra", "Herdsmans_Call",
-        "Second_Wind", "Serrated_Strikes", "Skull_Splitter", "Smoke_Bomb", "Super_Breaker",
+        "Second_Wind", "Serrated_Strikes", "Shockwave", "Skull_Splitter", "Smoke_Bomb", "Super_Breaker",
         "Tree_Feller"
     };
 

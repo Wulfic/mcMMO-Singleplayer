@@ -55,7 +55,7 @@ class PlaceholderSuperAbilityTest {
     }
 
     /**
-     * The five, named — so that implementing one is a deliberate edit here rather than a silent
+     * The placeholders left, named — so that implementing one is a deliberate edit here rather than a silent
      * change, and so a <em>sixth</em> appearing (a new weapon's placeholder) fails loudly.
      */
     @Test
@@ -64,7 +64,6 @@ class PlaceholderSuperAbilityTest {
                 EnumSet.of(SuperAbilityType.EXPLOSIVE_SHOT,
                         SuperAbilityType.SUPER_SHOTGUN,
                         SuperAbilityType.TRIDENTS_SUPER_ABILITY,
-                        SuperAbilityType.MACES_SUPER_ABILITY,
                         SuperAbilityType.SPEARS_SUPER_ABILITY),
                 placeholders(),
                 "the set of super abilities with no SubSkillType changed. Implementing one? Give it "

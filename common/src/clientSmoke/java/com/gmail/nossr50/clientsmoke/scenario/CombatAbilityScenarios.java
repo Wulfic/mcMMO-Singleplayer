@@ -70,7 +70,7 @@ final class CombatAbilityScenarios {
 
     static List<Scenario> all() {
         return List.of(serratedStrikes(), serratedStrikesTiers(), skullSplitter(), skullSplitterTiers(),
-                berserkDamage());
+                berserkDamage(), shockwave());
     }
 
     // --- the arena ------------------------------------------------------------------------------------------------
@@ -98,10 +98,16 @@ final class CombatAbilityScenarios {
 
     /** Server thread: a natural {@code type} standing at {@code ring} around {@code struck}, {@link #AOE_GAP} apart. */
     private static LivingEntity around(ScenarioContext ctx, LivingEntity struck, EntityType<?> type, double[] ring) {
+        return around(ctx, struck, type, ring, AOE_GAP);
+    }
+
+    /** As above, with {@code gap} blocks of air between the two boxes along {@code ring}'s main axis. */
+    private static LivingEntity around(ScenarioContext ctx, LivingEntity struck, EntityType<?> type, double[] ring,
+            double gap) {
         final Entity entity = type.create(ctx.level(), EntitySpawnReason.NATURAL);
         require(entity instanceof LivingEntity, "this world creates no living " + Mobs.name(type));
         final LivingEntity living = (LivingEntity) entity;
-        final double apart = struck.getBbWidth() / 2.0D + AOE_GAP + living.getBbWidth() / 2.0D;
+        final double apart = struck.getBbWidth() / 2.0D + gap + living.getBbWidth() / 2.0D;
         living.snapTo(struck.getX() + ring[0] * apart, struck.getY(), struck.getZ() + ring[1] * apart, 90.0F, 0.0F);
         require(ctx.level().addFreshEntity(living), "the world refused to add " + Mobs.name(type));
         return sturdy(living);
@@ -451,5 +457,157 @@ final class CombatAbilityScenarios {
                     Mobs.clear(ctx);
                 }),
                 Abilities.settle()));
+    }
+
+    // --- Shockwave (TODO.md 88.E E.1) ------------------------------------------------------------------------------
+
+    private static final SuperAbilityType SHOCKWAVE = SuperAbilityType.SHOCKWAVE;
+    /** Air between the struck zombie's box and the far one's: over Shockwave's shipped 3.0 radius. */
+    private static final double BEYOND_GAP = 4.0D;
+
+    /** Shockwave's arena: three zombies inside the radius, one beyond it, a cow and the player's own wolf inside it. */
+    private record Wave(LivingEntity struck, List<LivingEntity> inside, LivingEntity beyond, LivingEntity cow,
+            Wolf pet) {
+
+        /** Every creature but the struck one, in a fixed order, for a loss report. */
+        List<LivingEntity> others() {
+            final List<LivingEntity> all = new ArrayList<>(inside);
+            all.add(beyond);
+            all.add(cow);
+            all.add(pet);
+            return all;
+        }
+    }
+
+    /** Server thread: the arena emptied and {@link Wave}'s creatures placed, all sturdy, the wolf tamed. */
+    private static Wave wave(ScenarioContext ctx) {
+        Mobs.clear(ctx);
+        final LivingEntity struck = sturdy(Mobs.spawn(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL));
+        final List<LivingEntity> inside = new ArrayList<>();
+        for (int i = 0; i < FEW; i++) {
+            inside.add(around(ctx, struck, Mobs.type("zombie"), RING[i]));
+        }
+        final LivingEntity beyond = around(ctx, struck, Mobs.type("zombie"), RING[0], BEYOND_GAP);
+        final LivingEntity cow = around(ctx, struck, Mobs.type("cow"), RING[3]);
+        final LivingEntity wolfLiving = around(ctx, struck, Mobs.type("wolf"), RING[4]);
+        require(wolfLiving instanceof Wolf, "a wolf is not a Wolf here");
+        final Wolf wolf = (Wolf) wolfLiving;
+        wolf.tame(ctx.player());
+        require(wolf.isOwnedBy(ctx.player()), "the wolf did not take the player as its owner");
+        // Taming sets a wolf's health (vanilla's side effects); sturdy again after it.
+        sturdy(wolf);
+        require(McMMOMod.getAdvancedConfig().getShockwaveRadius() < BEYOND_GAP, "advanced.yml's Shockwave radius ("
+                + McMMOMod.getAdvancedConfig().getShockwaveRadius() + ") reaches the zombie placed beyond it");
+        return new Wave(struck, inside, beyond, cow, wolf);
+    }
+
+    /** Server thread: what the struck one lost to the swing, as {@link Actions#attack} recorded it. */
+    private static float struckLoss(ScenarioContext ctx) {
+        return ctx.recallFloat(HIT + ".before") - ctx.recallFloat(HIT + ".after");
+    }
+
+    /**
+     * Server thread, after a swing: Maces gained legacy's per-hit figure for every creature in {@code paid} (each from
+     * 100 health to what it has now) and no other skill moved; the player took no damage.
+     */
+    private static void scoreWave(ScenarioContext ctx, String what, List<LivingEntity> paid,
+            Map<PrimarySkillType, String> before, float playerHealth) {
+        final List<String> stray = new ArrayList<>();
+        for (String line : ctx.movedSince(before)) {
+            if (PrimarySkillType.valueOf(line.substring(0, line.indexOf(' '))) != PrimarySkillType.MACES) {
+                stray.add(line);
+            }
+        }
+        check(stray.isEmpty(), what + ": the swing moved " + stray);
+        float low = 0.0F;
+        float high = 0.0F;
+        for (LivingEntity one : paid) {
+            final float[] xp = Mobs.legacyHitXp(PrimarySkillType.MACES, one, EntitySpawnReason.NATURAL, STURDY_HEALTH,
+                    one.getHealth());
+            low += xp[0];
+            high += xp[1];
+        }
+        final float gained = ctx.xp(PrimarySkillType.MACES);
+        check(gained >= low - 0.001F && gained <= high + 0.001F, what + ": Maces gained " + gained + " XP; legacy's "
+                + "per-hit figure for the " + paid.size() + " creature(s) struck says " + low + " to " + high);
+        check(ctx.player().getHealth() == playerHealth, what + ": the player went from " + playerHealth + " to "
+                + ctx.player().getHealth() + " health");
+    }
+
+    /**
+     * 88.E E.1, as approved: a mace at Shockwave's unlock, rolls OFF. (1) Not readied: a hit on a zombie with three
+     * zombies, a cow and the player's wolf inside the radius and a zombie beyond it strikes nobody else and pays Maces
+     * for the struck one only. (2) Readied on the floor: the same hit turns Shockwave on; each zombie inside loses
+     * Damage_Fraction of what the struck one lost; the zombie beyond, the cow and the wolf lose nothing; Maces is paid
+     * for the struck one and each zombie inside. Every creature has 100 health, no armour and no AI: nothing dies (no
+     * Hunter). Not covered here, stated in TODO.md: the smash radius (a unit test) and the knockback.
+     */
+    static Scenario shockwave() {
+        final Wave[] wave = new Wave[1];
+        final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
+        final float[] health = new float[1];
+        return new Scenario("maces.shockwave", "the unhooked control: a mace hit nobody hooks pays nothing", List.of(
+                Step.server("set up: the arena, a mace, the level", ctx -> {
+                    CombatScenarios.arena(ctx);
+                    CombatScenarios.requirePve(PrimarySkillType.MACES);
+                    ctx.holdInMainHand(new ItemStack(Items.MACE));
+                    final LivingEntity probe = sturdy(Mobs.spawn(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL));
+                    // The struck one and every zombie inside pay: hold that many full hits without a level-up.
+                    Abilities.levelHolding(ctx, PrimarySkillType.MACES, Abilities.unlock(SHOCKWAVE),
+                            Mobs.mostOneHitPays(PrimarySkillType.MACES, probe) * (FEW + 1));
+                    probe.discard();
+                    Rolls.set(Rolls.Mode.OFF);
+                    fresh(ctx);
+                    wave[0] = wave(ctx);
+                }),
+                waveSnapshot("(1)", before, health),
+                Actions.attack("(1) not readied: swing", HIT, ctx -> wave[0].struck()),
+                Step.server("(1) nothing on, nobody else struck, the struck one paid", ctx -> {
+                    check(struckLoss(ctx) > 0.0F, "(1) the mace hit landed no damage");
+                    scoreWave(ctx, "(1)", List.of(wave[0].struck()), before, health[0]);
+                    check(!ctx.mmo().getAbilityMode(SHOCKWAVE), "(1) a hit with no ready turned Shockwave on");
+                    check(losses(wave[0].others()).stream().allMatch(lost -> lost == 0.0F), "(1) creatures around "
+                            + "lost " + losses(wave[0].others()));
+                    wave[0] = wave(ctx);
+                }),
+                Abilities.readies("(2) ready the mace on the floor", CombatAbilityScenarios::ground, Direction.UP,
+                        ToolType.MACES),
+                waveSnapshot("(2)", before, health),
+                Actions.attack("(2) readied: swing", HIT, ctx -> wave[0].struck()),
+                Step.server("(2) on; inside lost the fraction; beyond, cow and wolf untouched; Maces paid", ctx -> {
+                    check(ctx.mmo().getAbilityMode(SHOCKWAVE), "(2) the readied hit did not turn Shockwave on");
+                    final float hit = struckLoss(ctx);
+                    final double fraction = McMMOMod.getAdvancedConfig().getShockwaveDamageFraction();
+                    final List<Float> inside = losses(wave[0].inside());
+                    for (float lost : inside) {
+                        check(Math.abs(lost - hit * fraction) <= DAMAGE_TOLERANCE, "(2) a zombie inside the radius "
+                                + "lost " + lost + ", not " + fraction + " x the hit's " + hit + " (all inside: " + inside
+                                + ")");
+                    }
+                    check(wave[0].beyond().getHealth() == STURDY_HEALTH, "(2) the zombie beyond the radius lost "
+                            + (STURDY_HEALTH - wave[0].beyond().getHealth()));
+                    check(wave[0].cow().getHealth() == STURDY_HEALTH, "(2) Shockwave struck a cow (lost "
+                            + (STURDY_HEALTH - wave[0].cow().getHealth()) + ")");
+                    check(wave[0].pet().getHealth() == STURDY_HEALTH, "(2) Shockwave struck the player's own wolf "
+                            + "(lost " + (STURDY_HEALTH - wave[0].pet().getHealth()) + ")");
+                    final List<LivingEntity> paid = new ArrayList<>();
+                    paid.add(wave[0].struck());
+                    paid.addAll(wave[0].inside());
+                    scoreWave(ctx, "(2)", paid, before, health[0]);
+                    ctx.note("hit " + hit + ", inside " + inside);
+                    Mobs.clear(ctx);
+                }),
+                Abilities.ends(SHOCKWAVE),
+                Abilities.settle()));
+    }
+
+    /** Server: no XP into the level, then the skills and the player's health before the swing. */
+    private static Step waveSnapshot(String what, Map<PrimarySkillType, String> before, float[] health) {
+        return Step.server(what + ": no XP into the level, the skills and the player's health before", ctx -> {
+            ctx.setLevel(PrimarySkillType.MACES, ctx.skillLevel(PrimarySkillType.MACES));
+            before.clear();
+            before.putAll(ctx.skillSnapshot());
+            health[0] = ctx.player().getHealth();
+        });
     }
 }

@@ -202,6 +202,7 @@
   "mcmmo.configuration.cooldown_herdsmans_call": "Herdsmans Call Cooldown (sec)",
   "mcmmo.configuration.cooldown_second_wind": "Second Wind Cooldown (sec)",
   "mcmmo.configuration.cooldown_serrated_strikes": "Serrated Strikes Cooldown (sec)",
+  "mcmmo.configuration.cooldown_shockwave": "Shockwave Cooldown (sec)",
   "mcmmo.configuration.cooldown_skull_splitter": "Skull Splitter Cooldown (sec)",
   "mcmmo.configuration.cooldown_smoke_bomb": "Smoke Bomb Cooldown (sec)",
   "mcmmo.configuration.cooldown_super_breaker": "Super Breaker Cooldown (sec)",

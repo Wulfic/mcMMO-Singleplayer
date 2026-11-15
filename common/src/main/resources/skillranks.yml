@@ -711,6 +711,11 @@ Maces:
             Rank_2: 250
             Rank_3: 750
             Rank_4: 900
+    Shockwave:
+        Standard:
+            Rank_1: 5
+        RetroMode:
+            Rank_1: 50
 Mining:
     MotherLode:
         Standard:

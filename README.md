@@ -225,10 +225,11 @@ Super abilities use the classic **two‑step gesture**:
 | Berserk | Unarmed | Empty hand |
 | Serrated Strikes | Swords | Sword |
 | Skull Splitter | Axes | Axe |
+| Shockwave (new in this port) | Maces | Mace |
 | Blast Mining | Mining | Right‑click TNT with the detonator (flint & steel) |
 
-Combat abilities (Serrated Strikes, Skull Splitter, Berserk) also arm on a right‑click and then fire
-on your next hit.
+Combat abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right‑click and
+then fire on your next hit.
 
 ### Item‑triggered abilities
 
@@ -450,10 +451,11 @@ Deliberately **not** ported (and not coming back):
 - Admin chat, scoreboards, MOTD/broadcast systems
 - MySQL and database conversion tooling
 - Chimaera Wing, Flux Mining, permission‑node integrations
-- The **Archery**, **Crossbows**, **Tridents**, **Maces** and **Spears** super abilities — five
-  registered placeholders with no behaviour, upstream included. They have no rank ladders, no config
-  and no `/mcstats` line, so there is nothing to level toward. The skills themselves are fully
-  playable.
+- The **Archery**, **Crossbows**, **Tridents** and **Spears** super abilities — four registered
+  placeholders with no behaviour yet, upstream included. They have no rank ladders, no config and no
+  `/mcstats` line, so there is nothing to level toward. The skills themselves are fully playable. All
+  four have approved designs and are being built one at a time; **Maces' Shockwave**, new in this
+  port, was the first (see the wiki's Super Abilities page).
 
 **Limit Break** *is* implemented, for all eight weapons, but ships **off** — and off is invisible: no
 damage, no `/mcstats` entry, no rank plaques. Upstream's `AllowPVE` gate means "PVP only", which

@@ -270,4 +270,49 @@ class AdvancedConfigTest {
                 "advanced.yml must ship the Trophy Hunter RetroMode scaling cap");
         assertEquals(1000, written.getInt("Skills.Hunter.TrophyHunter.MaxBonusLevel.RetroMode"));
     }
+
+    @Test
+    void shockwaveShipsItsFourTunablesInRange(@TempDir Path dataFolder) {
+        final AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(3.0D, config.getShockwaveRadius(), 0.0001D);
+        assertEquals(2.0D, config.getShockwaveSmashRadiusMultiplier(), 0.0001D);
+        assertEquals(0.5D, config.getShockwaveDamageFraction(), 0.0001D);
+        assertEquals(0.6D, config.getShockwaveKnockbackStrength(), 0.0001D);
+    }
+
+    @Test
+    void anOutOfRangeShockwaveValueIsRefusedBackToItsDefault(@TempDir Path dataFolder)
+            throws Exception {
+        // A negative radius would strike nobody without a word, and a fraction of 5 would make every
+        // shockwave five times the blow: refused, never honoured.
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        Files.writeString(file, Files.readString(file)
+                .replace("Radius: 3.0", "Radius: -1.0")
+                .replace("Smash_Radius_Multiplier: 2.0", "Smash_Radius_Multiplier: 0.5")
+                .replace("Damage_Fraction: 0.5", "Damage_Fraction: 5.0")
+                .replace("Knockback_Strength: 0.6", "Knockback_Strength: -2.0"));
+
+        final AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(3.0D, config.getShockwaveRadius(), 0.0001D, "radius -1");
+        assertEquals(2.0D, config.getShockwaveSmashRadiusMultiplier(), 0.0001D, "multiplier 0.5");
+        assertEquals(0.5D, config.getShockwaveDamageFraction(), 0.0001D, "fraction 5");
+        assertEquals(0.6D, config.getShockwaveKnockbackStrength(), 0.0001D, "knockback -2");
+    }
+
+    @Test
+    void shockwaveValuesOnTheirBoundariesAreHonoured(@TempDir Path dataFolder) throws Exception {
+        // The edges the rules allow: an off-by-one guard would refuse exactly these.
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        Files.writeString(file, Files.readString(file)
+                .replace("Smash_Radius_Multiplier: 2.0", "Smash_Radius_Multiplier: 1.0")
+                .replace("Damage_Fraction: 0.5", "Damage_Fraction: 1.0")
+                .replace("Knockback_Strength: 0.6", "Knockback_Strength: 0.0"));
+
+        final AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(1.0D, config.getShockwaveSmashRadiusMultiplier(), 0.0001D);
+        assertEquals(1.0D, config.getShockwaveDamageFraction(), 0.0001D);
+        assertEquals(0.0D, config.getShockwaveKnockbackStrength(), 0.0001D);
+    }
 }

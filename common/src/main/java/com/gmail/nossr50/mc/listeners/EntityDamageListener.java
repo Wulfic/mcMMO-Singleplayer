@@ -1371,6 +1371,7 @@ public final class EntityDamageListener {
             maybeProcessSkullSplitter(mmoPlayer, attacker, platformTarget, target, amount);
         } else if (weapon == MeleeWeapon.MACE) {
             maybeProcessCripple(mmoPlayer, target, boostedDamage);
+            maybeProcessShockwave(mmoPlayer, attacker, target, source, boostedDamage);
         } else if (weapon == MeleeWeapon.SPEAR) {
             maybeProcessMomentum(mmoPlayer);
         }
@@ -1628,7 +1629,8 @@ public final class EntityDamageListener {
 
     /**
      * The combat half of the super-ability activation trigger: a strike on a living entity with a
-     * readied sword / axe / fist activates Serrated Strikes / Skull Splitter / Berserk. Ports the
+     * readied sword / axe / fist / mace activates Serrated Strikes / Skull Splitter / Berserk /
+     * Shockwave. Ports the
      * {@code canActivateAbility()} guard that opens legacy's {@code processSwordCombat},
      * {@code processAxeCombat} and {@code processUnarmedCombat}.
      *
@@ -1638,8 +1640,9 @@ public final class EntityDamageListener {
      * punched mob as well as a punched block, and {@code checkAbilityActivation} is idempotent — it
      * returns immediately when the ability is already running.
      *
-     * <p>Only these three skills have a combat activation upstream. Maces and Tridents have no super
-     * ability, and Archery/Crossbows are not melee.
+     * <p>Only the first three have a combat activation upstream. Shockwave is this port's own (88.E
+     * E.1, owner-approved). Tridents' and Spears' supers are still placeholders, and Archery /
+     * Crossbows are not melee.
      *
      * <p>Package-private rather than private so the weapon→skill dispatch can be unit-tested MC-free
      * (both parameters are MC-free). Note what that test can and cannot prove: it pins the mapping and
@@ -1667,10 +1670,16 @@ public final class EntityDamageListener {
                     mmoPlayer.checkAbilityActivation(PrimarySkillType.UNARMED);
                 }
             }
-            case MACE, TRIDENT, SPEAR, OTHER -> {
-                // No super ability on these skills — legacy has no activation call in their combat
-                // paths either. SPEARS_SUPER_ABILITY exists as a registered SuperAbilityType constant
-                // but is a placeholder with no behaviour, exactly like the Maces and Tridents ones.
+            case MACE -> {
+                // Shockwave (88.E E.1): no upstream counterpart; readied like the Swords one.
+                final MacesManager maces = mmoPlayer.getMacesManager();
+                if (maces != null && maces.canActivateAbility()) {
+                    mmoPlayer.checkAbilityActivation(PrimarySkillType.MACES);
+                }
+            }
+            case TRIDENT, SPEAR, OTHER -> {
+                // No super ability fired by a melee hit here: Tridents' and Spears' are still
+                // placeholders with no behaviour (TODO.md 88.E E.4 / E.5).
             }
         }
     }
@@ -1742,6 +1751,22 @@ public final class EntityDamageListener {
             return;
         }
         maces.processCripple(new PlatformLivingEntity(target), mmoPlayer.getAttackStrength());
+    }
+
+    /**
+     * Maces <b>Shockwave</b> (88.E E.1): while the super ability is on, a mace hit also strikes the
+     * hostile mobs around the target for a share of this hit's (boosted) damage. A falling smash
+     * attack (vanilla's {@code MACE_SMASH} damage) reaches farther. Runs whether or not the hit kills
+     * the target: the shockwave comes from the blow, not from the body.
+     */
+    private static void maybeProcessShockwave(McMMOPlayer mmoPlayer, ServerPlayer attacker,
+            LivingEntity target, DamageSource source, float boostedDamage) {
+        final MacesManager maces = mmoPlayer.getMacesManager();
+        if (maces == null || !maces.canUseShockwave()) {
+            return;
+        }
+        CombatUtils.applyShockwave(attacker, mmoPlayer, target, source, boostedDamage,
+                source.is(DamageTypes.MACE_SMASH));
     }
 
     /**

@@ -183,3 +183,4 @@ level_caps.level_cap_tridents
 level_caps.level_cap_unarmed
 level_caps.level_cap_unarmored
 level_caps.level_cap_woodcutting
+abilities.cooldown_shockwave

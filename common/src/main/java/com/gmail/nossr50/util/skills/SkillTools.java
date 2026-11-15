@@ -203,6 +203,7 @@ public class SkillTools {
         tempToolMap.put(PrimarySkillType.EXCAVATION, ToolType.SHOVEL);
         tempToolMap.put(PrimarySkillType.HERBALISM, ToolType.HOE);
         tempToolMap.put(PrimarySkillType.MINING, ToolType.PICKAXE);
+        tempToolMap.put(PrimarySkillType.MACES, ToolType.MACES);
 
         return ImmutableMap.copyOf(tempToolMap);
     }
@@ -238,7 +239,7 @@ public class SkillTools {
             // getPrimarySkillToolType answers null for all three, and that is safe ONLY because the
             // tool-readying path (McMMOPlayer#processAbilityActivation / #checkAbilityActivation,
             // both of which dereference that tool) is driven exclusively by SuperAbilityListener
-            // with the six hard-coded tool skills. All three are triggered by a HELD ITEM instead
+            // with the seven hard-coded tool skills. All three are triggered by a HELD ITEM instead
             // and must never be routed through those two methods.
             //
             // ⚠️ SWIMMING and FLYING get no entry here at all, because Second Wind's one nominal
@@ -309,7 +310,7 @@ public class SkillTools {
             case SUPER_SHOTGUN -> PrimarySkillType.CROSSBOWS;
             case TRIDENTS_SUPER_ABILITY -> PrimarySkillType.TRIDENTS;
             case EXPLOSIVE_SHOT -> PrimarySkillType.ARCHERY;
-            case MACES_SUPER_ABILITY -> PrimarySkillType.MACES;
+            case SHOCKWAVE -> PrimarySkillType.MACES;
             case SPEARS_SUPER_ABILITY -> PrimarySkillType.SPEARS;
             // NOMINAL, and the same choice A-2 made for SECOND_WIND.subSkillTypeDefinition:
             // Second Wind is ONE super ability whose body is resolved from the medium at

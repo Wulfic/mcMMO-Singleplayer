@@ -40,6 +40,7 @@ class MacesSpearsPassivesWikiTest {
         maces.put("Crush", "Crush");
         maces.put("Cripple", "Cripple");
         maces.put("Maces Limit Break", "MacesLimitBreak");
+        maces.put("Shockwave", "Shockwave");
         RANK_KEYS.put("Maces", maces);
         final Map<String, String> spears = new LinkedHashMap<>();
         spears.put("Spear Mastery", "SpearMastery");
@@ -130,6 +131,22 @@ class MacesSpearsPassivesWikiTest {
             assertTrue(row.contains(want), "Crush must state " + want + ": " + row);
         }
         assertTrue(row.contains("not fully charged"), "Crush scales with the swing's charge: " + row);
+    }
+
+    /** Shockwave (TODO.md 88.E E.1): its reach, its smash reach and its share of the hit, read from advanced.yml. */
+    @Test
+    void shockwaveStatesItsRadiusAndItsShare() throws IOException {
+        final YamlConfiguration advanced = advanced();
+        final String section = "Skills.Maces.Shockwave.";
+        final double radius = advanced.getDouble(section + "Radius");
+        final double smash = radius * advanced.getDouble(section + "Smash_Radius_Multiplier");
+        final String share = "**" + number(advanced.getDouble(section + "Damage_Fraction") * 100.0D) + " %** of your hit";
+        final String row = effect("Maces", "Shockwave");
+        assertTrue(row.contains("within **" + number(radius) + "** blocks"), "Shockwave's radius " + radius + ": " + row);
+        assertTrue(row.contains("(**" + number(smash) + "** on a falling smash attack)"), "Shockwave's smash radius "
+                + smash + ": " + row);
+        assertTrue(row.contains(share), "Shockwave must state " + share + ": " + row);
+        assertTrue(row.contains("Never you, your pets, passive animals or villagers"), "who Shockwave spares: " + row);
     }
 
     @Test

@@ -1,6 +1,8 @@
 package com.gmail.nossr50.skills.maces;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -14,10 +16,14 @@ import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.util.skills.RankUtils;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -171,5 +177,48 @@ class MacesManagerTest {
 
         verify(target, never()).applySlowness(anyInt(),
                 anyInt());
+    }
+
+    // --- Shockwave (88.E E.1) ---------------------------------------------------------------------
+
+    @Test
+    void shockwaveActivatesOnlyFromAReadiedMace() {
+        assertFalse(macesManager.canActivateAbility(), "a mace that was never readied fired Shockwave");
+
+        when(mmoPlayer.getToolPreparationMode(ToolType.MACES)).thenReturn(true);
+        assertTrue(macesManager.canActivateAbility(), "a readied mace did not offer Shockwave");
+
+        when(mmoPlayer.getToolPreparationMode(ToolType.MACES)).thenReturn(false);
+        when(mmoPlayer.getToolPreparationMode(ToolType.SWORD)).thenReturn(true);
+        assertFalse(macesManager.canActivateAbility(), "a readied SWORD offered the mace's Shockwave");
+    }
+
+    @Test
+    void shockwaveStrikesOnlyWhenUnlockedAndOn() {
+        final int unlock = RankUtils.getRankUnlockLevel(SubSkillType.MACES_SHOCKWAVE, 1);
+        assertTrue(unlock > 0, "Shockwave has no rank 1 in skillranks.yml");
+
+        when(mmoPlayer.getAbilityMode(SuperAbilityType.SHOCKWAVE)).thenReturn(true);
+        atMacesLevel(unlock - 1);
+        assertFalse(macesManager.canUseShockwave(), "Shockwave struck one level below its unlock");
+
+        atMacesLevel(unlock);
+        assertTrue(macesManager.canUseShockwave(), "Shockwave did not strike at its unlock while on");
+
+        when(mmoPlayer.getAbilityMode(SuperAbilityType.SHOCKWAVE)).thenReturn(false);
+        assertFalse(macesManager.canUseShockwave(), "Shockwave struck while the ability was off");
+    }
+
+    @Test
+    void aSmashAttackMultipliesTheShockwaveRadius() {
+        // The shipped advanced.yml: Radius 3.0, Smash_Radius_Multiplier 2.0.
+        assertEquals(3.0D, MacesManager.getShockwaveRadius(false), 1e-9, "a plain hit's radius");
+        assertEquals(6.0D, MacesManager.getShockwaveRadius(true), 1e-9, "a smash attack's radius");
+    }
+
+    @Test
+    void eachMobInTheShockwaveTakesHalfTheHit() {
+        assertEquals(5.0D, MacesManager.getShockwaveDamage(10.0D), 1e-9, "Damage_Fraction 0.5 of 10");
+        assertEquals(0.0D, MacesManager.getShockwaveDamage(0.0D), 1e-9, "a blow that lands nothing");
     }
 }

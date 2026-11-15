@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1649,6 +1649,94 @@ caveat grep for any claim that sub-skill detail is missing.
   - Not run, stated: gate 3 (no server boot path changed), gate 15 (no gameplay changed), the 26.1.x / 26.2 cells of
     gate 14 (the release proof runs every cell). Docs: wiki Commands (new section), Differences-from-mcMMO
     (`/mmoinfo` is this page), README.
+
+### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅ done; E.2 next)
+
+**Owner approval (session 109, 2026-11-15), asked at the session's start:** *"Approve all five"*, as proposed below.
+No upstream design exists for any of them (87.D D-M1), so these are new designs, not ports.
+
+**Shared (all five):** unlock Rank 1 at Lv.5 Standard / Lv.50 Retro (as the other supers); `Abilities.Cooldowns.<Name>:
+240`, `Abilities.Max_Seconds.<Name>: 0`; duration = the shared ability-length formula (2 s + 1 s per 50 levels);
+locale `.Name` / `.Description` / `.Stat` + `<Skill>.Skills.<Name>.On/Off/Other.On/Other.Off/Refresh`; a `SubSkillType`
+(so `/mcstats`, the sub-skill page, plaques and `/mcability` reach it); a ModMenu cooldown slider. The extra damage pays
+the weapon skill's per-hit XP like any other hit from it (owner-approved; unlike Serrated Strikes / Skull Splitter,
+whose AoE pays none, legacy's rule). Gesture: **Mace** = the normal ready (right-click a block or the air), the next
+hit fires it. **Bow / crossbow / trident / spear** = **sneak + right-click** readies (the weapon's own draw / load /
+throw / charge still happens; mcMMO only watches), the next shot / throw / hit inside the ready window fires it.
+
+| stop | ability (skill) | effect, as approved |
+|---|---|---|
+| E.1 | **Shockwave** (Maces), was `MACES_SUPER_ABILITY` | each mace hit while active: hostile mobs within 3 blocks of the target take 50 % of the hit's damage and are knocked back; a falling smash attack doubles the radius; never players, the player's pets, passive mobs or villagers |
+| E.2 | **Explosive Shot** (Archery) | every arrow fired while active explodes where it lands (power 2; TNT is 4); no block damage by default (`Breaks_Blocks: false`), no fire, never hurts the shooter or their pets |
+| E.3 | **Super Shotgun** (Crossbows) | each crossbow shot while active also fires 4 extra bolts in a fan (±10°, ±20°); no ammo, cannot be picked up; stacks with Multishot |
+| E.4 | **Tempest** (Tridents), was `TRIDENTS_SUPER_ABILITY` | a thrown trident hitting a mob while active calls a visual-only lightning bolt + bonus damage; no fire, no mob conversions, no storm needed; the trident flies straight back (as Loyalty) |
+| E.5 | **Skewer** (Spears), was `SPEARS_SUPER_ABILITY` | a spear hit while active pierces: up to 3 more hostile mobs in a line up to 3 blocks behind the target take the same damage; Shockwave's exclusions |
+
+Each stop: the constant renamed where it was a placeholder name (a `cooldowns.<OLD>` key in a profile is ignored on
+load and dropped on save: placeholders were always 0, and 2.0 is a clean break, ruling 40), its `SubSkillType`, ranks,
+config, locale, renderer line, `PlaceholderSuperAbilityTest` shrinks by one, a unit test, a gate 15 scenario (as 87.D),
+the wiki's "Not implemented" section replaced. **NOT doing in 88.E:** PvP arms (singleplayer), a per-ability item
+trigger (all five use the weapon), particles beyond what vanilla already plays, Max_Seconds defaults other than 0.
+
+#### E.1 — Shockwave (Maces) — session 109 — ✅ DONE (local commit)
+
+**Restore point:** `15f6f9d39`. Undo while unpushed: `git revert` the E.1 commit.
+
+**Measured:** `ToolType.MACES` and `ItemUtils.isMace` exist (`isToolInHand(MACES)` works) but `SkillTools`' tool map
+has no MACES row and `SuperAbilityListener#readyToolSkills` readies six skills, not Maces. The combat seam
+(`EntityDamageListener#applyAttackerWeaponBonus`) calls `maybeActivateSuperAbility` (MACE arm empty) before the bonus
+and runs Cripple after it. `MaceItem.canSmashAttack(LivingEntity)` and `DamageTypes.MACE_SMASH` exist on 26.1.2, 26.2 and
+26.3 (javap). A smash hit's source is `MACE_SMASH`, and vanilla resets the fall distance only after the hurt returns.
+`CombatUtils.safeDealDamage` deals damage mcMMO's own seam passes through (no XP, no bonus re-applied).
+
+**Decisions (mine, inside the approved design):**
+1. `MACES_SUPER_ABILITY` → `SHOCKWAVE` (config key `Shockwave`), `SubSkillType.MACES_SHOCKWAVE(1)`, token `shockwave`.
+2. Ready: `MACES → ToolType.MACES` in the tool map, `readyToolSkills` readies Maces too; activation in
+   `maybeActivateSuperAbility`'s MACE arm via `MacesManager#canActivateAbility` (prepared mace), exactly the Swords shape.
+3. Body in `CombatUtils.applyShockwave`: around the struck target's box inflated by the radius; only `Enemy` mobs that
+   are not the target, not a player, not owned by the attacker. Each: XP first (`processCombatXP` reads pre-hit health),
+   then `safeDealDamage(fraction × boosted damage)`, then knockback away from the target. Smash = the source is
+   `MACE_SMASH` → radius × multiplier. No cap on how many (the approved design names none).
+4. Tunables in `advanced.yml` `Skills.Maces.Shockwave`: `Radius 3.0`, `Smash_Radius_Multiplier 2.0`,
+   `Damage_Fraction 0.5`, `Knockback_Strength 0.6`; validated (radius > 0, multiplier ≥ 1, fraction in (0, 1],
+   knockback ≥ 0).
+5. `/mcstats maces` gains `Shockwave Length` (owner `MACES_SHOCKWAVE`), as Serrated Strikes'.
+
+**Proof:** unit: `MacesManager` gates (not prepared / prepared / rank-locked), the radius math (smash × multiplier),
+`AdvancedConfig` validation of the four keys, `PlaceholderSuperAbilityTest` down to four, the existing all-sub-skill tests
+(pages, tokens, locale) now cover 112. Mutations: M1 the MACE activation arm emptied; M2 the `Enemy` filter dropped
+(a cow is struck); M3 the XP call dropped; M4 smash multiplier ignored (unit). Gate 15: new `maces.shockwave` scenario —
+(1) not readied: a mace hit on a zombie with zombies, a cow and the player's wolf around it splashes nobody; (2) readied
+on the floor: the hit turns Shockwave on, each zombie within 3 blocks loses 50 % of the hit, a zombie beyond 3 blocks,
+the cow and the wolf lose nothing, Maces is paid for the struck and every splashed zombie. Gate 1 (common ×3 exact
+totals + loaders 26.3), gate 2, gate 14 one cell per loader, gate 15 `--only maces.` on every loader at 26.3. Wiki
+Super-Abilities + Maces, README, caveat grep for "Not implemented" / "placeholder".
+
+- **RESULT (session 109, 2026-11-15): done.** In game, every loader at 26.3: a readied mace hit of **8.5** turned Shockwave
+  on; each zombie inside the radius lost **4.25**; the zombie beyond it, the cow and the player's wolf lost nothing; Maces
+  gained legacy's figure for all four (421 – 425: a zombie pays 20 XP per health lost, 170 + 3 × 85).
+  - Tests +9: `MacesManagerTest` 4 (gates, smash radius, damage share), `AdvancedConfigTest` 3 (shipped values, an
+    out-of-range value refused back to its default, the boundaries honoured), `MeleeSuperAbilityActivationTest` 1, a
+    `MacesSpearsPassivesWikiTest` case tying the wiki row's radius / smash radius / share to advanced.yml. Floors moved
+    on purpose: 111 → 112 sub-skills, `PlaceholderSuperAbilityTest` five → four, `EXPECTED_COUNT` 213 → 214,
+    settings id `abilities.cooldown_shockwave` appended, plaque `rank/maces_shockwave` generated.
+  - Mutations 4/4 killed: M1 MACE activation arm emptied (`readiedMaceActivatesMaces`), M4 smash multiplier ignored
+    (`aSmashAttackMultipliesTheShockwaveRadius`) — unit, scratchpad `s109/mut_unit.py`; M2 `Enemy` filter dropped → gate
+    15 exit 1 `(2) Shockwave struck a cow (lost 4.25)`, M3 splash XP dropped → gate 15 exit 1 `Maces gained 170.0 XP; …
+    says 421.0 to 425.0` — Fabric 26.3 mutant jars, `s109/mut-g15.sh`; source restored (hash-checked), node jar rebuilt.
+  - Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2204 / 2200 / 2200** (88.D's 2195 / 2191 / 2191 + 9), loaders
+    26.3 fabric / neoforge / forge = **54 / 18 / 29**; all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) exit **0** on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 (26.3).
+  - Gate 15 `--only maces.shockwave` exit **0** on the same four cells; `--control` exit **0** on each (the scenario
+    FAILED with mcMMO unhooked: `(1): Maces gained 0.0 XP`).
+  - ⚠️ The first Fabric gate-15 try passed the scenario and exited 1 on the YAML guard: the new keys back-filled into
+    the cell's stale advanced / config / skillranks.yml (gotchas 2026-11-05). Parsed diff vs the other 26.3 cells = exactly
+    the 8 Shockwave keys. Those three files in the Quilt / NeoForge / Forge 26.3 client cells were backed up to
+    `s109/yml-backup/` (cmp ok) and removed; undo = copy back. The chain's run 1 also stopped once on
+    `MacesSpearsPassivesWikiTest` (my new Skills.md row was not in its table; fixed by extending the guard, not loosening it).
+  - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
+    runs every cell, full registry); in-game proof of the smash radius (unit only: a falling hit in the harness is
+    timing-bound) and of the knockback.
 
 ---
 
