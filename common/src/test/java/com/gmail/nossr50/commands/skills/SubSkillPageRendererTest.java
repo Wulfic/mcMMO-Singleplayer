@@ -140,7 +140,7 @@ class SubSkillPageRendererTest {
         return lines.stream().anyMatch(line -> line.contains(needle));
     }
 
-    /** All 112 (111 + Shockwave, 88.E E.1): a header naming the sub-skill and its skill, the description, a state line, every code parsed. */
+    /** All 113 (111 + Shockwave and Explosive Shot, 88.E E.1 / E.2): a header naming the sub-skill and its skill, the description, a state line, every code parsed. */
     @Test
     void everySubSkillRendersItsHeaderDescriptionAndStateAtZeroAndAtMax() {
         int pages = 0;
@@ -160,7 +160,7 @@ class SubSkillPageRendererTest {
                 pages++;
             }
         }
-        assertEquals(2 * 112, pages);
+        assertEquals(2 * 113, pages);
     }
 
     @Test

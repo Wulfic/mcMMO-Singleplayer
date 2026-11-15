@@ -45,6 +45,7 @@
     "PistonMoveFlagsMixin",
     "PlayerEntityInteractMixin",
     "PowderSnowBlockMixin",
+    "ProjectileExplosiveShotMixin",
     "ProjectileSpawnMixin",
     "ShearableInteractMixin",
     "SnowGolemTrailMixin",

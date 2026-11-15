@@ -197,6 +197,7 @@
   "mcmmo.configuration.abilities_tools_durability_loss.tooltip": "Extra durability used per block while an ability is active. 0 disables it.",
   "mcmmo.configuration.cooldown_berserk": "Berserk Cooldown (sec)",
   "mcmmo.configuration.cooldown_blast_mining": "Blast Mining Cooldown (sec)",
+  "mcmmo.configuration.cooldown_explosive_shot": "Explosive Shot Cooldown (sec)",
   "mcmmo.configuration.cooldown_giga_drill_breaker": "Giga Drill Breaker Cooldown (sec)",
   "mcmmo.configuration.cooldown_green_terra": "Green Terra Cooldown (sec)",
   "mcmmo.configuration.cooldown_herdsmans_call": "Herdsmans Call Cooldown (sec)",

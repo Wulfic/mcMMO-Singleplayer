@@ -44,6 +44,7 @@ class RangedSubSkillsWikiTest {
         archery.put("Daze", null);
         archery.put("Arrow Retrieval", "ArrowRetrieval");
         archery.put("Archery Limit Break", "ArcheryLimitBreak");
+        archery.put("Explosive Shot", "ExplosiveShot");
         RANK_KEYS.put("Archery", archery);
         final Map<String, String> crossbows = new LinkedHashMap<>();
         crossbows.put("Powered Shot", "PoweredShot");
@@ -121,6 +122,25 @@ class RangedSubSkillsWikiTest {
                         + " row must unlock at " + want + " (skillranks.yml)");
             }
         }
+    }
+
+    /**
+     * Explosive Shot (TODO.md 88.E E.2): its power and reach (vanilla's explosion reaches 2 x its power), its ready
+     * gesture, and who it spares (owner, session 110: hostile mobs only), read from advanced.yml.
+     */
+    @Test
+    void explosiveShotStatesItsPowerReachAndWhoItSpares() throws IOException {
+        final YamlConfiguration advanced = advanced();
+        final double power = advanced.getDouble("Skills.Archery.ExplosiveShot.Power");
+        final String row = effect("Archery", "Explosive Shot");
+        assertTrue(row.contains("power **" + number(power) + "**"), "Explosive Shot's power " + power + ": " + row);
+        assertTrue(row.contains("about **" + number(2.0D * power) + "** blocks"), "Explosive Shot's reach "
+                + 2.0D * power + ": " + row);
+        assertTrue(row.contains("**sneaking while you draw it**"), "Explosive Shot's ready gesture: " + row);
+        assertTrue(row.contains("Never you, your pets, other players, passive animals or villagers"), "who Explosive "
+                + "Shot spares: " + row);
+        assertTrue(!advanced.getBoolean("Skills.Archery.ExplosiveShot.Breaks_Blocks", true)
+                && row.contains("no blocks broken"), "Breaks_Blocks ships false and the row must say so: " + row);
     }
 
     /** Skill Shot and Powered Shot: {@code rank x RankDamageMultiplier} percent, capped at {@code + MaxDamage}. */

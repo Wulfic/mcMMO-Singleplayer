@@ -111,9 +111,12 @@ class ItemUtilsTest {
         assertTrue(ItemUtils.isToolInHand(ToolType.HOE, new ItemStack(Items.GOLDEN_HOE)));
         assertTrue(ItemUtils.isToolInHand(ToolType.MACES, new ItemStack(Items.MACE)));
 
-        // FISTS = bare empty hand (upstream Material.AIR check); BOW has no tool-raise (always false).
+        // FISTS = bare empty hand (upstream Material.AIR check).
         assertTrue(ItemUtils.isToolInHand(ToolType.FISTS, ItemStack.EMPTY));
         assertFalse(ItemUtils.isToolInHand(ToolType.FISTS, new ItemStack(Items.DIAMOND_AXE)));
-        assertFalse(ItemUtils.isToolInHand(ToolType.BOW, new ItemStack(Items.BOW)));
+        // BOW = a bow, since Explosive Shot (88.E E.2); upstream had no BOW case. Never a crossbow.
+        assertTrue(ItemUtils.isToolInHand(ToolType.BOW, new ItemStack(Items.BOW)));
+        assertFalse(ItemUtils.isToolInHand(ToolType.BOW, new ItemStack(Items.CROSSBOW)));
+        assertFalse(ItemUtils.isToolInHand(ToolType.BOW, ItemStack.EMPTY));
     }
 }

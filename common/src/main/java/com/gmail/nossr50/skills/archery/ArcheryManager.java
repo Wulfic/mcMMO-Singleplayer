@@ -3,6 +3,8 @@ package com.gmail.nossr50.skills.archery;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.skills.SkillManager;
 import com.gmail.nossr50.util.Permissions;
@@ -23,6 +25,22 @@ import org.jetbrains.annotations.NotNull;
 public class ArcheryManager extends SkillManager {
     public ArcheryManager(McMMOPlayer mmoPlayer) {
         super(mmoPlayer, PrimarySkillType.ARCHERY);
+    }
+
+    /**
+     * Whether this bow shot may turn Explosive Shot on (88.E E.2): the bow was readied by a sneaking draw. The rank,
+     * cooldown and "already on" gates are {@code checkAbilityActivation}'s.
+     */
+    public boolean canActivateAbility() {
+        return mmoPlayer.getToolPreparationMode(ToolType.BOW);
+    }
+
+    /** Whether Explosive Shot is unlocked and on, so the arrow just fired explodes where it lands. */
+    public boolean canUseExplosiveShot() {
+        if (!RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.ARCHERY_EXPLOSIVE_SHOT)) {
+            return false;
+        }
+        return mmoPlayer.getAbilityMode(SuperAbilityType.EXPLOSIVE_SHOT);
     }
 
     public boolean canSkillShot() {

@@ -315,4 +315,37 @@ class AdvancedConfigTest {
         assertEquals(1.0D, config.getShockwaveDamageFraction(), 0.0001D);
         assertEquals(0.0D, config.getShockwaveKnockbackStrength(), 0.0001D);
     }
+
+    @Test
+    void explosiveShotShipsPowerTwoAndBreaksNoBlocks(@TempDir Path dataFolder) {
+        final AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(2.0F, config.getExplosiveShotPower(), 0.0001F);
+        assertFalse(config.getExplosiveShotBreaksBlocks(), "an Explosive Shot must ship breaking no blocks");
+    }
+
+    @Test
+    void anOutOfRangeExplosiveShotPowerIsRefusedBackToItsDefault(@TempDir Path dataFolder) throws Exception {
+        // 0 or below would be a silent dud; past 8 every arrow is a crater. Refused, never honoured.
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        for (String bad : new String[] {"0.0", "-1.0", "8.5", "50.0"}) {
+            Files.writeString(file, shipped.replace("Power: 2.0", "Power: " + bad));
+            assertEquals(2.0F, new AdvancedConfig(dataFolder).getExplosiveShotPower(), 0.0001F, "Power " + bad);
+        }
+    }
+
+    @Test
+    void explosiveShotPowerOnItsBoundaryIsHonoured(@TempDir Path dataFolder) throws Exception {
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        Files.writeString(file, shipped.replace("Power: 2.0", "Power: 8.0")
+                .replace("Breaks_Blocks: false", "Breaks_Blocks: true"));
+        final AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(8.0F, config.getExplosiveShotPower(), 0.0001F, "the top of the range");
+        assertTrue(config.getExplosiveShotBreaksBlocks(), "Breaks_Blocks: true was not read");
+        Files.writeString(file, shipped.replace("Power: 2.0", "Power: 0.1"));
+        assertEquals(0.1F, new AdvancedConfig(dataFolder).getExplosiveShotPower(), 0.0001F, "just above 0");
+    }
 }

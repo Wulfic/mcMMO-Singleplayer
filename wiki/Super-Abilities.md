@@ -21,8 +21,11 @@ Most abilities use mcMMO's traditional **ready → activate** gesture:
 | **Serrated Strikes** | Swords | Sword | AoE damage with a chance to apply Rupture. |
 | **Skull Splitter** | Axes | Axe | AoE damage. |
 | **Shockwave** | Maces | Mace | Each hit also strikes the hostile mobs around your target. **New in this port.** |
+| **Explosive Shot** | Archery | Bow | Every arrow you fire explodes where it lands, hurting hostile mobs only. **New in this port.** |
 
 The four **combat** abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right-click, then fire on your **next hit** rather than on a block.
+
+**Explosive Shot** arms on a **sneaking draw**: hold sneak as you start to draw the bow. A bow's right-click is its draw, so a plain draw arms nothing. The shot it fires (within the arming window) turns the ability on.
 
 ### Serrated Strikes and Skull Splitter: who else gets hit
 
@@ -50,6 +53,19 @@ While it is running, each mace hit also strikes the **hostile mobs** within **3 
 - **Never** you, your own pets, passive animals, or villagers: only hostile mobs.
 - **Each one struck pays Maces XP**, like a hit of its own. (Serrated Strikes and Skull Splitter pay only for the creature you struck.)
 - Tune it in `advanced.yml` under `Skills.Maces.Shockwave`: `Radius`, `Smash_Radius_Multiplier`, `Damage_Fraction` (0 to 1) and `Knockback_Strength`. A value outside its range is refused, with a warning in the log, and the default is used.
+
+### Explosive Shot: what the blast hits
+
+Archery's super ability, **new in this port** (upstream mcMMO never designed one). It unlocks at **Archery 50** (RetroMode, the default; **5** in Standard), lasts as long as the other supers, and has a **240-second** cooldown. Sneak as you draw the bow, then shoot.
+
+While it is running, **every arrow you fire from a bow** (plain, tipped or spectral) explodes where it lands: in a creature or in a block. The shot that turns it on counts too.
+
+- **Strength:** a vanilla explosion of power **2** (TNT is 4, a creeper 3). It reaches about **4 blocks** and hurts most up close, through vanilla's own rules (cover and Blast Protection count).
+- **Who it hurts and knocks back:** **hostile mobs only.** Never you, your own pets, other players, passive animals or villagers, and never a dropped item, an item frame or a painting.
+- **The creature the arrow hits** takes the arrow first. If it is hostile, the blast then adds whatever it deals beyond the arrow (vanilla's hurt cooldown).
+- **Each mob the blast hurts pays Archery XP**, like an arrow hit of its own: on the damage that lands, times the shot's draw and distance bonuses.
+- **No fire, and no blocks broken** as shipped. The arrow is used up by its blast.
+- Tune it in `advanced.yml` under `Skills.Archery.ExplosiveShot`: `Power` (above 0, at most 8; a value outside that is refused, with a warning in the log, and 2 is used) and `Breaks_Blocks` (`true` lets the blast break blocks as TNT would, under the TNT game rule).
 
 > **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From mcMMO's first 26.x release, copper counts as stone (vanilla gives the two the same damage bonus).
 
@@ -194,13 +210,13 @@ Abilities:
 
 ## Not implemented
 
-**Four** `SuperAbilityType` constants are still registered placeholders with no behaviour: **Explosive Shot** (Archery), **Super Shotgun** (Crossbows), and the Tridents and Spears abilities. Each has an approved design and is being built, one at a time; Maces' [Shockwave](#shockwave-who-else-gets-hit) was the first.
+**Three** `SuperAbilityType` constants are still registered placeholders with no behaviour: **Super Shotgun** (Crossbows), and the Tridents and Spears abilities. Each has an approved design and is being built, one at a time; Maces' [Shockwave](#shockwave-who-else-gets-hit) and Archery's [Explosive Shot](#explosive-shot-what-the-blast-hits) came first.
 
 Upstream mcMMO never shipped a behaviour for any of them: they are named slots, not ports that were dropped. Tridents is fully playable without one, as is Spears on the Minecraft versions that have spear items (see the note below).
 
-**Until each one lands there is nothing to level toward and nothing to see.** None of the four has a rank ladder in `skillranks.yml`, a tuning block in `advanced.yml`, or a `/mcstats` line. Apart from their locale strings they are invisible from inside the game.
+**Until each one lands there is nothing to level toward and nothing to see.** None of the three has a rank ladder in `skillranks.yml`, a tuning block in `advanced.yml`, or a `/mcstats` line. Apart from their locale strings they are invisible from inside the game.
 
-Separately, **any skill not named in the tables above has no super ability at all**, by design rather than by omission — the ranged skills, the processing skills (Repair, Alchemy, [Cooking](Cooking), Salvage, Smelting), Fishing, Taming, [Hunter](Hunter), [Unarmored](Unarmored), and the child skills. The three movement skills do have one — the shared [Second Wind](#second-wind) — and it is counted above. None of the rest is planned.
+Separately, **any skill not named in the tables above has no super ability at all**, by design rather than by omission — the processing skills (Repair, Alchemy, [Cooking](Cooking), Salvage, Smelting), Fishing, Taming, [Hunter](Hunter), [Unarmored](Unarmored), and the child skills. The three movement skills do have one — the shared [Second Wind](#second-wind) — and it is counted above. None of the rest is planned.
 
 > **Correction (GitHub #7).** This page used to say Spears' super ability "is not coming" because it depended on a custom item and a `spear` damage type that Minecraft didn't have. That was wrong, and the same belief had been written into the combat code, where it kept the entire Spears skill from paying anything. All seven spears (`minecraft:wooden_spear` … `minecraft:netherite_spear`), the `minecraft:spears` item tag and the `minecraft:spear` damage type are vanilla **from Minecraft 1.21.11**. Spears is a working skill there — see [Skills](Skills#spears).
 >

@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * {@code /mcstats archery} — port of legacy {@code ArcheryCommand}. Shows the Arrow Retrieval chance
- * and the Skill Shot damage bonus. Limit Break omitted (dropped from the port).
+ * and the Skill Shot damage bonus, and Explosive Shot's length (88.E E.2; legacy had no Archery super). Limit Break
+ * omitted (dropped from the port).
  *
  * <p>No Daze line, unlike legacy (owner ruling 16, TODO.md §87.E0 E-M3): upstream dazes only another
  * {@code Player}, and the port dropped it with the rest of PvP ({@code ArcheryManager}), so in
@@ -23,6 +24,8 @@ public final class ArcheryStatsRenderer extends SkillStatsRenderer {
 
     private String retrieveChance;
     private String skillShotBonus;
+    private boolean canExplosiveShot;
+    private String explosiveShotLength;
 
     public ArcheryStatsRenderer() {
         super(PrimarySkillType.ARCHERY);
@@ -40,6 +43,10 @@ public final class ArcheryStatsRenderer extends SkillStatsRenderer {
         if (canSkillShot) {
             skillShotBonus = percent.format(Archery.getDamageBonusPercent(mmoPlayer.getPlayer()));
         }
+        canExplosiveShot = hasUnlocked(SubSkillType.ARCHERY_EXPLOSIVE_SHOT);
+        if (canExplosiveShot) {
+            explosiveShotLength = calculateLength(skillValue);
+        }
     }
 
     @Override
@@ -51,6 +58,9 @@ public final class ArcheryStatsRenderer extends SkillStatsRenderer {
         }
         if (canSkillShot) {
             messages.add(getStatMessage(SubSkillType.ARCHERY_SKILL_SHOT, skillShotBonus));
+        }
+        if (canExplosiveShot) {
+            messages.add(getStatMessage(SubSkillType.ARCHERY_EXPLOSIVE_SHOT, explosiveShotLength));
         }
 
         return messages;

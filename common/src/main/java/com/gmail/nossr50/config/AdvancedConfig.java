@@ -123,6 +123,12 @@ public class AdvancedConfig extends ConfigLoader {
             reason.add("Skills.Archery.ForceMultiplier should be at least 0!");
         }
 
+        final double explosiveShotPower = config.getDouble(EXPLOSIVE_SHOT_POWER_KEY, EXPLOSIVE_SHOT_POWER_DEFAULT);
+        if (!isExplosiveShotPowerAccepted(explosiveShotPower)) {
+            reason.add(EXPLOSIVE_SHOT_POWER_KEY + " is " + explosiveShotPower + "; it must be greater than 0 and at "
+                    + "most " + EXPLOSIVE_SHOT_POWER_MAX + ". Using " + EXPLOSIVE_SHOT_POWER_DEFAULT + " instead.");
+        }
+
         /* AXES */
         if (getAxeMasteryRankDamageMultiplier() < 0) {
             reason.add("Skills.Axes.AxeMastery.RankDamageMultiplier should be at least 0!");
@@ -1087,6 +1093,30 @@ public class AdvancedConfig extends ConfigLoader {
 
     public double getForceMultiplier() {
         return config.getDouble("Skills.Archery.ForceMultiplier", 2.0D);
+    }
+
+    static final String EXPLOSIVE_SHOT_POWER_KEY = "Skills.Archery.ExplosiveShot.Power";
+    static final double EXPLOSIVE_SHOT_POWER_DEFAULT = 2.0D;
+    /** A charged creeper is 6, an end crystal 6: past 8 a "shot" is a crater. */
+    static final double EXPLOSIVE_SHOT_POWER_MAX = 8.0D;
+
+    static boolean isExplosiveShotPowerAccepted(double power) {
+        return power > 0 && power <= EXPLOSIVE_SHOT_POWER_MAX;
+    }
+
+    /**
+     * Explosive Shot's blast strength (88.E E.2), vanilla's explosion power (TNT 4). A value outside (0, 8] is
+     * <b>refused back to the default</b>, never honoured: 0 or below would be a silent dud, and a huge one a crater per
+     * arrow. Logged once at load by {@link #validateKeys()}; this runs on every blast, so it refuses silently.
+     */
+    public float getExplosiveShotPower() {
+        final double configured = config.getDouble(EXPLOSIVE_SHOT_POWER_KEY, EXPLOSIVE_SHOT_POWER_DEFAULT);
+        return (float) (isExplosiveShotPowerAccepted(configured) ? configured : EXPLOSIVE_SHOT_POWER_DEFAULT);
+    }
+
+    /** Whether Explosive Shot's blast breaks blocks (as TNT, under the TNT game rule). Ships false. */
+    public boolean getExplosiveShotBreaksBlocks() {
+        return config.getBoolean("Skills.Archery.ExplosiveShot.Breaks_Blocks", false);
     }
 
     /* AXES */

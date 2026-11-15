@@ -163,6 +163,14 @@ Skills:
 
         # ForceMultiplier: Multiply the force of the bow by this for an XP boost.
         ForceMultiplier: 2.0
+        # Explosive Shot, Archery's super ability: while it is on, every arrow you fire from a bow explodes where
+        # it lands. Power is the explosion's strength (TNT is 4.0, a creeper 3.0); it must be above 0 and at most
+        # 8.0. Only hostile mobs are hurt or pushed: never you, other players, your pets, passive mobs or
+        # villagers, and never a dropped item, item frame or painting. Breaks_Blocks: true lets the blast break
+        # blocks as TNT would (it follows the TNT game rule); it never sets fire.
+        ExplosiveShot:
+            Power: 2.0
+            Breaks_Blocks: false
     #
     #  Settings for Axes
     ###

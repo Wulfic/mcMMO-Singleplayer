@@ -11,10 +11,14 @@ import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.util.skills.RankUtils;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -183,5 +187,35 @@ class ArcheryManagerTest {
     void theDeathCheckIsANoOpForAnUntrackedEntity() {
         assertEquals(0, Archery.arrowRetrievalCheck(UUID.randomUUID()),
                 "a mob nobody shot owes no arrows");
+    }
+
+    // --- Explosive Shot (88.E E.2) ------------------------------------------------------------------
+
+    @Test
+    void explosiveShotActivatesOnlyFromAReadiedBow() {
+        assertFalse(archeryManager.canActivateAbility(), "a bow that was never readied fired Explosive Shot");
+
+        when(mmoPlayer.getToolPreparationMode(ToolType.BOW)).thenReturn(true);
+        assertTrue(archeryManager.canActivateAbility(), "a readied bow did not offer Explosive Shot");
+
+        when(mmoPlayer.getToolPreparationMode(ToolType.BOW)).thenReturn(false);
+        when(mmoPlayer.getToolPreparationMode(ToolType.CROSSBOW)).thenReturn(true);
+        assertFalse(archeryManager.canActivateAbility(), "a readied CROSSBOW offered the bow's Explosive Shot");
+    }
+
+    @Test
+    void anArrowExplodesOnlyWhenExplosiveShotIsUnlockedAndOn() {
+        final int unlock = RankUtils.getRankUnlockLevel(SubSkillType.ARCHERY_EXPLOSIVE_SHOT, 1);
+        assertTrue(unlock > 0, "Explosive Shot has no rank 1 in skillranks.yml");
+
+        when(mmoPlayer.getAbilityMode(SuperAbilityType.EXPLOSIVE_SHOT)).thenReturn(true);
+        atArcheryLevel(unlock - 1);
+        assertFalse(archeryManager.canUseExplosiveShot(), "an arrow exploded one level below the unlock");
+
+        atArcheryLevel(unlock);
+        assertTrue(archeryManager.canUseExplosiveShot(), "no explosion at the unlock while the ability was on");
+
+        when(mmoPlayer.getAbilityMode(SuperAbilityType.EXPLOSIVE_SHOT)).thenReturn(false);
+        assertFalse(archeryManager.canUseExplosiveShot(), "an arrow exploded while the ability was off");
     }
 }

@@ -368,6 +368,7 @@ public final class SuperAbilityListener {
         if (McMMOMod.getGeneralConfig().getAbilitiesEnabled()) {
             mmoPlayer.processAbilityActivation(PrimarySkillType.HERBALISM);
             readyToolSkills(mmoPlayer);
+            readyBowWhenSneaking(mmoPlayer, player);
         }
 
         // Blast Mining: aiming at distant TNT and right-clicking thin air detonates it. Legacy runs
@@ -625,6 +626,20 @@ public final class SuperAbilityListener {
         mmoPlayer.processAbilityActivation(PrimarySkillType.SWORDS);
         mmoPlayer.processAbilityActivation(PrimarySkillType.UNARMED);
         mmoPlayer.processAbilityActivation(PrimarySkillType.WOODCUTTING);
+    }
+
+    /**
+     * Explosive Shot's ready (88.E E.2): a bow's right-click is its draw, so only a <b>sneaking</b> one readies Archery,
+     * or every shot would announce a ready. Only from the air arm: vanilla's client sends the use-item packet after a
+     * use-on-block that does nothing, so a draw aimed at a block reaches it too. Not in {@link #READYABLE_TOOLS}: the
+     * off-hand rule exempts a sneaking player, so this ready can never be blocked and a "blocked" hint would lie.
+     *
+     * <p>Package-private for {@code BowReadyTest}.
+     */
+    static void readyBowWhenSneaking(McMMOPlayer mmoPlayer, Player player) {
+        if (player.isShiftKeyDown()) {
+            mmoPlayer.processAbilityActivation(PrimarySkillType.ARCHERY);
+        }
     }
 
     /**

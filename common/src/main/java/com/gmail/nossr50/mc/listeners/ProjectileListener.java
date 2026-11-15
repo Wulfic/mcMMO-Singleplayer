@@ -2,6 +2,7 @@ package com.gmail.nossr50.mc.listeners;
 
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.platform.ExplosiveShot;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.archery.Archery;
@@ -13,6 +14,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -70,6 +72,12 @@ public final class ProjectileListener {
      * implement {@code AbstractArrow} rather than {@code Arrow}. Neither was ever retrievable upstream.
      */
     public static void onProjectileSpawn(Projectile projectile, ServerLevel world) {
+        // Explosive Shot (88.E E.2): any arrow a player's bow fires, spectral and tipped ones too, which is wider than
+        // the plain-Arrow gate below. `currentBowShotForce` is set only while a player's bow is releasing.
+        if (projectile instanceof AbstractArrow bowArrow && Archery.currentBowShotForce() != null
+                && bowArrow.getOwner() instanceof ServerPlayer bowman) {
+            ExplosiveShot.onBowShot(bowArrow, bowman);
+        }
         if (!(projectile instanceof Arrow arrow)) {
             return;
         }

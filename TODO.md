@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 + E.2 done sessions 109 / 110); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1650,7 +1650,7 @@ caveat grep for any claim that sub-skill detail is missing.
     gate 14 (the release proof runs every cell). Docs: wiki Commands (new section), Differences-from-mcMMO
     (`/mmoinfo` is this page), README.
 
-### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅ done; E.2 next)
+### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅, E.2 Explosive Shot ✅; E.3 next)
 
 **Owner approval (session 109, 2026-11-15), asked at the session's start:** *"Approve all five"*, as proposed below.
 No upstream design exists for any of them (87.D D-M1), so these are new designs, not ports.
@@ -1737,6 +1737,96 @@ Super-Abilities + Maces, README, caveat grep for "Not implemented" / "placeholde
   - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
     runs every cell, full registry); in-game proof of the smash radius (unit only: a falling hit in the harness is
     timing-bound) and of the knockback.
+
+#### E.2 — Explosive Shot (Archery) — session 110 — ✅ DONE (local commit)
+
+**Restore point:** `241dbbf61`. Undo while unpushed: `git revert` the E.2 commit. Milestone: E.2 proven → STOP.
+
+**Owner, session 110 (asked at the start):** the blast hits **hostile mobs only**, as Shockwave: never the shooter,
+other players, the shooter's pets, passive mobs or villagers (the approved row named only the shooter and pets).
+
+**Measured:** `ToolType.BOW` exists but `ItemUtils.isToolInHand(BOW)` is hard `false` and `SkillTools`' tool map has no
+ARCHERY row (`ItemUtilsTest` / `SkillToolsTest` pin both: they move on purpose). A bow draw always goes through
+`onUseItem` (vanilla sends the use packet even after a use-on-block passes). `BowShootMixin` brackets the arrow's spawn,
+so `Archery.currentBowShotForce() != null` at `ProjectileListener.onProjectileSpawn` means "a player's bow shot".
+`AbstractArrow` overrides `onHitEntity` / `onHitBlock` but not `Projectile#onHit` on 26.1.2, 26.2 and 26.3 (javap), so
+one TAIL injection there sees both kinds of landing. `ServerExplosion#hurtEntities` (26.3 bytecode) asks the
+`ExplosionDamageCalculator` per entity for `shouldDamageEntity` **and** `getKnockbackMultiplier`, and skips the push's
+exposure read when both say no; `getEntities(source, box)` leaves the source entity out. `ServerLevel#explode` and the
+three calculator methods have one shape on all three nodes. Blast Mining's drop hook acts only on a tagged `PrimedTnt`.
+`DamageSources#explosion(null, shooter)` = type `EXPLOSION`, direct entity null, causing entity the shooter: every
+existing seam arm needs the direct entity to be the attacker or a projectile, so none fires on it (read).
+
+**Decisions (mine, inside the approved design):**
+1. Ready: `ARCHERY → ToolType.BOW` in the tool map, `isToolInHand(BOW)` = `isBow`; `onUseItem` readies Archery only
+   when the player is **sneaking** (a plain draw must not ready). Not added to `READYABLE_TOOLS`: the off-hand rule
+   exempts a sneaking player, so a bow ready can never be blocked and a hint would lie.
+2. Activation at the arrow's spawn: a player's bow shot with the bow readied → `checkAbilityActivation(ARCHERY)`, then
+   every bow arrow spawned while Explosive Shot is on (rank unlocked) is marked; plain, tipped and spectral alike. The
+   mark is cleared on the blast or after the same 2 minutes as the other arrow marks.
+3. Blast: new `ProjectileExplosiveShotMixin` at `Projectile#onHit` TAIL → `ExplosiveShot.onArrowHit`: a marked arrow on
+   the server, a non-MISS hit → the mark is removed (one blast per arrow), the arrow discarded if still in the world
+   (stuck in a block, or bounced off), then `ServerLevel#explode(shooter, explosion(null, shooter), calculator, hit
+   point, Power, fire=false, Breaks_Blocks ? TNT : NONE)`.
+4. Victims: the calculator damages and pushes only `CombatUtils.isShockwaveTarget` (an `Enemy`, not a player, not the
+   shooter's pet); everything else gets no damage and a 0 push: the shooter, items, frames, animals, villagers.
+5. XP: a new seam arm pays Archery's per-hit XP on the damage that **lands** (after i-frames: a mob the arrow just hit
+   is paid only for what the blast adds), times the arrow's own multiplier (draw force × fired-from distance), as for
+   any arrow hit. It recognises the blast by a thread-local set only around `explode`. Paid in the seam, not in the
+   calculator, because only the seam sees the landed amount.
+6. `advanced.yml Skills.Archery.ExplosiveShot`: `Power 2.0` (> 0 and ≤ 8, else the default, warned once at load) and
+   `Breaks_Blocks false`.
+7. `/mcstats archery` gains `Explosive Shot Length`. Locale: the existing `.Off` (empty) and `.Refresh` (broken colour
+   codes) fixed, `.Description` / `.Stat` written.
+
+**Proof:** unit: `ArcheryManager` gates (not readied / readied / rank-locked / on), `AdvancedConfig` power range and
+defaults, `isToolInHand(BOW)`, the tool map, `PlaceholderSuperAbilityTest` 4 → 3, sub-skill floors 112 → 113. Gate 15
+`archery.explosive_shot`: the player's own wolf 8 blocks down the lane (the struck one must stay out of the blast or the
+harness reads the strike as a miss; a pet is spared by its own rule, so a broken hostile rule shows on the cow instead);
+beside it two zombies, a cow, and a zombie far beyond the blast. (1) a plain full draw at the wolf: nothing else loses
+health, nothing readied, Archery paid for the wolf only (x Player_Tamed). (2) the same shot while sneaking: Explosive
+Shot on; both zombies beside lose health; the far zombie and the cow lose nothing; the wolf's last damage is the arrow;
+no block within 5 of the wolf changed; Archery = the wolf's hit + each zombie's blast, each × the shot's draw force × its
+own range; the player's health unchanged. Mutations: M1 the sneak ready dropped, M2 the hostile filter dropped, M3 the
+XP arm dropped (gate 15, mutant jars); M4 the power range check dropped (unit). Gate 1 (common × 3 + loaders 26.3), gate
+2, gate 14 + gate 15 `--only archery.explosive_shot` (+ `--control`) on all four loaders at 26.3. Wiki + README +
+caveat grep.
+
+- **RESULT (session 110, 2026-11-15): done.** In game, every loader at 26.3: a plain full draw readied nothing and hurt
+  nobody but the wolf; a sneaking draw turned Explosive Shot on and its arrow's blast took **12.7 – 14.2** from each zombie
+  beside the wolf, nothing from the far zombie, the cow or the player, changed no block, and left the wolf's last damage
+  the arrow. Archery was paid **645 – 651** (legacy's figure for both zombies' blast loss × force 1.0 × range 8.24; the
+  wolf pays × Player_Tamed = 0, as any shot into your own pet).
+  - Tests +9: `ArcheryManagerTest` 2, `AdvancedConfigTest` 3 (shipped values, 0 / -1 / 8.5 / 50 refused, 8.0 / 0.1 and
+    `Breaks_Blocks: true` honoured), `BowReadyTest` 3, `RangedSubSkillsWikiTest` 1 (the Skills.md row's power, reach,
+    gesture and who it spares, from advanced.yml). Floors moved on purpose: 112 → 113 sub-skills,
+    `PlaceholderSuperAbilityTest` four → three, `EXPECTED_COUNT` 214 → 215, `isToolInHand(BOW)` false → a bow, the tool
+    map's ARCHERY null → BOW, settings id `abilities.cooldown_explosive_shot` appended, plaque
+    `rank/archery_explosive_shot` generated. Shockwave's filter renamed `isHostileAbilityTarget` (public, shared).
+  - Mutations 6/6 killed. Gate 15, Fabric 26.3 mutant jars (scratchpad `s110/mut-g15.sh`, each source restored and
+    hash-checked before the game launched, node jar rebuilt after): M1 sneak ready dropped → `(2) the sneaking shot did
+    not turn Explosive Shot on`; M2 hostile rule dropped → `(2) the far zombie and the cow lost [0.0, 10.813423]`; M3 XP
+    arm dropped → `(2): Archery gained 0.0 XP; … says 639.0`. Unit (`s110/mut_unit.py`): M4 power range check →
+    `anOutOfRangeExplosiveShotPowerIsRefusedBackToItsDefault`, M5 sneak gate → `aPlainDrawReadiesNothing`, M6 bow-ready
+    gate → `explosiveShotActivatesOnlyFromAReadiedBow`.
+  - Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2213 / 2209 / 2209** (E.1's 2204 / 2200 / 2200 + 9), loaders
+    26.3 fabric / neoforge / forge = **54 / 18 / 29**; all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) exit **0** on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 (26.3).
+  - Gate 15 `--only archery.explosive_shot` exit **0** on the same four cells; `--control` exit **0** on each (the
+    scenario FAILED with mcMMO unhooked: `(2) the sneaking shot did not turn Explosive Shot on`).
+  - ⚠️ The scenario first struck a cow; planning M2 showed a broken hostile rule would also blast the struck cow, and the
+    harness (strike = last damage is the arrow) would call that a miss, not name it. Restructured before any gate ran
+    against it: the struck one is the player's own wolf (spared by the pet rule). (decisions.md 2026-11-15.)
+  - ⚠️ First gate 14 run: Fabric exit 1 on the YAML guard, the known one-time back-fill of new shipped keys (gotchas
+    2026-11-05). Parsed diff vs the Quilt cell = exactly the 6 Explosive Shot keys. advanced / config / skillranks.yml
+    of the Quilt 0.30.2, NeoForge 26.3.0.99 and Forge 66.1.0 26.3 cells backed up to `s110/yml-backup/` (cmp ok) and
+    removed; undo = copy back. Gate 14 re-run from the start on all four.
+  - ⚠️ A TaskStop'd background chain kept running and two chains overlapped once; both killed, the proof re-run clean
+    (gotchas 2026-11-15). Every number above is from the clean run.
+  - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
+    runs every cell, full registry); in game: the push, an arrow landing in a block, a spectral / tipped arrow,
+    `Breaks_Blocks: true` (unit-read only). Scenario (1)'s XP check is 0 = 0 (the struck wolf pays × 0), so (1) proves
+    "no blast, no ready", not the payment; (2) proves the payment.
 
 ---
 

@@ -209,9 +209,9 @@ public final class ItemUtils {
      * this class exists to do.
      *
      * <p>Faithful to upstream mcMMO: {@link ToolType#FISTS} is a bare empty hand
-     * ({@link ItemStack#isEmpty()}, upstream's {@code Material.AIR} check), and {@link ToolType#BOW}
-     * has no tool-raise (upstream's switch had no BOW case, so it fell to {@code false}) because
-     * Archery has no super ability to prime this way.
+     * ({@link ItemStack#isEmpty()}, upstream's {@code Material.AIR} check). {@link ToolType#BOW} is a bow:
+     * upstream's switch had no BOW case (Archery had no super ability), and Explosive Shot (88.E E.2)
+     * gave it one, readied by a sneaking draw.
      */
     public static boolean isToolInHand(@NotNull ToolType toolType, @NotNull ItemStack itemStack) {
         return switch (toolType) {
@@ -224,7 +224,7 @@ public final class ItemUtils {
             case CROSSBOW -> isCrossbow(itemStack);
             case TRIDENTS -> isTrident(itemStack);
             case MACES -> isMace(itemStack);
-            case BOW -> false;
+            case BOW -> isBow(itemStack);
         };
     }
 }

@@ -61,8 +61,7 @@ class PlaceholderSuperAbilityTest {
     @Test
     void thePlaceholderSetIsDerivedNotHandKept() {
         assertEquals(
-                EnumSet.of(SuperAbilityType.EXPLOSIVE_SHOT,
-                        SuperAbilityType.SUPER_SHOTGUN,
+                EnumSet.of(SuperAbilityType.SUPER_SHOTGUN,
                         SuperAbilityType.TRIDENTS_SUPER_ABILITY,
                         SuperAbilityType.SPEARS_SUPER_ABILITY),
                 placeholders(),

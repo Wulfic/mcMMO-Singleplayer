@@ -33,6 +33,7 @@ import com.gmail.nossr50.platform.MobTiers;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.platform.CombatUtils;
+import com.gmail.nossr50.platform.ExplosiveShot;
 import com.gmail.nossr50.platform.ParticleEffectUtils;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
@@ -458,6 +459,13 @@ public final class EntityDamageListener {
         // dealing it. Legacy guards its damage handlers the same way, via a custom-damage marker on
         // the target (see CombatUtils#isProcessingMcMMODamage for why a ThreadLocal replaces it).
         if (CombatUtils.isProcessingMcMMODamage()) {
+            return amount;
+        }
+        // Explosive Shot's blast (88.E E.2) is mcMMO's own damage too: it pays Archery for what lands and nothing else
+        // of mcMMO's applies to it. Its victims are hostile mobs only, so none of the defender arms below could apply.
+        final ExplosiveShot.Blast blast = ExplosiveShot.blastDealing(source);
+        if (blast != null) {
+            payExplosiveShotXp(blast, entity, amount);
             return amount;
         }
 
@@ -1063,6 +1071,19 @@ public final class EntityDamageListener {
         CombatUtils.processCombatXP(mmoPlayer, target, PrimarySkillType.ARCHERY, boostedDamage,
                 xpMultiplier);
         return boostedDamage;
+    }
+
+    /**
+     * Archery's per-hit XP for one mob an Explosive Shot blast hurt (88.E E.2, owner-approved: the blast pays like any
+     * other hit from the bow). Paid on {@code landed}, the damage the seam is about to apply, which vanilla has already
+     * cut by the mob's hurt cooldown, so the mob the arrow itself just struck is paid only for what the blast adds.
+     * The multiplier is that arrow's, as {@link #applyArcheryBonus} reads it: its draw force times its range to this
+     * mob.
+     */
+    private static void payExplosiveShotXp(ExplosiveShot.Blast blast, LivingEntity victim, float landed) {
+        final double xpMultiplier = Archery.bowForceMultiplier(blast.arrow().getUUID())
+                * distanceXpMultiplier(victim, blast.arrow());
+        CombatUtils.processCombatXP(blast.mmoPlayer(), victim, PrimarySkillType.ARCHERY, landed, xpMultiplier);
     }
 
     /**

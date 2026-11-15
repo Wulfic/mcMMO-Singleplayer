@@ -5,6 +5,11 @@ import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.util.text.StringUtils;
 
 public enum SuperAbilityType {
+    /**
+     * Archery's super ability (88.E E.2, owner-approved design; upstream never designed one): while it is on, every
+     * arrow fired from a bow explodes where it lands, hurting only hostile mobs. Readied by a sneaking draw, fired by
+     * the next bow shot.
+     */
     EXPLOSIVE_SHOT("Archery.Skills.ExplosiveShot.On",
             "Archery.Skills.ExplosiveShot.Off",
             "Archery.Skills.ExplosiveShot.Other.On",
@@ -175,6 +180,7 @@ public enum SuperAbilityType {
         TREE_FELLER.subSkillTypeDefinition = SubSkillType.WOODCUTTING_TREE_FELLER;
         SERRATED_STRIKES.subSkillTypeDefinition = SubSkillType.SWORDS_SERRATED_STRIKES;
         SHOCKWAVE.subSkillTypeDefinition = SubSkillType.MACES_SHOCKWAVE;
+        EXPLOSIVE_SHOT.subSkillTypeDefinition = SubSkillType.ARCHERY_EXPLOSIVE_SHOT;
         // ⚠️ NOMINAL binding, and the only one in this map that is. Second Wind has THREE sub-skills
         // (PARKOUR_/SWIMMING_/FLYING_SECOND_WIND, one per medium) because a sub-skill's parent is
         // derived from its enum name prefix and no one constant can span three parents -- but it is

@@ -73,6 +73,11 @@ Archery:
             Rank_1: 1
         RetroMode:
             Rank_1: 1
+    ExplosiveShot:
+        Standard:
+            Rank_1: 5
+        RetroMode:
+            Rank_1: 50
     SkillShot:
         Standard:
             Rank_1: 1

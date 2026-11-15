@@ -107,7 +107,7 @@ public final class McMMOSettings {
      * {@code Herdsmans_Call} was missed exactly that way when Husbandry landed.
      */
     private static final String[] COOLDOWN_ABILITIES = {
-        "Berserk", "Blast_Mining", "Giga_Drill_Breaker", "Green_Terra", "Herdsmans_Call",
+        "Berserk", "Blast_Mining", "Explosive_Shot", "Giga_Drill_Breaker", "Green_Terra", "Herdsmans_Call",
         "Second_Wind", "Serrated_Strikes", "Shockwave", "Skull_Splitter", "Smoke_Bomb", "Super_Breaker",
         "Tree_Feller"
     };

@@ -204,6 +204,7 @@ public class SkillTools {
         tempToolMap.put(PrimarySkillType.HERBALISM, ToolType.HOE);
         tempToolMap.put(PrimarySkillType.MINING, ToolType.PICKAXE);
         tempToolMap.put(PrimarySkillType.MACES, ToolType.MACES);
+        tempToolMap.put(PrimarySkillType.ARCHERY, ToolType.BOW);
 
         return ImmutableMap.copyOf(tempToolMap);
     }
@@ -239,7 +240,7 @@ public class SkillTools {
             // getPrimarySkillToolType answers null for all three, and that is safe ONLY because the
             // tool-readying path (McMMOPlayer#processAbilityActivation / #checkAbilityActivation,
             // both of which dereference that tool) is driven exclusively by SuperAbilityListener
-            // with the seven hard-coded tool skills. All three are triggered by a HELD ITEM instead
+            // with the seven hard-coded tool skills (and Archery, readied only by a sneaking bow draw). All three are triggered by a HELD ITEM instead
             // and must never be routed through those two methods.
             //
             // ⚠️ SWIMMING and FLYING get no entry here at all, because Second Wind's one nominal

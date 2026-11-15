@@ -7,11 +7,14 @@ import static com.gmail.nossr50.clientsmoke.scenario.Verdict.check;
 import static com.gmail.nossr50.clientsmoke.scenario.Verdict.require;
 
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +43,7 @@ import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -90,7 +94,8 @@ final class RangedScenarios {
                 creativePaysNothing(),
                 notASkill(),
                 ownPet(),
-                hunterRangedKill());
+                hunterRangedKill(),
+                explosiveShot());
     }
 
     // --- shared ---------------------------------------------------------------------------------------------------
@@ -472,5 +477,219 @@ final class RangedScenarios {
                     final int after = ctx.profile().getMobKills(zombieKey());
                     check(after == kills[0] + 1, "the zombie's kill count went " + kills[0] + " -> " + after);
                 })));
+    }
+
+    // --- Explosive Shot (TODO.md 88.E E.2) ----------------------------------------------------------------------------
+
+    private static final SuperAbilityType EXPLOSIVE_SHOT = SuperAbilityType.EXPLOSIVE_SHOT;
+    private static final float STURDY_HEALTH = 100.0F;
+    /** How far down the lane the struck wolf stands. */
+    private static final double BLAST_RANGE = 8.0D;
+    /** Air between the struck wolf's box and each creature beside it. */
+    private static final double BESIDE_GAP = 1.0D;
+    /** The blocks around the struck wolf checked unchanged: past the blast's reach (2 x Power, 4 as shipped). */
+    private static final int BLOCK_CHECK_RADIUS = 5;
+
+    /**
+     * The blast's arena. The player's own wolf on the lane takes the arrow: the harness knows a strike by the target's
+     * last damage being the arrow, so the struck creature must never be in the blast, and a pet is spared by its own
+     * rule (never the shooter's pet), separate from the hostile-only one. A cow struck there would also be blasted the
+     * moment the hostile rule broke, and the harness would read that as a miss rather than name the defect. Beside it:
+     * two zombies (in the blast), a cow (inside its reach, never hurt: the hostile rule), and a zombie past its reach.
+     */
+    private record Blast(LivingEntity struck, List<LivingEntity> zombies, LivingEntity farZombie, LivingEntity cow,
+            Map<BlockPos, BlockState> blocks) {
+
+        List<LivingEntity> spared() {
+            return List.of(farZombie, cow);
+        }
+
+        List<LivingEntity> all() {
+            final List<LivingEntity> all = new ArrayList<>(zombies);
+            all.addAll(spared());
+            return all;
+        }
+    }
+
+    /** Server thread: 100 health and fire resistance (the lane already took its AI). */
+    private static LivingEntity sturdy(LivingEntity living) {
+        require(living.getAttribute(Attributes.MAX_HEALTH) != null, Mobs.name(living.getType()) + " has no health");
+        living.getAttribute(Attributes.MAX_HEALTH).setBaseValue(STURDY_HEALTH);
+        living.setHealth(STURDY_HEALTH);
+        living.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 60 * 60, 0, false, false));
+        return living;
+    }
+
+    /** Server thread: a natural {@code type} beside {@code struck}, {@code dx} / {@code dz} times the boxes apart. */
+    private static LivingEntity beside(ScenarioContext ctx, LivingEntity struck, String type, double dx, double dz,
+            double gap) {
+        final LivingEntity living = sturdy(Mobs.spawnAt(ctx, Mobs.type(type), EntitySpawnReason.NATURAL, BLAST_RANGE));
+        final double apart = struck.getBbWidth() / 2.0D + gap + living.getBbWidth() / 2.0D;
+        living.snapTo(struck.getX() + dx * apart, struck.getY(), struck.getZ() + dz * apart, 90.0F, 0.0F);
+        return living;
+    }
+
+    /** Server thread: the lane cleared and {@link Blast}'s creatures placed, the wolf tamed, the blocks recorded. */
+    private static Blast blastArena(ScenarioContext ctx) {
+        Mobs.clearLane(ctx);
+        final LivingEntity wolfLiving = Mobs.spawnAt(ctx, Mobs.type("wolf"), EntitySpawnReason.NATURAL, BLAST_RANGE);
+        require(wolfLiving instanceof Wolf, "a wolf is not a Wolf here");
+        final Wolf wolf = (Wolf) wolfLiving;
+        wolf.tame(ctx.player());
+        require(wolf.isOwnedBy(ctx.player()), "the wolf did not take the player as its owner");
+        final LivingEntity struck = sturdy(wolf); // after taming: taming sets a wolf's health.
+        final List<LivingEntity> zombies = List.of(beside(ctx, struck, "zombie", 0.0D, 1.0D, BESIDE_GAP),
+                beside(ctx, struck, "zombie", 0.0D, -1.0D, BESIDE_GAP));
+        final double reach = 2.0D * McMMOMod.getAdvancedConfig().getExplosiveShotPower();
+        final LivingEntity far = beside(ctx, struck, "zombie", 0.0D, 1.0D, reach + 2.0D);
+        final LivingEntity cow = beside(ctx, struck, "cow", 1.0D, 0.0D, BESIDE_GAP);
+        require(Math.abs(far.getZ() - struck.getZ()) - far.getBbWidth() / 2.0D > reach + 1.0D, "the far zombie is "
+                + "inside the blast's reach of " + reach);
+        final Map<BlockPos, BlockState> blocks = new HashMap<>();
+        final BlockPos centre = struck.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-BLOCK_CHECK_RADIUS, -BLOCK_CHECK_RADIUS,
+                -BLOCK_CHECK_RADIUS), centre.offset(BLOCK_CHECK_RADIUS, BLOCK_CHECK_RADIUS, BLOCK_CHECK_RADIUS))) {
+            blocks.put(pos.immutable(), ctx.level().getBlockState(pos));
+        }
+        return new Blast(struck, zombies, far, cow, blocks);
+    }
+
+    private static List<Float> lost(List<LivingEntity> creatures) {
+        final List<Float> lost = new ArrayList<>();
+        for (LivingEntity creature : creatures) {
+            lost.add(STURDY_HEALTH - creature.getHealth());
+        }
+        return lost;
+    }
+
+    /**
+     * Server thread, after a shot: Archery gained legacy's per-hit figure for the struck wolf (x Player_Tamed, as any
+     * shot into your own pet) and for each of {@code
+     * blasted}, each times the shot's draw force and its own range from where the arrow was made; nothing else moved;
+     * the player lost no health. A blasted creature is read where it stands now: it has no AI, and the blast pushes it
+     * after the hurt that paid, so the range is measured to where it was paid from to within the push.
+     */
+    private static void scoreBlast(ScenarioContext ctx, String what, Blast blast, List<LivingEntity> blasted,
+            Map<LivingEntity, Vec3> placed, Map<PrimarySkillType, String> before, float playerHealth) {
+        final List<String> stray = new ArrayList<>();
+        for (String line : ctx.movedSince(before)) {
+            if (PrimarySkillType.valueOf(line.substring(0, line.indexOf(' '))) != PrimarySkillType.ARCHERY) {
+                stray.add(line);
+            }
+        }
+        check(stray.isEmpty(), what + ": the shot moved " + stray);
+        final double draw = force(ctx.recallInt(SHOT + ".draw"));
+        final Vec3 from = ctx.recall(SHOT + ".from", Vec3.class);
+        final List<LivingEntity> paid = new ArrayList<>();
+        paid.add(blast.struck());
+        paid.addAll(blasted);
+        float low = 0.0F;
+        float high = 0.0F;
+        final StringBuilder why = new StringBuilder("draw force " + String.format("%.4f", draw));
+        for (LivingEntity one : paid) {
+            final boolean struck = one == blast.struck();
+            final Vec3 at = struck ? ctx.recall(SHOT + ".at", Vec3.class) : placed.get(one);
+            final double distance = from.distanceTo(at);
+            final float healthBefore = struck ? ctx.recallFloat(SHOT + ".before") : STURDY_HEALTH;
+            final float healthAfter = struck ? ctx.recallFloat(SHOT + ".after") : one.getHealth();
+            final float[] xp = Mobs.legacyHitXp(PrimarySkillType.ARCHERY, one, EntitySpawnReason.NATURAL,
+                    healthBefore, healthAfter, draw * range(distance - RANGE_SLACK), draw * range(distance + RANGE_SLACK));
+            low += xp[0];
+            high += xp[1];
+            why.append("; ").append(Mobs.name(one.getType())).append(' ').append(healthBefore).append(" -> ")
+                    .append(healthAfter).append(" at ").append(String.format("%.2f", distance));
+        }
+        final float gained = ctx.xp(PrimarySkillType.ARCHERY);
+        ctx.note(what + ": Archery " + gained + " (" + why + ")");
+        check(gained >= low - 0.001F && gained <= high + 0.001F, what + ": Archery gained " + gained + " XP; legacy's "
+                + "per-hit figure for the " + paid.size() + " creature(s) paid says " + low + " to " + high + " (" + why
+                + ")");
+        check(ctx.player().getHealth() == playerHealth, what + ": the player went from " + playerHealth + " to "
+                + ctx.player().getHealth() + " health");
+    }
+
+    /** Server: no XP into the level, the skills, the player's health and where the creatures stand, before the shot. */
+    private static Step blastSnapshot(String what, Blast[] blast, Map<LivingEntity, Vec3> placed,
+            Map<PrimarySkillType, String> before, float[] health) {
+        return Step.server(what + ": no XP into the level, the skills, the player's health, the creatures", ctx -> {
+            ctx.setLevel(PrimarySkillType.ARCHERY, ctx.skillLevel(PrimarySkillType.ARCHERY));
+            before.clear();
+            before.putAll(ctx.skillSnapshot());
+            health[0] = ctx.player().getHealth();
+            placed.clear();
+            for (LivingEntity creature : blast[0].all()) {
+                placed.put(creature, creature.position());
+            }
+        });
+    }
+
+    /**
+     * 88.E E.2, as approved (owner, session 110: the blast hurts hostile mobs only). A bow at Explosive Shot's unlock,
+     * rolls OFF. (1) A plain full draw at the player's own wolf: nothing readied, nothing on, nobody else loses health,
+     * Archery paid for the wolf only. (2) The same shot while sneaking: the draw readies the bow, the shot turns
+     * Explosive Shot on and its arrow explodes on the wolf: both zombies beside it lose health; the far zombie and the
+     * cow lose nothing; the wolf's last damage is still the arrow; no block within {@link #BLOCK_CHECK_RADIUS} changed;
+     * Archery is paid for the wolf and each zombie. Not covered here, stated in TODO.md: the push, a blast that breaks
+     * blocks (Breaks_Blocks ships false), an arrow landing in a block.
+     */
+    static Scenario explosiveShot() {
+        final Blast[] blast = new Blast[1];
+        final Map<LivingEntity, Vec3> placed = new HashMap<>();
+        final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
+        final float[] health = new float[1];
+        return new Scenario("archery.explosive_shot", "the unhooked control: a shot nobody hooks pays nothing",
+                SHOTS_TIMEOUT_TICKS, List.of(
+                Step.server("set up: the arena, the level", ctx -> {
+                    arena(ctx);
+                    requirePve(PrimarySkillType.ARCHERY);
+                    ctx.mmo().resetAbilityMode();
+                    for (ToolType tool : ToolType.values()) {
+                        ctx.mmo().setToolPreparationMode(tool, false);
+                    }
+                    ctx.mmo().resetCooldowns();
+                    Rolls.set(Rolls.Mode.OFF);
+                    blast[0] = blastArena(ctx);
+                    // The wolf and both zombies pay: hold that many of the most one shot pays without a level-up.
+                    Abilities.levelHolding(ctx, PrimarySkillType.ARCHERY, Abilities.unlock(EXPLOSIVE_SHOT),
+                            mostOneShotPays(PrimarySkillType.ARCHERY, blast[0].struck())
+                                    + 2.0F * mostOneShotPays(PrimarySkillType.ARCHERY, blast[0].zombies().get(0)));
+                }),
+                blastSnapshot("(1)", blast, placed, before, health),
+                Ranged.shot("(1) a plain draw: shoot the wolf", SHOT, ctx -> blast[0].struck(), fullBow()),
+                Step.server("(1) nothing readied, nothing on, nobody else hurt, the wolf paid", ctx -> {
+                    check(!ctx.mmo().getToolPreparationMode(ToolType.BOW), "(1) a plain draw readied the bow");
+                    check(!ctx.mmo().getAbilityMode(EXPLOSIVE_SHOT), "(1) a plain shot turned Explosive Shot on");
+                    check(lost(blast[0].all()).stream().allMatch(l -> l == 0.0F), "(1) creatures beside the wolf lost "
+                            + lost(blast[0].all()));
+                    scoreBlast(ctx, "(1)", blast[0], List.of(), placed, before, health[0]);
+                    blast[0] = blastArena(ctx);
+                }),
+                blastSnapshot("(2)", blast, placed, before, health),
+                Abilities.withShift("(2) sneaking", Ranged.shot("(2) a sneaking draw: shoot the wolf", SHOT,
+                        ctx -> blast[0].struck(), fullBow())),
+                Abilities.letGoOfShift(),
+                Step.server("(2) on; the zombies beside lost health; the rest untouched; Archery paid", ctx -> {
+                    check(ctx.mmo().getAbilityMode(EXPLOSIVE_SHOT), "(2) the sneaking shot did not turn Explosive Shot "
+                            + "on");
+                    final DamageSource last = blast[0].struck().getLastDamageSource();
+                    check(last != null && last.getDirectEntity() instanceof AbstractArrow, "(2) the wolf's last damage "
+                            + "was " + (last == null ? "nothing" : last.getMsgId()) + ", not the arrow: the blast hit it");
+                    final List<Float> zombies = lost(blast[0].zombies());
+                    check(zombies.stream().allMatch(l -> l > 0.0F), "(2) the zombies beside the wolf lost " + zombies);
+                    check(lost(blast[0].spared()).stream().allMatch(l -> l == 0.0F), "(2) the far zombie and the cow "
+                            + "lost " + lost(blast[0].spared()));
+                    final List<String> changed = new ArrayList<>();
+                    for (Map.Entry<BlockPos, BlockState> block : blast[0].blocks().entrySet()) {
+                        if (ctx.level().getBlockState(block.getKey()) != block.getValue()) {
+                            changed.add(block.getKey().toShortString());
+                        }
+                    }
+                    check(changed.isEmpty(), "(2) the blast changed " + changed.size() + " block(s): " + changed);
+                    scoreBlast(ctx, "(2)", blast[0], blast[0].zombies(), placed, before, health[0]);
+                    ctx.note("(2) zombies lost " + zombies);
+                    Mobs.clearLane(ctx);
+                }),
+                Abilities.ends(EXPLOSIVE_SHOT),
+                Abilities.settle()));
     }
 }

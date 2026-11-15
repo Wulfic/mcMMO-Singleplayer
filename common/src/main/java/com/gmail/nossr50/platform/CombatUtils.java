@@ -279,7 +279,7 @@ public final class CombatUtils {
         int struck = 0;
         for (Entity entity : target.level().getEntities(target,
                 target.getBoundingBox().inflate(radius), e -> true)) {
-            if (!(entity instanceof LivingEntity living) || !isShockwaveTarget(attacker, living)) {
+            if (!(entity instanceof LivingEntity living) || !isHostileAbilityTarget(attacker, living)) {
                 continue;
             }
             processCombatXP(mmoPlayer, living, PrimarySkillType.MACES, damage);
@@ -300,10 +300,11 @@ public final class CombatUtils {
     }
 
     /**
-     * Whether Shockwave strikes {@code living}: a live hostile mob ({@link Enemy}) that the shared
-     * AoE rule spares neither (never a player, never the attacker's own pet).
+     * Whether an area super ability strikes {@code living}: a live hostile mob ({@link Enemy}) that
+     * the shared AoE rule spares neither (never a player, never the attacker's own pet). Shockwave's
+     * rule (88.E E.1), and Explosive Shot's blast's (E.2, owner session 110: hostiles only).
      */
-    static boolean isShockwaveTarget(@NotNull ServerPlayer attacker, @NotNull LivingEntity living) {
+    public static boolean isHostileAbilityTarget(@NotNull ServerPlayer attacker, @NotNull LivingEntity living) {
         return living instanceof Enemy && living.isAlive() && shouldBeAffected(attacker, living);
     }
 
