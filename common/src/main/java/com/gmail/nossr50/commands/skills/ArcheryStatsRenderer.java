@@ -43,8 +43,8 @@ public final class ArcheryStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (canRetrieve) {
             messages.add(getStatMessage(SubSkillType.ARCHERY_ARROW_RETRIEVAL, retrieveChance));

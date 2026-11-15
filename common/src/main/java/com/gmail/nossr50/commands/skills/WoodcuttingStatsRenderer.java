@@ -49,8 +49,8 @@ public final class WoodcuttingStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (canDoubleDrop) {
             messages.add(getStatMessage(SubSkillType.WOODCUTTING_HARVEST_LUMBER, doubleDropChance));
@@ -66,9 +66,10 @@ public final class WoodcuttingStatsRenderer extends SkillStatsRenderer {
             messages.add(getStatMessage(SubSkillType.WOODCUTTING_KNOCK_ON_WOOD, lootNote));
         }
         if (hasUnlocked(SubSkillType.WOODCUTTING_LEAF_BLOWER)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.WOODCUTTING_LEAF_BLOWER,
+                    LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Woodcutting.Ability.0"),
-                    LocaleLoader.getString("Woodcutting.Ability.1")));
+                    LocaleLoader.getString("Woodcutting.Ability.1"))));
         }
         if (canTreeFell) {
             messages.add(getStatMessage(SubSkillType.WOODCUTTING_TREE_FELLER, treeFellerLength));

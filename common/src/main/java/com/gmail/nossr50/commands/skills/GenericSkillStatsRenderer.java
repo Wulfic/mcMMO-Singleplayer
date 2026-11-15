@@ -22,7 +22,7 @@ public final class GenericSkillStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
+    protected List<StatLine> statsDisplay(float skillValue) {
         return List.of();
     }
 }

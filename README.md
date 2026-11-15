@@ -124,6 +124,7 @@ All commands are Brigadier‑registered, so tab‑completion works everywhere.
 | `/mcstats` | Level, current XP and XP‑to‑next for every skill (the child skills show their level and parents), plus your **power level**. |
 | `/mcstats <skill>` | The full per‑skill screen — XP‑gain methods, sub‑skill ranks, and the *live computed values* of every sub‑skill effect at your current level (chance to activate, damage bonus, duration, drop rates…). |
 | `/<skill>` | The same screen: `/mining`, `/swords`, `/archery`, … as on the server plugin, one per skill. `/acrobatics` says where its perks went. |
+| `/<skill> <sub-skill>` | One sub‑skill in detail, also as `/mcstats <skill> <sub-skill>`: `/mining blast-mining` shows the description, your rank, the whole rank ladder, what unlocks next and the current values. Tab‑completion offers each skill's sub‑skills. |
 | `/mcability` | Toggle whether super abilities may be readied/activated at all. Useful when you're building and don't want Super Breaker firing. |
 
 ### Admin commands

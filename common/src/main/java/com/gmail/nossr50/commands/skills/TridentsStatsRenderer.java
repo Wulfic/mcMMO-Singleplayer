@@ -21,8 +21,8 @@ public final class TridentsStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (hasUnlocked(SubSkillType.TRIDENTS_IMPALE)) {
             messages.add(getStatMessage(SubSkillType.TRIDENTS_IMPALE,

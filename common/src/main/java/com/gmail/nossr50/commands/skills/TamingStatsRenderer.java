@@ -31,46 +31,50 @@ public final class TamingStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (hasUnlocked(SubSkillType.TAMING_ENVIRONMENTALLY_AWARE)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.TAMING_ENVIRONMENTALLY_AWARE,
+                    LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Taming.Ability.Bonus.0"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.1")));
+                    LocaleLoader.getString("Taming.Ability.Bonus.1"))));
         }
         if (hasUnlocked(SubSkillType.TAMING_FAST_FOOD_SERVICE)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.TAMING_FAST_FOOD_SERVICE,
+                    LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Taming.Ability.Bonus.8"),
                     LocaleLoader.getString("Taming.Ability.Bonus.9",
-                            percent.format(McMMOMod.getAdvancedConfig().getFastFoodChance() / 100D))));
+                            percent.format(McMMOMod.getAdvancedConfig().getFastFoodChance() / 100D)))));
         }
         if (canGore) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Combat.Chance.Gore"), goreChance));
+            messages.add(new StatLine(SubSkillType.TAMING_GORE, LocaleLoader.getString("Ability.Generic.Template",
+                    LocaleLoader.getString("Taming.Combat.Chance.Gore"), goreChance)));
         }
         if (hasUnlocked(SubSkillType.TAMING_HOLY_HOUND)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.TAMING_HOLY_HOUND, LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Taming.Ability.Bonus.10"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.11")));
+                    LocaleLoader.getString("Taming.Ability.Bonus.11"))));
         }
         if (hasUnlocked(SubSkillType.TAMING_SHARPENED_CLAWS)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.TAMING_SHARPENED_CLAWS,
+                    LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Taming.Ability.Bonus.6"),
                     LocaleLoader.getString("Taming.Ability.Bonus.7",
-                            McMMOMod.getAdvancedConfig().getSharpenedClawsBonus())));
+                            McMMOMod.getAdvancedConfig().getSharpenedClawsBonus()))));
         }
         if (hasUnlocked(SubSkillType.TAMING_SHOCK_PROOF)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.TAMING_SHOCK_PROOF,
+                    LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Taming.Ability.Bonus.4"),
                     LocaleLoader.getString("Taming.Ability.Bonus.5",
-                            McMMOMod.getAdvancedConfig().getShockProofModifier())));
+                            McMMOMod.getAdvancedConfig().getShockProofModifier()))));
         }
         if (hasUnlocked(SubSkillType.TAMING_THICK_FUR)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.TAMING_THICK_FUR, LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Taming.Ability.Bonus.2"),
                     LocaleLoader.getString("Taming.Ability.Bonus.3",
-                            McMMOMod.getAdvancedConfig().getThickFurModifier())));
+                            McMMOMod.getAdvancedConfig().getThickFurModifier()))));
         }
 
         return messages;

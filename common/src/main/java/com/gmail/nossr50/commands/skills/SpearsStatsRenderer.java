@@ -35,8 +35,8 @@ public final class SpearsStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (hasUnlocked(SubSkillType.SPEARS_SPEAR_MASTERY)) {
             messages.add(getStatMessage(SubSkillType.SPEARS_SPEAR_MASTERY, String.format("%.2f",

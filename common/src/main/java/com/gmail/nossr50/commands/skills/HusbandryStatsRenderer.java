@@ -71,8 +71,8 @@ public final class HusbandryStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
         if (husbandry == null) {
             return messages; // Profile not loaded; the header and sub-skill list still render.
         }

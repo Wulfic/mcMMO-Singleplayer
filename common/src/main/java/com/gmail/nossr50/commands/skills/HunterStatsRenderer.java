@@ -72,8 +72,8 @@ public final class HunterStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
         if (hunter == null) {
             return messages; // Profile not loaded; the header and sub-skill list still render.
         }
@@ -102,30 +102,30 @@ public final class HunterStatsRenderer extends SkillStatsRenderer {
      * counter, which no rank config can express (see {@code HunterManager}'s class javadoc). This is
      * the same shape {@code TamingStatsRenderer} uses for its bespoke-keyed lines.
      */
-    private void addMasteryStats(List<String> messages) {
+    private void addMasteryStats(List<StatLine> messages) {
         final Map<String, Integer> allKills = hunter.getAllKills();
         if (allKills.isEmpty()) {
             // Worth a line of its own: an empty stats block reads as a broken screen, and a first-time
             // Hunter looking here is exactly the player who most needs telling the counters are live.
-            messages.add(LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Nothing"));
+            messages.add(StatLine.skillWide(LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Nothing")));
             return;
         }
 
-        messages.add(LocaleLoader.getString("Ability.Generic.Template",
-                LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat"), allKills.size()));
-        messages.add(LocaleLoader.getString("Ability.Generic.Template",
+        messages.add(StatLine.skillWide(LocaleLoader.getString("Ability.Generic.Template",
+                LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat"), allKills.size())));
+        messages.add(StatLine.skillWide(LocaleLoader.getString("Ability.Generic.Template",
                 LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Extra"),
-                hunter.masteredCreatureCount()));
+                hunter.masteredCreatureCount())));
 
         for (Map.Entry<String, Integer> entry : hunter.topKills(TOP_CREATURES)) {
             final int kills = entry.getValue();
             final int tier = hunter.masteryTier(kills);
-            messages.add(LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Entry",
+            messages.add(StatLine.skillWide(LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Entry",
                     creatureName(entry.getKey()), kills,
                     tier <= 0
                             ? LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Unmastered")
                             : LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Mastered",
-                                    tier, String.valueOf(hunter.masteryDamageBonus(kills)))));
+                                    tier, String.valueOf(hunter.masteryDamageBonus(kills))))));
         }
     }
 

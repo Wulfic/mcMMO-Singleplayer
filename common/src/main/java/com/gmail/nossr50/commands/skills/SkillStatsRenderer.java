@@ -99,14 +99,24 @@ public abstract class SkillStatsRenderer {
      * Render the whole screen for {@code mmoPlayer} into {@code out}, one message per line.
      */
     public final void render(@NotNull McMMOPlayer mmoPlayer, @NotNull Consumer<String> out) {
-        this.mmoPlayer = mmoPlayer;
+        final List<StatLine> stats = statLines(mmoPlayer);
         final float skillValue = mmoPlayer.getSkillLevel(skill);
-
-        dataCalculations(skillValue);
 
         sendHeader(out, skillValue);
         sendSubSkillList(out);
-        sendStats(out, skillValue);
+        sendStats(out, stats);
+    }
+
+    /**
+     * This skill's current effect values for {@code mmoPlayer}, each tagged with the sub-skill it belongs to: the
+     * stats section of {@link #render}, and the source of a sub-skill page's values (TODO.md 88.D), so the two
+     * screens print the same numbers.
+     */
+    public final @NotNull List<StatLine> statLines(@NotNull McMMOPlayer mmoPlayer) {
+        this.mmoPlayer = mmoPlayer;
+        final float skillValue = mmoPlayer.getSkillLevel(skill);
+        dataCalculations(skillValue);
+        return List.copyOf(statsDisplay(skillValue));
     }
 
     // --- shared header ------------------------------------------------------
@@ -185,7 +195,7 @@ public abstract class SkillStatsRenderer {
      * over them (it rewrites {@code &} codes and {@code [[TOKEN]]}s, never {@code §}), so the second
      * pass costs nothing and covers both sources.
      */
-    private static @NotNull String toLine(@NotNull String legacy) {
+    static @NotNull String toLine(@NotNull String legacy) {
         return LocaleLoader.addColors(legacy);
     }
 
@@ -223,15 +233,14 @@ public abstract class SkillStatsRenderer {
 
     // --- shared stats section -----------------------------------------------
 
-    private void sendStats(Consumer<String> out, float skillValue) {
-        final List<String> statsMessages = statsDisplay(skillValue);
+    private void sendStats(Consumer<String> out, List<StatLine> statsMessages) {
         if (statsMessages.isEmpty()) {
             return;
         }
         out.accept(LocaleLoader.getString("Skills.Overhaul.Header",
                 LocaleLoader.getString("Commands.Stats.Self.Overhaul")));
-        for (String message : statsMessages) {
-            out.accept(toLine(message));
+        for (StatLine message : statsMessages) {
+            out.accept(toLine(message.text()));
         }
     }
 
@@ -241,13 +250,19 @@ public abstract class SkillStatsRenderer {
      * Build a "{@code <stat label>: <value>}" line for a sub-skill via the {@code Ability.Generic}
      * template, exactly like legacy {@code SkillCommand#getStatMessage}. {@code vars} fill the stat
      * description's placeholders (or, for {@code isCustom}, the description itself is the single
-     * template argument).
+     * template argument). The line is owned by {@code subSkillType} (TODO.md 88.D); see {@link StatLine#ownedBy} for a
+     * line gated by a different sub-skill than the one its key belongs to.
      */
-    protected String getStatMessage(SubSkillType subSkillType, String... vars) {
+    protected StatLine getStatMessage(SubSkillType subSkillType, String... vars) {
         return getStatMessage(false, false, subSkillType, vars);
     }
 
-    protected String getStatMessage(boolean isExtra, boolean isCustom,
+    protected StatLine getStatMessage(boolean isExtra, boolean isCustom,
+            @NotNull SubSkillType subSkillType, String... vars) {
+        return new StatLine(subSkillType, statText(isExtra, isCustom, subSkillType, vars));
+    }
+
+    private static String statText(boolean isExtra, boolean isCustom,
             @NotNull SubSkillType subSkillType, String... vars) {
         final String templateKey =
                 isCustom ? "Ability.Generic.Template.Custom" : "Ability.Generic.Template";
@@ -321,6 +336,9 @@ public abstract class SkillStatsRenderer {
     /** Pre-compute any values the stats lines need (legacy {@code dataCalculations}). */
     protected abstract void dataCalculations(float skillValue);
 
-    /** The bespoke effect lines for this skill (legacy {@code statsDisplay}), as §-coded strings. */
-    protected abstract List<String> statsDisplay(float skillValue);
+    /**
+     * The bespoke effect lines for this skill (legacy {@code statsDisplay}), each owned by the sub-skill whose unlock
+     * gates it (TODO.md 88.D), or {@link StatLine#skillWide skill-wide}.
+     */
+    protected abstract List<StatLine> statsDisplay(float skillValue);
 }

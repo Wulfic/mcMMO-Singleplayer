@@ -66,7 +66,7 @@ So it is a deliberate opt-in. **While it is off it is completely invisible**: no
 
 ### The per-skill screen shows more
 
-`/mining`, `/swords`, `/archery`, … work as they do upstream, and `/mcstats <skill>` is the same screen. It shows strictly more than upstream's: not just your ranks, but the **live computed value of every sub-skill effect at your current level**. `/acrobatics` says where that skill's perks went. See [Commands](Commands#per-skill-commands-mining-swords-).
+`/mining`, `/swords`, `/archery`, … work as they do upstream, and `/mcstats <skill>` is the same screen. It shows strictly more than upstream's: not just your ranks, but the **live computed value of every sub-skill effect at your current level**. `/acrobatics` says where that skill's perks went. Upstream's `/mmoinfo <sub-skill>` is `/<skill> <sub-skill>` here (`/mining blast-mining`): the description, your rank, the whole rank ladder, what unlocks next and the current values. See [Commands](Commands#per-skill-commands-mining-swords-).
 
 ### Skill data is per world
 

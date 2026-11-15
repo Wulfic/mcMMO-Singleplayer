@@ -48,8 +48,8 @@ public final class UnarmedStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (canDeflect) {
             messages.add(getStatMessage(SubSkillType.UNARMED_ARROW_DEFLECT, deflectChance));
@@ -58,9 +58,10 @@ public final class UnarmedStatsRenderer extends SkillStatsRenderer {
             messages.add(getStatMessage(SubSkillType.UNARMED_BERSERK, berserkLength));
         }
         if (canIronArm) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.UNARMED_STEEL_ARM_STYLE,
+                    LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Unarmed.Ability.Bonus.0"),
-                    LocaleLoader.getString("Unarmed.Ability.Bonus.1", ironArmBonus)));
+                    LocaleLoader.getString("Unarmed.Ability.Bonus.1", ironArmBonus))));
         }
 
         return messages;

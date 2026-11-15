@@ -64,8 +64,8 @@ public final class SwordsStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (canCounter) {
             messages.add(getStatMessage(SubSkillType.SWORDS_COUNTER_ATTACK, counterChance));
@@ -74,11 +74,14 @@ public final class SwordsStatsRenderer extends SkillStatsRenderer {
             messages.add(getStatMessage(SubSkillType.SWORDS_RUPTURE, ruptureChanceToApply));
             messages.add(getStatMessage(true, true, SubSkillType.SWORDS_RUPTURE,
                     ruptureLengthMobs));
-            messages.add(LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.TickDamage",
-                    ruptureTickDamageMobs));
-            messages.add(LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.ExplosionDamage",
-                    ruptureExplosionDamageMobs));
-            messages.add(LocaleLoader.getString("Swords.Combat.Rupture.Note.Update.One"));
+            messages.add(new StatLine(SubSkillType.SWORDS_RUPTURE,
+                    LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.TickDamage",
+                    ruptureTickDamageMobs)));
+            messages.add(new StatLine(SubSkillType.SWORDS_RUPTURE,
+                    LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.ExplosionDamage",
+                    ruptureExplosionDamageMobs)));
+            messages.add(new StatLine(SubSkillType.SWORDS_RUPTURE,
+                    LocaleLoader.getString("Swords.Combat.Rupture.Note.Update.One")));
         }
         if (canSerratedStrike) {
             messages.add(getStatMessage(SubSkillType.SWORDS_SERRATED_STRIKES, serratedStrikesLength));

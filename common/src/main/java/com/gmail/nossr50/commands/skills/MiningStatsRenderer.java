@@ -62,12 +62,12 @@ public final class MiningStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (hasUnlocked(SubSkillType.MINING_BIGGER_BOMBS)) {
             messages.add(getStatMessage(true, true, SubSkillType.MINING_BLAST_MINING,
-                    String.valueOf(blastRadiusIncrease)));
+                    String.valueOf(blastRadiusIncrease)).ownedBy(SubSkillType.MINING_BIGGER_BOMBS));
         }
         if (hasUnlocked(SubSkillType.MINING_BLAST_MINING)) {
             messages.add(getStatMessage(false, true, SubSkillType.MINING_BLAST_MINING,

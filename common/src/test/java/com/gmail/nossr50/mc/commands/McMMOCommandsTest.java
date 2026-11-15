@@ -17,6 +17,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -217,5 +218,35 @@ class McMMOCommandsTest {
             assertFalse(hint.contains(".yml"), skill + "'s hint names a YAML file the TOML overrides: " + hint);
             assertTrue(hint.contains("(12)"), skill + "'s hint lost the player's level: " + hint);
         }
+    }
+
+    /**
+     * TODO.md 88.D: {@code /mining blast-mining} and {@code /mcstats mining blast-mining}. Both spellings come from one
+     * builder, and this walks both trees for every skill, so neither can lose the argument without failing here.
+     */
+    @Test
+    void everySkillScreenTakesASubSkillInBothSpellings() {
+        final CommandDispatcher<CommandSourceStack> dispatcher = registered();
+        final CommandNode<CommandSourceStack> mcstatsSkill =
+                dispatcher.getRoot().getChild("mcstats").getChild("skill");
+        assertNotNull(mcstatsSkill, "/mcstats <skill> is missing");
+        final List<CommandNode<CommandSourceStack>> screens = new ArrayList<>(List.of(mcstatsSkill));
+        for (PrimarySkillType skill : PrimarySkillType.values()) {
+            screens.add(dispatcher.getRoot().getChild(skill.name().toLowerCase(Locale.ROOT)));
+        }
+        assertEquals(PrimarySkillType.values().length + 1, screens.size());
+        for (CommandNode<CommandSourceStack> screen : screens) {
+            final CommandNode<CommandSourceStack> subSkill = screen.getChild(McMMOCommands.SUB_SKILL_ARG);
+            assertNotNull(subSkill, screen.getUsageText() + " has no <" + McMMOCommands.SUB_SKILL_ARG + "> argument");
+            assertNotNull(subSkill.getCommand(), screen.getUsageText() + " <sub-skill> does nothing");
+            assertNotNull(screen.getChild("keep"), screen.getUsageText() + " lost keep beside the sub-skill argument");
+        }
+    }
+
+    /** TODO.md 88.D, ruling 22's rule for Limit Break's page: name the settings.toml key, never the overridden YAML. */
+    @Test
+    void limitBreaksSwitchNamesItsSettingsTomlKey() {
+        final String where = McMMOCommands.limitBreakSwitch();
+        assertEquals("'abilities.skills_general_limit_break_allow_pve' in config/mcmmo/settings.toml", where);
     }
 }

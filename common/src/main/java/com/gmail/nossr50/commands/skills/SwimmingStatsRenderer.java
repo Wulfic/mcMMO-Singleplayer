@@ -39,8 +39,8 @@ public final class SwimmingStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (hasUnlocked(SubSkillType.SWIMMING_LEAD_LUNGS) && agility != null) {
             // Vanilla spends exactly one air per tick, so the per-tick top-up reads naturally as the

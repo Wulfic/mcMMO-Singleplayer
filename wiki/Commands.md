@@ -16,6 +16,8 @@ The command list is **much shorter than upstream mcMMO's**. Most of the legacy t
 | `/mcstats <skill> keep` | Toggle a running chat readout of that skill's XP gains, **totalled and printed once every 5 seconds** rather than one line per gain. Run it again to stop. Not remembered across a restart. |
 | `/<skill>` | The same per-skill screen: `/mining` is `/mcstats mining`. One for every skill, Salvage and Smelting included. |
 | `/<skill> keep` | The same as `/mcstats <skill> keep`. |
+| `/mcstats <skill> <sub-skill>` | One sub-skill in detail: `/mcstats mining blast-mining`. See [below](#one-sub-skill-mining-blast-mining). |
+| `/<skill> <sub-skill>` | The same page: `/mining blast-mining`. |
 | `/mcability` | Toggle whether super abilities may be readied/activated **at all**. |
 
 ### `/mcstats <skill>`
@@ -30,6 +32,21 @@ This is the screen legacy mcMMO's per-skill commands showed, and it does more th
 That last point is the useful one: it's not the config's max value, it's what you actually have *right now*.
 
 `<skill>` accepts any skill name, lowercased — `mining`, `woodcutting`, `tridents`, `parkour`, `stealth`, `unarmored`, … Tab-completion will offer them all.
+
+### One sub-skill (`/mining blast-mining`)
+
+Add a sub-skill after the skill, in either spelling, for a page about that one sub-skill:
+
+- its **description**
+- where you are: your **rank** (`Rank 2/8`), *Unlocked*, *Locked* with the level it unlocks at, or *Available at every level* for the few that have no ranks
+- the **whole rank ladder**, each rank with the level it unlocks at and the ones you have reached marked
+- **what unlocks next** and at what level, or that you are at the top rank
+- its **current values**, the same numbers the skill's own screen shows
+- **why it does nothing**, when that is the case: Limit Break while it is switched off (the page names the `settings.toml` key that turns it on), and Archery's Daze, which only works against other players
+
+The sub-skill is written the way tab-completion offers it: lowercase, words joined by `-` (`blast-mining`, `tree-feller`, `roll`). Capitals and `_` work too. Each skill's Limit Break keeps the skill's name in front: `/archery archery-limit-break`.
+
+If the skill is switched off, or your Minecraft version cannot run it, a sub-skill page gives the same answer as the skill's own screen. Upstream's `/mmoinfo <sub-skill>` is this page.
 
 ### `/mcability`
 
@@ -59,7 +76,7 @@ These require **permission level 2** — op level 2 on a server, or a single-pla
 
 ## Per-skill commands (`/mining`, `/swords`, …)
 
-Upstream mcMMO has one command per skill (`/mining`, `/archery`, `/herbalism`, …), so they are here too: every skill has one, named after the skill, and each answers exactly what `/mcstats <skill>` does — the same screen, and the same reply for a skill that is switched off or that your Minecraft version cannot run.
+Upstream mcMMO has one command per skill (`/mining`, `/archery`, `/herbalism`, …), so they are here too: every skill has one, named after the skill, and each answers exactly what `/mcstats <skill>` does — the same screen, and the same reply for a skill that is switched off or that your Minecraft version cannot run. `/mining blast-mining` is `/mcstats mining blast-mining` the same way.
 
 - **`/acrobatics`** (upstream's name) and **`/agility`** (this port's old name) are not skills here any more. Typing either tells you where the perks went — Parkour, Swimming and Flying — instead of "Unknown command". See [Troubleshooting](Troubleshooting#acrobatics-is-gone--agility-is-gone).
 - **Another mod already has the name?** mcMMO never takes over a command that Minecraft or another mod registered first: it leaves that one alone, writes a warning to the log naming it, and `/mcstats <skill>` still works. ⚠️ If the other mod registers the same name **after** mcMMO, Minecraft merges the two and the other mod's handler wins; mcMMO cannot see that happen. Use `/mcstats <skill>` there.

@@ -38,8 +38,8 @@ public final class MacesStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (canCripple) {
             messages.add(getStatMessage(SubSkillType.MACES_CRIPPLE, crippleChanceToApply));

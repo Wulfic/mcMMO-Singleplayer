@@ -55,27 +55,28 @@ public final class AxesStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (canImpact) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.AXES_ARMOR_IMPACT, LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Axes.Ability.Bonus.2"),
-                    LocaleLoader.getString("Axes.Ability.Bonus.3", impactDurability)));
+                    LocaleLoader.getString("Axes.Ability.Bonus.3", impactDurability))));
         }
         if (canAxeMastery) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.AXES_AXE_MASTERY, LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Axes.Ability.Bonus.0"),
-                    LocaleLoader.getString("Axes.Ability.Bonus.1", axeMasteryDamage)));
+                    LocaleLoader.getString("Axes.Ability.Bonus.1", axeMasteryDamage))));
         }
         if (canCritical) {
             messages.add(getStatMessage(SubSkillType.AXES_CRITICAL_STRIKES, critChance));
         }
         if (hasUnlocked(SubSkillType.AXES_GREATER_IMPACT)) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(new StatLine(SubSkillType.AXES_GREATER_IMPACT,
+                    LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Axes.Ability.Bonus.4"),
                     LocaleLoader.getString("Axes.Ability.Bonus.5",
-                            McMMOMod.getAdvancedConfig().getGreaterImpactBonusDamage())));
+                            McMMOMod.getAdvancedConfig().getGreaterImpactBonusDamage()))));
         }
         if (canSkullSplitter) {
             messages.add(getStatMessage(SubSkillType.AXES_SKULL_SPLITTER, skullSplitterLength));

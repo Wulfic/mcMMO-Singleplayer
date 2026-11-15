@@ -4,6 +4,7 @@ import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.database.ProfileStore;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.mc.client.settings.ConfigSetting;
 import com.gmail.nossr50.util.player.UserManager;
@@ -44,7 +45,10 @@ import org.jetbrains.annotations.Nullable;
  * <p><b>settings.toml, both polarities, in one launch</b> (TODO.md 85.R-am, ruling 18). Before any world the spec must
  * be loaded and {@code skills.mining_enabled} on. In world 1 the joined player's bare {@code /mcstats} lists every
  * child skill (TODO.md 88.B), {@code /acrobatics} says where that retired skill went, their {@code /mcstats mining}
- * renders Mining's screen, and {@code /mining} answers exactly the same lines in both worlds (TODO.md 88.A). Back at the title screen the smoke switches Mining off through the spec and saves, which is what
+ * renders Mining's screen, and {@code /mining} answers exactly the same lines in both worlds (TODO.md 88.A), as
+ * {@code /mining double-drops} does {@code /mcstats mining double-drops}: in world 1 Double Drops' page with its
+ * current value, while {@code /mining roll} is refused (TODO.md 88.D). Back at the title screen the smoke switches
+ * Mining off through the spec and saves, which is what
  * the settings screen does, then creates a SECOND new world, where the same command answers "Mining is disabled.".
  * Whatever the outcome, the switch it turned off is turned back on and saved before the client quits. A loader
  * adapter may also hand in a {@link ScreenCheck}, run on the title screen before world 1 (Fabric / Quilt: mcMMO's
@@ -94,6 +98,11 @@ public final class ClientSmoke implements ClientDriver {
     private static final String SKILL_COMMAND = "mining";
     /** The server plugin's name for a skill this port retired, run in world 1: it must say where the perks went. */
     private static final String RETIRED_COMMAND = "acrobatics";
+    /** One sub-skill's page in both spellings (TODO.md 88.D), run in both worlds: their lines must be identical. */
+    private static final String SUB_SKILL_COMMAND = "mining double-drops";
+    private static final String SUB_SKILL_STATS_COMMAND = "mcstats mining double-drops";
+    /** A sub-skill Mining does not have (it is Parkour's), run in world 1: refused, naming Mining's real ones. */
+    private static final String FOREIGN_SUB_SKILL_COMMAND = "mining roll";
     /** After the skill's LOCALIZED name, which is the locale's spelling ("MINING" in en_US, measured), not the enum's. */
     private static final String DISABLED_SUFFIX = " is disabled.";
 
@@ -129,6 +138,9 @@ public final class ClientSmoke implements ClientDriver {
     private volatile List<String> listOutput;
     private volatile List<String> skillCommandOutput;
     private volatile List<String> retiredOutput;
+    private volatile List<String> subSkillOutput;
+    private volatile List<String> subSkillStatsOutput;
+    private volatile List<String> foreignSubSkillOutput;
 
     private ClientSmoke(Path result, ToIntFunction<String> forwardCount, @Nullable ScreenCheck screenCheck) {
         this.result = result;
@@ -263,7 +275,9 @@ public final class ClientSmoke implements ClientDriver {
                         finish(minecraft, "PASS: two new worlds were created and joined, mcMMO's session was each "
                                 + "one's server, all " + advancementsLoaded + " of mcMMO's advancements loaded, the "
                                 + "player had a profile; /" + LIST_COMMAND + " listed every child skill; /" + RETIRED_COMMAND
-                                + " named where its perks went; /" + SKILL_COMMAND + " answered exactly as /"
+                                + " named where its perks went; /" + SUB_SKILL_COMMAND + " answered exactly as /"
+                                + SUB_SKILL_STATS_COMMAND + " (the page with its value, then the disabled answer); /"
+                                + SKILL_COMMAND + " answered exactly as /"
                                 + STATS_COMMAND + ", which rendered Mining with "
                                 + "skills.mining_enabled on and answered that it is disabled, naming that key, once "
                                 + "the smoke switched it off in settings.toml; " + (screenCheck == null
@@ -336,6 +350,9 @@ public final class ClientSmoke implements ClientDriver {
         statsOutput = null;
         skillCommandOutput = null;
         retiredOutput = null;
+        subSkillOutput = null;
+        subSkillStatsOutput = null;
+        foreignSubSkillOutput = null;
         joinsBefore = forwardCount.applyAsInt("playerJoin");
         createWorld(minecraft, shown);
         next(Step.WORLD);
@@ -407,7 +424,10 @@ public final class ClientSmoke implements ClientDriver {
         if (round == 1) {
             listOutput = perform(server, LIST_COMMAND);
             retiredOutput = perform(server, RETIRED_COMMAND);
+            foreignSubSkillOutput = perform(server, FOREIGN_SUB_SKILL_COMMAND);
         }
+        subSkillOutput = perform(server, SUB_SKILL_COMMAND);
+        subSkillStatsOutput = perform(server, SUB_SKILL_STATS_COMMAND);
         skillCommandOutput = perform(server, SKILL_COMMAND);
         statsOutput = perform(server, STATS_COMMAND);
     }
@@ -460,10 +480,32 @@ public final class ClientSmoke implements ClientDriver {
         }
     }
 
+    /**
+     * TODO.md 88.D, world 1: Double Drops' page names the sub-skill and Mining and carries its current value (the
+     * player's Mining is above its unlock level, 1). A sub-skill of another skill is refused and Mining's are named.
+     */
+    private void checkSubSkillPage(String miningName) {
+        final SubSkillType doubleDrops = SubSkillType.MINING_DOUBLE_DROPS;
+        check(!subSkillOutput.isEmpty() && subSkillOutput.get(0).contains(doubleDrops.getLocaleName())
+                        && subSkillOutput.get(0).contains("(" + miningName + ")"),
+                "/" + SUB_SKILL_COMMAND + " did not render Double Drops' page (TODO.md 88.D): " + subSkillOutput);
+        final String value = doubleDrops.getLocaleStatDescription();
+        check(subSkillOutput.stream().anyMatch(line -> line.contains(value)),
+                "/" + SUB_SKILL_COMMAND + " has no '" + value + "' line, so the page lost its current value: "
+                        + subSkillOutput);
+        check(foreignSubSkillOutput.size() == 1 && foreignSubSkillOutput.get(0).contains("has no sub-skill called roll")
+                        && foreignSubSkillOutput.get(0).contains("double-drops"),
+                "/" + FOREIGN_SUB_SKILL_COMMAND + " was not refused with Mining's sub-skills named: "
+                        + foreignSubSkillOutput);
+    }
+
     private void checkStats(List<String> lines) {
         // TODO.md 88.A: /mining is /mcstats mining with the token fixed, in both worlds (world 2: the disabled answer).
         check(lines.equals(skillCommandOutput), "/" + SKILL_COMMAND + " did not answer what /" + STATS_COMMAND
                 + " did (TODO.md 88.A): " + skillCommandOutput + " vs " + lines);
+        // TODO.md 88.D: the sub-skill page in its two spellings, from one builder, in both worlds.
+        check(subSkillOutput.equals(subSkillStatsOutput), "/" + SUB_SKILL_COMMAND + " did not answer what /"
+                + SUB_SKILL_STATS_COMMAND + " did (TODO.md 88.D): " + subSkillOutput + " vs " + subSkillStatsOutput);
         final String name = McMMOMod.getSkillTools().getLocalizedSkillName(PrimarySkillType.MINING);
         final String disabledLine = name + DISABLED_SUFFIX;
         final boolean disabled = lines.stream().anyMatch(line -> line.startsWith(disabledLine));
@@ -477,7 +519,11 @@ public final class ClientSmoke implements ClientDriver {
             check(retiredOutput.size() == 1 && retiredOutput.get(0).startsWith("Acrobatics is not a skill")
                             && retiredOutput.get(0).contains("Parkour"),
                     "/" + RETIRED_COMMAND + " did not say where the retired skill went (TODO.md 88.A): " + retiredOutput);
+            checkSubSkillPage(name);
         } else {
+            // TODO.md 88.D: a page never shows under a skill that is off; it answers as the skill screen does.
+            check(subSkillOutput.equals(lines), "/" + SUB_SKILL_COMMAND + " did not give /" + STATS_COMMAND
+                    + "'s disabled answer word for word (TODO.md 88.D): " + subSkillOutput + " vs " + lines);
             check(disabled, "skills." + MINING_SWITCH + " is false in settings.toml, but /" + STATS_COMMAND
                     + " did not answer '" + disabledLine + "': " + lines);
             check(lines.get(0).contains("'skills." + MINING_SWITCH + "' in config/" + McMMOSettingsSpec.FILE_NAME),

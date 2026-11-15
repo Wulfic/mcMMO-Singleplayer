@@ -5,12 +5,15 @@ import static net.minecraft.commands.Commands.literal;
 
 import com.gmail.nossr50.commands.skills.SkillListRenderer;
 import com.gmail.nossr50.commands.skills.SkillStatsRenderer;
+import com.gmail.nossr50.commands.skills.SubSkillPageRenderer;
+import com.gmail.nossr50.commands.skills.SubSkillTokens;
 import com.gmail.nossr50.config.CoreSkillsConfig;
 import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.datatypes.experience.XPGainReason;
 import com.gmail.nossr50.datatypes.experience.XPGainSource;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.mc.client.settings.McMMOSettings;
 import com.gmail.nossr50.locale.LocaleLoader;
@@ -35,6 +38,7 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
@@ -61,6 +65,9 @@ import org.jetbrains.annotations.VisibleForTesting;
  *       rendered by {@link SkillStatsRenderer}.</li>
  *   <li>{@code /<skill>} ({@code /mining}, {@code /salvage}, …) — the same screen, one command per skill
  *       (TODO.md 88.A); {@code /acrobatics} and {@code /agility} say where the retired skill went.</li>
+ *   <li>{@code /mcstats <skill> <sub-skill>} and {@code /<skill> <sub-skill>} ({@code /mining blast-mining}) — one
+ *       sub-skill's page: description, rank ladder, what unlocks next, current values, and why it is off when it is
+ *       (TODO.md 88.D), rendered by {@link SubSkillPageRenderer}.</li>
  *   <li>{@code /mcability} — toggle whether super abilities may be readied/activated.</li>
  *   <li>{@code /mcrefresh} — clear the caller's super-ability cooldowns and active modes
  *       (op level 2; it removes the entire cost model of the super abilities).</li>
@@ -181,8 +188,18 @@ public final class McMMOCommands {
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T skillScreen(
             T node, Function<CommandContext<CommandSourceStack>, String> token) {
         return node.executes(ctx -> statsForSkill(ctx.getSource(), token.apply(ctx)))
-                .then(literal("keep").executes(ctx -> keepXpUpdates(ctx.getSource(), token.apply(ctx))));
+                .then(literal("keep").executes(ctx -> keepXpUpdates(ctx.getSource(), token.apply(ctx))))
+                // TODO.md 88.D: one sub-skill's page. Brigadier tries the "keep" literal first, and no sub-skill's
+                // token is "keep" (SubSkillTokensTest).
+                .then(argument(SUB_SKILL_ARG, StringArgumentType.word())
+                        .suggests(subSkillSuggestions(token))
+                        .executes(ctx -> subSkillPage(ctx.getSource(), token.apply(ctx),
+                                StringArgumentType.getString(ctx, SUB_SKILL_ARG))));
     }
+
+    /** The argument after the skill in {@code /mcstats mining blast-mining} and {@code /mining blast-mining}. */
+    @VisibleForTesting
+    static final String SUB_SKILL_ARG = "sub-skill";
 
     /**
      * TODO.md 88.A: {@code /mining}, {@code /salvage}, … — one command per skill, children included, so a player who
@@ -328,11 +345,24 @@ public final class McMMOCommands {
      */
     @VisibleForTesting
     static String reEnableHint(PrimarySkillType skill, int level) {
-        final String yamlPath = CoreSkillsConfig.enabledPath(skill);
-        final String where = McMMOSettings.tomlKey(McMMOSettings.CORESKILLS_YML, yamlPath)
-                .map(key -> "'" + key + "' in config/" + McMMOSettingsSpec.FILE_NAME)
-                .orElse("'" + yamlPath + "' in " + McMMOSettings.CORESKILLS_YML);
+        final String where = settingLocation(McMMOSettings.CORESKILLS_YML, CoreSkillsConfig.enabledPath(skill));
         return " Your level (" + level + ") is saved and will come back untouched — re-enable it with " + where + ".";
+    }
+
+    /** Where Limit Break is switched on, for its sub-skill pages (TODO.md 88.D). */
+    @VisibleForTesting
+    static String limitBreakSwitch() {
+        return settingLocation(McMMOSettings.ADVANCED_YML, "Skills.General.LimitBreak.AllowPVE");
+    }
+
+    /**
+     * Where a player changes one YAML setting: its {@code settings.toml} key when the settings catalogue overrides it
+     * (ruling 22: naming the overridden YAML key would send the player to a key that is ignored), else the YAML key.
+     */
+    private static String settingLocation(String yamlFile, String yamlPath) {
+        return McMMOSettings.tomlKey(yamlFile, yamlPath)
+                .map(key -> "'" + key + "' in config/" + McMMOSettingsSpec.FILE_NAME)
+                .orElse("'" + yamlPath + "' in " + yamlFile);
     }
 
     /**
@@ -340,6 +370,49 @@ public final class McMMOCommands {
      * both {@code /mcstats <skill>} and {@code /<skill>}.
      */
     private static int statsForSkill(CommandSourceStack source, String token)
+            throws CommandSyntaxException {
+        return answerForSkill(source, token, (mmoPlayer, skill) -> {
+            // The renderer emits §-coded strings (it is Minecraft-free); this is the boundary where they
+            // become vanilla Text.
+            SkillStatsRenderer.forSkill(skill)
+                    .render(mmoPlayer, line -> source.sendSuccess(() -> TextUtils.toText(line), false));
+            return 1;
+        });
+    }
+
+    /**
+     * {@code /mcstats <skill> <sub-skill>} and {@code /<skill> <sub-skill>} (TODO.md 88.D): one sub-skill's page,
+     * rendered by {@link SubSkillPageRenderer}. The skill is answered first exactly as {@code /mcstats <skill>} answers
+     * it (retired, unknown, disabled), so a page never shows under a skill that is off.
+     */
+    private static int subSkillPage(CommandSourceStack source, String token, String subToken)
+            throws CommandSyntaxException {
+        return answerForSkill(source, token, (mmoPlayer, skill) -> {
+            final SubSkillType subSkill = SubSkillTokens.match(skill, subToken).orElse(null);
+            if (subSkill == null) {
+                final String known = SubSkillTokens.subSkillsOf(skill).stream()
+                        .map(SubSkillTokens::token).collect(Collectors.joining(", "));
+                source.sendFailure(TextUtils.toText(LocaleLoader.getString("Commands.SubSkill.Unknown", subToken,
+                        McMMOMod.getSkillTools().getLocalizedSkillName(skill), known)));
+                return 0;
+            }
+            SubSkillPageRenderer.render(mmoPlayer, subSkill, limitBreakSwitch(),
+                    line -> source.sendSuccess(() -> TextUtils.toText(line), false));
+            return 1;
+        });
+    }
+
+    /** A screen about one skill, drawn once {@link #answerForSkill} has let the skill through. */
+    @FunctionalInterface
+    private interface SkillAnswer {
+        int render(McMMOPlayer mmoPlayer, PrimarySkillType skill);
+    }
+
+    /**
+     * Resolve {@code token} the way every per-skill screen does, answering in place of the screen when the data has not
+     * loaded, the skill is retired, unknown, or disabled; otherwise {@code screen} renders.
+     */
+    private static int answerForSkill(CommandSourceStack source, String token, SkillAnswer screen)
             throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
         if (mmoPlayer == null) {
@@ -380,11 +453,7 @@ public final class McMMOCommands {
             return 1;
         }
 
-        // The renderer emits §-coded strings (it is Minecraft-free); this is the boundary where they
-        // become vanilla Text.
-        SkillStatsRenderer.forSkill(skill)
-                .render(mmoPlayer, line -> source.sendSuccess(() -> TextUtils.toText(line), false));
-        return 1;
+        return screen.render(mmoPlayer, skill);
     }
 
     // --- /mcability ---------------------------------------------------------
@@ -514,6 +583,31 @@ public final class McMMOCommands {
             builder.suggest(ALL_TOKEN);
             for (PrimarySkillType skill : SkillTools.NON_CHILD_SKILLS) {
                 builder.suggest(skill.name().toLowerCase(Locale.ROOT));
+            }
+            return builder.buildFuture();
+        };
+    }
+
+    /**
+     * Suggests every sub-skill token of the skill already typed (TODO.md 88.D), the ones that are off included: their
+     * pages say why. The skill is found by enum name, never through {@code matchSkill}, which logs a WARN for an
+     * unknown name and would do so for every half-typed word.
+     */
+    private static SuggestionProvider<CommandSourceStack> subSkillSuggestions(
+            Function<CommandContext<CommandSourceStack>, String> token) {
+        return (ctx, builder) -> {
+            final String typed = token.apply(ctx).toUpperCase(Locale.ROOT);
+            final String remaining = builder.getRemainingLowerCase();
+            for (PrimarySkillType skill : PrimarySkillType.values()) {
+                if (!skill.name().equals(typed)) {
+                    continue;
+                }
+                for (SubSkillType subSkill : SubSkillTokens.subSkillsOf(skill)) {
+                    final String subToken = SubSkillTokens.token(subSkill);
+                    if (subToken.startsWith(remaining)) {
+                        builder.suggest(subToken);
+                    }
+                }
             }
             return builder.buildFuture();
         };

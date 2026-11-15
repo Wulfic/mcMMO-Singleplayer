@@ -22,8 +22,8 @@ public final class CrossbowsStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
 
         if (hasUnlocked(SubSkillType.CROSSBOWS_POWERED_SHOT)) {
             messages.add(getStatMessage(SubSkillType.CROSSBOWS_POWERED_SHOT, percent.format(

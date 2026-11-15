@@ -1430,7 +1430,7 @@ section's work); touching world NBT; any frozen band; the release.
 ### The road to 2.0 (ruling 39; the order is my call, with the reason given)
 
 1. ✅ **§90**: 90.A → stop → 90.B (with the test list for the owner) → stop → 90.C → stop. Done session 105.
-2. **§88**: 88.B (✅ session 106), 88.A (✅ session 107), then 88.D (A and D share the per-skill token parser), then 88.C and 88.E, each opening
+2. **§88**: 88.B (✅ session 106), 88.A (✅ session 107), 88.D (✅ session 108), then 88.C and 88.E, each opening
    with its own Tier 2 design stop.
 3. **The open rows I can close:** the comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per
    node, or retire with a reason); re-check the Forge mooshroom shears patch; the stated coverage gaps, each closed or
@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1572,6 +1572,84 @@ switch off: a collision is already skipped), `/mmoinfo`.
     gate 14 (the release proof runs every cell). Docs: wiki Commands (the per-skill section said they were gone),
     Differences-from-mcMMO (same claim), Troubleshooting, README; `/mcmmo`'s banner no longer says "Fabric".
 
+### 88.D — a detail page per sub-skill: `/mcstats mining blast-mining`, `/mining blast-mining` (session 108, Tier 1) — ✅ DONE (local commit)
+
+**Restore point:** `a49938345`. Undo while unpushed: `git revert` the 88.D commit (edits, new classes, new locale keys).
+
+**Measured:** 111 `SubSkillType` constants, each with `.Name` / `.Description` / `.Stat` locale keys. The skill screen
+(`SkillStatsRenderer`) already prints name, rank and description per sub-skill, then a stats section from each skill's
+`statsDisplay` (27 renderers, about 120 lines). Those lines are a flat `List<String>`, so nothing knows which sub-skill
+a value belongs to. Most come from `getStatMessage(subSkill, …)`; about 30 are built straight from the locale and tagged
+by nothing. One line is keyed to a sub-skill other than the one that gates it: Mining's blast radius uses Blast
+Mining's `.Stat.Extra` key behind Bigger Bombs' gate. Sub-skill gating is the parent skill's switch only
+(`SkillGating.isSubSkillEnabled`); the "off" cases a page must explain are a disabled or version-gated skill (the
+`/mcstats <skill>` disabled answer), Limit Break while `skills_general_limit_break_allow_pve` is false, and Archery's
+Daze (it dazes players only, so never in singleplayer; hidden from the skill screen, ruling 16). Five sub-skills
+have no ranks (`numRanks = 0`: Daze, Hylian Luck, Shroom Thumb, Roll, Second Smelt) and are always unlocked.
+`SubSkillType.getWikiUrl()` already turns `MINING_BLAST_MINING` into `blast-mining`.
+
+**Decisions (mine, owner delegated technical calls, session 108):**
+1. **Token** = the enum name after the skill prefix, lowercased, `_` → `-` (`getWikiUrl()`'s form), and English
+   only. The doubled prefix stays: `archery-limit-break`, because stripping it would turn `REPAIR_REPAIR_MASTERY`
+   into `mastery`. Tab completion means nobody types it out. Matching ignores case and accepts `_`. A test pins that
+   the tokens are unique within each skill, legal in a Brigadier `word()`, and that none is `keep`.
+2. **Grammar:** `/mcstats <skill> <sub-skill>` and `/<skill> <sub-skill>`, built once in `skillScreen` so the two
+   cannot drift. Tab completion lists **every** sub-skill of that skill, including the ones that are off, because their
+   pages say why. The suggestion path finds the skill without `matchSkill`, which would log a WARN for every half-typed
+   name.
+3. **Order of answers:** data not loaded → retired skill → unknown skill → skill disabled (word for word the
+   `/mcstats <skill>` answer, version gate included) → unknown sub-skill (a failure listing that skill's tokens) → the
+   page.
+4. **Values have one source.** `statsDisplay` returns `StatLine(owner, text)`. `getStatMessage` returns its sub-skill
+   as the owner, each hand-built line is tagged by hand, and the blast radius line is re-owned by Bigger Bombs. The skill
+   screen prints every line as it does today (`SkillStatsRendererTest` pins that it is unchanged). The page prints only
+   the lines its sub-skill owns. Lines owned by no sub-skill (Hunter's Mob Mastery table) stay on the skill screen only.
+5. **Page** (new Minecraft-free `SubSkillPageRenderer`, §-coded lines, new `Commands.SubSkill.*` locale keys):
+   header `<Sub-skill> (<Skill>)`; the description; the player's state (rank N/M, unlocked, locked with the unlock
+   level, or always available); the whole rank ladder with each rank's unlock level and the reached ranks marked; what
+   unlocks next and at what level (or "max rank"); the current values when unlocked; and the reason when the sub-skill
+   is off. The Limit Break reason names the `settings.toml` key, which the command layer passes in, never spelled here.
+6. **NOT doing:** `/mmoinfo` (legacy's separate command; both requested spellings are covered), a preview of
+   values at a rank the player has not reached, localized tokens, clickable or hover text.
+
+**Proof:** `SubSkillTokensTest` (all 111: unique per skill, legal, never `keep`, round trip, case and `_` accepted);
+`SubSkillPageRendererTest` (all 111 render a header and description at level 0 and at max; locked shows the unlock
+level; max shows M/M and "max rank"; rank-less says always available; Limit Break off and Daze each say why; Bigger
+Bombs' page carries the radius line; **the owner rule**: for every skill at levels 0 … 1000, every stat line's owner
+is unlocked at that level, which catches a line tagged to the wrong sub-skill; no unparsed `&` code on any page);
+`McMMOCommandsTest` (every skill command and `/mcstats <skill>` has the sub-skill argument).
+Mutations: M1 the page drops the owner filter; M2 Mining's double-drop line tagged to Mother Lode; M3 the Limit Break
+reason dropped; M4 `skillScreen` without the argument. Each must turn a test red. In game: gate 14's `ClientSmoke` runs
+`/mining double-drops` and `/mcstats mining double-drops` in both worlds and requires identical lines: in world 1 the
+page with a value line, in world 2 the disabled answer. Gate 14 against a jar with no sub-skill argument must exit 1.
+Gate 1 (common ×3 exact totals + loaders 26.3), gate 2, gate 14 one cell per loader. `wiki/Commands.md`, README, and a
+caveat grep for any claim that sub-skill detail is missing.
+
+- **RESULT (session 108, 2026-11-15): done.** In game (Forge 26.3, world 1, Mining 7): `/mining double-drops` answered
+  `Double Drops (MINING)`, `Skillfully mine double the loot`, `Unlocked at Lv.1.`, `Stats`, `Double Drop Chance: 0.70%`,
+  identical to `/mcstats mining double-drops`; `/mining roll` answered `MINING has no sub-skill called roll. Its
+  sub-skills: bigger-bombs, blast-mining, demolitions-expertise, double-drops, mother-lode, super-breaker`. World 2
+  (Mining off): the page gave the disabled answer word for word as `/mining` and `/mcstats mining` (full client log).
+  - 22 hand-built lines: 17 tagged to their sub-skill (Axes 3, Salvage 2, Swords 3, Taming 7, Unarmed 1, Woodcutting 1),
+    5 skill-wide (Cooking's hourly cap, Hunter's 4 Mob Mastery lines); 1 `getStatMessage` line re-owned (Mining's blast
+    radius → Bigger Bombs). Every other line takes its owner from `getStatMessage`. The skill screens print what they did.
+  - New tests 14: `SubSkillTokensTest` 3, `SubSkillPageRendererTest` 9, `McMMOCommandsTest` +2. Mutations 4/4 red, each
+    by its named test (scratchpad `s108/mut88d/mut.py`, refuses stale XML): M1 owner filter dropped, M2 double drops tagged
+    to Mother Lode (the owner rule and the page test), M3 Limit Break reason dropped, M4 argument missing.
+  - Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2195 / 2191 / 2191** (88.A's 2181 / 2177 / 2177 + 14),
+    loaders 26.3 fabric / neoforge / forge = **54 / 18 / 29**; all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) on the rebuilt release jar + probes, exit **0** on Fabric 0.19.5, Quilt 0.30.2,
+    NeoForge 26.3.0.99, Forge 66.1.0 (Minecraft 26.3).
+  - Gate 14's new check, mutated: a Fabric 26.3 jar whose `<sub-skill>` argument no player may use → gate 14 exit **1**,
+    `FAIL: STATS (world 1): /mining double-drops did not answer what /mcstats mining double-drops did`. Source restored
+    (hash-checked), node jar rebuilt.
+  - ⚠️ Run 1 of the chain was stopped by me during gate 2 (to reformat 15 over-long lines) and logged `gate 2 exit=1
+    ZERO=28`: the stop killed the bytecode scan, so every mixin after the cut counted zero. No mixin is in this diff;
+    gate 2 alone then passed (exit 0), and run 2 passed it. Kept as `s108/chain-88d-run1-stopped.txt`.
+  - Not run, stated: gate 3 (no server boot path changed), gate 15 (no gameplay changed), the 26.1.x / 26.2 cells of
+    gate 14 (the release proof runs every cell). Docs: wiki Commands (new section), Differences-from-mcMMO
+    (`/mmoinfo` is this page), README.
+
 ---
 
 ## §89 — the ninth archive: §87's finished stops out — ✅ DONE (local commit)
@@ -1684,7 +1762,7 @@ stayed in the archive).*
       a comment-keeping round trip, written to a temp file then moved over, and a test that a migrated file keeps
       its comments.
 - [ ] **§88 — owner feature requests (session 77)**: ~~per-skill commands (`/mining`)~~ (88.A ✅ session 107), ~~child
-      skills in the `/mcstats` list~~ (88.B ✅ session 106), modded-item defaults + a file mod authors ship, sub-skill detail pages (`/mcstats mining blast-mining`).
+      skills in the `/mcstats` list~~ (88.B ✅ session 106), modded-item defaults + a file mod authors ship, ~~sub-skill detail pages (`/mcstats mining blast-mining`)~~ (88.D ✅ session 108), the five placeholder super abilities (88.E).
       Next on the road to 2.0 (ruling 39: all of it ships before 2.0); scope answers at §88 (session 105).
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 

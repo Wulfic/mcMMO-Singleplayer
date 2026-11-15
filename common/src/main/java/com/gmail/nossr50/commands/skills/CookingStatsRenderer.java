@@ -72,8 +72,8 @@ public final class CookingStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
         if (cooking == null) {
             return messages;
         }
@@ -93,9 +93,9 @@ public final class CookingStatsRenderer extends SkillStatsRenderer {
         // not of any sub-skill, so it has no SubSkillType to hang a .Stat key off. Same shape the
         // Taming and Hunter renderers use for their bespoke lines.
         if (cooking.isCookRateCapped()) {
-            messages.add(LocaleLoader.getString("Ability.Generic.Template",
+            messages.add(StatLine.skillWide(LocaleLoader.getString("Ability.Generic.Template",
                     LocaleLoader.getString("Cooking.Stat.HourlyCap"),
-                    cooking.getMaxCooksPerHour()));
+                    cooking.getMaxCooksPerHour())));
         }
 
         return messages;

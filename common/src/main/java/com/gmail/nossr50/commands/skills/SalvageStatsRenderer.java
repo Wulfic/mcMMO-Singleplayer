@@ -25,8 +25,8 @@ public final class SalvageStatsRenderer extends SkillStatsRenderer {
     }
 
     @Override
-    protected List<String> statsDisplay(float skillValue) {
-        final List<String> messages = new ArrayList<>();
+    protected List<StatLine> statsDisplay(float skillValue) {
+        final List<StatLine> messages = new ArrayList<>();
         final SalvageManager salvageManager = mmoPlayer.getSalvageManager();
 
         if (hasUnlocked(SubSkillType.SALVAGE_SCRAP_COLLECTOR)) {
@@ -40,12 +40,14 @@ public final class SalvageStatsRenderer extends SkillStatsRenderer {
                     String.valueOf(RankUtils.getHighestRank(SubSkillType.SALVAGE_ARCANE_SALVAGE))));
 
             if (McMMOMod.getAdvancedConfig().getArcaneSalvageEnchantLossEnabled()) {
-                messages.add(LocaleLoader.getString("Ability.Generic.Template",
+                messages.add(new StatLine(SubSkillType.SALVAGE_ARCANE_SALVAGE,
+                        LocaleLoader.getString("Ability.Generic.Template",
                         LocaleLoader.getString("Salvage.Arcane.ExtractFull"),
-                        percent.format(salvageManager.getExtractFullEnchantChance() / 100)));
-                messages.add(LocaleLoader.getString("Ability.Generic.Template",
+                        percent.format(salvageManager.getExtractFullEnchantChance() / 100))));
+                messages.add(new StatLine(SubSkillType.SALVAGE_ARCANE_SALVAGE,
+                        LocaleLoader.getString("Ability.Generic.Template",
                         LocaleLoader.getString("Salvage.Arcane.ExtractPartial"),
-                        percent.format(salvageManager.getExtractPartialEnchantChance() / 100)));
+                        percent.format(salvageManager.getExtractPartialEnchantChance() / 100))));
             }
         }
 
