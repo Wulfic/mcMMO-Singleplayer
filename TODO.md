@@ -445,7 +445,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3, E7b, E8 and E9 done and proven in game (R1 – R4, T1, T2); next 87.F)
+## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3, E7b, E8 and E9 done and proven in game (R1 – R4, T1, T2); 87.F F1 done (D-87F-1 fixed); next 87.F F2)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1125,6 +1125,32 @@ with `setMobOrigin` directly; gate 6 was Fabric only. **No scenario drove a real
   re-recorded, not compared with T2's. Gate 2 (`mixin-allow-audit.py --check`) on the Forge pins, and gate 3 with
   the Forge probe on 26.3 (boot 2 re-reads markers through this very `load`).
 
+**F1 RESULT (sessions 100 – 101, HEAD `92e2f9153`, 2026-11-14): every prediction held. F1 is done; no open defect.**
+- **Red → green:** before the fix, forge 26.3 `combat.xp.origin.routes` FAILED at "a spawner" (Swords 157.0 against
+  0.0), fabric 26.3 PASSED; after it, 3 / 3.
+- **Gate 1:** common 26.3 / 26.2 / 26.1.2 = 2,208 / 2,204 / 2,204 tests, 0 failures, 0 stale XML; forge ×3 = 29 each,
+  `ForgeEntityLoadMarkersTest` ran on every node. **Gate 2:** `mixin-allow-audit.py --check` PASS on all 11 (fabric ×3,
+  neoforge ×3, forge pins 62.0.9 / 63.0.2 / 64.1.5 / 65.1.5 / 66.1.0), the new mixin `allow=1 computed=1` on each
+  Forge pin. **Probe jars** 9 fresh, shapecheck 369 mixin classes, 0 bad.
+- **Release jars** (they change: the Forge jar inside each): 26.1-26.1.2 `cd98876f…`, 26.2 `f0f80e86…`, 26.3
+  `b6b5a734…`. Rebuilt byte-identical after the mutations.
+- **Gate 3 on every Forge cell** (`--probe`, two boots, boot 2 re-reads the markers through the patched `load`):
+  26.3, 26.2, 26.1, 26.1.1, 26.1.2 exit 0, persistence PASS 13 each. ⚠️ The first attempt failed the YAML guard on the
+  four cells whose config dated 2026-10-31: boot 1 ran the §87.C6c-2 / C7 `MovedPath` migrations (`potions.yml`
+  TALL_GRASS → FERN, Wind Charging's `OF_`) once, as designed; the re-run was byte-identical. Measured: every
+  `run/real` server cell older than 2026-11-10 still holds `TALL_GRASS` ×2, every migrated one 0. Not a defect.
+- **The grid ×21** `--only mining.xp.player_placed,combat.xp.origin`: 3 / 3 on every cell (Fabric ×6 incl. the 0.19.4
+  floor, Quilt ×5, NeoForge ×5, Forge ×5), 18:44 – 19:11. **Control ×4** (fabric / quilt / neoforge / forge 26.3):
+  0 passes each.
+- **Mutations:** B1 (fabric 26.3) 2 fail / 1 pass: `mining.xp.player_placed` (placed stone paid 15.0) and the
+  spawn-egg leg. B2 1 / 2: the dispenser leg. **B3 (forge 26.3) 1 / 2: the spawner leg** (Swords 157.0). All as
+  predicted. ⚠️ The restore build after B3 failed (VS Code's Pylance held the release jars open), which left the
+  mutant on disk until it was rebuilt; the owner chose `python.analysis.exclude` for `build/`, `run/`, `.gradle/`
+  in the gitignored `.vscode/settings.json`.
+- **Gate 6, its last run** (fabric 26.3, the 26.3 release jar above, HEAD `92e2f9153`): self-test 24 / 0, run 36
+  passed / 0 failed / 0 inconclusive, control 0 passed (held). Its four unique checks now live in gate 15.
+- ⬜ **NEXT: F2** (AGENTS.md and the ship gate table name gate 15; gate 6 deleted, restorable from `92e2f9153`).
+
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
 Entries marked ⚠️ have a measurement left for their milestone, named in the row.
@@ -1228,7 +1254,7 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 - [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66). 87.A – 87.E7a-2 done
       (sessions 67 – 93; closed-sections table). The code of E7a-3, E7b, E8 and E9 is done (R1 – R4, sessions 95 –
       97), proven in game by T1 (session 98) and T2 (session 99: gates 1, 2, 3 + 14, the grid ×21, control, the seven
-      mutation batches; RESULT under "T"). **Left:** 87.F (gate 15 into AGENTS.md; gate 6 kept or retired). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
+      mutation batches; RESULT under "T"). 87.F F1 done (gate 6's four checks in gate 15; D-87F-1, Forge spawner mobs unmarked, fixed: `92e2f9153`). **Left:** 87.F F2 (gate 15 into AGENTS.md; gate 6 deleted, ruling 38). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
 - [x] **A camel kill paid Swords twice, once in 28 runs** (87.C3). ✅ **Closed, T2 (session 99): not a defect in
       mcMMO.** A zombie horse did it again on quilt-26.1.2 with one damage forward: `AbstractHorse` heals 1 in 1 of 900
       ticks, so the 1-health target was at 2 when struck and mcMMO correctly paid for 2. The harness read "before" too
