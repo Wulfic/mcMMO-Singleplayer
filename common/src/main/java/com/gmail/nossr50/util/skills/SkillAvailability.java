@@ -199,12 +199,12 @@ public final class SkillAvailability {
             final Set<String> requiredIdPaths = gate.getValue().apply(materials);
             final boolean supported = decide(true, requiredIdPaths, Materials::isItem);
             answers.put(skill, supported);
-            // ⚠️ THE WORDING IS AN INTERFACE, NOT PROSE. scripts/gameplay_smoke_scenario.py greps
-            // `Version support: <SKILL> is available|disabled` out of the boot log and cross-checks
-            // it against what /mcstats lists, which is how ship-gate 6 proves the gate agrees with
-            // gameplay on a band nobody can reproduce locally. It discovers the gated skills FROM
-            // these lines rather than from a second hardcoded list, so the skill name must stay the
-            // enum name and the two verbs must stay `available` and `disabled`.
+            // `Version support: <SKILL> is available|disabled` is the one boot-log line that says
+            // which way the gate went. Ship gate 6's scorer used to grep it and cross-check it
+            // against /mcstats; gate 6 was deleted in TODO.md §87.F, and nothing parses it now.
+            // Gate 15's spears / maces scenarios check the "available" side in game on every cell.
+            // Keep the enum name and the two verbs anyway: they are what a reader greps a player's
+            // log for, and a second scorer, if one returns, should not need a new format.
             if (supported) {
                 // Logged in both directions on purpose. A gate that is silent when it decides "on"
                 // cannot be told apart, from a boot log, from a probe that never ran -- and this is

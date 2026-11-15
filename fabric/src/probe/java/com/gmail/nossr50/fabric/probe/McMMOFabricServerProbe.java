@@ -11,7 +11,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
  * {@link ProbeRun} in its persistence scope, so {@code boot-check --probe} can stamp mcMMO's two entity markers in
  * boot 1 and read them back in boot 2. That is the only check that Fabric API's persistent attachments write them
  * into the save. Without {@code -Dmcmmo.forwardProbe} it does nothing, so the client smoke's runs are untouched.
- * Fabric's forward paths are not driven here: they are gate 6's (carpet, a real player), ruling 3.
+ * Fabric's forward paths are not driven here: ruling 3 left them to gate 6 (carpet), and since TODO.md §87.F they are
+ * gate 15's (a real client, a real player).
  */
 public final class McMMOFabricServerProbe implements ModInitializer {
 

@@ -339,8 +339,8 @@ class MilestoneAdvancementResourcesTest {
      * and <b>nothing else in this repo would say so</b>: the JSON stays well-formed, the reachability
      * check above compares only ids, and the damage is visible solely on a toast in game.
      *
-     * <p>{@code gameplay-smoke.sh --self-test} asserts the equivalent strip behaviourally, but that
-     * script can test only itself. This generator has no self-test, so its strip is asserted here,
+     * <p>A harness can assert its own strip in a self-test ({@code gameplay-smoke.sh} did, until
+     * §87.F deleted it), but only for itself. This generator has no self-test, so its strip is asserted here,
      * through its <em>output</em> — which is the stronger place anyway: it stays true however the
      * generator is rewritten.
      *

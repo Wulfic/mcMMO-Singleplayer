@@ -44,8 +44,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The forward probe's sequence, gate 6's stand-in on the loaders with no carpet (TODO.md 85.G M13; shared by 85.H
- * ruling 9): one step per server tick at most, each read against the {@link ProbeRecorder} counts taken just before
+ * The forward probe's sequence, written as gate 6's stand-in on the loaders with no carpet (TODO.md 85.G M13; shared
+ * by 85.H ruling 9): one step per server tick at most, each read against the {@link ProbeRecorder} counts taken just before
  * it acted, so a step passes only on what it caused. A step waits until every count it expects has risen or its
  * timeout runs out, then is graded. Everything here runs on the server thread. Loader-free: each loader's probe mod
  * feeds it the server's lifecycle, hands it a fake player through {@link Loader}, and asks it whether to cancel the
@@ -60,7 +60,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Two scopes (TODO.md 85.R-am M26, ruling 3): {@link Scope#FORWARD} (NeoForge, Forge) runs the forward steps and
  * the persistence step; {@link Scope#PERSISTENCE} ({@link #persistenceOnly}, Fabric and Quilt) runs the persistence
- * step only, because Fabric's forward paths are gate 6's (carpet, a real player). The verdict names the scope.
+ * step only, because Fabric's forward paths are driven by a real player elsewhere: gate 6 (carpet) until TODO.md
+ * §87.F, gate 15 (the real client's scenarios) since. The verdict names the scope.
  *
  * <p>NOT covered, stated rather than hidden: {@code playerJoin}, {@code playerDisconnect} and {@code afterRespawn}
  * (a fake player never logs in; the real client check covers join), and every client-side fire.
@@ -539,7 +540,8 @@ public final class ProbeRun {
         lines.add("scope: " + scope.description);
         passed.forEach(name -> lines.add("pass: " + name));
         failed.forEach(name -> lines.add("fail: " + name));
-        lines.add("not covered: " + (scope == Scope.PERSISTENCE ? "every forward step (gate 6's on this loader), " : "")
+        lines.add("not covered: "
+                + (scope == Scope.PERSISTENCE ? "every forward step (gate 15's on this loader), " : "")
                 + "playerJoin, playerDisconnect, afterRespawn (no login), client-side fires");
         try {
             final Path tmp = verdictFile.resolveSibling(verdictFile.getFileName() + ".tmp");
@@ -574,7 +576,7 @@ public final class ProbeRun {
     /** What this run covers; see the class doc. */
     public enum Scope {
         FORWARD("forward + persistence"),
-        PERSISTENCE("persistence only (the forward steps are gate 6's on this loader)");
+        PERSISTENCE("persistence only (the forward steps are gate 15's on this loader)");
 
         final String description;
 

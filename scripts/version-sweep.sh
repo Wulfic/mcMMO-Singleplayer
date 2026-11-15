@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run gates 3, 5 and 6 across every version this branch DECLARES -- not just the one it pins.
+# Run gates 3 and 5 across every version this branch DECLARES -- not just the one it pins.
+# (Gate 6 was the third until TODO.md §87.F deleted it; its checks are gate 15's, client-world-check.sh --scenarios.)
 #
 # WHY THIS EXISTS
 # A band ships a RANGE (supported_minecraft_versions), and the release page tells players every
@@ -12,14 +13,13 @@
 # deliberately no --jobs: a parallel path nobody runs is an unexercised path, and "a code path only
 # ever exercised on one input cannot have its other paths tested" is the whole finding of §60.
 #
-# ⚠️ THIS IS NOT A NEW SHIP GATE. It drives gates 3, 5 and 6; it does not add a fourth. The ship
-# gate list stays at twelve.
+# ⚠️ THIS IS NOT A NEW SHIP GATE. It drives gates 3 and 5; it does not add one.
 #
 # Usage:
 #   scripts/version-sweep.sh                          # this branch's declared versions
 #   scripts/version-sweep.sh --versions 1.21,1.21.1   # an explicit list
 #   scripts/version-sweep.sh --jar path/to/mcmmo.jar  # a band's jar, from another branch's build
-#   scripts/version-sweep.sh --gates 3,6              # a subset
+#   scripts/version-sweep.sh --gates 3                # a subset; any gate but 3 and 5 is refused (exit 2)
 #   scripts/version-sweep.sh --port 25599             # step around whatever holds 25565
 #   scripts/version-sweep.sh --dry-run                # resolve everything, run nothing
 #   scripts/version-sweep.sh --self-test              # prove the resolution and the scoring
@@ -29,7 +29,7 @@
 #   1  a MOD failure: some gate returned 1. A real defect; read that run's own output.
 #   2  ENVIRONMENT only: something could not be staged, or a port was busy. NOTHING was proven
 #      about the mod. A driver that printed ❌ for both would re-introduce, one layer up, exactly
-#      the confusion §60 and §61 removed from the three harnesses underneath it.
+#      the confusion §60 and §61 removed from the harnesses underneath it.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -60,7 +60,7 @@ resolve_fapi() {  # mc, metadata-file
 }
 
 # --- score one gate run --------------------------------------------------------------------------
-# The three harnesses agree on 0/1/2 and this preserves the distinction all the way to the matrix.
+# The harnesses agree on 0/1/2 and this preserves the distinction all the way to the matrix.
 gate_label() {  # rc
     case "$1" in
         0) printf 'PASS' ;;
@@ -69,27 +69,26 @@ gate_label() {  # rc
     esac
 }
 
-# --- score a CONTROL run --------------------------------------------------------------------------
-# ⚠️⚠️ gameplay-smoke.sh INVERTS its exit code under GAMEPLAY_SMOKE_CONTROL=1: 0 means the control
-# failed as it must, 1 means it PASSED without mcMMO and the scenario therefore discriminates
-# nothing. A previous session's driver had this backwards and would have branded nine correct
-# controls vacuous. It is a separate function, with its own self-test cases, for exactly that
-# reason: a wrapper that grades a gate is itself a gate.
-control_label() {  # rc
-    case "$1" in
-        0) printf 'ok' ;;       # failed without the mod, as required
-        2) printf 'ENV' ;;
-        *) printf 'VACUOUS' ;;  # passed without the mod -- the scenario proves nothing
-    esac
-}
-
-# --- should the control run? -----------------------------------------------------------------------
-# Only after a PASS. A control answers "was that pass meaningful?", so after a FAIL it qualifies
-# nothing -- and it is destructive here, because gameplay-smoke.sh clears "$WORK/logs" at startup
-# and both runs share the work dir. Running it after a failure DELETES the failing run's log, which
-# is the file the failure message tells the reader to open. Measured on 1.21.4.
-control_wanted() {  # gate6 label
-    [[ "$1" == "PASS" ]]
+# --- which gates may be asked for ------------------------------------------------------------------
+# 🔑 Every requested gate must be one this script runs, or it refuses (exit 2). Without this, a gate
+# it does not know -- 6 above all, deleted in TODO.md §87.F -- is silently skipped: every row reads
+# "-", nothing fails, and the closing line says every requested gate passed having run nothing. An
+# empty list is refused for the same reason (no filter must never mean "nothing, and green").
+# (gate 6's inverted-control scoring, control_label / control_wanted, went with it.)
+check_gates() {  # comma-separated gate list
+    local g n=0 _gl
+    [[ -n "$1" ]] || { echo "error: --gates is empty; name 3, 5 or both" >&2; return 2; }
+    IFS=',' read -r -a _gl <<< "$1"
+    for g in "${_gl[@]}"; do
+        g="$(printf '%s' "$g" | tr -d '[:space:]')"
+        case "$g" in
+            3|5) n=$((n+1)) ;;
+            6) echo "error: gate 6 (gameplay-smoke.sh) was deleted in TODO.md §87.F; its checks are gate 15's:" \
+                    "scripts/client-world-check.sh --scenarios" >&2; return 2 ;;
+            *) echo "error: gate '$g' is not one this script runs (3 and 5 only)" >&2; return 2 ;;
+        esac
+    done
+    [[ "$n" -gt 0 ]] || { echo "error: --gates names no gate; name 3, 5 or both" >&2; return 2; }
 }
 
 # --- the closing verdict ---------------------------------------------------------------------------
@@ -182,10 +181,6 @@ XML
     lchk "gate 1 -> FAIL (the mod)"  gate_label 1 FAIL
     # 🔑 If these two ever collapse to one label, the driver has undone §61 one layer up.
     lchk "gate 2 -> ENV (not FAIL)"  gate_label 2 ENV
-    # ⚠️⚠️ The inverted one. 0 means the control failed as it must; 1 means it passed WITHOUT mcMMO.
-    lchk "control 0 -> ok (failed as it must)"      control_label 0 ok
-    lchk "control 1 -> VACUOUS (passed without it)" control_label 1 VACUOUS
-    lchk "control 2 -> ENV"                         control_label 2 ENV
 
     vchk() { # name, dry, mod, env, want
         local got; got="$(verdict_line "$2" "$3" "$4")"
@@ -196,24 +191,24 @@ XML
         fi
     }
     echo
-    echo "version-sweep self-test: whether the control runs"
-    cchk() { # name, gate6 label, want ("yes"/"no")
-        local got="no" rc
-        control_wanted "$2"; rc=$?
-        [[ "$rc" == "0" ]] && got="yes"
-        # Anything above 1 is a missing function, not an answer -- a case that passes when its
-        # subject is absent tests nothing, which this file already learned once this session.
-        [[ "$rc" -gt 1 ]] && got="error($rc)"
-        if [[ "$got" == "$3" ]]; then
+    echo "version-sweep self-test: which gates may be asked for"
+    gchk() { # name, gate list, want rc
+        local rc
+        check_gates "$2" 2>/dev/null; rc=$?
+        if [[ "$rc" == "$3" ]]; then
             echo "  PASS  $1"; pass=$((pass+1))
         else
-            echo "  FAIL  $1: got '$got' want '$3'"; fail=$((fail+1))
+            echo "  FAIL  $1: rc=$rc want $3"; fail=$((fail+1))
         fi
     }
-    cchk "after a PASS -> run the control"                    PASS yes
-    # 🔑 The one that matters: the control would DELETE the failing run's log.
-    cchk "after a FAIL -> skip it, keep the log"              FAIL no
-    cchk "after an ENV refusal -> skip it too"                ENV  no
+    gchk "3,5 -> accepted"                               "3,5"  0
+    gchk "3 alone -> accepted"                           "3"    0
+    # 🔑 The one this exists for: a deleted gate must not be skipped into a green sweep.
+    gchk "6 (deleted in §87.F) -> refused"               "6"    2
+    gchk "3,6 -> refused, not run as 3 alone"            "3,6"  2
+    gchk "an unknown gate -> refused"                    "4"    2
+    gchk "empty -> refused, never 'nothing, and green'"  ""     2
+    gchk "only commas -> refused"                        ",,"   2
 
     echo
     echo "version-sweep self-test: the closing verdict"
@@ -231,7 +226,7 @@ XML
 fi
 
 # --- arguments -------------------------------------------------------------------------------------
-VERSIONS=""; JAR=""; GATES="3,5,6"; PORT="25565"; DRY=0
+VERSIONS=""; JAR=""; GATES="3,5"; PORT="25565"; DRY=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --versions) VERSIONS="$2"; shift 2 ;;
@@ -239,9 +234,10 @@ while [[ $# -gt 0 ]]; do
         --gates)    GATES="$2";    shift 2 ;;
         --port)     PORT="$2";     shift 2 ;;
         --dry-run)  DRY=1;         shift ;;
-        *) echo "usage: scripts/version-sweep.sh [--versions a,b] [--jar p] [--gates 3,5,6] [--port n] [--dry-run|--self-test]" >&2; exit 2 ;;
+        *) echo "usage: scripts/version-sweep.sh [--versions a,b] [--jar p] [--gates 3,5] [--port n] [--dry-run|--self-test]" >&2; exit 2 ;;
     esac
 done
+check_gates "$GATES" || exit 2
 
 [[ -n "$VERSIONS" ]] || VERSIONS="$(prop supported_minecraft_versions)"
 [[ -n "$VERSIONS" ]] || { echo "error: no versions -- gradle.properties has no supported_minecraft_versions" >&2; exit 2; }
@@ -276,18 +272,18 @@ for v in "${VLIST[@]}"; do
     if [[ "$rrc" != "0" ]]; then
         echo
         echo "--- $v: ❌ ENVIRONMENT — no fabric-api build for this Minecraft (refusing to guess)"
-        ROWS+=("$v|ENV|ENV|ENV|ENV")
+        ROWS+=("$v|ENV|ENV")
         worst_env=1
         continue
     fi
     echo
     echo "--- $v   fabric-api $fapi"
     if [[ "$DRY" == "1" ]]; then
-        ROWS+=("$v|dry|dry|dry|dry")
+        ROWS+=("$v|dry|dry")
         continue
     fi
 
-    g3="-"; g5="-"; g6="-"; g6c="-"
+    g3="-"; g5="-"
     if wants 3; then
         BOOT_CHECK_PORT="$PORT" "$REPO/scripts/boot-check.sh" "$JAR" "$v" "$LOADER" "$fapi"
         g3="$(gate_label $?)"; echo "    gate 3: $g3"
@@ -297,44 +293,19 @@ for v in "${VLIST[@]}"; do
             BREW_SMOKE_LOADER="$LOADER" BREW_SMOKE_FAPI="$fapi" "$REPO/scripts/brew-smoke.sh"
         g5="$(gate_label $?)"; echo "    gate 5: $g5"
     fi
-    if wants 6; then
-        GAMEPLAY_SMOKE_PORT="$PORT" "$REPO/scripts/gameplay-smoke.sh" "$JAR" "$v" "$LOADER" "$fapi"
-        g6="$(gate_label $?)"; echo "    gate 6: $g6"
-        # The control is not optional AFTER A PASS: gate 6 scores mcMMO's own files, so a green
-        # run and a run whose scenario cannot discriminate look identical without it.
-        #
-        # 🔴 But it is SKIPPED after a failure, and that is a defect this script shipped with for
-        # exactly one sweep. gameplay-smoke.sh clears "$WORK/logs" at startup and both runs share
-        # the work dir, so the control DELETED the failing run's log -- the very file the failure
-        # message had just told the reader to open. Measured on 1.21.4, whose single red phase was
-        # left with no evidence behind it.
-        # A control answers "was that PASS meaningful?". After a FAIL there is no pass to qualify,
-        # so it buys nothing and costs the diagnosis.
-        if control_wanted "$g6"; then
-            GAMEPLAY_SMOKE_CONTROL=1 GAMEPLAY_SMOKE_PORT="$PORT" \
-                "$REPO/scripts/gameplay-smoke.sh" "$JAR" "$v" "$LOADER" "$fapi"
-            g6c="$(control_label $?)"; echo "    gate 6 control: $g6c"
-        else
-            g6c="skipped"
-            echo "    gate 6 control: skipped -- preserving the failing run's log for diagnosis"
-        fi
-    fi
-    ROWS+=("$v|$g3|$g5|$g6|$g6c")
-    for cell in "$g3" "$g5" "$g6"; do
+    ROWS+=("$v|$g3|$g5")
+    for cell in "$g3" "$g5"; do
         [[ "$cell" == "FAIL" ]] && worst_mod=1
         [[ "$cell" == "ENV"  ]] && worst_env=1
     done
-    # "skipped" is never read as a pass: the FAIL that caused the skip already set worst_mod.
-    [[ "$g6c" == "VACUOUS" ]] && worst_mod=1
-    [[ "$g6c" == "ENV"     ]] && worst_env=1
 done
 
 echo
-printf '%-10s %-8s %-8s %-8s %-8s\n' version gate3 gate5 gate6 g6-control
-printf '%-10s %-8s %-8s %-8s %-8s\n' '---------' '-------' '-------' '-------' '---------'
+printf '%-10s %-8s %-8s\n' version gate3 gate5
+printf '%-10s %-8s %-8s\n' '---------' '-------' '-------'
 for r in "${ROWS[@]}"; do
-    IFS='|' read -r a b c d e <<< "$r"
-    printf '%-10s %-8s %-8s %-8s %-8s\n' "$a" "$b" "$c" "$d" "$e"
+    IFS='|' read -r a b c <<< "$r"
+    printf '%-10s %-8s %-8s\n' "$a" "$b" "$c"
 done
 echo
 

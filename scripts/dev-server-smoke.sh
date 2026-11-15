@@ -33,8 +33,8 @@
 #   @sh <shell>        run with bash from the repo root between console commands (output: stderr)
 #   # comment, blank   ignored.  CRLF files are fine: every line is CR-stripped.
 #
-# HOW THIS DIFFERS FROM boot-check.sh AND gameplay-smoke.sh: those two run the BUILT JAR on a freshly
-# downloaded loader server (rung 6). This runs the source tree through Loom (rung 3), on the dev
+# HOW THIS DIFFERS FROM boot-check.sh: it runs the BUILT JAR on a freshly downloaded loader server
+# (rung 6). This runs the source tree through Loom (rung 3), on the dev
 # server's own port and run dir (build.gradle, `dev_server_port`). It can never prove the artifact.
 #
 # PROCESS MECHANICS are boot-check.sh's, for the reasons written there, each measured on Windows:

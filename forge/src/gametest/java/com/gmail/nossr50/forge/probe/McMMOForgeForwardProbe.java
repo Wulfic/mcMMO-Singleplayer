@@ -14,8 +14,8 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
 /**
- * The forward probe on Forge (TODO.md 85.H H.2), gate 6's stand-in here, which has no carpet: on a real server it
- * drives each of mcMMO's server-side forwards and each forge-only mixin copy through vanilla's own code path with a
+ * The forward probe on Forge (TODO.md 85.H H.2), written as gate 6's stand-in here (gate 6 deleted, §87.F): on a
+ * real server it drives each of mcMMO's server-side forwards and each forge-only mixin copy through vanilla's own code path with a
  * {@link ProbePlayer}, and writes {@code PASS <n>} or {@code FAIL: <names>} to the file {@code -Dmcmmo.forwardProbe}
  * names. Without that property it does nothing. Common's {@link ProbeRun} has the steps (ruling 9); this is Forge's
  * adapter.

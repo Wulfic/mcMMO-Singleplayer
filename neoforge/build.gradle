@@ -85,8 +85,8 @@ neoForge {
 neoForge.addModdingDependenciesTo(sourceSets.test)
 
 // The forward probe (TODO.md 85.G M13): a separate mod, `mcmmo_gametest`, in its own jar (probeJar, below), that
-// scripts/boot-check.sh --probe drops beside mcMMO's BUILT jar on a real NeoForge server. It is gate 6's
-// stand-in here, which has no carpet. It compiles against mcMMO's main classes and is never in mcMMO's jar.
+// scripts/boot-check.sh --probe drops beside mcMMO's BUILT jar on a real NeoForge server. It was written
+// as gate 6's stand-in here (no carpet; gate 6 deleted in §87.F). It compiles against mcMMO's main classes and is never in mcMMO's jar.
 // It also carries gate 14's client smoke (TODO.md 85.G M14): common's loader-free driver, compiled from common's
 // source here, and this branch's adapter. scripts/client-world-check.sh --loader neoforge runs it in a real client.
 sourceSets {

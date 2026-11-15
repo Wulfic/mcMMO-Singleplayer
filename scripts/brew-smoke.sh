@@ -73,8 +73,8 @@ fi
 . "$REPO/scripts/lib/fcap.sh"
 
 # A band ships a RANGE and gradle.properties pins ONE version of it, so reading these three
-# straight off the file meant this gate could only ever test a band's PRIMARY. Its two siblings
-# (boot-check.sh, gameplay-smoke.sh) take them as $2/$3/$4 and have always been able to test the
+# straight off the file meant this gate could only ever test a band's PRIMARY. Its siblings
+# (boot-check.sh, and gameplay-smoke.sh until §87.F) take them as $2/$3/$4 and have always been able to test the
 # rest; only this one could not, which is why seven declared versions across five bands had never
 # been brewed on. Env vars rather than positionals 4-6 because slots 1-3 are MODE/INGREDIENT/BASE
 # and BREW_SMOKE_JAR already settled the convention here: the important argument does not get
@@ -164,8 +164,8 @@ env_refusal() {  # rc_control, rc_treated
 # `build/libs` legitimately holds more than one jar -- a band switch, an interrupted release build,
 # or a stale `mcmmo-1.0.0+mc1.21.8.jar` left behind by yesterday's checkout. `head -1` takes
 # whichever `find` happened to walk first and says nothing, so the harness prints a confident PASS
-# for a jar that is not the one you just built. Its two sibling harnesses (boot-check.sh,
-# gameplay-smoke.sh) take the jar as `$1` precisely so this cannot happen; this script cannot,
+# for a jar that is not the one you just built. Its sibling harness boot-check.sh (and
+# gameplay-smoke.sh, until §87.F) takes the jar as `$1` precisely so this cannot happen; this script cannot,
 # because `$1..$3` are already mode/ingredient/base. So it resolves, and REFUSES WHEN AMBIGUOUS.
 #
 # Override with BREW_SMOKE_JAR=path (an env var, not a 4th positional, so the most important
@@ -521,7 +521,7 @@ run_one() {
     # served every version -- and the generated config IS version-dependent (measured: config.yml
     # 9585 vs 9030 and experience.yml 15535 vs 15356 between 26.2 and 1.21). Every run now starts
     # from the config a first install writes, which is the only config a player actually has.
-    # gameplay-smoke.sh has always done this; this harness simply never did.
+    # gameplay-smoke.sh (deleted in §87.F) always did this; this harness simply never did.
     reset_work_dir "$work" || return 2
     : > "$work/commands.txt"
 

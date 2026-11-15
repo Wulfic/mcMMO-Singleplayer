@@ -71,8 +71,8 @@ configurations {
 }
 
 // The forward probe (TODO.md 85.H H.2): a separate mod, `mcmmo_gametest`, in its own jar (probeJar, below), that
-// scripts/boot-check.sh --loader forge --probe drops beside mcMMO's BUILT jar on a real Forge server. It is gate 6's
-// stand-in here, which has no carpet. Its steps are common's (ProbeRun, compiled from common's clientSmoke source, as
+// scripts/boot-check.sh --loader forge --probe drops beside mcMMO's BUILT jar on a real Forge server. It was written
+// as gate 6's stand-in here (no carpet; gate 6 deleted in §87.F). Its steps are common's (ProbeRun, compiled from common's clientSmoke source, as
 // neoforge's probe does); this branch adds the adapter, a fake player and the recorder mixin. Never in mcMMO's jar.
 sourceSets {
     gametest {

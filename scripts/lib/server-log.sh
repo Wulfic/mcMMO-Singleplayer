@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # Reading a dedicated server's logs/latest.log: what counts as an error, and when the server has
-# stopped. SOURCE this. Shared by boot-check.sh, brew-smoke.sh and gameplay-smoke.sh (TODO.md 85.E
-# M10), which each carried their own copy and had drifted: gameplay-smoke still counted errors with
-# the regex §83 proved could never match.
+# stopped. SOURCE this. Shared by boot-check.sh and brew-smoke.sh (TODO.md 85.E M10). It was made
+# because each server harness carried its own copy and they had drifted: gameplay-smoke.sh (gate 6,
+# deleted in §87.F) still counted errors with the regex §83 proved could never match.
 
 # 🔴🔴 §83: THE OLD CHECK WAS VACUOUS FOR ITS WHOLE LIFE. It was `grep -cE "\[ERROR\]|\[FATAL\]"`,
 # and this log never writes a bare `[ERROR]` -- the level shares a bracket with the thread:

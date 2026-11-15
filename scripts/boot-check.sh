@@ -36,7 +36,8 @@
 # once its JVM has exited, boot 2 re-opens the SAME world with -Dmcmmo.forwardProbe.phase=verify and reads them back
 # into forward-probe-verify.txt, which must also read PASS. Boot 2 never clears the world (boot_clear_paths). Boot 1's
 # log is kept as boot-1.log. On Fabric and Quilt (85.R-am M26 B) the probe is `:fabric:<node>:probeJar` and runs the
-# persistence step only: Fabric's forwards are gate 6's. Each verdict file's second line names the scope that ran.
+# persistence step only: Fabric's forwards are gate 15's (gate 6's until §87.F). Each verdict file's second line
+# names the scope that ran.
 #
 # ENV:
 #   BOOT_CHECK_PORT=<n>   bind this port instead of 25565. A busy 25565 used to spend 420s and
@@ -1017,7 +1018,7 @@ fi
 # exit 2, not 1, on either loader: a server that could not be fetched or installed says nothing about the mod.
 PROBE_FILE="$WORK/forward-probe.txt"
 if [[ "$LOADER_KIND" == fabric ]]; then
-    # The path stays put: brew-smoke.sh and gameplay-smoke.sh launch this same file. A launcher fetched for another
+    # The path stays put: brew-smoke.sh launches this same file. A launcher fetched for another
     # loader (or with no stamp) is replaced, through a temp file, so a failed fetch leaves no half-written jar.
     LAUNCH="$WORK/fabric-server-launch.jar"
     LAUNCH_STAMP="$WORK/fabric-server-launch.for"

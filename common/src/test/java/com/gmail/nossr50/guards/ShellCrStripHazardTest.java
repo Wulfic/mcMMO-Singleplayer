@@ -43,7 +43,8 @@ import com.gmail.nossr50.util.NodePaths;
  * {@code gamerule}, every {@code mine continuous} and every {@code attack continuous} — brigadier
  * reads {@code false\r} as an invalid boolean — while commands with a greedy last argument still went
  * through, <b>so the run looked like a partly-working scenario rather than a broken pipe.</b> A
- * green-ish smoke run is the failure mode, and that harness is the instrument nine branches ship on.
+ * green-ish smoke run is the failure mode. (That harness was ship gate 6, deleted in TODO.md §87.F;
+ * every script that feeds a server console line by line has the same exposure.)
  *
  * <p>Moving that expansion into a shared helper called through {@code $( )} is an ordinary,
  * well-intentioned refactor. Before this test, every instrument in the repo stayed green through it.
@@ -138,11 +139,13 @@ class ShellCrStripHazardTest {
                 carryingTheImmuneForm.add(script.getFileName().toString());
             }
         }
-        // Named rather than counted: these are the two sites §66.1 converted, and a scan that
-        // silently stopped reading files would still satisfy a >= 0 assertion.
-        assertTrue(carryingTheImmuneForm.contains("gameplay-smoke.sh")
+        // Named rather than counted: a scan that silently stopped reading files would still
+        // satisfy a >= 0 assertion. gen-milestone-advancements.sh is one of the two sites §66.1
+        // converted; the other, gameplay-smoke.sh, was deleted with gate 6 (TODO.md §87.F F2), so
+        // dev-server-smoke.sh, which carries the same strip, is the second named site.
+        assertTrue(carryingTheImmuneForm.contains("dev-server-smoke.sh")
                         && carryingTheImmuneForm.contains("gen-milestone-advancements.sh"),
-                () -> "the two converted sites must still carry " + IMMUNE_STRIP
+                () -> "both named sites must still carry " + IMMUNE_STRIP
                         + "; found it in " + carryingTheImmuneForm);
     }
 

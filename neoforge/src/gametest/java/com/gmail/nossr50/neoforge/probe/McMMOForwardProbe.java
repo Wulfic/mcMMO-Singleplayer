@@ -14,8 +14,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
 /**
- * The forward probe (TODO.md 85.G M13), gate 6's stand-in on NeoForge: on a real server it drives each of mcMMO's
- * server-side forwards and each neoforge-only mixin copy through vanilla's own code path with a FakePlayer, and
+ * The forward probe (TODO.md 85.G M13), written as gate 6's stand-in on NeoForge (gate 6 deleted, §87.F): on a real
+ * server it drives each of mcMMO's server-side forwards and each neoforge-only mixin copy through vanilla's own code path with a FakePlayer, and
  * writes {@code PASS <n>} or {@code FAIL: <names>} to the file {@code -Dmcmmo.forwardProbe} names. Without that
  * property it does nothing. Common's {@link ProbeRun} has the steps (85.H ruling 9); this is NeoForge's adapter.
  */
