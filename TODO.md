@@ -43,7 +43,7 @@ commit that changed a status never updated the sentence stating it (§82). The n
 | branches vs `origin` | `git rev-list --left-right --count origin/<b>...<b>` |
 | what actually **shipped** | `gh release list`. ⚠️ A tag is not a release; `git ls-remote --tags origin` is the tag instrument, never `git tag --list` |
 | suite | one Gradle invocation per branch × node (`./gradlew :<branch>:<node>:build --no-parallel`). Read the JUnit totals; compare a node only against **its own** last figure |
-| gates | *The ship gate* below. Gates 3 and 14 take `--loader` and run per loader × Minecraft version |
+| gates | *The ship gate* below. Gates 3, 14 and 15 take `--loader` and run per loader × Minecraft version |
 
 ⚠️ **A clean compile and a green gate are STRUCTURAL.** §32 found a mixin bound to the wrong live method under every
 green gate, and 85.G found two whole MixinExtras crashes that compiled perfectly. Application is not coverage, and
@@ -445,7 +445,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §87 — in-game feature tests on every loader × version — ⬜ IN PROGRESS (87.A – 87.E7a-2 done; E7a-3, E7b, E8 and E9 done and proven in game (R1 – R4, T1, T2); 87.F F1 done (D-87F-1 fixed); next 87.F F2)
+## §87 — in-game feature tests on every loader × version — ✅ DONE (87.A – 87.F; gate 15 is a ship gate in AGENTS.md, gate 6 deleted; D-87F-1 fixed)
 
 **Owner, 2026-11-04 (session 66), while M29 C's gates ran:** *"these tests run the game, however they don't really
 test anything about the mod in game, we need to develop proper tests in game to check all features work as intended,
@@ -1149,7 +1149,59 @@ with `setMobOrigin` directly; gate 6 was Fabric only. **No scenario drove a real
   in the gitignored `.vscode/settings.json`.
 - **Gate 6, its last run** (fabric 26.3, the 26.3 release jar above, HEAD `92e2f9153`): self-test 24 / 0, run 36
   passed / 0 failed / 0 inconclusive, control 0 passed (held). Its four unique checks now live in gate 15.
-- ⬜ **NEXT: F2** (AGENTS.md and the ship gate table name gate 15; gate 6 deleted, restorable from `92e2f9153`).
+- ✅ **F2** done, session 102 (RESULT below): AGENTS.md and the ship gate table name gate 15; gate 6 deleted.
+
+**F2 plan, re-measured (session 102, HEAD `d9ba29fa2`).** F1 was accepted ("continue with the project").
+- ⚠️ **The deletion set above was short by ten sites.** A grep for `gameplay-smoke|gameplay_smoke|gate 6` outside the
+  archives and the two files also finds: `ProbeRun.java` (class doc, and two **emitted** strings: the verdict's
+  `scope:` and `not covered:` lines say the Fabric forwards are "gate 6's"), `McMMOFabricServerProbe.java`,
+  `McMMOForwardProbe.java`, `McMMOForgeForwardProbe.java`, `neoforge/build.gradle`, `forge/build.gradle` ("gate 6's
+  stand-in"), `lib/server-log.sh`, `dev-server-smoke.sh`, `gradle.properties` (an open 85.F row about gate 6's copy of
+  the Fabric installer version), `boot-check.sh:1020`, `brew-smoke.sh` (×3, present tense "sibling harnesses"). Nothing
+  parses the probe's scope text (`boot-check.sh:1266` only echoes it). Dated measurements that name the file
+  (`boot-check.sh:107`, `brew-smoke.sh:138`) are history and stay.
+- ⚠️ **Gate 6 had two checks outside its 13 phases**, which 87.F's count missed: (a) `/mcstats` levels equal the saved
+  profile's; (b) each `Version support: <SKILL> is available|disabled` boot line agrees with `/mcstats`'s listing.
+  **My call: neither is ported.** (a) gate 14 already reads a Mining level back from the save after leaving a world,
+  and renders `/mcstats mining` both enabled and disabled, on every loader. (b) every `mc/26.x` version has spears and
+  maces, so gate 6 only ever saw "available" here; gate 15's `spears.*` / `maces.*` scenarios fail on a cell whose
+  probe wrongly said "disabled", on 21 cells against gate 6's one, and `SkillAvailabilityRegistryTest` checks the probe
+  against each node's real registry. The "disabled" direction is unreachable until a version without them joins.
+- 🔑 **A trap the deletion opens:** `version-sweep.sh --gates 6` (or any unknown number) would then run nothing and
+  print "✅ every requested gate passed". It gains a refusal (exit 2, naming gate 15 for 6) with self-test cases, and
+  loses `control_label` / `control_wanted` (gate 6's inverted control, nothing else uses them).
+- `ShellCrStripHazardTest`'s reach check names two scripts carrying the immune CR strip; `gameplay-smoke.sh` is replaced
+  by `dev-server-smoke.sh`, which carries it too (measured), so the check still names two real sites.
+- `SkillAvailability.java` is shipped code: its comment keeps its line count, so the release jars' SHA must not move.
+- **Proof:** `version-sweep.sh --self-test` (20 before; after = 20 − 6 control cases + the refusal cases);
+  `ShellCrStripHazardTest` red with the file deleted and the test unchanged, green after; common ×3 build (gate 1;
+  2,208 / 2,204 / 2,204); release jars ×3 SHA unchanged against F1's; probe jars rebuild (ProbeRun's strings).
+- **Rollback:** `git checkout d9ba29fa2 -- scripts/gameplay-smoke.sh scripts/gameplay_smoke_scenario.py
+  scripts/version-sweep.sh`, then revert F2's commit for the docs.
+
+**F2 RESULT (session 102, parent `d9ba29fa2`, 2026-11-14): done. §87 is done.**
+- **Deleted:** `scripts/gameplay-smoke.sh`, `scripts/gameplay_smoke_scenario.py` (`git rm`; both clean at the parent).
+  Every live reference re-pointed to gate 15 or kept as dated history; README and `wiki/` hold none (caveat pass).
+  `gradle.properties`' "brew-smoke.sh and gameplay-smoke.sh still carry their own copy" line removed: brew-smoke has
+  read the pin since 85.H M22a, so it was half stale before F2.
+- **AGENTS.md:** the non-negotiable, the hard rule (new step 3: the whole registry ×every loader × version, `--control`
+  on one cell per loader, `--only` never a release), the tooling table (gate 15's row replaces gameplay-smoke's;
+  boot-check's "gate 6's" → gate 15's), Definition of Done. **Ship gate table:** 6 🪦 retired, 15 added, gates 3 / 14 /
+  15 mandatory. Open rows: §87 closed, "gate 6 has no NeoForge / Forge form" closed, the Fabric-forwards gap line
+  removed; *Deferred*: the Trophy Hunter row removed (`hunter.trophy_hunter`, since R3).
+- **`version-sweep.sh`:** gates 3 and 5 only; `check_gates` refuses 6, an unknown gate, an empty list and commas only
+  (exit 2). Self-test 20 → **21 / 0** (−3 `control_label`, −3 `control_wanted`, +7 `check_gates`). Mutant accepting 6:
+  **2 fail** (the "6" and "3,6" cases). Live: `--gates 6` and `--gates ""` exit 2 with the message.
+- **`ShellCrStripHazardTest`:** red with the file deleted and the test unchanged (`theScanReachesTheRealScripts`, found
+  the strip in `[dev-server-smoke.sh, gen-milestone-advancements.sh]`), green after naming `dev-server-smoke.sh`.
+- **Self-tests of the edited scripts:** boot-check 143 / 0, brew-smoke 29 / 0, dev-server-smoke 88 / 0.
+- **Gate 1:** common 26.3 / 26.2 / 26.1.2 = 2,208 / 2,204 / 2,204, 0 failures, 0 stale XML (equal to F1's, same
+  nodes); fabric / neoforge / forge 26.3 = 54 / 18 / 29, 0 failures. **Release jars ×3 SHA == F1's** (`cd98876f…`,
+  `f0f80e86…`, `b6b5a734…`): no shipped byte moved. **Probe jars** ×9 fresh, shapecheck 369 mixin classes 0 bad, and
+  every one carries the new `gate 15's on this loader` scope text.
+- **Not run, stated:** gates 3 / 14 / 15 in game. F2 changed no shipped byte, and the probe-jar change is two verdict
+  strings that `boot-check.sh` only echoes; 85.J's release proof runs all three on the final bytes.
+- ⬜ **NEXT: 85.J** (release plumbing), owner's go.
 
 ### 87.C – 87.E — the scenario table (each row = scenario id → action → asserts; must-not-move skill in brackets)
 
@@ -1248,13 +1300,13 @@ archive); editing archived text; touching any frozen band's copy; any code.
 carried (the Fabric installer literal, both 85.B script bugs and the audit's MISSING row are already fixed, and
 stayed in the archive).*
 
-**The §85 work still ahead:** 85.I is done (M29 C, session 66); next **all of §87** (owner ruling, session 66), then 85.J release plumbing, 85.K `master` strip, 85.L the old
+**The §85 work still ahead:** 85.I is done (M29 C, session 66); **§87** (owner ruling, session 66) done in session 102; next 85.J release plumbing, 85.K `master` strip, 85.L the old
 per-line releases, 85.M docs. The plan is §85 *The plan*.
 
-- [ ] 🔴 **§87 — in-game feature tests on every loader × version** (owner, session 66). 87.A – 87.E7a-2 done
+- [x] ✅ **§87 — in-game feature tests on every loader × version** (owner, session 66). 87.A – 87.E7a-2 done
       (sessions 67 – 93; closed-sections table). The code of E7a-3, E7b, E8 and E9 is done (R1 – R4, sessions 95 –
       97), proven in game by T1 (session 98) and T2 (session 99: gates 1, 2, 3 + 14, the grid ×21, control, the seven
-      mutation batches; RESULT under "T"). 87.F F1 done (gate 6's four checks in gate 15; D-87F-1, Forge spawner mobs unmarked, fixed: `92e2f9153`). **Left:** 87.F F2 (gate 15 into AGENTS.md; gate 6 deleted, ruling 38). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
+      mutation batches; RESULT under "T"). 87.F F1 done (gate 6's four checks in gate 15; D-87F-1, Forge spawner mobs unmarked, fixed: `92e2f9153`). 87.F F2 done (session 102): gate 15 is a ship gate in AGENTS.md, gate 6 deleted (ruling 38). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
 - [x] **A camel kill paid Swords twice, once in 28 runs** (87.C3). ✅ **Closed, T2 (session 99): not a defect in
       mcMMO.** A zombie horse did it again on quilt-26.1.2 with one damage forward: `AbstractHorse` heals 1 in 1 of 900
       ticks, so the 1-health target was at 2 when struck and mcMMO correctly paid for 2. The harness read "before" too
@@ -1294,17 +1346,16 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
       manifest. 85.J decides whether they are re-plumbed per node. If they are, fix two carried defects with them:
       `probe-bands.py` exits **1** on an uncaught exception (should be 2, environment), and `extract-mc-surface.py`'s
       *"expected 42 mixin files, found 41"* warning, never investigated.
-- [ ] ⚠️ **Gate 6 (`gameplay-smoke.sh`) has no NeoForge / Forge form** (it drives a player with fabric-carpet). The
-      earning paths there are proven by the forward probe (gate 3 `--probe`) and the client smoke only.
+- [x] ✅ **Gate 6 (`gameplay-smoke.sh`) had no NeoForge / Forge form.** Closed by §87: gate 15 drives the earning
+      paths from a real client on all four loaders × every version, and gate 6 is deleted (87.F F2).
 - [ ] **Stated coverage gaps** (each recorded in the RESULT that found it; none is a known defect):
   - no gate drives a death, so **respawn** is unproven on NeoForge and Forge; the server forward probe covers no
     join / disconnect / respawn, and nothing client-side;
   - the persistence markers are stamped through the `EntityData` seam, not mcMMO's real breeding / spawner paths;
-  - Fabric's server forwards are gate 6's, run on 26.3 only since 85.E;
   - the settings screens' number boxes (typing, red text, Done disabled) are proven by `SettingsDraftTest`, not on a
     client; window resize and the pause-menu route to Forge's Mods list were never exercised;
   - `dev-server-smoke.sh`'s leaked-JVM stop branch ran on synthetic process lists only;
-  - `brew-smoke.sh` / `gameplay-smoke.sh` launch whatever launcher `boot-check.sh` last staged for that Minecraft.
+  - `brew-smoke.sh` launches whatever launcher `boot-check.sh` last staged for that Minecraft.
 - [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
@@ -1328,8 +1379,9 @@ per-line releases, 85.M docs. The plan is §85 *The plan*.
 **A person runs these.** Gate numbers are kept because source comments, scripts and the archives cite them. Every
 gate's `--self-test` runs first; **exit 2 is never a pass** (the environment failed and nothing was proven).
 
-🔴 **Gates 3 and 14 are MANDATORY before any push that can release** (AGENTS.md hard rule, §83): on **every loader ×
-every Minecraft version** the jar being released claims, from that band's own checkout, results recorded here.
+🔴 **Gates 3, 14 and 15 are MANDATORY before any push that can release** (AGENTS.md hard rule, §83; gate 15 since
+§87.F): on **every loader × every Minecraft version** the jar being released claims, from that band's own checkout,
+results recorded here.
 
 | # | gate | on `mc/26.x` |
 |---|---|---|
@@ -1338,11 +1390,12 @@ every Minecraft version** the jar being released claims, from that band's own ch
 | 3 | `boot-check.sh` | the **built jar** on a real server, per loader × version: `MCMMO_NODE=<node> scripts/boot-check.sh [--loader neoforge\|forge\|quilt --loader-version <build>] --probe <probe jar> <jar> <mc>`. With `--probe` it boots twice (persistence). Build Forge with `assemble` (`:jar` writes only `-slim`). `BOOT_CHECK_PORT=<n>` if 25565 is busy |
 | 4 | `extract-mc-surface.py` / `config-id-audit.py` | ⏸ the manifest half is suspended (Open rows). `config-id-audit.py --self-test` then `--check` (the committed `scripts/mc-ids.txt`): both exit 0 on `mc/26.x`, measured 2026-11-04 (§86) |
 | 5 | `brew-smoke.sh` | Fabric only; passes **with** its vanilla control failing. `BREW_SMOKE_PORT=<n>` |
-| 6 | `gameplay-smoke.sh` | Fabric only (carpet). `GAMEPLAY_SMOKE_CONTROL=1` must fail, and the control **inverts** its exit code (0 = failed as it must) |
+| 6 | 🪦 retired (§87.F, ruling 38) | `gameplay-smoke.sh`, Fabric only (carpet). Its 13 phases are gate 15's scenarios. Restore from `d9ba29fa2` |
 | 7, 9, 10, 11, 13 | 🪦 retired (R-al) | they kept several live branches in step. Restore from `dee3c01d8` if a second live development branch returns |
 | 8 | `ci-watch.sh` | after a push; meaningful again once 85.J's workflow exists |
 | 12 | `probe-bands.py --check` | ⏸ suspended (Open rows) |
 | 14 | `client-world-check.sh` | the **real game client** creates and joins a **new** world, per loader × version: `--loader fabric\|quilt\|neoforge\|forge --loader-version <build> --probe <probe jar> <jar> [<mc>]`. A game window opens; that is the point. ⚠️ Gradle's exit code is not the verdict: no PASS marker = FAIL |
+| 15 | `client-world-check.sh --scenarios` | the in-game feature tests (§87), same flags as 14. **Release:** the **whole** registry (no `--only`) exit 0 on every loader × version the jar claims, and `--control` exit 0 (every scenario failed, as it must) on one cell per loader. `--only` is a stop's own grid, never a release |
 | — | `dev-server-smoke.sh` | rung 3 for any gameplay, data, mixin, config or command change: the **source tree** on the dev server, `--loader <l> --node <node> <checks file>`. Never proves the artifact |
 
 The gate-by-gate history (every way each one was once vacuous, and the reasoning for each caveat) is in the
@@ -1402,5 +1455,3 @@ retired with the propagation guards (R-al). Open:
   no `1.20` cost figure exists in this repo, and none may be written from memory.
 - **Snapshot targets.** AGENTS.md *Build matrix*: full releases only, and no declared range that admits a snapshot.
 - **Test-suite split by cost** (old Phase 4.4). Trigger: any node's build exceeding ~30 min.
-- **Trophy Hunter gameplay proof.** Wiring-proven, not gameplay-proven: it is rank-gated and the smoke player is
-  Hunter 0. First thing to add if `gameplay-smoke.sh` is extended.
