@@ -1,8 +1,10 @@
 package com.gmail.nossr50.skills;
 
+import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import com.gmail.nossr50.util.text.RegistryKeys;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -60,8 +62,12 @@ public final class CombatXp {
         final double base = switch (category) {
             // Animals fall back to the generic Animals multiplier when unlisted.
             case ANIMAL -> config.getAnimalsXP(key);
-            // Monsters use their configured multiplier (0 if genuinely unlisted).
-            case MONSTER -> config.getCombatXP(key);
+            // Monsters use their configured multiplier. A vanilla one with no row pays 0 (CombatMultiplierCoverageTest
+            // keeps every vanilla monster listed); ANOTHER mod's pays Mod_Defaults.Combat.Monster (TODO.md §88.C C.2,
+            // owner answer 3), unless a row names it, 0 included, or the defaults are off.
+            case MONSTER -> config.hasCombatXP(key) || RegistryKeys.isVanilla(key) || !TagDefaults.current().enabled()
+                    ? config.getCombatXP(key)
+                    : config.getModDefaultMonsterXP();
             // Everything else: configured value if present, else the legacy 1.0 floor.
             case OTHER -> config.hasCombatXP(key) ? config.getCombatXP(key) : 1.0;
         };

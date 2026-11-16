@@ -1,6 +1,7 @@
 package com.gmail.nossr50.mc;
 
 import com.gmail.nossr50.config.AdvancedConfig;
+import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.config.skills.alchemy.PotionConfig;
 import com.gmail.nossr50.config.treasure.FishingTreasureConfig;
@@ -10,6 +11,7 @@ import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.config.SoundConfig;
 import com.gmail.nossr50.mc.commands.McMMOCommands;
+import com.gmail.nossr50.mc.compat.TagDefaultsScan;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.database.FlatFileProfileStore;
 import com.gmail.nossr50.config.DataFormatFence;
@@ -319,6 +321,11 @@ public class McMMOMod {
             // the first XP award -- see SkillAvailability, which explains why an absence read at the
             // wrong moment is indistinguishable from a version that genuinely lacks the items.
             SkillAvailability.probe();
+            // TODO.md §88.C C.2: classify other mods' items and blocks from their tags, for the ids no config row
+            // names. After the configs (it reads Mod_Defaults.Enabled) and before any block can be broken. It fails
+            // closed on its own: a throw installs no defaults and logs, and never takes the session down.
+            TagDefaultsScan.run(generalConfig == null || generalConfig.getModDefaultsEnabled(),
+                    getMaterialMapStore());
             // TODO 5.5 / risk R5: same moment, same argument. The shipped configs name ~690 items
             // and blocks and the mod supports a band of Minecraft versions, so a row naming
             // something this version does not have is normal -- dropping it SILENTLY is not.
@@ -414,6 +421,8 @@ public class McMMOMod {
             // to the recipe set the stopping server loaded.
             SmeltingListener.clearOwners();
             AlchemyListener.clearOwners();
+            // §88.C C.2: the tag defaults belong to the stopping server's registries and data packs.
+            TagDefaults.reset();
             // Pass 2 (Cooking): the campfire-owner tracker is a third map of the same kind and has
             // to be dropped for the same reason — a stale entry would pay the next world's cooks to
             // a UUID that owns nothing there.

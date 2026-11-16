@@ -2298,6 +2298,79 @@ cell as the vanilla-regression check, since C.1 touches every skill's key path.
   `HusbandryManager`, untouched; allay keys `allay` as before), so this is order / world-state interference inside
   a whole-registry run, an Open row. ⚠️ Not proven against the pre-C.1 jar (a ~70 min run), stated as evidence.
 
+#### C.2 — tag classification + tag defaults (session 116) — ✅ DONE (local commit), NOT PUSHED; owner review next
+
+**Owner, session 116:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*: taken as the yes on C.1. C.2 is this session's one milestone; stop after it. Asked at the start:
+1. **A modded weapon's tier** (Serrated Strikes / Skull Splitter target count): **durability ladder**. Its
+   `max_damage` against the vanilla swords' and axes' own: the ladder is read from the live vanilla items at server
+   start (lowest durability per tier), never pinned numbers; floor 1.
+2. **Green Thumb replants a modded crop: yes**, for a crop whose block places from its own seed item
+   (`Block#asItem`) and has an `age` property: final age = the wheat rule clamped below its max age.
+**Restore point:** `4731d6116`.
+
+**Measured (2026-11-16):** `c:ores` ships on every pinned build: Forge 62.0.9 / 63.0.2 / 64.x / 65.x / 66.x,
+NeoForge 26.3.0.99, Fabric API's `fabric-convention-tags-v2` (required by our Fabric / Quilt jar). Item tags
+`c:tools/bow|crossbow|mace|spear` on Fabric API + Forge, `c:tools/bow|crossbow|mace|trident` on NeoForge.
+
+**Plan.**
+1. **`config/compat/TagDefaults`, MC-free.** A snapshot built from plain strings: `item(id, tagIds, maxDamage)`,
+   `block(id, tagIds, seedId, maxAge)`. It holds every rule: which tag means which class, ore tier (`needs_diamond` >
+   `needs_iron` > `needs_stone` > none), the durability ladder (thresholds passed in), and **ignores `minecraft:` ids**
+   (C-D3). Item classes: `minecraft:swords|axes|pickaxes|shovels|hoes|spears`, `minecraft:enchantable/bow|crossbow|
+   trident|mace`, `c:tools/bow|crossbow|trident|mace|spear`, `minecraft:head_armor|chest_armor|leg_armor|foot_armor`.
+   Blocks: ore = `c:ores` ∪ `minecraft:ores`; `minecraft:mineable/pickaxe`, `minecraft:leaves`, `minecraft:logs`,
+   `minecraft:crops`. One installed instance (`install` / `current` / `reset`), `EMPTY` (disabled) by default.
+2. **`mc/compat/TagDefaultsScan`** at server start, after `ConfigBootstrap.loadAll`: walks `BuiltInRegistries.ITEM`
+   and `BLOCK`, hands each non-`minecraft` entry's tag ids, `max_damage`, seed and max age to the builder, installs
+   the snapshot, logs one INFO summary (counts per class, plus `#minecraft:swords`' **vanilla** member count, which is
+   non-zero only if tags are bound: the in-game proof the scan read real tags). Any throw → ERROR + `EMPTY`
+   installed (fail closed: no defaults, vanilla untouched). `Mod_Defaults.Enabled: false` → `EMPTY`. Reset at stop.
+3. **Consumers**, each `YAML → (C.3: mod files) → TagDefaults`, for namespaced keys only:
+   - `MaterialMapStore.is*` (sword … mace, tool, armor, ore, intended-tool pickaxe, Tree Feller destructible) and
+     `getWeaponTier` consult the snapshot after the vanilla set.
+   - `ExperienceConfig.getXp`: an explicit YAML row wins **including `0`** for a namespaced key (C.1's moved item);
+     else Mining ore tier XP / Woodcutting log / Herbalism crop from new `experience.yml` keys `Mod_Defaults.*`.
+     Super Breaker, Tree Feller and Green Terra follow from XP as they do for vanilla.
+   - `GeneralConfig.getDoubleDropsEnabled` / `getWoodcuttingDoubleDropsEnabled`: an explicit row wins **including
+     `false`**; else on for a defaulted ore / log / crop, per `config.yml` `Mod_Defaults.Bonus_Drops.<Skill>`.
+   - `CombatXp.baseXp`: an unlisted modded MONSTER pays `Mod_Defaults.Combat.Monster` (1.0); vanilla unlisted stays 0.
+   - Green Thumb: `getGreenThumbReplantMaterial` / `resolveGreenThumbReplant` fall back to the snapshot's crop seed /
+     max age.
+4. **Keys** (back-filled into an existing file by `ConfigLoader`): `config.yml` `Mod_Defaults.Enabled`,
+   `Mod_Defaults.Bonus_Drops.Mining|Woodcutting|Herbalism`; `experience.yml` `Mod_Defaults.Mining.Ore_Needs_Diamond_Tool
+   2400 / Ore_Needs_Iron_Tool 1300 / Ore_Needs_Stone_Tool 900 / Ore 400`, `Mod_Defaults.Woodcutting.Log 70`,
+   `Mod_Defaults.Herbalism.Crop 50`, `Mod_Defaults.Combat.Monster 1.0`.
+
+**Proof:** unit (`TagDefaultsTest` over fake tag views: every class, ore tier order, ladder + floor, `minecraft:` ids
+ignored, empty / disabled; consumer tests: modded ore XP per tier, explicit `0` / `false` beat the default, vanilla
+unlisted unchanged, modded monster 1.0, modded sword is a sword with its ladder tier, BlockBreakXp branches; a
+harness test that every vanilla sword / axe fed through the live ladder gets its own tier) + mutations; gate 2;
+gate 1 common ×3 + loaders 26.3; gate 14 on 4 loaders × 26.3 with the summary line read from each log (the scan runs
+on every loader's server-start event, which is per-loader timing); gate 15 `--only` mining, woodcutting, herbalism,
+swords, axes, combat on one 26.3 cell (vanilla regression; modded content in game is C.6).
+**C.6 gains** a `compat.crop` scenario (modded crop XP + replant) and `compat.weapon_tier`.
+
+**RESULT (session 116, 2026-11-16, uncommitted tree on `4731d6116`):**
+- Gate 2 `mixin-allow-audit --check` exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2292 / 2288 / 2288**, 0 failures,
+  stale_xml 0 (C.1 + TagDefaultsTest 11, ModDefaultsTest 9, ModdedCropReplantTest 3, TagDefaultsScanLadderTest 1);
+  fabric / neoforge / forge 26.3 = 54 / 18 / 29, 0 failures.
+- Mutations **12 / 12 killed** (explicit 0 dropped; getXp ignores defaults; explicit `false` ignored; monster default
+  dropped; isSword / getWeaponTier ignore modded; builder accepts `minecraft:`; iron ore reads stone; ladder `>` for
+  `>=`; replant clamp dropped; scan ladder takes max; modded crop never replants). Scan-not-called is gate 14's.
+- Gate 14 exit 0 on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 × 26.3, and on **each** the scan's
+  server-start line: `tags bound: #minecraft:swords has 7 vanilla members`, ladder `[0, 32, 131, 250, 1561, 2031]`, no
+  ERROR. So tags are bound at server start on all four loaders (measured, not assumed).
+- Gate 15 `--only mining.,woodcutting.,herbalism.,swords.,axes.,combat.` on fabric-26.3: **50 / 50 PASS** (vanilla
+  regression; modded content in game is C.6).
+- ⚠️ First gate 14 run went red: **"config.yml / experience.yml changed during the run"**. I had skipped the E.x YAML
+  reset, reasoning that `ConfigLoader` back-fills new keys; that back-fill IS the change the gate refuses. Reset the 16
+  cell files (each parse-identical to a shipped copy; byte-verified backups in scratchpad s116 `yml-backup/`), re-ran:
+  green. Any stop that adds a shipped YAML key needs the reset (gotchas.md 2026-11-16).
+
+**NOT doing in C.2:** repair / salvage (C.4); mod files (C.3); Excavation / `mineable/shovel` defaults (no reliable
+tag, 88.C NOT doing); modded `isEnchantable` (fishing treasure, outside scope); re-scan on `/reload`.
+
 **NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
 tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which
 has no reliable tag): each is an additive table later, no format bump; letting a mod file change any `minecraft:` id;

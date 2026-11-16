@@ -422,6 +422,24 @@ Green_Thumb_Replanting_Crops:
     Cocoa: true
     Sweet_Berry_Bush: true
 #
+#  Other mods' items, blocks and mobs
+###
+# What mcMMO does with another mod's content that no row in these files names. With Enabled: true, mcMMO reads their
+# tags at world start: a modded sword in #minecraft:swords is a sword for Swords, a modded ore in #c:ores pays Mining XP
+# by its harvest tier (experience.yml Mod_Defaults), a modded log or crop pays Woodcutting / Herbalism XP, a modded
+# hostile mob pays combat XP, and a modded crop with a seed is replanted by Green Thumb.
+# Vanilla blocks and items are never touched by this: they use the rows below and in experience.yml only.
+# To set one modded id yourself, add a row keyed by its full id in quotes, e.g. under Bonus_Drops.Mining:
+#     "othermod:ruby_ore": false
+# A row always wins over these defaults, a 0 or false included.
+Mod_Defaults:
+    Enabled: true
+    # Bonus drops for a modded ore (Mining), log (Woodcutting) or crop (Herbalism) with no Bonus_Drops row.
+    Bonus_Drops:
+        Mining: true
+        Woodcutting: true
+        Herbalism: true
+#
 #  Settings for Double Drops
 ###
 Bonus_Drops:

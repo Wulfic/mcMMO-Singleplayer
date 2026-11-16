@@ -1,7 +1,9 @@
 package com.gmail.nossr50.config;
 
+import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.util.text.RegistryKeys;
 import com.gmail.nossr50.util.text.StringUtils;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -329,9 +331,43 @@ public class GeneralConfig extends ConfigLoader {
         if (materialConfigString.equalsIgnoreCase("Lily_Pad")) {
             return false;
         }
-        return config.getBoolean(
-                "Bonus_Drops." + StringUtils.getCapitalized(skill.toString()) + "."
-                        + materialConfigString);
+        final String path = "Bonus_Drops." + StringUtils.getCapitalized(skill.toString()) + "." + materialConfigString;
+        // TODO.md §88.C C.2: an explicit row wins, `false` included; only ANOTHER mod's id with no row reaches the
+        // tag default. A vanilla id with no row stays off, as it always was.
+        if (config.contains(path) || RegistryKeys.isVanilla(materialConfigString)) {
+            return config.getBoolean(path);
+        }
+        return getModDefaultBonusDrops(skill, materialConfigString);
+    }
+
+    /**
+     * Whether another mod's block with no {@code Bonus_Drops} row gets bonus drops (TODO.md §88.C C.2): on for the
+     * blocks the tag defaults pay XP for (an ore for Mining, a log for Woodcutting, a crop for Herbalism), per
+     * {@code Mod_Defaults.Bonus_Drops.<Skill>}; off for anything else and while the defaults are off.
+     *
+     * @param key the block's table key ({@code othermod:ruby_ore})
+     */
+    public boolean getModDefaultBonusDrops(@NotNull PrimarySkillType skill, @NotNull String key) {
+        final TagDefaults defaults = TagDefaults.current();
+        if (!defaults.enabled()) {
+            return false;
+        }
+        final boolean defaulted = switch (skill) {
+            case MINING -> defaults.ore(key) != null;
+            case WOODCUTTING -> defaults.isLog(key);
+            case HERBALISM -> defaults.crop(key) != null;
+            default -> false;
+        };
+        return defaulted && config.getBoolean(
+                "Mod_Defaults.Bonus_Drops." + StringUtils.getCapitalized(skill.toString()), true);
+    }
+
+    /**
+     * {@code Mod_Defaults.Enabled} (TODO.md §88.C C.2): whether another mod's items, blocks and mobs that no row names
+     * get mcMMO's defaults from their tags. Off, they get nothing unless a row names them by their full id.
+     */
+    public boolean getModDefaultsEnabled() {
+        return config.getBoolean("Mod_Defaults.Enabled", true);
     }
 
     public boolean getDoubleDropsDisabled(PrimarySkillType skill) {
@@ -371,7 +407,7 @@ public class GeneralConfig extends ConfigLoader {
     }
 
     public boolean getWoodcuttingDoubleDropsEnabled(String materialConfigString) {
-        return config.getBoolean("Bonus_Drops.Woodcutting." + materialConfigString);
+        return getDoubleDropsEnabled(PrimarySkillType.WOODCUTTING, materialConfigString);
     }
 
     public boolean isGreenThumbReplantableCrop(String materialConfigString) {

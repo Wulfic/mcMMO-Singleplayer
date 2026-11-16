@@ -1,5 +1,6 @@
 package com.gmail.nossr50.util;
 
+import com.gmail.nossr50.config.compat.TagDefaults;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,8 +16,17 @@ import org.jetbrains.annotations.NotNull;
  * they extract the id path from a live item/block. Singleplayer port: the legacy Bukkit
  * {@code Material} convenience overloads are dropped (callers always hold the registry-path
  * String); every classifier is the String form.
+ *
+ * <p><b>Another mod's items and blocks</b> (TODO.md §88.C C.2): the sets here are vanilla's alone, keyed by path, and
+ * a modded id's key is its whole id, so no modded id is ever in one. The classifiers below then ask the session's
+ * {@link TagDefaults}, which knows only non-{@code minecraft} ids, from their tags. A vanilla answer is unchanged.
  */
 public class MaterialMapStore {
+
+    /** This world session's tag classification of other mods' content ({@link TagDefaults#EMPTY} outside one). */
+    private static @NotNull TagDefaults modded() {
+        return TagDefaults.current();
+    }
 
     /** The sixteen dye colours, in vanilla's order: the prefixes of every dyed block family. */
     private static final @NotNull List<String> DYE_COLORS = List.of("white", "orange", "magenta", "light_blue",
@@ -172,7 +182,7 @@ public class MaterialMapStore {
     }
 
     public boolean isTreeFellerDestructible(@NotNull String id) {
-        return treeFellerDestructibleWhiteList.contains(id);
+        return treeFellerDestructibleWhiteList.contains(id) || modded().isLeaves(id);
     }
 
     public boolean isHerbalismAbilityWhiteListed(@NotNull String id) {
@@ -804,11 +814,11 @@ public class MaterialMapStore {
      * @return true if the item id matches armor
      */
     public boolean isArmor(@NotNull String id) {
-        return armors.contains(id);
+        return armors.contains(id) || modded().isArmor(id);
     }
 
     public boolean isTool(@NotNull String id) {
-        return tools.contains(id);
+        return tools.contains(id) || modded().isTool(id);
     }
 
     public boolean isEnchantable(@NotNull String id) {
@@ -816,27 +826,27 @@ public class MaterialMapStore {
     }
 
     public boolean isOre(@NotNull String id) {
-        return ores.contains(id);
+        return ores.contains(id) || modded().ore(id) != null;
     }
 
     public boolean isBow(@NotNull String id) {
-        return bows.contains(id);
+        return bows.contains(id) || modded().is(TagDefaults.ItemClass.BOW, id);
     }
 
     public boolean isCrossbow(@NotNull String id) {
-        return crossbows.contains(id);
+        return crossbows.contains(id) || modded().is(TagDefaults.ItemClass.CROSSBOW, id);
     }
 
     public boolean isTrident(@NotNull String id) {
-        return tridents.contains(id);
+        return tridents.contains(id) || modded().is(TagDefaults.ItemClass.TRIDENT, id);
     }
 
     public boolean isMace(@NotNull String id) {
-        return maces.contains(id);
+        return maces.contains(id) || modded().is(TagDefaults.ItemClass.MACE, id);
     }
 
     public boolean isSpear(@NotNull String id) {
-        return spears.contains(id);
+        return spears.contains(id) || modded().is(TagDefaults.ItemClass.SPEAR, id);
     }
 
     /**
@@ -916,23 +926,23 @@ public class MaterialMapStore {
     }
 
     public boolean isSword(@NotNull String id) {
-        return swords.contains(id);
+        return swords.contains(id) || modded().is(TagDefaults.ItemClass.SWORD, id);
     }
 
     public boolean isAxe(@NotNull String id) {
-        return axes.contains(id);
+        return axes.contains(id) || modded().is(TagDefaults.ItemClass.AXE, id);
     }
 
     public boolean isPickAxe(@NotNull String id) {
-        return pickAxes.contains(id);
+        return pickAxes.contains(id) || modded().is(TagDefaults.ItemClass.PICKAXE, id);
     }
 
     public boolean isShovel(@NotNull String id) {
-        return shovels.contains(id);
+        return shovels.contains(id) || modded().is(TagDefaults.ItemClass.SHOVEL, id);
     }
 
     public boolean isHoe(@NotNull String id) {
-        return hoes.contains(id);
+        return hoes.contains(id) || modded().is(TagDefaults.ItemClass.HOE, id);
     }
 
     public boolean isNetheriteTool(@NotNull String id) {
@@ -1391,7 +1401,7 @@ public class MaterialMapStore {
     }
 
     public boolean isIntendedToolPickaxe(@NotNull String string) {
-        return intendedToolPickAxe.contains(string);
+        return intendedToolPickAxe.contains(string) || modded().isPickaxeMineable(string);
     }
 
     public @NotNull HashSet<String> getNetheriteArmor() {
@@ -1430,11 +1440,15 @@ public class MaterialMapStore {
         } else if (isNetheriteTool(id)) {
             return 5;
         }
-        return 0;
+        // Another mod's tool or weapon: its durability-ladder tier (owner, session 116); 0 for anything else.
+        return modded().weaponTier(id);
     }
 
-    /** Every sword and axe id this store knows: the weapons whose super ability cleaves. For the tier test. */
-    @NotNull Set<String> weaponIds() {
+    /**
+     * Every sword and axe id this store knows: the weapons whose super ability cleaves. Read by the tier test and by
+     * {@code mc/compat/TagDefaultsScan}, which builds the modded durability ladder from these items (§88.C C.2).
+     */
+    public @NotNull Set<String> weaponIds() {
         final Set<String> ids = new HashSet<>(swords);
         ids.addAll(axes);
         return Collections.unmodifiableSet(ids);

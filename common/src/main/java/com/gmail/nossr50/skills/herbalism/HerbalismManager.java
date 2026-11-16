@@ -1,5 +1,6 @@
 package com.gmail.nossr50.skills.herbalism;
 
+import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
@@ -20,6 +21,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.DoublePredicate;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Herbalism skill manager (Phase 10.3 port). The rank/config-driven XP math, the tall-plant XP
@@ -481,10 +483,36 @@ public class HerbalismManager extends SkillManager {
             case "cocoa" -> finalAge = greenThumbStage >= 2 ? 1 : 0;
             case "sweet_berry_bush" -> finalAge = greenTerraActive || greenThumbStage >= 2 ? 1 : 0;
             default -> {
-                return Optional.empty();
+                final TagDefaults.Crop crop = moddedReplantableCrop(path);
+                if (crop == null) {
+                    return Optional.empty();
+                }
+                finalAge = moddedCropReplantAge(greenThumbStage, crop.maxAge());
             }
         }
         return Optional.of(new GreenThumbReplant(finalAge, false));
+    }
+
+    /**
+     * Another mod's crop that Green Thumb replants (TODO.md §88.C C.2, owner session 116): a {@code #minecraft:crops}
+     * block with a seed item and an {@code age} property, with no {@code Green_Thumb_Replanting_Crops} veto checked
+     * by the caller. {@code null} for anything else, vanilla included (vanilla's crops are the switch's).
+     */
+    static @Nullable TagDefaults.Crop moddedReplantableCrop(@NotNull String key) {
+        final TagDefaults defaults = TagDefaults.current();
+        if (!defaults.enabled()) {
+            return null;
+        }
+        final TagDefaults.Crop crop = defaults.crop(key);
+        return crop == null || crop.seedKey() == null ? null : crop;
+    }
+
+    /**
+     * A mature modded crop's replant age: wheat's rule (the Green Thumb stage) held below the crop's own maximum, so
+     * a replant never comes back already ripe (owner, session 116).
+     */
+    static int moddedCropReplantAge(int greenThumbStage, int maxAge) {
+        return Math.max(0, Math.min(greenThumbStage, maxAge - 1));
     }
 
     /**
@@ -505,7 +533,10 @@ public class HerbalismManager extends SkillManager {
             case "cocoa" -> Optional.of("cocoa_beans");
             case "torchflower" -> Optional.of("torchflower_seeds");
             case "sweet_berry_bush" -> Optional.of("sweet_berries");
-            default -> Optional.empty();
+            default -> {
+                final TagDefaults.Crop crop = moddedReplantableCrop(RegistryKeys.key(cropRegistryPath));
+                yield crop == null ? Optional.empty() : Optional.of(crop.seedKey());
+            }
         };
     }
 

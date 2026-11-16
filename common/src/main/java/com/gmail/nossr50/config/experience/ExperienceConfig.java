@@ -3,6 +3,7 @@ package com.gmail.nossr50.config.experience;
 import com.gmail.nossr50.config.ConfigIdSkips;
 import com.gmail.nossr50.config.ConfigLoader;
 import com.gmail.nossr50.config.YamlConfiguration;
+import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.experience.FormulaType;
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
 import com.gmail.nossr50.datatypes.skills.MaterialType;
@@ -15,6 +16,7 @@ import com.gmail.nossr50.skills.husbandry.HusbandryManager;
 import com.gmail.nossr50.skills.hunter.HunterManager;
 import com.gmail.nossr50.skills.stealth.StealthXpSettings;
 import com.gmail.nossr50.skills.unarmored.UnarmoredManager;
+import com.gmail.nossr50.util.text.RegistryKeys;
 import com.gmail.nossr50.util.text.StringUtils;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -81,7 +83,10 @@ public class ExperienceConfig extends ConfigLoader {
                     continue;
                 }
                 final int xp = section.getInt(key, 0);
-                if (xp > 0) {
+                // TODO.md §88.C C.2: a row for ANOTHER mod's id keeps an explicit 0, because for that id "absent"
+                // means "use the tag default" and 0 means "pay nothing". A vanilla row has no default to beat, so
+                // its 0 is dropped as before.
+                if (xp > 0 || (xp == 0 && !RegistryKeys.isVanilla(key))) {
                     experienceMap.put(key, xp);
                 }
             }
@@ -394,7 +399,58 @@ public class ExperienceConfig extends ConfigLoader {
     /* Materials — keyed by config-material string (see ConfigStringUtils). */
     public int getXp(PrimarySkillType skill, String materialConfigString) {
         final Map<String, Integer> skillMap = blockExperienceMap.get(skill);
-        return skillMap == null ? 0 : skillMap.getOrDefault(materialConfigString, 0);
+        final Integer row = skillMap == null ? null : skillMap.get(materialConfigString);
+        if (row != null) {
+            return row;
+        }
+        return RegistryKeys.isVanilla(materialConfigString) ? 0 : getModDefaultXp(skill, materialConfigString);
+    }
+
+    /**
+     * The XP another mod's block pays when no row names it (TODO.md §88.C C.2, C-D6): a modded ore by its harvest
+     * tier, a modded log, a modded crop. Everything else, and everything while the defaults are off, pays 0.
+     *
+     * @param key the block's table key ({@code othermod:ruby_ore})
+     */
+    public int getModDefaultXp(@NotNull PrimarySkillType skill, @NotNull String key) {
+        final TagDefaults defaults = TagDefaults.current();
+        if (!defaults.enabled()) {
+            return 0;
+        }
+        return switch (skill) {
+            case MINING -> {
+                final TagDefaults.OreTier tier = defaults.ore(key);
+                yield tier == null ? 0 : getModDefaultOreXp(tier);
+            }
+            case WOODCUTTING -> defaults.isLog(key) ? getModDefaultLogXp() : 0;
+            case HERBALISM -> defaults.crop(key) != null ? getModDefaultCropXp() : 0;
+            default -> 0;
+        };
+    }
+
+    /** {@code Mod_Defaults.Mining.*}: a modded ore's Mining XP by the tier its {@code needs_*_tool} tag names. */
+    public int getModDefaultOreXp(@NotNull TagDefaults.OreTier tier) {
+        return switch (tier) {
+            case DIAMOND -> config.getInt("Mod_Defaults.Mining.Ore_Needs_Diamond_Tool", 2400);
+            case IRON -> config.getInt("Mod_Defaults.Mining.Ore_Needs_Iron_Tool", 1300);
+            case STONE -> config.getInt("Mod_Defaults.Mining.Ore_Needs_Stone_Tool", 900);
+            case ANY -> config.getInt("Mod_Defaults.Mining.Ore", 400);
+        };
+    }
+
+    /** {@code Mod_Defaults.Woodcutting.Log}: a modded {@code #minecraft:logs} block's Woodcutting XP. */
+    public int getModDefaultLogXp() {
+        return config.getInt("Mod_Defaults.Woodcutting.Log", 70);
+    }
+
+    /** {@code Mod_Defaults.Herbalism.Crop}: a modded {@code #minecraft:crops} block's Herbalism XP. */
+    public int getModDefaultCropXp() {
+        return config.getInt("Mod_Defaults.Herbalism.Crop", 50);
+    }
+
+    /** {@code Mod_Defaults.Combat.Monster}: the combat multiplier of a modded hostile mob no row names. */
+    public double getModDefaultMonsterXP() {
+        return config.getDouble("Mod_Defaults.Combat.Monster", 1.0);
     }
 
     public boolean doesBlockGiveSkillXP(PrimarySkillType skill, String materialConfigString) {

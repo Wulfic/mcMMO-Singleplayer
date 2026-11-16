@@ -482,6 +482,29 @@ Conversion:
     Exp_Modifier: 1
 
 #
+#  XP for other mods' blocks and mobs that no row below names
+###
+# Used only while config.yml Mod_Defaults.Enabled is true; vanilla blocks and mobs never read these.
+# A row below keyed by the full id in quotes always wins, a 0 included, e.g. under Experience_Values.Mining:
+#     "othermod:ruby_ore": 1500
+Mod_Defaults:
+    # A modded ore (#c:ores, or #minecraft:ores where it exists), by the harvest tier its tags name.
+    Mining:
+        Ore_Needs_Diamond_Tool: 2400
+        Ore_Needs_Iron_Tool: 1300
+        Ore_Needs_Stone_Tool: 900
+        Ore: 400
+    # A modded #minecraft:logs block (Oak_Log pays 70).
+    Woodcutting:
+        Log: 70
+    # A modded #minecraft:crops block, when mature (Wheat pays 50).
+    Herbalism:
+        Crop: 50
+    # The combat multiplier of a modded hostile mob (Zombie is 2.0). Modded animals use Combat.Multiplier.Animals.
+    Combat:
+        Monster: 1.0
+
+#
 #  Settings for XP distribution
 ###
 Experience_Values:

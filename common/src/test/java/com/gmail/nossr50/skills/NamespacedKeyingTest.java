@@ -88,7 +88,7 @@ class NamespacedKeyingTest {
     void aModdedMonsterNoOneKeyedDoesNotPayItsVanillaNamesakesMultiplier() {
         assertTrue(CombatXp.baseXp("minecraft:zombie", MobCategory.MONSTER) > 0, "control: vanilla zombie pays");
         assertEquals(0.0, CombatXp.baseXp("othermod:zombie", MobCategory.MONSTER),
-                "C.1 interim: an unlisted modded monster pays 0 (C.2 gives it the 1.0 default)");
+                "with no tag defaults installed an unlisted modded monster pays 0 (C.2's 1.0: ModDefaultsTest)");
     }
 
     @Test

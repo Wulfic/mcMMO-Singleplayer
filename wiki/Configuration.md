@@ -233,6 +233,35 @@ Skills:
 
 > **26.x jars:** `settings.toml` → `[level_caps]`, one per skill, for example `level_cap_mining`.
 
+### Other mods' items, blocks and mobs
+
+When a world starts, mcMMO reads the tags of every item and block another mod adds. A modded sword in `#minecraft:swords` is a sword for Swords and Serrated Strikes (its tier, which sets how many mobs the ability hits, comes from its durability against the vanilla swords'). A modded ore in `#c:ores` pays Mining XP by the tool it needs. A modded log or crop pays Woodcutting or Herbalism XP, and Green Thumb replants a modded crop from its own seed. A modded hostile mob pays combat XP. Vanilla blocks, items and mobs are never changed by this.
+
+```yaml
+# experience.yml: the XP those defaults pay
+Mod_Defaults:
+    Mining:
+        Ore_Needs_Diamond_Tool: 2400
+        Ore_Needs_Iron_Tool: 1300
+        Ore_Needs_Stone_Tool: 900
+        Ore: 400
+    Woodcutting:
+        Log: 70
+    Herbalism:
+        Crop: 50
+    Combat:
+        Monster: 1.0
+# config.yml: the switches
+Mod_Defaults:
+    Enabled: true          # false = another mod's content gets nothing unless a row names it
+    Bonus_Drops:
+        Mining: true
+        Woodcutting: true
+        Herbalism: true
+```
+
+To set one modded block or mob yourself, add a row keyed by its **full id, in quotes**, where its vanilla cousins are listed: `"othermod:ruby_ore": 1500` under `Experience_Values.Mining`, `"othermod:ruby_ore": false` under `Bonus_Drops.Mining`, `"othermod:goblin": 2.5` under `Experience_Values.Combat.Multiplier`. A row always wins over the defaults, and a `0` or `false` row switches that one id off. A bare key such as `Ruby_Ore` means `minecraft:ruby_ore` only.
+
 ### Quieten it down
 
 `sounds.yml` has a per-event enable plus volume and pitch. `config.yml` has `Abilities.Messages` and per-skill `Anvil_Messages` / `Anvil_*_Sounds`. On **26.x jars**, the ones on the settings screen (the master volume, `Abilities.Messages`, the anvil messages) are in `settings.toml` instead.
