@@ -84,13 +84,19 @@ public enum SuperAbilityType {
             "Crossbows.Skills.SSG.Refresh",
             "Crossbows.Skills.SSG.Other.Off",
             "Crossbows.SubSkill.SuperShotgun.Name"),
-    TRIDENTS_SUPER_ABILITY(
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder"),
+    /**
+     * Tridents' super ability (88.E E.4, owner-approved design; upstream never designed one): while it is on, a thrown
+     * trident that hits a mob calls down a lightning bolt that is only for show and deals {@code Bonus_Damage} more,
+     * and every trident thrown comes back as if it had Loyalty. Readied by a sneaking right-click with the trident,
+     * fired by the next throw.
+     */
+    TEMPEST(
+            "Tridents.Skills.Tempest.On",
+            "Tridents.Skills.Tempest.Off",
+            "Tridents.Skills.Tempest.Other.On",
+            "Tridents.Skills.Tempest.Refresh",
+            "Tridents.Skills.Tempest.Other.Off",
+            "Tridents.SubSkill.Tempest.Name"),
     /**
      * Maces' super ability (88.E E.1, owner-approved design; upstream never designed one): while it
      * is on, every mace hit sends a shockwave through the hostile mobs around the one struck. Readied
@@ -188,6 +194,7 @@ public enum SuperAbilityType {
         SHOCKWAVE.subSkillTypeDefinition = SubSkillType.MACES_SHOCKWAVE;
         EXPLOSIVE_SHOT.subSkillTypeDefinition = SubSkillType.ARCHERY_EXPLOSIVE_SHOT;
         SUPER_SHOTGUN.subSkillTypeDefinition = SubSkillType.CROSSBOWS_SUPER_SHOTGUN;
+        TEMPEST.subSkillTypeDefinition = SubSkillType.TRIDENTS_TEMPEST;
         // ⚠️ NOMINAL binding, and the only one in this map that is. Second Wind has THREE sub-skills
         // (PARKOUR_/SWIMMING_/FLYING_SECOND_WIND, one per medium) because a sub-skill's parent is
         // derived from its enum name prefix and no one constant can span three parents -- but it is

@@ -3,6 +3,7 @@ package com.gmail.nossr50.mc.listeners;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.ExplosiveShot;
+import com.gmail.nossr50.platform.Tempest;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.archery.Archery;
@@ -16,6 +17,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -77,6 +79,12 @@ public final class ProjectileListener {
         if (projectile instanceof AbstractArrow bowArrow && Archery.currentBowShotForce() != null
                 && bowArrow.getOwner() instanceof ServerPlayer bowman) {
             ExplosiveShot.onBowShot(bowArrow, bowman);
+        }
+        // Tempest (88.E E.4): a player's thrown trident. A ThrownTrident's owner is the player only for a player's own
+        // throw (TridentItem#releaseUsing); a drowned's has the drowned, and a dispenser cannot throw one.
+        if (projectile instanceof ThrownTrident trident && trident.getOwner() instanceof ServerPlayer thrower) {
+            Tempest.onThrow(trident, thrower);
+            return;
         }
         if (!(projectile instanceof Arrow arrow)) {
             return;

@@ -141,6 +141,13 @@ public class AdvancedConfig extends ConfigLoader {
                     + "most " + SUPER_SHOTGUN_SPREAD_MAX + ". Using " + SUPER_SHOTGUN_SPREAD_DEFAULT + " instead.");
         }
 
+        /* TRIDENTS */
+        final double tempestBonus = config.getDouble(TEMPEST_BONUS_KEY, TEMPEST_BONUS_DEFAULT);
+        if (!isTempestBonusAccepted(tempestBonus)) {
+            reason.add(TEMPEST_BONUS_KEY + " is " + tempestBonus + "; it must be greater than 0 and at most "
+                    + TEMPEST_BONUS_MAX + ". Using " + TEMPEST_BONUS_DEFAULT + " instead.");
+        }
+
         /* AXES */
         if (getAxeMasteryRankDamageMultiplier() < 0) {
             reason.add("Skills.Axes.AxeMastery.RankDamageMultiplier should be at least 0!");
@@ -1210,6 +1217,27 @@ public class AdvancedConfig extends ConfigLoader {
     public float getSuperShotgunSpreadDegrees() {
         final double configured = config.getDouble(SUPER_SHOTGUN_SPREAD_KEY, SUPER_SHOTGUN_SPREAD_DEFAULT);
         return (float) (isSuperShotgunSpreadAccepted(configured) ? configured : SUPER_SHOTGUN_SPREAD_DEFAULT);
+    }
+
+    static final String TEMPEST_BONUS_KEY = "Skills.Tridents.Tempest.Bonus_Damage";
+    /** Vanilla lightning's own damage (owner, session 112: a flat 5). */
+    static final double TEMPEST_BONUS_DEFAULT = 5.0D;
+    /** Twenty more on a thrown trident's 8 kills most mobs outright; past that the ability is a one-shot button. */
+    static final double TEMPEST_BONUS_MAX = 20.0D;
+
+    static boolean isTempestBonusAccepted(double bonus) {
+        return bonus > 0 && bonus <= TEMPEST_BONUS_MAX;
+    }
+
+    /**
+     * How much more a trident thrown while Tempest is on deals to the mob it hits (88.E E.4). A value outside (0, 20] is
+     * <b>refused back to the default</b>, never honoured: 0 or below is an ability that does nothing (or heals), and a
+     * huge one a one-shot. Logged once at load by {@link #validateKeys()}; this runs on every strike, so it refuses
+     * silently.
+     */
+    public float getTempestBonusDamage() {
+        final double configured = config.getDouble(TEMPEST_BONUS_KEY, TEMPEST_BONUS_DEFAULT);
+        return (float) (isTempestBonusAccepted(configured) ? configured : TEMPEST_BONUS_DEFAULT);
     }
 
     /* EXCAVATION */

@@ -34,6 +34,7 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.platform.CombatUtils;
 import com.gmail.nossr50.platform.ExplosiveShot;
+import com.gmail.nossr50.platform.Tempest;
 import com.gmail.nossr50.platform.ParticleEffectUtils;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
@@ -998,8 +999,8 @@ public final class EntityDamageListener {
             return amount; // data not loaded (e.g. mid-join).
         }
 
-        if (projectile instanceof ThrownTrident) {
-            return applyTridentImpale(mmoPlayer, target, amount);
+        if (projectile instanceof ThrownTrident trident) {
+            return applyTridentImpale(mmoPlayer, target, trident, amount);
         }
 
         if (isCrossbowShot(projectile)) {
@@ -1136,8 +1137,14 @@ public final class EntityDamageListener {
      * {@code processTridentCombatRanged}) plus its per-hit Tridents XP. Unlike the melee trident path,
      * the ranged bonus is <em>not</em> scaled by attack strength — a thrown trident has no swing to
      * charge.
+     *
+     * <p>Tempest (88.E E.4) adds its strike here too, after Impale and before Limit Break and the XP: a
+     * trident thrown while Tempest was on deals {@code Bonus_Damage} more and calls its bolt, and Tridents
+     * pays per-hit XP on the whole hit, as approved. Below the PVE gate, as Impale: a skill switched off
+     * for mobs strikes nothing.
      */
-    private static float applyTridentImpale(McMMOPlayer mmoPlayer, LivingEntity target, float amount) {
+    private static float applyTridentImpale(McMMOPlayer mmoPlayer, LivingEntity target, ThrownTrident trident,
+            float amount) {
         if (!CombatUtils.canCombatSkillsTrigger(PrimarySkillType.TRIDENTS, target)) {
             return amount;
         }
@@ -1150,6 +1157,7 @@ public final class EntityDamageListener {
         if (tridents.canImpale()) {
             boostedDamage = amount + (float) tridents.impaleDamageBonus();
         }
+        boostedDamage += Tempest.strike(trident, target);
         // Unscaled here but attack-strength-scaled on the melee path — that split is legacy's own
         // (processTridentCombatRanged vs processTridentCombatMelee) and is the same reason Impale
         // itself is scaled in MeleeDamageBonus and flat here.
@@ -1662,8 +1670,8 @@ public final class EntityDamageListener {
      * returns immediately when the ability is already running.
      *
      * <p>Only the first three have a combat activation upstream. Shockwave is this port's own (88.E
-     * E.1, owner-approved). Tridents' and Spears' supers are still placeholders, and Archery /
-     * Crossbows are not melee.
+     * E.1, owner-approved). Tempest (E.4) is fired by a throw, not a jab ({@code Tempest#onThrow}),
+     * Spears' super is still a placeholder, and Archery / Crossbows are not melee.
      *
      * <p>Package-private rather than private so the weapon→skill dispatch can be unit-tested MC-free
      * (both parameters are MC-free). Note what that test can and cannot prove: it pins the mapping and
@@ -1699,8 +1707,9 @@ public final class EntityDamageListener {
                 }
             }
             case TRIDENT, SPEAR, OTHER -> {
-                // No super ability fired by a melee hit here: Tridents' and Spears' are still
-                // placeholders with no behaviour (TODO.md 88.E E.4 / E.5).
+                // No super ability fired by a melee hit here. A readied trident fires Tempest by its
+                // next THROW (TODO.md 88.E E.4, Tempest#onThrow), so a jab leaves the ready waiting;
+                // Spears' is still a placeholder with no behaviour (E.5).
             }
         }
     }

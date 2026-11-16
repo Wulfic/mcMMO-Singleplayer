@@ -73,6 +73,8 @@ class SkillToolsTest {
         assertSame(ToolType.BOW, skillTools.getPrimarySkillToolType(PrimarySkillType.ARCHERY));
         // Crossbows' crossbow readies Super Shotgun (E.3).
         assertSame(ToolType.CROSSBOW, skillTools.getPrimarySkillToolType(PrimarySkillType.CROSSBOWS));
+        // Tridents' trident readies Tempest (E.4).
+        assertSame(ToolType.TRIDENTS, skillTools.getPrimarySkillToolType(PrimarySkillType.TRIDENTS));
         assertNull(skillTools.getPrimarySkillToolType(PrimarySkillType.FISHING));
     }
 

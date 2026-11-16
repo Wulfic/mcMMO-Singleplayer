@@ -106,6 +106,7 @@ Abilities:
         Smoke_Bomb: 240
         Super_Breaker: 240
         Super_Shotgun: 240
+        Tempest: 240
         Tree_Feller: 240
     Max_Seconds:
         Berserk: 0
@@ -121,6 +122,7 @@ Abilities:
         Smoke_Bomb: 0
         Super_Breaker: 0
         Super_Shotgun: 0
+        Tempest: 0
         Tree_Feller: 0
     Limits:
         Tree_Feller_Threshold: 1000

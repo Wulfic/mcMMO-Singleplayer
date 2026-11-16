@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 + E.2 + E.3 done sessions 109 / 110 / 111); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 – E.4 done sessions 109 – 112); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1650,7 +1650,7 @@ caveat grep for any claim that sub-skill detail is missing.
     gate 14 (the release proof runs every cell). Docs: wiki Commands (new section), Differences-from-mcMMO
     (`/mmoinfo` is this page), README.
 
-### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅, E.2 Explosive Shot ✅, E.3 Super Shotgun ✅; E.4 Tempest next)
+### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅, E.2 Explosive Shot ✅, E.3 Super Shotgun ✅, E.4 Tempest ✅; E.5 Skewer next)
 
 **Owner approval (session 109, 2026-11-15), asked at the session's start:** *"Approve all five"*, as proposed below.
 No upstream design exists for any of them (87.D D-M1), so these are new designs, not ports.
@@ -1930,6 +1930,99 @@ Extra_Bolts range check dropped (unit). Gate 1 (common × 3 + loaders 26.3), gat
     runs every cell, full registry); in game: a loaded rocket (unit-read: the extras copy the loaded stack, and
     `createProjectile` makes a rocket of a rocket), a tipped / spectral bolt, a NeoForge / Forge cancelled shot
     (read, not driven), Trick Shot on an extra.
+
+#### E.4 — Tempest (Tridents) — session 112 — ✅ DONE (local commit)
+
+**Restore point:** `b3117757c`. Undo while unpushed: `git revert` the E.4 commit. Milestone: E.4 proven → STOP.
+
+**Owner, session 112 (asked at the start):** the bonus is a **flat +5** (vanilla lightning's own damage), added to the
+trident's hit, `advanced.yml Skills.Tridents.Tempest.Bonus_Damage`.
+
+**Measured (javap, 26.1.2 / 26.2 / 26.3 alike):** a player's throw is `TridentItem#releaseUsing` →
+`Projectile.spawnProjectileFromRotation(ThrownTrident::new, …)`, which reaches `Projectile#spawnProjectile` (mcMMO's
+launch funnel, `ProjectileSpawnMixin`), owner = the player; a Riptide trident launches the player and throws nothing.
+Loyalty is the synced byte `ThrownTrident.ID_LOYALTY` (private static), set from the item at construction and re-read
+from the item on load; `tick()` flies the trident back when it is > 0 and the trident has dealt damage or sat in the
+ground 4 ticks, so a hit and a miss both return. 🔴 **`LightningBolt.visualOnly` gates only `spawnFire` and the
+entity-damage loop**: a visual-only bolt's server tick still calls `powerLightningRod`, `clearCopperOnLightningStrike`
+(scrapes the copper under it), the `LIGHTNING_STRIKE` game event (sculk) and, at its end, the lightning advancement
+trigger. `setVisualOnly(boolean)` exists on all three nodes.
+
+**Decisions (mine, inside the approved design):**
+1. `TRIDENTS_SUPER_ABILITY` → `TEMPEST` (config key `Tempest`; a `cooldowns.TRIDENTS_SUPER_ABILITY` profile key is
+   ignored on load and dropped on save, ruling 40), `SubSkillType.TRIDENTS_TEMPEST(1)`, token `tempest`, locale
+   `Tridents.Skills.Tempest.*` + `Tridents.SubSkill.Tempest.*`.
+2. Ready: `TRIDENTS → ToolType.TRIDENTS` in the tool map; the sneaking ready (`readyRangedWhenSneaking`) readies
+   Tridents too: a sneaking right-click starts the throw's charge and readies the trident. A melee hit with a readied
+   trident does nothing (the ready waits for a throw). A Riptide trident readies and never throws, so its ready lapses.
+3. Activation at the throw (`ProjectileListener.onProjectileSpawn`, a `ThrownTrident` a player owns →
+   `Tempest.onThrow`): a readied trident → `checkAbilityActivation(TRIDENTS)`; every trident thrown while Tempest is on
+   (rank unlocked) is marked and its Loyalty set to `max(own, 3)` through `ThrownTridentAccessor`, so it comes back
+   whether it hits or misses (Loyalty's own rule). Mark cleared after 2 minutes as the arrow marks.
+4. The strike, in the damage seam's trident arm (`applyTridentImpale`, after its PVE gate): a marked trident spends its
+   mark (one strike per throw), adds `Bonus_Damage` before Limit Break and the XP (so Tridents pays per-hit XP on the
+   whole hit, as approved), and calls a bolt at the struck mob's feet. The struck mob is whatever the trident hit, as
+   Impale: the player chose it (no hostile filter; nothing else is touched).
+5. The bolt is mcMMO's own, so it is visual only for real: `setVisualOnly(true)`, kept in `Tempest`'s weak set, and
+   `LightningBoltTempestMixin` at `LightningBolt#tick` HEAD cancels the server tick of a bolt in that set (no copper
+   scrape, no rod power, no game event, no advancement trigger, no fire, no damage) and discards it after 20 ticks.
+   The client ticks its own copy: flash, sky flash and thunder are vanilla's.
+6. `advanced.yml Skills.Tridents.Tempest.Bonus_Damage: 5.0`, (0, 20], else the default with a load warning.
+7. `/mcstats tridents` gains `Tempest Length`. Locale `.Name/.Description/.Stat` + `.On/.Off/.Other.On/.Other.Off/
+   .Refresh`.
+
+**Proof:** unit: `TridentsManager` gates (not readied / readied / rank-locked / on), the loyalty rule, `AdvancedConfig`
+range + default, the sneaking trident ready (`RangedReadyTest`), the tool map, `PlaceholderSuperAbilityTest` 2 → 1,
+sub-skill floors 114 → 115. Gate 15 `tridents.tempest`: a sturdy zombie with its armour taken off (so damage is not
+scaled), standing on weathered copper down the lane. (1) a plain throw: nothing readied, nothing on, no bolt, the
+trident's Loyalty 0, Tridents paid legacy's per-hit figure. Health back to full. (2) a sneaking throw: Tempest on; the
+zombie lost exactly `Bonus_Damage` more than in (1); a lightning bolt stood at it; the copper under it is still
+weathered and no fire is near; the trident's Loyalty is 3; Tridents paid legacy's figure on what it lost. Mutations:
+M1 the trident's sneaking ready dropped, M2 the bonus dropped, M3 the Loyalty not set, M4 the bolt's tick not
+cancelled (copper scraped), M5 no bolt (gate 15, mutant jars); M6 the Bonus_Damage range check, M7 the readied-trident
+gate (unit). Gate 1 (common × 3 + loaders 26.3), gate 2, gate 14 + gate 15 `--only tridents.tempest` (+ `--control`)
+on all four loaders at 26.3. Wiki + README + caveat grep.
+
+**NOT doing in E.4:** a storm, Channeling's rules, mob conversions (a charged creeper, a witch), a bolt on a block
+hit (only a struck mob calls one), keeping the Loyalty across a save mid-flight (vanilla re-reads it from the item: the
+trident then lands as a plain one), a Riptide arm.
+
+- **RESULT (session 112, 2026-11-15): done.** In game, every loader at 26.3: a plain throw readied nothing, called no
+  bolt and flew with Loyalty 0; the armourless zombie lost **11.0** (the trident's 8 plus Impale's rank bonus at the level the scenario held) and Tridents paid
+  **220**. A sneaking throw turned Tempest on; one bolt stood at the struck zombie's feet; the trident flew with Loyalty
+  **3**; the zombie lost **16.0**, exactly Bonus_Damage more; Tridents paid **320** (legacy's per-hit figure on the whole
+  hit); 30 ticks on the bolt was gone, the weathered copper under it untouched, no fire near.
+  - Tests +9: `TridentsManagerTest` 3 (readied gate, unlock + on gate, the Loyalty rule), `AdvancedConfigTest` 3
+    (shipped 5, 0 / -5 / 20.5 / 1000 refused, 20 / 0.5 honoured), `RangedReadyTest` 2 (a sneaking trident click
+    readies Tridents, a plain one nothing; the off-hand hint case gains a trident), `RangedSubSkillsWikiTest` 1 (the
+    Skills.md row's bonus, gesture, Loyalty and "only for show", from advanced.yml and `TEMPEST_LOYALTY`). Floors
+    moved on purpose: 114 → 115 sub-skills, `PlaceholderSuperAbilityTest` two → one (Spears), `EXPECTED_COUNT`
+    216 → 217, the tool map's TRIDENTS null → TRIDENTS, settings id `abilities.cooldown_tempest` appended, plaque
+    `rank/tridents_tempest` generated. `Ranged.watch` also remembers the striking projectile (`.projectile`).
+  - Mutations 8/8 killed. Gate 15, Fabric 26.3 mutant jars (`s112/mut-g15-e4.sh`; each source restored and
+    hash-checked before the game launched, node jar rebuilt after): M1 the trident's sneaking ready dropped → `(2) the
+    sneaking throw did not turn Tempest on`; M2 bonus dropped → `Tempest added 0.0, not Bonus_Damage 5.0`; M3 Loyalty
+    not set → `(2) the trident flew with Loyalty 0`; M4 the bolt's tick not cancelled → `the weathered copper under the
+    zombie is now minecraft:copper_block: the bolt scraped it`; M5 no bolt → `(2) 0 lightning bolt(s) stood at the
+    zombie's feet`. Unit (`s112/mut_unit_e4.py`): M6 the Bonus_Damage range check →
+    `anOutOfRangeTempestBonusIsRefusedBackToItsDefault`, M7 the readied-trident gate →
+    `tempestActivatesOnlyFromAReadiedTrident`, M8 the Loyalty max → `aTempestTridentReturnsWithLoyaltyThreeOrItsOwnHigherLevel`.
+  - Gate 2 exit 0 (`LightningBoltTempestMixin` allow 1 = computed 1). Gate 1: common 26.3 / 26.2 / 26.1.2 =
+    **2233 / 2229 / 2229** (E.3's 2224 / 2220 / 2220 + 9), loaders 26.3 fabric / neoforge / forge = **54 / 18 / 29**;
+    all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) exit **0** on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 (26.3).
+  - Gate 15 `--only tridents.tempest` exit **0** on the same four cells; `--control` exit **0** on each (the scenario
+    FAILED with mcMMO unhooked: `(1) … TRIDENTS gained 0.0 XP`).
+  - ⚠️ Measured while building: `EntityType.LIGHTNING_BOLT` → `EntityTypes` and `Blocks.WEATHERED_COPPER` → a
+    `WeatheringCopperCollection` from 26.2 (a `//? if >=26.2` swap; the scenario reads the block by id), and 26.3 no
+    longer bumps `Entity.tickCount` outside `tick()` (so the bolt's life is timed from the level's game time). All three
+    nodes compiled before any test ran. The scenario looks for the bolt where the zombie stood at the hit: the hit's
+    knockback slides it on (found reviewing, before the first run).
+  - The 26.3 client cells' advanced / config / skillranks.yml (12 files) were proven parse-identical to HEAD's shipped
+    files, backed up to `s112/yml-backup/` (cmp ok) and removed BEFORE gate 14; undo = copy back.
+  - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
+    runs every cell, full registry); in game: the trident's flight home (vanilla's, from the Loyalty byte the scenario
+    reads), a miss, a Riptide trident, a lightning rod under the strike (the same cancelled tick as the copper).
 
 ---
 

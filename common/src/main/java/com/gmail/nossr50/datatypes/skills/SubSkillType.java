@@ -273,6 +273,7 @@ public enum SubSkillType {
     /* Tridents */
     TRIDENTS_IMPALE(10),
     TRIDENTS_TRIDENTS_LIMIT_BREAK(10),
+    TRIDENTS_TEMPEST(1),
 
     /* Unarmed */
     UNARMED_ARROW_DEFLECT(1),

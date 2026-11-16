@@ -10,6 +10,7 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
 import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.mc.mixin.ThrownTridentLoyaltyAccessor;
 import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -25,17 +26,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,10 +47,12 @@ import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -98,7 +104,8 @@ final class RangedScenarios {
                 ownPet(),
                 hunterRangedKill(),
                 explosiveShot(),
-                superShotgun());
+                superShotgun(),
+                tempest());
     }
 
     // --- shared ---------------------------------------------------------------------------------------------------
@@ -903,6 +910,158 @@ final class RangedScenarios {
                     Mobs.clearLane(ctx);
                 }),
                 Abilities.ends(SUPER_SHOTGUN),
+                Abilities.settle()));
+    }
+
+    // --- Tempest (TODO.md 88.E E.4) ---------------------------------------------------------------------------------
+
+    private static final SuperAbilityType TEMPEST = SuperAbilityType.TEMPEST;
+    /** How far down the lane the struck zombie stands. */
+    private static final double TEMPEST_RANGE = 8.0D;
+    /** Ticks for a Tempest bolt to have lived its server life (20) and been removed, with a margin. */
+    private static final int BOLT_GONE_TICKS = 30;
+    /** How far from the struck zombie's feet the bolt may stand: it is called at them. */
+    private static final double BOLT_SLACK = 0.5D;
+
+    /** One throw's target: the zombie, the floor block under it (weathered copper), and what that block was before. */
+    private record Strike(LivingEntity zombie, BlockPos floor, BlockState was) {
+    }
+
+    /**
+     * Server thread: a sturdy zombie {@link #TEMPEST_RANGE} down the lane with no armour (so the trident's damage lands
+     * unscaled and Tempest's bonus is exact), standing on weathered copper: what a real lightning bolt scrapes.
+     */
+    private static Strike tempestTarget(ScenarioContext ctx) {
+        final LivingEntity zombie = sturdy(creature(ctx, "zombie", TEMPEST_RANGE));
+        require(zombie.getAttribute(Attributes.ARMOR) != null, "a zombie has no armour attribute here");
+        zombie.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        require(zombie.getArmorValue() == 0, "the zombie still has " + zombie.getArmorValue() + " armour");
+        final BlockPos floor = BlockPos.containing(zombie.getX(), zombie.getY() - 1.0E-6D, zombie.getZ());
+        final BlockState was = ctx.level().getBlockState(floor);
+        require(ctx.level().setBlockAndUpdate(floor, weatheredCopper().defaultBlockState()), "the floor under "
+                + "the zombie could not be made weathered copper");
+        return new Strike(zombie, floor, was);
+    }
+
+    /**
+     * Weathered copper, by its registry id: the block constant became a {@code WeatheringCopperCollection} in Minecraft
+     * 26.2, the id did not (scripts/mc-ids.txt, 26.1 – 26.3).
+     */
+    private static Block weatheredCopper() {
+        final Block block = BuiltInRegistries.BLOCK.getOptional(Identifier.withDefaultNamespace("weathered_copper"))
+                .orElse(null);
+        require(block != null, "this Minecraft has no weathered_copper block");
+        return block;
+    }
+
+    /**
+     * Server thread: the lightning bolts standing where the struck zombie's feet were when the trident hit (the shot's
+     * {@code .at}): the hit's knockback slides it on afterwards, and the bolt is called where it was struck.
+     */
+    private static List<LightningBolt> boltsAtTheStrike(ScenarioContext ctx) {
+        final Vec3 at = ctx.recall(SHOT + ".at", Vec3.class);
+        return ctx.level().getEntitiesOfClass(LightningBolt.class, new AABB(at, at)
+                .inflate(3.0D), bolt -> bolt.position().distanceTo(at) <= BOLT_SLACK);
+    }
+
+    /** Server thread: the Loyalty the trident that struck carried. */
+    private static byte struckLoyalty(ScenarioContext ctx) {
+        final Object shot = ctx.recall(SHOT + ".projectile", Object.class);
+        require(shot instanceof ThrownTrident, "the shot that struck was " + shot + ", not a thrown trident");
+        return ((ThrownTrident) shot).getEntityData().get(ThrownTridentLoyaltyAccessor.mcmmo$loyalty());
+    }
+
+    /** Server: no XP into the level and the skills, before a throw. */
+    private static Step tempestSnapshot(String what, Map<PrimarySkillType, String> before) {
+        return Step.server(what + ": no XP into the level, the skills", ctx -> {
+            ctx.setLevel(PrimarySkillType.TRIDENTS, ctx.skillLevel(PrimarySkillType.TRIDENTS));
+            before.clear();
+            before.putAll(ctx.skillSnapshot());
+        });
+    }
+
+    /**
+     * 88.E E.4, as approved (owner, session 112: the bonus is a flat 5). A trident at Tempest's unlock, rolls OFF, a
+     * sturdy armourless zombie 8 blocks down the lane on weathered copper. (1) A plain throw: nothing readied, nothing
+     * on, no bolt, the trident's Loyalty 0, Tridents paid legacy's figure. (2) A fresh zombie, the same throw while
+     * sneaking: the charge readies the trident, the throw turns Tempest on; a bolt stands at the zombie's feet; the
+     * trident flew with Loyalty 3; the zombie lost exactly Bonus_Damage more than (1)'s; Tridents paid legacy's figure on
+     * what it lost; once the bolt is gone, the copper is still weathered. Not covered here, stated in TODO.md: the
+     * trident's flight home (vanilla's, from the Loyalty byte), a miss, a Riptide trident.
+     */
+    static Scenario tempest() {
+        final Strike[] strike = new Strike[1];
+        final float[] plainLoss = new float[1];
+        final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
+        final Ranged.Launcher trident = Ranged.Launcher.trident("a trident");
+        return new Scenario("tridents.tempest", "the unhooked control: a throw nobody hooks pays nothing",
+                SHOTS_TIMEOUT_TICKS, List.of(
+                Step.server("set up: the arena, the level", ctx -> {
+                    arena(ctx);
+                    requirePve(PrimarySkillType.TRIDENTS);
+                    ctx.mmo().resetAbilityMode();
+                    for (ToolType tool : ToolType.values()) {
+                        ctx.mmo().setToolPreparationMode(tool, false);
+                    }
+                    ctx.mmo().resetCooldowns();
+                    Rolls.set(Rolls.Mode.OFF);
+                    strike[0] = tempestTarget(ctx);
+                    // Two throws pay: hold that many of the most one throw pays without a level-up.
+                    Abilities.levelHolding(ctx, PrimarySkillType.TRIDENTS, Abilities.unlock(TEMPEST),
+                            2.0F * mostOneShotPays(PrimarySkillType.TRIDENTS, strike[0].zombie()));
+                }),
+                tempestSnapshot("(1)", before),
+                Ranged.shot("(1) a plain throw at the zombie", SHOT, ctx -> strike[0].zombie(), trident),
+                Step.server("(1) nothing readied, nothing on, no bolt, no Loyalty; Tridents paid", ctx -> {
+                    check(!ctx.mmo().getToolPreparationMode(ToolType.TRIDENTS), "(1) a plain throw readied the "
+                            + "trident");
+                    check(!ctx.mmo().getAbilityMode(TEMPEST), "(1) a plain throw turned Tempest on");
+                    check(boltsAtTheStrike(ctx).isEmpty(), "(1) a plain throw called a lightning bolt");
+                    check(struckLoyalty(ctx) == 0, "(1) a plain trident flew with Loyalty " + struckLoyalty(ctx));
+                    plainLoss[0] = ctx.recallFloat(SHOT + ".before") - ctx.recallFloat(SHOT + ".after");
+                    check(plainLoss[0] > 0.0F, "(1) the zombie lost " + plainLoss[0]);
+                    score(ctx, strike[0].zombie(), PrimarySkillType.TRIDENTS, Rule.FLAT, before);
+                    ctx.note("(1) the zombie lost " + plainLoss[0]);
+                    ctx.level().setBlockAndUpdate(strike[0].floor(), strike[0].was());
+                    strike[0] = tempestTarget(ctx);
+                }),
+                tempestSnapshot("(2)", before),
+                Abilities.withShift("(2) sneaking", Ranged.shot("(2) a sneaking throw at the zombie", SHOT,
+                        ctx -> strike[0].zombie(), trident)),
+                Abilities.letGoOfShift(),
+                Abilities.on(TEMPEST, "(2) the sneaking throw"),
+                Step.server("(2) a bolt at the zombie; Loyalty 3; Bonus_Damage more; Tridents paid", ctx -> {
+                    final List<LightningBolt> bolts = boltsAtTheStrike(ctx);
+                    check(bolts.size() == 1, "(2) " + bolts.size() + " lightning bolt(s) stood at the zombie's feet; "
+                            + "Tempest calls one");
+                    check(struckLoyalty(ctx) == 3, "(2) the trident flew with Loyalty " + struckLoyalty(ctx)
+                            + "; Tempest sends it back with 3");
+                    final float loss = ctx.recallFloat(SHOT + ".before") - ctx.recallFloat(SHOT + ".after");
+                    final float bonus = McMMOMod.getAdvancedConfig().getTempestBonusDamage();
+                    check(Math.abs(loss - plainLoss[0] - bonus) <= 0.01F, "(2) the zombie lost " + loss + " and (1)'s "
+                            + plainLoss[0] + ": Tempest added " + (loss - plainLoss[0]) + ", not Bonus_Damage " + bonus);
+                    score(ctx, strike[0].zombie(), PrimarySkillType.TRIDENTS, Rule.FLAT, before);
+                    ctx.note("(2) the zombie lost " + loss + " ((1): " + plainLoss[0] + ")");
+                }),
+                Step.waitTicks(BOLT_GONE_TICKS),
+                Step.server("(2) the bolt is gone; it changed no block", ctx -> {
+                    check(boltsAtTheStrike(ctx).isEmpty(), "(2) the Tempest bolt was still standing "
+                            + BOLT_GONE_TICKS + " ticks on");
+                    final BlockState floor = ctx.level().getBlockState(strike[0].floor());
+                    check(floor.is(weatheredCopper()), "(2) the weathered copper under the zombie is now "
+                            + BuiltInRegistries.BLOCK.getKey(floor.getBlock()) + ": the bolt scraped it");
+                    final List<String> fire = new ArrayList<>();
+                    for (BlockPos pos : BlockPos.betweenClosed(strike[0].floor().offset(-3, 0, -3),
+                            strike[0].floor().offset(3, 3, 3))) {
+                        if (ctx.level().getBlockState(pos).is(Blocks.FIRE)) {
+                            fire.add(pos.toShortString());
+                        }
+                    }
+                    check(fire.isEmpty(), "(2) fire near the zombie at " + fire);
+                    ctx.level().setBlockAndUpdate(strike[0].floor(), strike[0].was());
+                    Mobs.clearLane(ctx);
+                }),
+                Abilities.ends(TEMPEST),
                 Abilities.settle()));
     }
 }

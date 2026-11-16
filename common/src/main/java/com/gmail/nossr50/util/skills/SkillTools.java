@@ -206,6 +206,7 @@ public class SkillTools {
         tempToolMap.put(PrimarySkillType.MACES, ToolType.MACES);
         tempToolMap.put(PrimarySkillType.ARCHERY, ToolType.BOW);
         tempToolMap.put(PrimarySkillType.CROSSBOWS, ToolType.CROSSBOW);
+        tempToolMap.put(PrimarySkillType.TRIDENTS, ToolType.TRIDENTS);
 
         return ImmutableMap.copyOf(tempToolMap);
     }
@@ -241,8 +242,8 @@ public class SkillTools {
             // getPrimarySkillToolType answers null for all three, and that is safe ONLY because the
             // tool-readying path (McMMOPlayer#processAbilityActivation / #checkAbilityActivation,
             // both of which dereference that tool) is driven exclusively by SuperAbilityListener
-            // with the seven hard-coded tool skills (and Archery / Crossbows, readied only by a sneaking right-click
-            // with the bow / crossbow). All three are triggered by a HELD ITEM instead
+            // with the seven hard-coded tool skills (and Archery / Crossbows / Tridents, readied only by a sneaking
+            // right-click with the bow / crossbow / trident). All three are triggered by a HELD ITEM instead
             // and must never be routed through those two methods.
             //
             // ⚠️ SWIMMING and FLYING get no entry here at all, because Second Wind's one nominal
@@ -311,7 +312,7 @@ public class SkillTools {
             case SERRATED_STRIKES -> PrimarySkillType.SWORDS;
             case GIGA_DRILL_BREAKER -> PrimarySkillType.EXCAVATION;
             case SUPER_SHOTGUN -> PrimarySkillType.CROSSBOWS;
-            case TRIDENTS_SUPER_ABILITY -> PrimarySkillType.TRIDENTS;
+            case TEMPEST -> PrimarySkillType.TRIDENTS;
             case EXPLOSIVE_SHOT -> PrimarySkillType.ARCHERY;
             case SHOCKWAVE -> PrimarySkillType.MACES;
             case SPEARS_SUPER_ABILITY -> PrimarySkillType.SPEARS;

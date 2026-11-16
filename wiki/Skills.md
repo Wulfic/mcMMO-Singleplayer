@@ -215,6 +215,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 | Sub-skill | Unlocks at | Effect |
 |---|---|---|
 | Impale | 50 | **+1** trident damage at rank 1, then **+(1 + 0.5 × rank)**: **+2** at rank 2 (Tridents 150), **+2.5** at rank 3 (250) … **+6** at rank 10 (1000). A thrown trident always gets the whole bonus; a melee swing that is not fully charged gets less. |
+| **Tempest** | 50 | **Super ability, new in this port.** Ready the trident by **sneaking while you right-click it** (the throw's charge), then throw: for the ability's length a thrown trident that hits a mob calls down a lightning bolt and deals **+5** damage, and every trident you throw **comes back to you** as if it had Loyalty III, hit or miss. The bolt is only for show: no fire, no charged creepers, no scraped copper. Tridents XP is paid on the whole hit. 240-second cooldown. See [Super Abilities](Super-Abilities#tempest-the-strike). |
 | Tridents Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 ## Maces
@@ -240,7 +241,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 
 Trained with any of the seven vanilla spears (wooden, stone, copper, iron, golden, diamond, netherite). XP is paid per hit on the damage that lands, like every other melee skill.
 
-> **Spears has no super ability yet** — the `SuperAbilityType` constant is a registered placeholder with no behaviour, the same as the Tridents one. This is not a Fabric limitation; upstream never shipped one either. A design is approved and in the build queue (Maces' Shockwave was the first of these to land).
+> **Spears has no super ability yet** — the `SuperAbilityType` constant is a registered placeholder with no behaviour. This is not a Fabric limitation; upstream never shipped one either. A design is approved and in the build queue, the last of the five (Maces' Shockwave was the first of these to land).
 >
 > ⚠️ **Fixed in GitHub #7:** before that, spears paid **no XP and no bonus damage at all** — the combat dispatch had no arm for them, on a stale belief that spears weren't vanilla items. If you swung a spear on an older build, none of it counted.
 

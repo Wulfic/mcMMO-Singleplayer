@@ -23,12 +23,15 @@ Most abilities use mcMMO's traditional **ready → activate** gesture:
 | **Shockwave** | Maces | Mace | Each hit also strikes the hostile mobs around your target. **New in this port.** |
 | **Explosive Shot** | Archery | Bow | Every arrow you fire explodes where it lands, hurting hostile mobs only. **New in this port.** |
 | **Super Shotgun** | Crossbows | Crossbow | Every crossbow shot also fires a fan of extra bolts. **New in this port.** |
+| **Tempest** | Tridents | Trident | A thrown trident calls down lightning on the mob it hits, for extra damage, and comes back to you. **New in this port.** |
 
 The four **combat** abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right-click, then fire on your **next hit** rather than on a block.
 
 **Explosive Shot** arms on a **sneaking draw**: hold sneak as you start to draw the bow. A bow's right-click is its draw, so a plain draw arms nothing. The shot it fires (within the arming window) turns the ability on.
 
 **Super Shotgun** arms the same way: a **sneaking right-click** with the crossbow, whether it starts loading it or fires it loaded. A crossbow's right-click is its load or its shot, so a plain one arms nothing. Your next crossbow shot within the arming window (four seconds; a plain load takes 1.25) turns the ability on. Sneaking as you fire a loaded crossbow arms it and turns it on in one click.
+
+**Tempest** arms the same way: a **sneaking right-click** with the trident, which also starts the throw's charge. A trident's right-click is its throw, so a plain one arms nothing. Your next throw within the arming window (four seconds; a throw needs half a second of charge) turns the ability on. Hitting a mob with the trident in your hand does not use the arming: only a throw does.
 
 ### Serrated Strikes and Skull Splitter: who else gets hit
 
@@ -81,6 +84,18 @@ While it is running, **every crossbow shot** also fires **4 extra bolts** in a f
 - **What they cost:** nothing. No ammo, **no durability**, and an extra arrow **cannot be picked up**, as Multishot's own copies cannot.
 - **Each extra is an ordinary crossbow bolt** once it flies: Powered Shot, Trick Shot and Crossbows XP (times the shot's distance bonus) apply to each hit.
 - Tune it in `advanced.yml` under `Skills.Crossbows.SuperShotgun`: `Extra_Bolts` (1 to 16) and `Spread_Degrees` (above 0, at most 45). A value outside its range is refused, with a warning in the log, and the default is used.
+
+### Tempest: the strike
+
+Tridents' super ability, **new in this port** (upstream mcMMO had an empty slot for it). It unlocks at **Tridents 50** (RetroMode, the default; **5** in Standard), lasts as long as the other supers, and has a **240-second** cooldown.
+
+While it is running, **every trident you throw** comes back to you, and one that hits a mob strikes it with lightning. The throw that turns it on counts too.
+
+- **The strike:** a lightning bolt at the mob's feet, and the hit deals **+5** damage (vanilla lightning's own), added after Impale. One strike per throw. Tridents XP is paid on the whole hit, bonus included.
+- **The bolt is only for show.** No fire, no damage of its own, nothing nearby is hurt, no charged creeper or witch, no scraped copper or powered lightning rod, no storm needed. Only the mob the trident hit takes the bonus.
+- **The return:** the trident flies back as if it had **Loyalty III** (a trident with its own Loyalty keeps the higher level), whether it hit or missed.
+- **Riptide** tridents launch you instead of being thrown, so they never use Tempest.
+- Tune it in `advanced.yml` under `Skills.Tridents.Tempest`: `Bonus_Damage` (above 0, at most 20). A value outside that is refused, with a warning in the log, and 5 is used.
 
 > **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From mcMMO's first 26.x release, copper counts as stone (vanilla gives the two the same damage bonus).
 
@@ -225,11 +240,11 @@ Abilities:
 
 ## Not implemented
 
-**Two** `SuperAbilityType` constants are still registered placeholders with no behaviour: the Tridents and Spears abilities. Each has an approved design and is being built, one at a time; Maces' [Shockwave](#shockwave-who-else-gets-hit), Archery's [Explosive Shot](#explosive-shot-what-the-blast-hits) and Crossbows' [Super Shotgun](#super-shotgun-the-fan) came first.
+**One** `SuperAbilityType` constant is still a registered placeholder with no behaviour: the Spears ability. It has an approved design and is the last to be built; Maces' [Shockwave](#shockwave-who-else-gets-hit), Archery's [Explosive Shot](#explosive-shot-what-the-blast-hits), Crossbows' [Super Shotgun](#super-shotgun-the-fan) and Tridents' [Tempest](#tempest-the-strike) came first.
 
-Upstream mcMMO never shipped a behaviour for any of them: they are named slots, not ports that were dropped. Tridents is fully playable without one, as is Spears on the Minecraft versions that have spear items (see the note below).
+Upstream mcMMO never shipped a behaviour for it: it is a named slot, not a port that was dropped. Spears is fully playable without one on the Minecraft versions that have spear items (see the note below).
 
-**Until each one lands there is nothing to level toward and nothing to see.** Neither has a rank ladder in `skillranks.yml`, a tuning block in `advanced.yml`, or a `/mcstats` line. Apart from their locale strings they are invisible from inside the game.
+**Until it lands there is nothing to level toward and nothing to see.** It has no rank ladder in `skillranks.yml`, no tuning block in `advanced.yml`, and no `/mcstats` line. Apart from its locale strings it is invisible from inside the game.
 
 Separately, **any skill not named in the tables above has no super ability at all**, by design rather than by omission — the processing skills (Repair, Alchemy, [Cooking](Cooking), Salvage, Smelting), Fishing, Taming, [Hunter](Hunter), [Unarmored](Unarmored), and the child skills. The three movement skills do have one — the shared [Second Wind](#second-wind) — and it is counted above. None of the rest is planned.
 

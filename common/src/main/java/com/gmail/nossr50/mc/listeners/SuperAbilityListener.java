@@ -629,9 +629,9 @@ public final class SuperAbilityListener {
     }
 
     /**
-     * The ranged weapons' ready: Explosive Shot (88.E E.2, a bow) and Super Shotgun (E.3, a crossbow). A bow's
-     * right-click is its draw and a crossbow's is its load or its shot, so only a <b>sneaking</b> one readies, or every
-     * shot would announce a ready. {@code processAbilityActivation} readies only the skill whose weapon is held. Every
+     * The ranged weapons' ready: Explosive Shot (88.E E.2, a bow), Super Shotgun (E.3, a crossbow) and Tempest (E.4, a
+     * trident). A bow's right-click is its draw, a crossbow's is its load or its shot and a trident's is its throw's
+     * charge, so only a <b>sneaking</b> one readies, or every shot would announce a ready. {@code processAbilityActivation} readies only the skill whose weapon is held. Every
      * loader's use-item hook runs before the item's own {@code use()}, so a sneaking right-click on a loaded crossbow
      * readies it and then fires the shot that turns Super Shotgun on, in one click.
      *
@@ -639,12 +639,13 @@ public final class SuperAbilityListener {
      * draw aimed at a block reaches it too. Not in {@link #READYABLE_TOOLS}: the off-hand rule exempts a sneaking
      * player, so this ready can never be blocked and a "blocked" hint would lie.
      *
-     * <p>Package-private for {@code BowReadyTest}.
+     * <p>Package-private for {@code RangedReadyTest}.
      */
     static void readyRangedWhenSneaking(McMMOPlayer mmoPlayer, Player player) {
         if (player.isShiftKeyDown()) {
             mmoPlayer.processAbilityActivation(PrimarySkillType.ARCHERY);
             mmoPlayer.processAbilityActivation(PrimarySkillType.CROSSBOWS);
+            mmoPlayer.processAbilityActivation(PrimarySkillType.TRIDENTS);
         }
     }
 

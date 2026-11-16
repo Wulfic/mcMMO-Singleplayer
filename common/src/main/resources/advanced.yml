@@ -183,6 +183,16 @@ Skills:
             Extra_Bolts: 4
             Spread_Degrees: 10.0
     #
+    #  Settings for Tridents
+    ###
+    Tridents:
+        # Tempest, Tridents' super ability: while it is on, a thrown trident that hits a mob calls down a lightning
+        # bolt that is only for show (no fire, no damage of its own, no changed blocks, no charged creepers) and deals
+        # Bonus_Damage more than the trident would, and every trident you throw comes back to you as if it had
+        # Loyalty III. Bonus_Damage must be above 0 and at most 20 (vanilla lightning deals 5).
+        Tempest:
+            Bonus_Damage: 5.0
+    #
     #  Settings for Axes
     ###
     Axes:

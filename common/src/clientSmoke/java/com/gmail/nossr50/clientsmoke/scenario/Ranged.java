@@ -113,7 +113,8 @@ public final class Ranged {
      * Shoot {@code target} with {@code launcher} until a shot strikes it (at most {@link #MAX_SHOTS}). Remembers, under
      * {@code key}: {@code .before} / {@code .after} the target's health around the strike, {@code .from} where vanilla
      * created the shot (the shooter's eye less 0.1), {@code .at} the target's feet, {@code .draw} a bow's server draw,
-     * {@code .forwards} the damage forwards the strike produced.
+     * {@code .forwards} the damage forwards the strike produced, {@code .projectile} the projectile that struck
+     * (discarded, but its state as it struck is still readable).
      */
     public static Step shot(String what, String key, Function<ScenarioContext, LivingEntity> target,
             Launcher launcher) {
@@ -249,6 +250,8 @@ public final class Ranged {
                 Health.atTheHit(ctx, key, living.getId(), damages[0]);
                 ctx.remember(key + ".after", living.isAlive() ? living.getHealth() : 0.0F);
                 ctx.remember(key + ".forwards", ctx.forwards("allowDamage") - damages[0]);
+                // The projectile itself, for what it carried at the strike (Tempest, 88.E E.4: a trident's Loyalty).
+                ctx.remember(key + ".projectile", projectile);
                 projectile.discard();
                 return true;
             }

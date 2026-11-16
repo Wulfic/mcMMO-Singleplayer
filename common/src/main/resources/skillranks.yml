@@ -443,6 +443,11 @@ Crossbows:
             Rank_9: 900
             Rank_10: 1000
 Tridents:
+    Tempest:
+        Standard:
+            Rank_1: 5
+        RetroMode:
+            Rank_1: 50
     TridentsLimitBreak:
         Standard:
             Rank_1: 10

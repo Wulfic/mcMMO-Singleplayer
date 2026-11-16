@@ -36,8 +36,9 @@ class SubSkillTokensTest {
             }
         }
         assertEquals(EnumSet.allOf(SubSkillType.class), reached, "sub-skills no command can reach");
-        // 111 at 88.D, + MACES_SHOCKWAVE (88.E E.1), + ARCHERY_EXPLOSIVE_SHOT (E.2), + CROSSBOWS_SUPER_SHOTGUN (E.3).
-        assertEquals(114, reached.size(), "the roster changed: update TODO.md 88's count and this floor");
+        // 111 at 88.D, + MACES_SHOCKWAVE (88.E E.1), + ARCHERY_EXPLOSIVE_SHOT (E.2), + CROSSBOWS_SUPER_SHOTGUN (E.3),
+        // + TRIDENTS_TEMPEST (E.4).
+        assertEquals(115, reached.size(), "the roster changed: update TODO.md 88's count and this floor");
     }
 
     @Test

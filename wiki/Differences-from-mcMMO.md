@@ -118,17 +118,17 @@ Stored in `<world save>/mcmmo/players/`, not in a global profile or a database. 
 
 - **Chimaera Wing**
 - **Flux Mining** — never ported. Its config knobs were culled rather than left as switches over nothing.
-- **Two super abilities** — see below.
+- **One super ability** — see below.
 
 ---
 
-## The two unimplemented super abilities
+## The unimplemented super ability
 
-The **Tridents** and **Spears** abilities are registered `SuperAbilityType` constants with **no behaviour yet**. Upstream never shipped any of them either — this is not a Fabric limitation. Each has an approved design and is being built one at a time.
+The **Spears** ability is a registered `SuperAbilityType` constant with **no behaviour yet**. Upstream never shipped one either — this is not a Fabric limitation. It has an approved design and is the last of the five to be built.
 
-They are listed here for completeness rather than as a warning, because **there is nothing to level toward and nothing to see**: they have no rank ladders in `skillranks.yml`, no tuning block in `advanced.yml`, and no `/mcstats` line. Apart from their locale strings, the constants are invisible from inside the game.
+It is listed here for completeness rather than as a warning, because **there is nothing to level toward and nothing to see**: it has no rank ladder in `skillranks.yml`, no tuning block in `advanced.yml`, and no `/mcstats` line. Apart from its locale strings, the constant is invisible from inside the game.
 
-**Maces' Shockwave, Archery's Explosive Shot and Crossbows' Super Shotgun are new in this port**, not upstream's: upstream had the same empty slots for all three. See [Super Abilities](Super-Abilities#shockwave-who-else-gets-hit), [Explosive Shot](Super-Abilities#explosive-shot-what-the-blast-hits) and [Super Shotgun](Super-Abilities#super-shotgun-the-fan).
+**Maces' Shockwave, Archery's Explosive Shot, Crossbows' Super Shotgun and Tridents' Tempest are new in this port**, not upstream's: upstream had the same empty slots for all four. See [Super Abilities](Super-Abilities#shockwave-who-else-gets-hit), [Explosive Shot](Super-Abilities#explosive-shot-what-the-blast-hits), [Super Shotgun](Super-Abilities#super-shotgun-the-fan) and [Tempest](Super-Abilities#tempest-the-strike).
 
 ---
 

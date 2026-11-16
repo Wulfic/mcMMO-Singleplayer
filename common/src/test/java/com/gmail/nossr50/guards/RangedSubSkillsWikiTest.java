@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.gmail.nossr50.config.YamlConfiguration;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.skills.crossbows.TrickShot;
+import com.gmail.nossr50.skills.tridents.TridentsManager;
 import com.gmail.nossr50.util.NodePaths;
 import com.gmail.nossr50.util.skills.SkillTools;
 import java.io.IOException;
@@ -54,6 +55,7 @@ class RangedSubSkillsWikiTest {
         RANK_KEYS.put("Crossbows", crossbows);
         final Map<String, String> tridents = new LinkedHashMap<>();
         tridents.put("Impale", "Impale");
+        tridents.put("Tempest", "Tempest");
         tridents.put("Tridents Limit Break", "TridentsLimitBreak");
         RANK_KEYS.put("Tridents", tridents);
     }
@@ -165,6 +167,21 @@ class RangedSubSkillsWikiTest {
         assertTrue(row.contains("no ammo and no durability") && row.contains("cannot be picked up"), "what Super "
                 + "Shotgun's extras cost: " + row);
         assertTrue(row.contains("firework rocket"), "a loaded rocket is copied (owner, session 111): " + row);
+    }
+
+    /**
+     * Tempest (TODO.md 88.E E.4): its bonus (owner, session 112: a flat 5), its ready gesture, the Loyalty it returns
+     * with, and that the bolt is only for show, read from advanced.yml and the code's own Loyalty constant.
+     */
+    @Test
+    void tempestStatesItsBonusGestureAndReturn() throws IOException {
+        final double bonus = advanced().getDouble("Skills.Tridents.Tempest.Bonus_Damage");
+        final String row = effect("Tridents", "Tempest");
+        assertTrue(row.contains("**+" + number(bonus) + "** damage"), "Tempest's bonus " + bonus + ": " + row);
+        assertTrue(row.contains("**sneaking while you right-click it**"), "Tempest's ready gesture: " + row);
+        assertTrue(row.contains("Loyalty " + "I".repeat(TridentsManager.TEMPEST_LOYALTY)), "Tempest's return, Loyalty "
+                + TridentsManager.TEMPEST_LOYALTY + ": " + row);
+        assertTrue(row.contains("only for show") && row.contains("no fire"), "the bolt harms nothing: " + row);
     }
 
     /** Skill Shot and Powered Shot: {@code rank x RankDamageMultiplier} percent, capped at {@code + MaxDamage}. */

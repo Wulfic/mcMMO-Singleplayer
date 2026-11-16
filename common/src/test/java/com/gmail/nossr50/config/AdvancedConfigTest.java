@@ -390,4 +390,33 @@ class AdvancedConfigTest {
         assertEquals(1, config.getSuperShotgunExtraBolts(), "the bottom of the bolt range");
         assertEquals(0.5F, config.getSuperShotgunSpreadDegrees(), 0.0001F, "just above 0");
     }
+
+    @Test
+    void tempestShipsAFlatFiveBonus(@TempDir Path dataFolder) {
+        // Owner, session 112: a flat 5, vanilla lightning's own damage.
+        assertEquals(5.0F, new AdvancedConfig(dataFolder).getTempestBonusDamage(), 0.0001F);
+    }
+
+    @Test
+    void anOutOfRangeTempestBonusIsRefusedBackToItsDefault(@TempDir Path dataFolder) throws Exception {
+        // 0 is an ability that does nothing, a negative one heals the mob, and past 20 the ability is a one-shot button.
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        for (String bad : new String[] {"0.0", "-5.0", "20.5", "1000.0"}) {
+            Files.writeString(file, shipped.replace("Bonus_Damage: 5.0", "Bonus_Damage: " + bad));
+            assertEquals(5.0F, new AdvancedConfig(dataFolder).getTempestBonusDamage(), 0.0001F, "Bonus_Damage " + bad);
+        }
+    }
+
+    @Test
+    void tempestBonusesOnTheirBoundariesAreHonoured(@TempDir Path dataFolder) throws Exception {
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        Files.writeString(file, shipped.replace("Bonus_Damage: 5.0", "Bonus_Damage: 20.0"));
+        assertEquals(20.0F, new AdvancedConfig(dataFolder).getTempestBonusDamage(), 0.0001F, "the top of the range");
+        Files.writeString(file, shipped.replace("Bonus_Damage: 5.0", "Bonus_Damage: 0.5"));
+        assertEquals(0.5F, new AdvancedConfig(dataFolder).getTempestBonusDamage(), 0.0001F, "just above 0");
+    }
 }

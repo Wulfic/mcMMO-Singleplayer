@@ -37,6 +37,7 @@
     "HorseChildAttributesMixin",
     "HungerManagerExhaustionMixin",
     "LavaFluidStoneFormationMixin",
+    "LightningBoltTempestMixin",
     "LivingEntityDamageMixin",
     "LivingEntityGlideMixin",
     "LivingEntityShearDropsMixin",
@@ -52,6 +53,7 @@
     "ShearableInteractMixin",
     "SnowGolemTrailMixin",
     "TameableEntityTameMixin",
+    "ThrownTridentLoyaltyAccessor",
     "TntExplodeMixin"
   ],
   "injectors": {
