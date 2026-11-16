@@ -2117,7 +2117,7 @@ through blocks (the line ignores walls: it is 3 blocks), a particle trail, PvP.
     runs every cell, full registry); in game: the charge (same seam arm; unit-covered geometry), the cap (the in-game
     line holds two zombies; `SkewerLineTest` + M5), a downward jab.
 
-### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.2 done sessions 114 – 116; C.3 session 117)
+### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.4 done sessions 114 – 118; C.5 next)
 
 **Restore point:** `14cc22c07`. This stop writes only TODO.md + `.agent/memory/`; nothing to undo in code.
 
@@ -2466,6 +2466,109 @@ the sources are stored for it); in-game fixtures for an accepted entry (C.6); do
 `config.yml` switch to ignore every mod file (per-entry YAML rows already win; additive later if asked); re-reading on
 `/reload`.
 
+#### C.4 — Repair + Salvage for modded gear: automatic (component + recipe count) and mod-file entries (session 118) — ✅ DONE (local commit), NOT PUSHED; owner review next
+
+**Owner, session 118:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*: taken as the yes on C.3. C.4 is this session's one milestone; stop after it. Asked at the start:
+1. **Automatic Salvage level: match vanilla.** A modded item's automatic Salvage minimum level is the lowest
+   `MinimumLevel` vanilla Salvage requires for gear with the **same salvage material**, read from the live
+   salvage table (diamond 50, iron 0); a material no vanilla salvageable uses → 0.
+2. **Two new off switches:** `config.yml` `Mod_Defaults.Repair` and `Mod_Defaults.Salvage`, both `true`. Off means no
+   automatic entries; YAML rows and mod-file entries still apply. (`Mod_Defaults.Enabled: false` turns both off too.)
+**Restore point:** `27ec43637`.
+
+**Measured (2026-11-16, javap on 26.1.2 / 26.2 / 26.3, identical on all three):** `MinecraftServer.getRecipeManager()`
+→ `RecipeManager.getRecipes()` (`Collection<RecipeHolder<?>>`), `RecipeHolder.value()`, `Recipe.getType()`,
+`Recipe.placementInfo()` → `PlacementInfo.ingredients()` / `isImpossibleToPlace()`, `Recipe.display()` →
+`RecipeDisplay.result()` (`SlotDisplay`: `ItemSlotDisplay.item()` / `ItemStackSlotDisplay.stack()` →
+`ItemStackTemplate.item()` + `count()`), `SmithingTransformRecipe.additionIngredient()` (`Optional<Ingredient>`),
+`Ingredient.items()` (`Stream<Holder<Item>>`), `DataComponents.REPAIRABLE` → `Repairable.items()` (`HolderSet<Item>`,
+`stream()`). A recipe's own result field is private on every node, so the result is read from its public `display()`.
+⚠️ `Repairable` / `Salvageable` hold durability as a **`short`**: a modded `max_damage` above 32767 would wrap negative.
+
+**Plan.**
+1. **`CompatFile`: the `repair` and `salvage` tables are applied** (no longer "read, not applied"). New `Kind.ITEM`;
+   `Table.REPAIR` / `Table.SALVAGE`, keyed by item id or `#item tag` (direct beats tag, as for every table). An entry
+   is an object: `material` (required, an item id that exists; a `minecraft:` material is fine, only the **key** must
+   not be vanilla), `minimum_level` (whole ≥ 0), `xp_multiplier` (> 0), and `minimum_quantity` (repair) /
+   `maximum_quantity` (salvage) (whole ≥ 1). An unstated optional field takes the automatic value (step 3). WARN +
+   entry skipped: not an object, no / bad / absent `material`, a bad field value, the keyed item has no durability
+   (`max_damage` 0) or more than 32767. WARN + field ignored, entry kept: an unknown field (forward-compatible). `Ids`
+   gains `maxDamage(itemId)`. `Value` / `CompatTable.Entry` carry a `Gear` (the parsed fields) for these two tables;
+   an override between files compares the whole `Gear`.
+2. **`config/compat/GearDefaults`, MC-free, the count rule (C-D6).** Built from plain strings: each modded item's
+   `max_damage` and its `repairable` set (in the set's order); each crafting / smithing recipe whose result is one of
+   those items: result id, result count, and per ingredient slot the item ids it accepts (crafting: every
+   `placementInfo` slot; smithing: the addition slot only). `count(item, material)` = the **smallest** number of slots
+   accepting `material` over the recipes producing `item` with result count 1 (a recipe making 2 is skipped: gear does
+   not stack, and halving a slot count is how a salvage would mint); 0 when none.
+   - **Automatic Salvage** (switch on, item not vanilla, has a set): material = the first set member some recipe
+     counts > 0; quantity = that count. None → **not salvageable**, counted, and the reason kept for C.5's inspect.
+   - **Automatic Repair** (switch on, item not vanilla, has a set): material = the salvage material when there is
+     one, else the set's first member; minimum quantity = `count`, else the suffix table
+     (`SkillUtils.getRepairAndSalvageQuantities`), else 1; minimum level 0; XP multiplier 1.
+   - **Material family** (Repair XP `Experience_Values.Repair.<Family>`): the `MaterialType` the live vanilla
+     repair table uses most for that same repair material (iron_ingot → Iron), else `OTHER`. **Salvage level floor**
+     (owner answer 1): the lowest `MinimumLevel` of the live vanilla salvageables with that salvage material, else 0.
+   - `max_damage` > 32767 → refused, counted (the anvil's vanilla repair is untouched).
+3. **Precedence, per item: YAML row → mod file → automatic.** A file entry's unstated fields are filled from the
+   automatic values for **its** material (`count(item, file material)`); a salvage entry that has no
+   `maximum_quantity` and no recipe consuming its material falls back to the suffix table, else is skipped with a WARN
+   naming the field to add (never a guessed count).
+4. **`mc/compat/GearScan`** at server start, after `CompatLoader`: walks `BuiltInRegistries.ITEM` for non-`minecraft`
+   items with `max_damage > 0`, reads `REPAIRABLE`, and `getRecipes()` of type `CRAFTING` / `SMITHING` (smithing:
+   `SmithingTransformRecipe` only); registers the resolved entries into the session's `RepairableManager` /
+   `SalvageableManager` **only for keys the YAML did not register** (so the YAML wins by construction, and every
+   reader of the managers — anvil, `/repair`, `/salvage`, max-durability — sees them). One INFO summary (files /
+   automatic / refused per table). 🔑 **A self-check measured in game:** the same count rule run over the **vanilla**
+   gear in `repair.vanilla.yml` whose shipped material is in its own `repairable` set, compared with the shipped
+   quantity: `recipe count check: N vanilla items agree, M differ [...]`. Not applied to vanilla (C-D3); it proves the
+   recipe reader on every loader's gate 14. Any throw → ERROR, nothing registered (fail closed: YAML entries stand).
+
+**Proof:** unit (`GearDefaultsTest`: shaped / shapeless / smithing counts, smallest over recipes, result count 2
+skipped, first counted set member, no recipe → not salvageable with reason, repair suffix / 1 fallback, family and
+level floor from the vanilla tables, 32767 cap, `minecraft:` ignored, switches off; `CompatFileTest` + `CompatTableTest`:
+every new rejection path, tag expansion over items, gear override logged; precedence: YAML beats file beats automatic,
+file fields filled from automatic) + mutations; gate 2; gate 1 common ×3 + loaders 26.3; dev-server smoke on fabric
+26.3 (`@expect` the self-check line with `0 differ`, and a temporary world data pack's repair / salvage entries
+rejected for an absent mod's item and a `minecraft:` key); gate 14 on 4 loaders × 26.3 with the GearScan line read
+from each (🔴 new `config.yml` keys: cell YAML reset first, gotchas 2026-11-16); gate 15 `--only repair.,salvage.`
+on one 26.3 cell (vanilla regression; modded gear in game is C.6).
+
+**Rollback:** one local commit, `git revert`s cleanly. The cell YAML reset keeps byte-verified backups in the session
+scratchpad (undo = copy back). The dev-smoke data pack goes under `run/fabric/26.3/server/world/datapacks/` and that one
+directory is removed after (copy in scratchpad).
+
+**RESULT (session 118, 2026-11-16, uncommitted tree on `27ec43637`):**
+- Gate 2 `mixin-allow-audit --check` exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2379 / 2375 / 2375**, 0 failures,
+  stale_xml 0 (C.3 + GearDefaultsTest 19, CompatFileTest +16 (17 new, the "not applied" test retired), CompatTableTest 1,
+  CompatLoaderIdsTest 1, ModDefaultsTest 1); fabric / neoforge / forge 26.3 = 54 / 18 / 29, 0 failures.
+- Mutations **23 / 23 killed** (two-result recipe counted; count takes largest; every slot counted; salvage material
+  ignores recipes; level floor ignored / takes highest; family reads modded rows; too-durable resolved; YAML row
+  ignored; file entry ignored; salvage switch ignored; file salvage quantity guessed; repair qty ignores count;
+  vanilla resolved; self-check always agrees; gear durability unchecked; tag keeps undamageable; unknown field silent;
+  material existence unchecked; quantity 0 accepted; gear override silent; master switch ignored; `LiveIds.maxDamage`
+  constant). 🔑 **M13 survived first**: the only Repair-count assertion used a number equal to the `_sword` suffix
+  fallback, so a count-ignoring resolver passed. Two assertions where count and suffix disagree killed it (gotchas).
+  Not mutated: `GearScan` (MC-typed; its reader is proven by the self-check line below on every loader).
+- **Dev-server smoke** fabric 26.3 exit 0 with a temporary world data pack: a `minecraft:` key, an absent mod's item,
+  an absent item tag and an absent material rejected by name, `#minecraft:swords` expanded against the live bound item
+  tag (7 vanilla members skipped), summary `repair 0, salvage 0`, and GearScan's summary + self-check. Pack removed.
+- 🔑 **Self-check, measured in game** (the count rule over vanilla gear vs `repair.vanilla.yml`): **57 agree, 1 differs
+  `[mace 1 (shipped 4)]`, 1 no recipe `[elytra]`, 18 not comparable**, 78 crafting / smithing recipes read. The mace
+  row is a deliberate shipped value (4 breeze rods, upstream), not a reader defect; the chain pins exactly this line.
+- Cell YAML reset first (16 files, each parse-identical to shipped; byte-verified backups s118 `yml-backup/`). Gate 14
+  exit 0 on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 × 26.3, each console with the scan, compat
+  and GearScan lines and the identical self-check line, no ERROR: the recipe reader runs and agrees on all four loaders.
+- Gate 15 `--only repair.,salvage.` on fabric-26.3: **12 / 12 PASS** (vanilla regression, incl. `repair.xp.every_item`
+  and `salvage.every_item`; modded gear in game is C.6).
+- Docs: `wiki/Configuration.md`: the two keys in the `config.yml` block and one paragraph on modded gear at the anvils.
+
+**NOT doing in C.4:** `/mcmmo inspect` (C.5; the not-salvageable reason is kept for it); in-game modded fixtures
+(C.6); docs + JSON Schema (C.7); fixing the `short` durability for a **YAML** row naming an item above 32767 (pre-existing,
+an Open row); a "not salvageable" value in a mod file; accepting any member of a multi-item repair set at the anvil
+(Repair consumes one named material, as vanilla rows do).
+
 **NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
 tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which
 has no reliable tag): each is an additive table later, no format bump; letting a mod file change any `minecraft:` id;
@@ -2532,6 +2635,11 @@ stayed in the archive).*
       chickens / allays left by earlier scenarios (entity cramming, a heal tick), world time / weather. 85.J's release
       proof is the whole registry on every cell, so this blocks it: find what the earlier scenarios leave behind, and
       first confirm on the pre-C.1 jar that it is not C.1 (results: scratchpad s115 `g15/`).
+- [ ] **A YAML Repair / Salvage row for an item above 32767 durability wraps negative** (found planning 88.C C.4,
+      session 118). `Repairable` / `Salvageable` hold durability as a `short`, and `RepairConfig` / `SalvageConfig`
+      cast `max_damage` straight in, so a player's row for a modded item with `max_damage` 40000 repairs by a negative
+      amount. C.4 refuses such items for mod files and automatic entries (counted in the `mcMMO/ModGear` line); the
+      YAML path is pre-existing and unchanged. Fix: refuse (WARN) in both loaders, or widen the type.
 - [ ] **Enchantment ids are still keyed by path** (found planning 88.C C.1, session 115). `FishingListener`'s
       enchanted-treasure whitelist maps each enchantment by `identifier().getPath()`, so another mod's
       `othermod:mending` matches the `Mending` row the way `othermod:diamond_ore` matched `Diamond_Ore` before C.1.

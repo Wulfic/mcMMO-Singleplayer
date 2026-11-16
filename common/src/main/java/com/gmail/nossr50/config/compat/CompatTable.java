@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,8 +41,9 @@ public final class CompatTable {
         }
     }
 
-    /** One merged value. */
-    public record Entry(double number, @NotNull Source source, boolean fromTag, @NotNull String via) {
+    /** One merged value. {@code gear} is set for {@code repair} / {@code salvage} only. */
+    public record Entry(double number, @NotNull Source source, boolean fromTag, @NotNull String via,
+            @Nullable CompatFile.Gear gear) {
     }
 
     /** No files: every lookup answers "not set". */
@@ -93,6 +95,18 @@ public final class CompatTable {
         return e == null ? null : e.number();
     }
 
+    /** The Repair entry a file set for an item, or {@code null}. */
+    public @Nullable CompatFile.Gear repair(@NotNull String key) {
+        final Entry e = entry(Table.REPAIR, null, key);
+        return e == null ? null : e.gear();
+    }
+
+    /** The Salvage entry a file set for an item, or {@code null}. */
+    public @Nullable CompatFile.Gear salvage(@NotNull String key) {
+        final Entry e = entry(Table.SALVAGE, null, key);
+        return e == null ? null : e.gear();
+    }
+
     /** How many values a table holds. */
     public int size(@NotNull Table table) {
         final String prefix = table.jsonName() + '|';
@@ -134,7 +148,7 @@ public final class CompatTable {
             for (Value v : file.values()) {
                 final String slot = CompatFile.slot(v.table(), v.skill(), v.key());
                 final Entry held = entries.get(slot);
-                final Entry next = new Entry(v.number(), source, v.fromTag(), v.via());
+                final Entry next = new Entry(v.number(), source, v.fromTag(), v.via(), v.gear());
                 if (held == null) {
                     entries.put(slot, next);
                 } else if (held.fromTag() != v.fromTag()) {
@@ -147,10 +161,10 @@ public final class CompatTable {
                             + " names it directly, so it beats " + tagged.via() + " in " + tagged.source()));
                 } else {
                     entries.put(slot, next);
-                    if (held.number() != v.number()) {
+                    if (held.number() != next.number() || !Objects.equals(held.gear(), next.gear())) {
                         diagnostics.add(new Diagnostic(Level.INFO, describe(v) + ": " + source + " overrides "
-                                + held.source() + " (" + render(v.table(), held.number()) + " -> "
-                                + render(v.table(), v.number()) + "; the later data pack wins)"));
+                                + held.source() + " (" + render(v.table(), held) + " -> "
+                                + render(v.table(), next) + "; the later data pack wins)"));
                     }
                 }
             }
@@ -173,8 +187,11 @@ public final class CompatTable {
             return "\"" + v.table().jsonName() + (v.skill() == null ? "" : "." + v.skill()) + "\" " + v.key();
         }
 
-        private static String render(Table table, double number) {
-            return table == Table.COMBAT_XP ? Double.toString(number) : Long.toString((long) number);
+        private static String render(Table table, Entry entry) {
+            if (entry.gear() != null) {
+                return entry.gear().toString();
+            }
+            return table == Table.COMBAT_XP ? Double.toString(entry.number()) : Long.toString((long) entry.number());
         }
     }
 }

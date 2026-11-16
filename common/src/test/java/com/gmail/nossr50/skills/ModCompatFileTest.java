@@ -46,6 +46,11 @@ class ModCompatFileTest {
         public @Nullable Collection<String> tag(@NotNull CompatFile.Kind kind, @NotNull String tagId) {
             return null;
         }
+
+        @Override
+        public int maxDamage(@NotNull String itemId) {
+            return 100;
+        }
     };
 
     private static final String FILE = """

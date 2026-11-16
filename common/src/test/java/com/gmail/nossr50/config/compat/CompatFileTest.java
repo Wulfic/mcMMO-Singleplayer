@@ -20,6 +20,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -30,7 +31,10 @@ class CompatFileTest {
 
     static final String SOURCE = "examplemod:mcmmo/compat/test.json (pack mod/examplemod)";
 
-    /** A small game: three modded blocks, two modded mobs, a vanilla block and mob, and a few tags. */
+    /**
+     * A small game: three modded blocks, two modded mobs, a vanilla block and mob, modded and vanilla items (with
+     * their durability), and a few tags.
+     */
     static final CompatFile.Ids IDS = new CompatFile.Ids() {
         private final Set<String> blocks = Set.of("examplemod:ruby_ore", "examplemod:dark_ruby_ore",
                 "othermod:tin_ore", "minecraft:stone");
@@ -42,15 +46,35 @@ class CompatFileTest {
                 "examplemod:empty", List.of());
         private final Map<String, List<String>> entityTags = Map.of(
                 "examplemod:goblins", List.of("examplemod:goblin", "minecraft:zombie"));
+        /** Item id -> max_damage (0: takes no damage). */
+        private final Map<String, Integer> items = Map.of("examplemod:ruby_sword", 500, "examplemod:ruby_axe", 520,
+                "examplemod:ruby", 0, "examplemod:ruby_ring", 0, "examplemod:mega_hammer", 40000,
+                "minecraft:iron_sword", 250, "minecraft:iron_ingot", 0);
+        private final Map<String, List<String>> itemTags = Map.of(
+                "examplemod:ruby_gear", List.of("examplemod:ruby_sword", "examplemod:ruby_axe", "examplemod:ruby_ring",
+                        "minecraft:iron_sword"));
 
         @Override
         public boolean exists(@NotNull Kind kind, @NotNull String id) {
-            return (kind == Kind.BLOCK ? blocks : entities).contains(id);
+            return switch (kind) {
+                case BLOCK -> blocks.contains(id);
+                case ENTITY -> entities.contains(id);
+                case ITEM -> items.containsKey(id);
+            };
         }
 
         @Override
         public @Nullable Collection<String> tag(@NotNull Kind kind, @NotNull String tagId) {
-            return (kind == Kind.BLOCK ? blockTags : entityTags).get(tagId);
+            return switch (kind) {
+                case BLOCK -> blockTags.get(tagId);
+                case ENTITY -> entityTags.get(tagId);
+                case ITEM -> itemTags.get(tagId);
+            };
+        }
+
+        @Override
+        public int maxDamage(@NotNull String itemId) {
+            return items.getOrDefault(itemId, 0);
         }
     };
 
@@ -180,18 +204,105 @@ class CompatFileTest {
         assertEquals(Map.of("combat_xp||examplemod:goblin", 2.0), values(r));
     }
 
+    // --- repair / salvage (C.4) ------------------------------------------------------
+
+    static Map<String, CompatFile.Gear> gear(Result r) {
+        return r.values().stream().filter(v -> v.gear() != null).collect(Collectors.toMap(
+                v -> v.table().jsonName() + "|" + v.key(), Value::gear));
+    }
+
     @Test
-    void repairAndSalvageAreCountedAndNamedNotAppliedNotRejected() {
+    void repairAndSalvageEntriesAreReadWithEveryStatedFieldAndNullsForTheRest() {
         final Result r = parse("""
                 { "format": 1,
-                  "repair": { "examplemod:ruby_sword": { "material": "examplemod:ruby" } },
-                  "salvage": { "examplemod:ruby_sword": {}, "examplemod:ruby_axe": {} } }
+                  "repair": { "examplemod:ruby_sword": { "material": "examplemod:ruby", "minimum_level": 5,
+                                                         "xp_multiplier": 1.5, "minimum_quantity": 2 } },
+                  "salvage": { "examplemod:ruby_sword": { "material": "minecraft:iron_ingot" },
+                               "examplemod:ruby_axe": { "material": "examplemod:ruby", "maximum_quantity": 3 } } }
                 """);
-        assertEquals(3, r.later());
+        assertEquals(List.of(), at(r, Level.WARN));
+        assertEquals(3, r.accepted());
+        assertEquals(Map.of(
+                "repair|examplemod:ruby_sword", new CompatFile.Gear("examplemod:ruby", 5, 1.5, 2),
+                // A minecraft: MATERIAL is fine: only the entry's own key must not be vanilla.
+                "salvage|examplemod:ruby_sword", new CompatFile.Gear("minecraft:iron_ingot", null, null, null),
+                "salvage|examplemod:ruby_axe", new CompatFile.Gear("examplemod:ruby", null, null, 3)), gear(r));
+    }
+
+    /** One bad entry (its table's JSON body) and the fragment its WARN must name. */
+    static List<String[]> badGear() {
+        return List.of(
+                new String[] {"repair", "{ \"examplemod:ruby_axe\": 3", "must be an object"},
+                new String[] {"repair", "{ \"examplemod:ruby_axe\": { \"minimum_quantity\": 3 }",
+                        "has no \"material\""},
+                new String[] {"repair", "{ \"examplemod:ruby_axe\": { \"material\": \"ruby\" }",
+                        "is not a full item id"},
+                new String[] {"repair", "{ \"examplemod:ruby_axe\": { \"material\": 7 }", "is not a full item id"},
+                new String[] {"repair", "{ \"examplemod:ruby_axe\": { \"material\": \"absentmod:gem\" }",
+                        "is no item in the game"},
+                new String[] {"repair",
+                        "{ \"examplemod:ruby_axe\": { \"material\": \"examplemod:ruby\", \"minimum_level\": -1 }",
+                        "\"minimum_level\": -1 is not a whole number 0 or more"},
+                new String[] {"repair",
+                        "{ \"examplemod:ruby_axe\": { \"material\": \"examplemod:ruby\", \"minimum_level\": 2.5 }",
+                        "\"minimum_level\": 2.5 is not a whole number 0 or more"},
+                new String[] {"repair",
+                        "{ \"examplemod:ruby_axe\": { \"material\": \"examplemod:ruby\", \"xp_multiplier\": 0 }",
+                        "\"xp_multiplier\": 0 is not a positive multiplier"},
+                new String[] {"repair",
+                        "{ \"examplemod:ruby_axe\": { \"material\": \"examplemod:ruby\", \"minimum_quantity\": 0 }",
+                        "\"minimum_quantity\": 0 is not a whole number 1 or more"},
+                new String[] {"salvage",
+                        "{ \"examplemod:ruby_axe\": { \"material\": \"examplemod:ruby\", \"maximum_quantity\": \"2\" }",
+                        "\"maximum_quantity\": \"2\" is not a whole number 1 or more"},
+                new String[] {"salvage", "{ \"examplemod:ruby_ring\": { \"material\": \"examplemod:ruby\" }",
+                        "has no durability"},
+                new String[] {"salvage", "{ \"examplemod:mega_hammer\": { \"material\": \"examplemod:ruby\" }",
+                        "durability 40000 is above 32767"},
+                new String[] {"salvage", "{ \"minecraft:iron_sword\": { \"material\": \"examplemod:ruby\" }",
+                        "cannot set a minecraft: value"},
+                new String[] {"salvage", "{ \"absentmod:sword\": { \"material\": \"examplemod:ruby\" }",
+                        "no item with this id"});
+    }
+
+    @ParameterizedTest
+    @MethodSource("badGear")
+    void eachBadGearEntryIsWarnedByNameAndItsGoodSiblingKept(String table, String body, String fragment) {
+        final Result r = parse("{ \"format\": 1, \"" + table + "\": " + body
+                + ", \"examplemod:ruby_sword\": { \"material\": \"examplemod:ruby\" } } }");
+        assertFalse(r.refused());
+        assertEquals(1, r.rejected(), at(r, Level.WARN).toString());
+        assertOneWarnNaming(r, fragment);
+        assertEquals(Map.of(table + "|examplemod:ruby_sword", new CompatFile.Gear("examplemod:ruby", null, null, null)),
+                gear(r), "the good sibling is kept");
+    }
+
+    @Test
+    void anUnknownGearFieldIsWarnedAndIgnoredAndTheEntryKept() {
+        final Result r = parse("""
+                { "format": 1,
+                  "salvage": { "examplemod:ruby_sword": { "material": "examplemod:ruby", "minimum_quantity": 2 } } }
+                """);
         assertEquals(0, r.rejected());
-        assertEquals(List.of(), r.values());
-        assertEquals(2, at(r, Level.INFO).stream().filter(m -> m.contains("not applied by this mcMMO build"))
-                .count());
+        assertOneWarnNaming(r, "\"minimum_quantity\" is not a field of a salvage entry");
+        assertEquals(Map.of("salvage|examplemod:ruby_sword", new CompatFile.Gear("examplemod:ruby", null, null, null)),
+                gear(r));
+    }
+
+    @Test
+    void anItemTagExpandsToItsDamageableModdedMembersOnly() {
+        final Result r = parse("""
+                { "format": 1,
+                  "repair": { "#examplemod:ruby_gear": { "material": "examplemod:ruby" },
+                              "examplemod:ruby_axe": { "material": "minecraft:iron_ingot" } } }
+                """);
+        assertEquals(List.of(), at(r, Level.WARN));
+        // The direct axe entry beats the tag; the ring (no durability) and iron_sword (vanilla) are skipped.
+        assertEquals(Map.of("repair|examplemod:ruby_sword", new CompatFile.Gear("examplemod:ruby", null, null, null),
+                "repair|examplemod:ruby_axe", new CompatFile.Gear("minecraft:iron_ingot", null, null, null)), gear(r));
+        assertEquals(1, at(r, Level.INFO).stream().filter(m -> m.contains("expands to 2 ids")
+                && m.contains("1 minecraft: members skipped") && m.contains("1 members skipped: no durability"))
+                .count(), at(r, Level.INFO).toString());
     }
 
     // --- entries ----------------------------------------------------------------

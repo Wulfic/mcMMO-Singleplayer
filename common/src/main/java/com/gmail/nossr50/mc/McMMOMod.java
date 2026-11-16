@@ -2,6 +2,7 @@ package com.gmail.nossr50.mc;
 
 import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.config.compat.CompatTable;
+import com.gmail.nossr50.config.compat.GearDefaults;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.config.skills.alchemy.PotionConfig;
@@ -13,6 +14,7 @@ import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.config.SoundConfig;
 import com.gmail.nossr50.mc.commands.McMMOCommands;
 import com.gmail.nossr50.mc.compat.CompatLoader;
+import com.gmail.nossr50.mc.compat.GearScan;
 import com.gmail.nossr50.mc.compat.TagDefaultsScan;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.database.FlatFileProfileStore;
@@ -331,6 +333,11 @@ public class McMMOMod {
             // TODO.md §88.C C.3: other mods' own mcMMO files (data/<ns>/mcmmo/compat/*.json), the middle link of
             // YAML -> mod files -> tag defaults. Same moment, same fail-closed contract as the scan above.
             CompatLoader.run(startingServer);
+            // TODO.md §88.C C.4: Repair / Salvage for other mods' gear (YAML row -> mod file -> automatic from the item's
+            // repair component and its recipes), registered beside the YAML's entries. After the mod files it reads.
+            // Fails closed on its own: a throw registers nothing more, and the YAML entries stand.
+            GearScan.run(startingServer, generalConfig == null || generalConfig.getModDefaultRepair(),
+                    generalConfig == null || generalConfig.getModDefaultSalvage());
             // TODO 5.5 / risk R5: same moment, same argument. The shipped configs name ~690 items
             // and blocks and the mod supports a band of Minecraft versions, so a row naming
             // something this version does not have is normal -- dropping it SILENTLY is not.
@@ -429,6 +436,7 @@ public class McMMOMod {
             // §88.C C.2: the tag defaults belong to the stopping server's registries and data packs.
             TagDefaults.reset();
             CompatTable.reset();
+            GearDefaults.Resolution.reset();
             // Pass 2 (Cooking): the campfire-owner tracker is a third map of the same kind and has
             // to be dropped for the same reason — a stale entry would pay the next world's cooks to
             // a UUID that owns nothing there.

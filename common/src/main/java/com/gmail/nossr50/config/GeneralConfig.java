@@ -373,6 +373,22 @@ public class GeneralConfig extends ConfigLoader {
         return config.getBoolean("Mod_Defaults.Enabled", true);
     }
 
+    /**
+     * {@code Mod_Defaults.Repair} (TODO.md §88.C C.4, owner session 118): whether another mod's gear that no row and no
+     * mod file names is repairable with its own anvil repair material. Off while {@code Mod_Defaults.Enabled} is off.
+     */
+    public boolean getModDefaultRepair() {
+        return getModDefaultsEnabled() && config.getBoolean("Mod_Defaults.Repair", true);
+    }
+
+    /**
+     * {@code Mod_Defaults.Salvage} (TODO.md §88.C C.4, owner session 118): whether that gear is salvageable, for at most
+     * what its cheapest recipe used. Off while {@code Mod_Defaults.Enabled} is off.
+     */
+    public boolean getModDefaultSalvage() {
+        return getModDefaultsEnabled() && config.getBoolean("Mod_Defaults.Salvage", true);
+    }
+
     public boolean getDoubleDropsDisabled(PrimarySkillType skill) {
         final String skillName = StringUtils.getCapitalized(skill.toString());
         final YamlConfiguration section = config.getConfigurationSection("Bonus_Drops." + skillName);

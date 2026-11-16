@@ -25,7 +25,9 @@ import org.jetbrains.annotations.Nullable;
  * { "format": 1,
  *   "block_xp":    { "mining": { "examplemod:ruby_ore": 1300, "#examplemod:ruby_ores": 1300 } },
  *   "bonus_drops": { "mining": ["examplemod:ruby_ore"] },
- *   "combat_xp":   { "examplemod:goblin": 2.5 } }
+ *   "combat_xp":   { "examplemod:goblin": 2.5 },
+ *   "repair":      { "examplemod:ruby_sword": { "material": "examplemod:ruby", "minimum_quantity": 2 } },
+ *   "salvage":     { "examplemod:ruby_sword": { "material": "examplemod:ruby", "maximum_quantity": 2 } } }
  * }</pre>
  *
  * <p>Minecraft-free: ids and tags are checked through an {@link Ids} view the caller supplies, and every finding is a
@@ -48,7 +50,8 @@ public final class CompatFile {
     /** The registry an entry's ids live in. */
     public enum Kind {
         BLOCK("block"),
-        ENTITY("entity type");
+        ENTITY("entity type"),
+        ITEM("item");
 
         private final String noun;
 
@@ -57,11 +60,15 @@ public final class CompatFile {
         }
     }
 
-    /** The tables C.3 applies. */
+    /** The schema v1 tables. */
     public enum Table {
         BLOCK_XP("block_xp", Kind.BLOCK, Set.of("mining", "woodcutting", "excavation", "herbalism")),
         BONUS_DROPS("bonus_drops", Kind.BLOCK, Set.of("mining", "woodcutting", "herbalism")),
-        COMBAT_XP("combat_xp", Kind.ENTITY, Set.of());
+        COMBAT_XP("combat_xp", Kind.ENTITY, Set.of()),
+        /** Item -> {@link Gear} with {@code minimum_quantity} (C.4). */
+        REPAIR("repair", Kind.ITEM, Set.of()),
+        /** Item -> {@link Gear} with {@code maximum_quantity} (C.4). */
+        SALVAGE("salvage", Kind.ITEM, Set.of());
 
         private final String jsonName;
         private final Kind kind;
@@ -81,10 +88,47 @@ public final class CompatFile {
         public boolean bySkill() {
             return !skills.isEmpty();
         }
+
+        /** Whether each entry is a {@link Gear} object ({@code repair}, {@code salvage}) rather than a number. */
+        public boolean isGear() {
+            return kind == Kind.ITEM;
+        }
+
+        /** The entry's quantity field: {@code minimum_quantity} for repair, {@code maximum_quantity} for salvage. */
+        @Nullable String quantityField() {
+            return switch (this) {
+                case REPAIR -> "minimum_quantity";
+                case SALVAGE -> "maximum_quantity";
+                default -> null;
+            };
+        }
     }
 
-    /** Schema v1 tables read and counted here but applied by repair / salvage support (C.4). */
-    static final Set<String> LATER_TABLES = Set.of("repair", "salvage");
+    /**
+     * The highest durability Repair and Salvage can hold: both keep it as a {@code short}, so a larger {@code
+     * max_damage} would wrap negative. An item above it is refused, never clamped (a clamped value repairs wrongly).
+     */
+    public static final int MAX_DURABILITY = Short.MAX_VALUE;
+
+    /**
+     * One {@code repair} / {@code salvage} entry. Every field but {@code material} is optional: {@code null} means
+     * "unstated", and the automatic value for this item and material fills it ({@link GearDefaults}).
+     *
+     * @param material     the item Repair consumes / Salvage returns, a full id ({@code minecraft:} allowed: only the
+     *                     entry's own key must not be vanilla)
+     * @param minimumLevel {@code minimum_level}, whole and {@code >= 0}
+     * @param xpMultiplier {@code xp_multiplier}, {@code > 0}
+     * @param quantity     {@code minimum_quantity} (repair) / {@code maximum_quantity} (salvage), whole and {@code >= 1}
+     */
+    public record Gear(@NotNull String material, @Nullable Integer minimumLevel, @Nullable Double xpMultiplier,
+            @Nullable Integer quantity) {
+        @Override
+        public @NotNull String toString() {
+            return material + (quantity == null ? "" : " x" + quantity)
+                    + (minimumLevel == null ? "" : ", level " + minimumLevel)
+                    + (xpMultiplier == null ? "" : ", xp " + xpMultiplier);
+        }
+    }
 
     /** Accepted silently: an editor's link to the JSON Schema (C.7). */
     static final String SCHEMA_KEY = "$schema";
@@ -99,13 +143,14 @@ public final class CompatFile {
      *
      * @param skill   lower-case skill for a by-skill table, {@code null} for {@code combat_xp}
      * @param key     the table key ({@link RegistryKeys#key}): {@code examplemod:ruby_ore}
-     * @param number  XP (integral) for {@code block_xp}, {@code 1} for {@code bonus_drops}, the multiplier for {@code
-     *                combat_xp}
+     * @param number  XP (integral) for {@code block_xp}, {@code 1} for {@code bonus_drops} and the gear tables, the
+     *                multiplier for {@code combat_xp}
      * @param fromTag whether it came from a {@code #tag} entry (a direct id beats it, C.3 plan 2)
      * @param via     the entry that set it: the id itself, or the {@code #tag}
+     * @param gear    the entry for {@code repair} / {@code salvage}; {@code null} for every other table
      */
     public record Value(@NotNull Table table, @Nullable String skill, @NotNull String key, double number,
-            boolean fromTag, @NotNull String via) {
+            boolean fromTag, @NotNull String via, @Nullable Gear gear) {
     }
 
     /**
@@ -114,10 +159,9 @@ public final class CompatFile {
      * @param refused  the whole file was refused (an ERROR says why); {@link #values} is then empty
      * @param accepted entries kept (a {@code #tag} entry counts once, whatever it expands to)
      * @param rejected entries skipped, each with a WARN (or counted past {@link #WARN_CAP})
-     * @param later    {@code repair} / {@code salvage} entries read and not applied here (C.4)
      */
     public record Result(@NotNull String source, boolean refused, @NotNull List<Value> values,
-            @NotNull List<Diagnostic> diagnostics, int accepted, int rejected, int later) {
+            @NotNull List<Diagnostic> diagnostics, int accepted, int rejected) {
     }
 
     /** The live registries, as plain strings. */
@@ -127,6 +171,9 @@ public final class CompatFile {
 
         /** The full ids of the tag's members, or {@code null} when no such tag exists (as opposed to an empty one). */
         @Nullable Collection<String> tag(@NotNull Kind kind, @NotNull String tagId);
+
+        /** An item's {@code max_damage}: 0 when it takes no damage (or does not exist). */
+        int maxDamage(@NotNull String itemId);
     }
 
     /** {@code namespace:path}, Minecraft's own character rules. Upper case is not an id. */
@@ -141,7 +188,6 @@ public final class CompatFile {
     private int warns;
     private int accepted;
     private int rejected;
-    private int later;
 
     private CompatFile(String source, Ids ids) {
         this.source = source;
@@ -192,11 +238,6 @@ public final class CompatFile {
             final Table table = tableNamed(name);
             if (table != null) {
                 readTable(table, e.getValue(), values);
-            } else if (LATER_TABLES.contains(name)) {
-                final int n = e.getValue() instanceof Obj o ? o.fields().size() : 1;
-                later += n;
-                info("\"" + name + "\" (" + n + " entries) is not applied by this mcMMO build yet; it is read from "
-                        + "repair / salvage support on");
             } else {
                 reject("\"" + name + "\" is not a table mcMMO knows (known: block_xp, bonus_drops, combat_xp, repair, "
                         + "salvage); skipped");
@@ -205,15 +246,13 @@ public final class CompatFile {
         if (warns > WARN_CAP) {
             add(Level.WARN, (warns - WARN_CAP) + " more rejected entries not shown (all of them at DEBUG)");
         }
-        info(accepted + " entries accepted (" + values.size() + " values), " + rejected + " rejected"
-                + (later > 0 ? ", " + later + " repair / salvage entries not applied yet" : ""));
-        return new Result(source, false, List.copyOf(values.values()), List.copyOf(diagnostics), accepted, rejected,
-                later);
+        info(accepted + " entries accepted (" + values.size() + " values), " + rejected + " rejected");
+        return new Result(source, false, List.copyOf(values.values()), List.copyOf(diagnostics), accepted, rejected);
     }
 
     private Result refuse(String why) {
         add(Level.ERROR, "refused: the file " + why + ".");
-        return new Result(source, true, List.of(), List.copyOf(diagnostics), 0, 0, 0);
+        return new Result(source, true, List.of(), List.copyOf(diagnostics), 0, 0);
     }
 
     private static @Nullable Table tableNamed(String name) {
@@ -233,6 +272,10 @@ public final class CompatFile {
             return;
         }
         final Map<String, Object> map = bodyObj.fields();
+        if (table.isGear()) {
+            readGearEntries(table, map, values);
+            return;
+        }
         if (!table.bySkill()) {
             readEntries(table, null, map, table.jsonName, values);
             return;
@@ -265,9 +308,71 @@ public final class CompatFile {
                     ? xp(where, entry, e.getValue())
                     : multiplier(where, entry, e.getValue());
             if (number != null) {
-                put(table, skill, entry, number, where, values);
+                put(table, skill, entry, number, null, where, values);
             }
         }
+    }
+
+    /** {@code repair} / {@code salvage}: id -> {@link Gear} object. */
+    private void readGearEntries(Table table, Map<String, Object> entries, Map<String, Value> values) {
+        for (Map.Entry<String, Object> e : entries.entrySet()) {
+            final Gear gear = gear(table, e.getKey(), e.getValue());
+            if (gear != null) {
+                put(table, null, e.getKey(), 1, gear, table.jsonName, values);
+            }
+        }
+    }
+
+    /** One gear object, or {@code null} after a WARN when it cannot be used. An unknown field is ignored, with a WARN. */
+    private @Nullable Gear gear(Table table, String entry, Object body) {
+        final String at = "\"" + table.jsonName + "\" \"" + entry + "\": ";
+        if (!(body instanceof Obj obj)) {
+            reject(at + "must be an object { \"material\": \"<mod id>:<item>\", ... }, not " + describe(body)
+                    + "; skipped");
+            return null;
+        }
+        final Map<String, Object> fields = obj.fields();
+        final String quantityField = table.quantityField();
+        for (String field : fields.keySet()) {
+            if (!field.equals("material") && !field.equals("minimum_level") && !field.equals("xp_multiplier")
+                    && !field.equals(quantityField)) {
+                warn(at + "\"" + field + "\" is not a field of a " + table.jsonName + " entry (known: material, "
+                        + "minimum_level, xp_multiplier, " + quantityField + "); that field is ignored");
+            }
+        }
+        final Object material = fields.get("material");
+        if (material == null) {
+            reject(at + "has no \"material\" (the item " + (table == Table.REPAIR ? "Repair consumes"
+                    : "Salvage returns") + "); skipped");
+            return null;
+        }
+        if (!(material instanceof String m) || !ID.matcher(m).matches()) {
+            reject(at + "\"material\": " + render(material) + " is not a full item id (namespace:path); skipped");
+            return null;
+        }
+        if (!ids.exists(Kind.ITEM, m)) {
+            reject(at + "\"material\": \"" + m + "\" is no item in the game (is the mod installed?); skipped");
+            return null;
+        }
+        final Object level = fields.get("minimum_level");
+        final Integer minimumLevel = level instanceof BigDecimal n ? exactInt(n) : null;
+        if (level != null && (minimumLevel == null || minimumLevel < 0)) {
+            reject(at + "\"minimum_level\": " + render(level) + " is not a whole number 0 or more; skipped");
+            return null;
+        }
+        final Object xp = fields.get("xp_multiplier");
+        final double multiplier = xp instanceof BigDecimal n ? n.doubleValue() : Double.NaN;
+        if (xp != null && (Double.isNaN(multiplier) || Double.isInfinite(multiplier) || multiplier <= 0)) {
+            reject(at + "\"xp_multiplier\": " + render(xp) + " is not a positive multiplier; skipped");
+            return null;
+        }
+        final Object qty = fields.get(quantityField);
+        final Integer quantity = qty instanceof BigDecimal n ? exactInt(n) : null;
+        if (qty != null && (quantity == null || quantity < 1)) {
+            reject(at + "\"" + quantityField + "\": " + render(qty) + " is not a whole number 1 or more; skipped");
+            return null;
+        }
+        return new Gear(m, minimumLevel, xp == null ? null : multiplier, quantity);
     }
 
     /** {@code bonus_drops.<skill>}: a list of ids and tags, each turned on. */
@@ -278,7 +383,7 @@ public final class CompatFile {
         }
         for (Object member : list) {
             if (member instanceof String id) {
-                put(table, skill, id, 1, where, values);
+                put(table, skill, id, 1, null, where, values);
             } else {
                 reject("\"" + where + "\": " + render(member) + " is not an id string; skipped");
             }
@@ -313,8 +418,8 @@ public final class CompatFile {
     // --- one id or tag ----------------------------------------------------------
 
     /** Check one entry's id or tag and record what it sets. */
-    private void put(Table table, @Nullable String skill, String entry, double number, String where,
-            Map<String, Value> values) {
+    private void put(Table table, @Nullable String skill, String entry, double number, @Nullable Gear gear,
+            String where, Map<String, Value> values) {
         final boolean isTag = entry.startsWith("#");
         final String id = isTag ? entry.substring(1) : entry;
         final String at = "\"" + where + "\" \"" + entry + "\": ";
@@ -334,10 +439,15 @@ public final class CompatFile {
                 reject(at + "no " + table.kind.noun + " with this id is in the game (is the mod installed?); skipped");
                 return;
             }
+            final String durability = table.isGear() ? durabilityProblem(id) : null;
+            if (durability != null) {
+                reject(at + durability + "; skipped");
+                return;
+            }
             accepted++;
             // A direct id beats a tag that also covers it, wherever the tag sits in the file.
             values.put(slot(table, skill, RegistryKeys.key(id)),
-                    new Value(table, skill, RegistryKeys.key(id), number, false, entry));
+                    new Value(table, skill, RegistryKeys.key(id), number, false, entry, gear));
             return;
         }
         final Collection<String> members = ids.tag(table.kind, id);
@@ -348,10 +458,15 @@ public final class CompatFile {
         accepted++;
         int expanded = 0;
         int vanilla = 0;
+        int undamageable = 0;
         for (String member : members) {
             final String key = RegistryKeys.key(member);
             if (RegistryKeys.isVanilla(key)) {
                 vanilla++;
+                continue;
+            }
+            if (table.isGear() && durabilityProblem(member) != null) {
+                undamageable++;
                 continue;
             }
             expanded++;
@@ -359,11 +474,26 @@ public final class CompatFile {
             final Value held = values.get(slot);
             // Two tags covering one id: the later wins. A direct id already there stays.
             if (held == null || held.fromTag()) {
-                values.put(slot, new Value(table, skill, key, number, true, entry));
+                values.put(slot, new Value(table, skill, key, number, true, entry, gear));
             }
         }
         info(at + "expands to " + expanded + " ids" + (vanilla > 0
-                ? " (" + vanilla + " minecraft: members skipped: a mod file never sets vanilla values)" : ""));
+                ? " (" + vanilla + " minecraft: members skipped: a mod file never sets vanilla values)" : "")
+                + (undamageable > 0 ? " (" + undamageable + " members skipped: no durability, or more than "
+                        + MAX_DURABILITY + ")" : ""));
+    }
+
+    /** Why Repair / Salvage cannot hold this item, or {@code null} when they can. */
+    private @Nullable String durabilityProblem(String itemId) {
+        final int maxDamage = ids.maxDamage(itemId);
+        if (maxDamage <= 0) {
+            return "this item has no durability, so Repair and Salvage have nothing to act on";
+        }
+        if (maxDamage > MAX_DURABILITY) {
+            return "this item's durability " + maxDamage + " is above " + MAX_DURABILITY
+                    + ", the most Repair and Salvage can hold";
+        }
+        return null;
     }
 
     static @NotNull String slot(@NotNull Table table, @Nullable String skill, @NotNull String key) {
@@ -374,6 +504,11 @@ public final class CompatFile {
 
     private void reject(String message) {
         rejected++;
+        warn(message);
+    }
+
+    /** A WARN that skips no entry (an ignored field), under the same cap. */
+    private void warn(String message) {
         warns++;
         add(warns <= WARN_CAP ? Level.WARN : Level.DEBUG, message);
     }

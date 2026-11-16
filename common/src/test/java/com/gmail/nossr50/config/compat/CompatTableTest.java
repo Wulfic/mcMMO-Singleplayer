@@ -55,6 +55,26 @@ class CompatTableTest {
     }
 
     @Test
+    void aGearOverrideNamesBothFilesAndBothEntriesAndAnIdenticalOneIsSilent() {
+        final String ruby = "{ \"format\": 1, \"salvage\": { \"examplemod:ruby_sword\": "
+                + "{ \"material\": \"examplemod:ruby\", \"maximum_quantity\": 2 } } }";
+        final String iron = "{ \"format\": 1, \"salvage\": { \"examplemod:ruby_sword\": "
+                + "{ \"material\": \"minecraft:iron_ingot\" } } }";
+        final CompatTable.Builder b = new CompatTable.Builder().add(file(ruby), A).add(file(iron), B);
+        assertEquals(new CompatFile.Gear("minecraft:iron_ingot", null, null, null),
+                b.build().salvage("examplemod:ruby_sword"));
+        final List<String> info = messages(b, Level.INFO);
+        assertEquals(1, info.size(), info.toString());
+        assertTrue(info.get(0).contains(B.toString()) && info.get(0).contains(A.toString())
+                && info.get(0).contains("examplemod:ruby x2 -> minecraft:iron_ingot"), info.get(0));
+
+        final CompatTable.Builder same = new CompatTable.Builder().add(file(ruby), A).add(file(ruby), B);
+        assertEquals(2, same.build().salvage("examplemod:ruby_sword").quantity());
+        assertEquals(List.of(), messages(same, Level.INFO));
+        assertNull(same.build().repair("examplemod:ruby_sword"), "salvage is not repair");
+    }
+
+    @Test
     void twoFilesAgreeingIsNotAnOverrideLine() {
         final CompatTable.Builder b = new CompatTable.Builder()
                 .add(file("{ \"format\": 1, \"bonus_drops\": { \"mining\": [\"examplemod:ruby_ore\"] } }"), A)

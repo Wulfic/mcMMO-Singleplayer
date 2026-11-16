@@ -92,9 +92,11 @@ public final class CompatLoader {
             if (files.isEmpty()) {
                 LOGGER.info("No mod compat files (data/<namespace>/{}/*.json) in this world's data packs.", DIRECTORY);
             } else {
-                LOGGER.info("Mod compat files: {} read, {} refused; values: block_xp {}, bonus_drops {}, combat_xp {}.",
+                LOGGER.info("Mod compat files: {} read, {} refused; values: block_xp {}, bonus_drops {}, combat_xp {}, "
+                                + "repair {}, salvage {}.",
                         read, refused, table.size(CompatFile.Table.BLOCK_XP),
-                        table.size(CompatFile.Table.BONUS_DROPS), table.size(CompatFile.Table.COMBAT_XP));
+                        table.size(CompatFile.Table.BONUS_DROPS), table.size(CompatFile.Table.COMBAT_XP),
+                        table.size(CompatFile.Table.REPAIR), table.size(CompatFile.Table.SALVAGE));
             }
         } catch (RuntimeException e) {
             CompatTable.reset();
@@ -128,7 +130,7 @@ public final class CompatLoader {
         }
     }
 
-    /** The live block and entity type registries, with their bound tags. */
+    /** The live block, entity type and item registries, with their bound tags. */
     static final class LiveIds implements CompatFile.Ids {
 
         @Override
@@ -146,13 +148,23 @@ public final class CompatLoader {
             return switch (kind) {
                 case BLOCK -> members(BuiltInRegistries.BLOCK, Registries.BLOCK, parsed);
                 case ENTITY -> members(BuiltInRegistries.ENTITY_TYPE, Registries.ENTITY_TYPE, parsed);
+                case ITEM -> members(BuiltInRegistries.ITEM, Registries.ITEM, parsed);
             };
+        }
+
+        @Override
+        public int maxDamage(@NotNull String itemId) {
+            final Identifier parsed = Identifier.tryParse(itemId);
+            return parsed == null ? 0 : BuiltInRegistries.ITEM.getOptional(parsed)
+                    .map(item -> item.getDefaultInstance().getMaxDamage())
+                    .orElse(0);
         }
 
         private static Registry<?> registry(CompatFile.Kind kind) {
             return switch (kind) {
                 case BLOCK -> BuiltInRegistries.BLOCK;
                 case ENTITY -> BuiltInRegistries.ENTITY_TYPE;
+                case ITEM -> BuiltInRegistries.ITEM;
             };
         }
 

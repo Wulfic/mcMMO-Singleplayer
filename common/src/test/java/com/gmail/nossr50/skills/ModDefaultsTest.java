@@ -178,6 +178,33 @@ class ModDefaultsTest {
         assertTrue(general.getModDefaultsEnabled());
     }
 
+    /** TODO.md §88.C C.4 (owner, session 118): automatic Repair / Salvage each have a switch, under the master one. */
+    @Test
+    void theGearSwitchesDefaultOnAndEachTurnsOffAloneAndTheMasterTurnsOffBoth(@TempDir Path dir) throws Exception {
+        assertTrue(general.getModDefaultRepair());
+        assertTrue(general.getModDefaultSalvage());
+
+        new GeneralConfig(dir);
+        final Path cfg = dir.resolve("config.yml");
+        final String shipped = Files.readString(cfg);
+        Files.writeString(cfg, replaceOnce(shipped, "    Salvage: true", "    Salvage: false"));
+        final GeneralConfig noSalvage = new GeneralConfig(dir);
+        assertTrue(noSalvage.getModDefaultRepair());
+        assertFalse(noSalvage.getModDefaultSalvage());
+
+        Files.writeString(cfg, replaceOnce(shipped, "    Repair: true", "    Repair: false"));
+        final GeneralConfig noRepair = new GeneralConfig(dir);
+        assertFalse(noRepair.getModDefaultRepair());
+        assertTrue(noRepair.getModDefaultSalvage());
+
+        Files.writeString(cfg, replaceOnce(shipped, "Mod_Defaults:" + (shipped.contains("\r\n") ? "\r\n" : "\n")
+                + "    Enabled: true", "Mod_Defaults:" + (shipped.contains("\r\n") ? "\r\n" : "\n")
+                + "    Enabled: false"));
+        final GeneralConfig masterOff = new GeneralConfig(dir);
+        assertFalse(masterOff.getModDefaultRepair());
+        assertFalse(masterOff.getModDefaultSalvage());
+    }
+
     // --- combat ---------------------------------------------------------------
 
     @Test

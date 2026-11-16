@@ -439,6 +439,13 @@ Mod_Defaults:
         Mining: true
         Woodcutting: true
         Herbalism: true
+    # Repair and Salvage for modded gear with no row in repair.vanilla.yml / salvage.vanilla.yml and no entry in the
+    # mod's own mcMMO file. Repair: the item is repaired with the material its own anvil repair takes. Salvage: it gives
+    # back at most what its cheapest crafting or smithing recipe used, and needs the Salvage level vanilla gear of the
+    # same material needs. Gear with no such recipe cannot be salvaged. false turns the automatic entries off; rows and
+    # mod files still apply.
+    Repair: true
+    Salvage: true
 #
 #  Settings for Double Drops
 ###

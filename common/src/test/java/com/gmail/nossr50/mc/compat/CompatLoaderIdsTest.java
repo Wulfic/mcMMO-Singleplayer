@@ -1,5 +1,6 @@
 package com.gmail.nossr50.mc.compat;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,6 +33,17 @@ class CompatLoaderIdsTest {
         assertFalse(ids.exists(Kind.BLOCK, "absentmod:ruby_ore"));
     }
 
+    /** TODO.md §88.C C.4: an item's durability, for the repair / salvage tables. */
+    @Test
+    void anItemsMaxDamageIsItsDefaultStacksAndZeroWhenItTakesNone() {
+        assertTrue(ids.exists(Kind.ITEM, "minecraft:iron_sword"));
+        assertFalse(ids.exists(Kind.ITEM, "minecraft:zombie"), "zombie is no item");
+        assertEquals(250, ids.maxDamage("minecraft:iron_sword"));
+        assertEquals(0, ids.maxDamage("minecraft:iron_ingot"), "takes no damage");
+        assertEquals(0, ids.maxDamage("absentmod:sword"), "no such item");
+        assertEquals(0, ids.maxDamage("Not An Id"), "malformed");
+    }
+
     /**
      * A malformed tag id never reaches the registry. (A well-formed one does, and in a unit JVM the registry throws
      * "Tags not bound": the absent-tag answer is the dev-server smoke's, and an unbound-tags throw in a real server is
@@ -41,5 +53,6 @@ class CompatLoaderIdsTest {
     void aMalformedTagIdIsNullWithoutAskingTheRegistry() {
         assertNull(ids.tag(Kind.BLOCK, "Not A Tag"));
         assertNull(ids.tag(Kind.ENTITY, "Not A Tag"));
+        assertNull(ids.tag(Kind.ITEM, "Not A Tag"));
     }
 }
