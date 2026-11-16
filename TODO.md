@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 – E.5 done sessions 109 – 113; 88.C next); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 – E.5 done sessions 109 – 113; 88.C design stop session 114); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -2116,6 +2116,136 @@ through blocks (the line ignores walls: it is 3 blocks), a particle trail, PvP.
   - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
     runs every cell, full registry); in game: the charge (same seam arm; unit-covered geometry), the cap (the in-game
     line holds two zombies; `SkewerLineTest` + M5), a downward jab.
+
+### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 DESIGN STOP (no code before the owner's yes)
+
+**Restore point:** `14cc22c07`. This stop writes only TODO.md + `.agent/memory/`; nothing to undo in code.
+
+**Owner, session 105:** full scope: the mod-author file covers XP, bonus drops, repair and salvage. The schema is a
+public contract, so it is fixed here, versioned, before any code.
+**Owner, session 114 (asked at the start):**
+1. An unconfigured modded **ore** pays **tier-scaled** Mining XP from its harvest tag (numbers in `experience.yml`).
+2. Unconfigured modded gear: **Repair and Salvage both automatic** (my recommendation was Salvage opt-in; see C-D6 for
+   how the automatic quantity is kept from minting materials).
+3. An unconfigured modded **hostile mob** pays a **1.0** combat multiplier (today 0).
+4. **`/mcmmo inspect`**: yes.
+
+#### Measured (2026-11-15, `mc/26.x` at `14cc22c07`)
+
+- **Every lookup strips the namespace.** `ConfigStringUtils.getMaterialConfigString` / `getConfigEntityTypeString`
+  drop it, and `ItemUtils.idPath` / the `BlockRules` callers pass a bare path into `MaterialMapStore`. So
+  `othermod:diamond_ore` silently pays vanilla Diamond_Ore's 2400, `othermod:iron_sword` is an iron sword (Swords skill,
+  iron tier, repair table row), and a player cannot configure one without also configuring the other. 🔴 This is a
+  defect today, not only a missing feature.
+- **Classification is hardcoded vanilla paths** (`MaterialMapStore`, 1446 lines): `isSword`, `isPickAxe`, `isOre`,
+  `isIntendedToolPickaxe`, `isTreeFellerDestructible`, armor tiers … A modded sword is not a sword; a modded ore is
+  not an ore; Super Breaker ignores a modded pickaxe block with no Mining XP row.
+- **XP / bonus drops / combat** come from `experience.yml` + `config.yml` via the bare config string. An explicit
+  `0` is **dropped at load** (`ExperienceConfig`: `if (xp > 0) put`), so "absent" and "disabled" read the same. An
+  unlisted MONSTER pays **0** (`CombatXp.baseXp`), OTHER 1.0, ANIMAL `Animals` 1.0.
+- **Repair / salvage** tables come from `repair.vanilla.yml` / `salvage.vanilla.yml`, keyed by path; quantities from
+  `SkillUtils.getRepairAndSalvageQuantities`, a suffix table (`_sword` → 2 …) that never reads a recipe.
+- **Load point:** `ConfigBootstrap.loadAll` at server start (`McMMOMod.onServerStarting`), once per world session.
+  Registries, tags and the server's data packs are all bound by then. **No reload listener exists on any loader.**
+- **Tags, from each node's jar** (26.1, 26.1.1, 26.1.2, 26.2, 26.3): `minecraft:swords|axes|pickaxes|shovels|hoes|
+  spears`, `minecraft:enchantable/bow|crossbow|trident|mace`, `minecraft:head_armor|chest_armor|leg_armor|foot_armor`,
+  `minecraft:mineable/*`, `minecraft:needs_stone_tool|needs_iron_tool|needs_diamond_tool`, `minecraft:logs`,
+  `minecraft:crops` on **every** node. ⚠️ `minecraft:ores` is **26.3 only**; earlier nodes need the `c:ores`
+  convention tag (Fabric API + NeoForge ship it; Forge to be measured at C.2).
+- Every modded tool already declares its anvil repair material in the `minecraft:repairable` item component, and its
+  durability in `max_damage`.
+
+#### Decisions (mine, under the owner's "you make the major technical decisions")
+
+- **C-D1 The file is a data-pack resource**, `data/<namespace>/mcmmo/compat/<any>.json`, which a mod ships as a plain
+  resource in its own jar (every loader adds mod jars as data packs) and a modpack can ship in a data pack. No compile
+  or runtime dependency on mcMMO; a mod without mcMMO installed is unaffected. Rejected: a file in `config/` (that is
+  the player's, and a mod cannot ship into it); per-loader entrypoints (four APIs, and Quilt/Fabric/Forge differ).
+- **C-D2 Read in `common` at server start**, from `MinecraftServer.getResourceManager().listResources("mcmmo/compat",
+  …)`, beside `ConfigBootstrap.loadAll`. Vanilla API only, so **no per-loader code**. Like the YAML, it takes effect
+  per world session: `/reload` and `/datapack enable` mid-session do not re-read it (documented, NOT doing below).
+- **C-D3 Precedence, per (table, id):** player YAML (an explicit key, **0 / false included**) → mod files (data pack
+  order, later wins; every override logged naming both files) → tag defaults → nothing. 🔑 **Mod files and tag
+  defaults apply only to non-`minecraft` ids.** Vanilla content is the shipped YAML's and the player's alone: a mod
+  file entry naming a `minecraft:` id is rejected (WARN), and a `#tag` entry expands to its non-`minecraft` members
+  only (one INFO count line), so a mod cannot re-balance vanilla behind the player's back, and a player who deleted a
+  vanilla row is never overruled by a default.
+- **C-D4 Namespace-correct keying.** A bare YAML key (`Diamond_Ore`) means **`minecraft:` only**; a modded id is
+  keyed by its full id (`"create:zinc_ore": 900`, quoted). `MaterialMapStore`'s vanilla lists answer for `minecraft:`
+  ids only. A bare YAML key that matches no vanilla id but does match a loaded modded path is WARNed with the namespaced
+  spelling to use. 2.0 is the clean break (§90 moved every 1.x config root aside), so no migration is owed. An id whose
+  path contains `.` cannot be a YAML key (the YAML path separator): WARN naming it; the mod file handles it.
+- **C-D5 Schema v1** (one document per file, every table optional, additive tables need no bump):
+
+  ```json
+  {
+    "format": 1,
+    "block_xp":    { "mining": { "examplemod:ruby_ore": 1300, "#examplemod:ruby_ores": 1300 },
+                     "woodcutting": {}, "excavation": {}, "herbalism": {} },
+    "bonus_drops": { "mining": ["examplemod:ruby_ore"], "woodcutting": [], "herbalism": [] },
+    "combat_xp":   { "examplemod:goblin": 2.5 },
+    "repair":  { "examplemod:ruby_sword": { "material": "examplemod:ruby", "minimum_level": 0,
+                                            "xp_multiplier": 1.0, "minimum_quantity": 2 } },
+    "salvage": { "examplemod:ruby_sword": { "material": "examplemod:ruby", "maximum_quantity": 2,
+                                            "minimum_level": 0, "xp_multiplier": 1.0 } }
+  }
+  ```
+
+  Validation, never silent: `format` missing / not an integer / **higher than this mcMMO knows** → the whole file is
+  rejected with one ERROR naming file and format (a newer file is refused, never half-read). Unknown top-level table
+  or skill → WARN, skipped (forward-compatible additions). Each bad entry (unknown id, wrong type, negative number,
+  `minecraft:` id, `0` XP from a file) → WARN naming file + entry, that entry skipped, the rest kept. One INFO summary
+  line per file: accepted / rejected counts. A JSON Schema file and a worked example ship in `wiki/`.
+  `format` is bumped only for an **incompatible** change; mcMMO keeps reading every older format it ever shipped.
+- **C-D6 Tag defaults** (non-`minecraft` ids only; each number a new `experience.yml` / `config.yml` key):
+  - Classification: an item in `#minecraft:swords|axes|pickaxes|shovels|hoes|spears` or
+    `#minecraft:enchantable/bow|crossbow|trident|mace` is that weapon / tool for every skill, super ability and
+    sub-skill; `#minecraft:head_armor` … `foot_armor` is armor (Unarmored, Repair item type). A block in
+    `#minecraft:mineable/pickaxe` is Super Breaker's; in `#minecraft:leaves` Tree Feller's.
+  - **Mining XP, ores** (`#c:ores`, plus `#minecraft:ores` where it exists): `needs_diamond_tool` 2400,
+    `needs_iron_tool` 1300, `needs_stone_tool` 900, none 400 (owner answer 1). Mining bonus drops on.
+  - **Woodcutting XP, `#minecraft:logs`:** 70 (Oak_Log's), bonus drops on. **Herbalism, `#minecraft:crops`:** 50
+    (Wheat's), bonus drops on; replant follows vanilla's age property as for vanilla crops.
+  - **Combat, an unlisted modded MONSTER:** 1.0 (owner answer 3); ANIMAL / OTHER keep today's 1.0 fallbacks.
+  - **Repair, automatic** (owner answer 2): an item with `max_damage > 0` and a `minecraft:repairable` component is
+    repairable with any member of that set; minimum level 0, XP multiplier 1, minimum quantity = the salvage count
+    below, else the suffix table, else 1.
+  - **Salvage, automatic** (owner answer 2), quantity rule so it can never mint: the number of ingredient slots that
+    accept the repair material in a crafting recipe (shaped / shapeless) or the smithing addition that **produces this
+    item**, read from the live `RecipeManager` at server start; the **smallest** over all such recipes; returned
+    material = the first member of the repairable set that recipe accepts. No recipe consumes the material → **not
+    salvageable**, one summary line + `/mcmmo inspect` says why. So salvage gives back at most what crafting it cost.
+- **C-D7 One resolver, MC-free.** A new `config/compat/` package: `CompatFile` (parse + validate one JSON document
+  → entries + diagnostics), `CompatTable` (merge YAML → files → defaults per (table, id), each value carrying its
+  **source**), unit-tested without Minecraft. A thin `mc/compat/CompatLoader` does the MC part (list resources, expand
+  tags, read components and recipes) and hands plain strings to the core. The existing getters
+  (`ExperienceConfig.getXp`, `GeneralConfig.getDoubleDropsEnabled`, `CombatXp.baseXp`, the repair / salvage managers,
+  `ItemUtils.is*`) consult it for namespaced ids; vanilla paths take today's route unchanged.
+- **C-D8 `/mcmmo inspect`** (owner answer 4): held item + the block looked at (5 blocks) + the entity looked at: per
+  table the value **and its source** (`experience.yml`, `mod file <ns>:<path> (pack <name>)`, `default: #c:ores +
+  needs_iron_tool`, `none`). Player-only, no permission gate (singleplayer). Locale keys `Commands.Inspect.*`.
+
+#### Milestones — each a stop for the owner's review
+
+| stop | content | proof |
+|---|---|---|
+| **C.0** | this design | owner's yes |
+| **C.1** | namespace-correct keying (C-D4) + explicit 0 / false kept for namespaced keys. Fixes the vanilla bleed-through on its own | unit: `othermod:diamond_ore` pays 0, `"othermod:diamond_ore": 5` pays 5, `othermod:iron_sword` is no iron sword; mutation |
+| **C.2** | tag classification + tag defaults (C-D6 minus repair / salvage), new YAML keys; measure `c:ores` on Forge | unit over a fake tag view; gate 1 every node |
+| **C.3** | schema v1 parser / validator + `CompatTable` precedence + `CompatLoader` for XP, bonus drops, combat | unit: every rejection path logs + is skipped, newer format refused, precedence chain, pack-order override logged |
+| **C.4** | repair + salvage: automatic (component + recipe count) and file entries | unit: count rule incl. smithing + no-recipe refusal; mutation |
+| **C.5** | `/mcmmo inspect` | unit on the source labels; dev smoke `@expect` |
+| **C.6** | in-game fixtures: the probe jar (already on every loader's gate 14 / 15 classpath; to be confirmed) registers `mcmmo_probe:probe_ore` (`c:ores` + `needs_iron_tool`), `probe_sword` (`minecraft:swords`, repairable iron, 2-ingot recipe) and ships `data/mcmmo_probe/mcmmo/compat/probe.json` with a filed ore | gate 15 scenarios `compat.*` (tier XP, file XP beats tag, Swords XP from the modded sword, repair, salvage count) + `--control`, 4 loaders × 26.3; gate 3 (a new server-start path) |
+| **C.7** | docs: `wiki/Mod-Compatibility.md` (for mod authors: path, schema, example, precedence, validation, inspect), the JSON Schema, README / `Configuration.md` links, caveat-expiry pass | links resolve; `BandDocsMatchRealityTest` |
+
+**Rollback:** every stop is a local commit that `git revert`s cleanly (new package + getter edits; new YAML keys are
+additive). Before each gate 14 / 15 run the 26.3 cells' shipped YAML is reset per the E.x routine (backup, cmp,
+remove; undo = copy back), because C.2 adds `experience.yml` keys.
+
+**NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
+tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which
+has no reliable tag): each is an additive table later, no format bump; letting a mod file change any `minecraft:` id;
+legacy's `mods/*.yml` server-owner files; a GUI; any frozen band.
 
 ---
 
