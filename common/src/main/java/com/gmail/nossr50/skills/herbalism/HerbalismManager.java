@@ -13,8 +13,8 @@ import com.gmail.nossr50.util.random.ProbabilityUtil;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.skills.SkillUtils;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import com.gmail.nossr50.util.text.RegistryKeys;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -299,7 +299,7 @@ public class HerbalismManager extends SkillManager {
      * @param blockRegistryId the broken block's vanilla registry id (namespaced or bare)
      */
     public boolean isOneBlockPlant(@NotNull String blockRegistryId) {
-        return MultiBlockPlantTraversal.isOneBlockPlant(stripToPath(blockRegistryId),
+        return MultiBlockPlantTraversal.isOneBlockPlant(RegistryKeys.key(blockRegistryId),
                 McMMOMod.getMaterialMapStore());
     }
 
@@ -319,7 +319,7 @@ public class HerbalismManager extends SkillManager {
      * @param blockRegistryPath the block's vanilla registry id (namespaced or bare)
      */
     public boolean isBizarreAgeable(@NotNull String blockRegistryPath) {
-        return BIZARRE_AGEABLES.contains(stripToPath(blockRegistryPath));
+        return BIZARRE_AGEABLES.contains(RegistryKeys.key(blockRegistryPath));
     }
 
     /**
@@ -331,7 +331,7 @@ public class HerbalismManager extends SkillManager {
      * @param maximumAge the block's maximum age
      */
     public boolean isAgeableMature(@NotNull String blockRegistryPath, int age, int maximumAge) {
-        if (stripToPath(blockRegistryPath).equals(SWEET_BERRY_BUSH)) {
+        if (RegistryKeys.key(blockRegistryPath).equals(SWEET_BERRY_BUSH)) {
             return age >= 2;
         }
         return age == maximumAge && age != 0;
@@ -361,7 +361,7 @@ public class HerbalismManager extends SkillManager {
      * @return whether this block's Herbalism rewards should be maturity-gated
      */
     public boolean isMaturityGatedCrop(@NotNull String blockRegistryId) {
-        final String path = stripToPath(blockRegistryId);
+        final String path = RegistryKeys.key(blockRegistryId);
         if (isBizarreAgeable(path) || path.equals("chorus_plant") || path.equals("chorus_flower")) {
             return false;
         }
@@ -377,7 +377,7 @@ public class HerbalismManager extends SkillManager {
      * @return the XP reward, or 0 if this isn't a sweet berry bush or it's not old enough
      */
     public int getBerryBushXpReward(@NotNull String blockRegistryPath, int age) {
-        if (!stripToPath(blockRegistryPath).equals(SWEET_BERRY_BUSH)) {
+        if (!RegistryKeys.key(blockRegistryPath).equals(SWEET_BERRY_BUSH)) {
             return 0;
         }
         final int multiplier = switch (age) {
@@ -419,7 +419,7 @@ public class HerbalismManager extends SkillManager {
         if (!McMMOMod.getExperienceConfig().limitXPOnTallPlants()) {
             return xpToReward;
         }
-        final Integer limit = PLANT_BREAK_LIMITS.get(stripToPath(blockRegistryPath));
+        final Integer limit = PLANT_BREAK_LIMITS.get(RegistryKeys.key(blockRegistryPath));
         if (limit == null) {
             return xpToReward;
         }
@@ -464,7 +464,7 @@ public class HerbalismManager extends SkillManager {
      */
     public Optional<GreenThumbReplant> resolveGreenThumbReplant(@NotNull String cropRegistryPath,
             boolean isMature, boolean greenTerraActive) {
-        final String path = stripToPath(cropRegistryPath);
+        final String path = RegistryKeys.key(cropRegistryPath);
         if (isBizarreAgeable(path)) {
             return Optional.empty();
         }
@@ -496,7 +496,7 @@ public class HerbalismManager extends SkillManager {
      */
     public static Optional<String> getGreenThumbReplantMaterial(
             @NotNull String cropRegistryPath) {
-        return switch (stripToPath(cropRegistryPath)) {
+        return switch (RegistryKeys.key(cropRegistryPath)) {
             case "carrots" -> Optional.of("carrot");
             case "wheat" -> Optional.of("wheat_seeds");
             case "nether_wart" -> Optional.of("nether_wart");
@@ -520,12 +520,6 @@ public class HerbalismManager extends SkillManager {
                     RankUtils.getRank(getPlayer(), SubSkillType.HERBALISM_GREEN_THUMB) + 1);
         }
         return RankUtils.getRank(getPlayer(), SubSkillType.HERBALISM_GREEN_THUMB);
-    }
-
-    private static @NotNull String stripToPath(@NotNull String registryId) {
-        final int colon = registryId.indexOf(':');
-        return (colon >= 0 ? registryId.substring(colon + 1) : registryId)
-                .toLowerCase(Locale.ENGLISH);
     }
 
     /**

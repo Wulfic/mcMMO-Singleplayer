@@ -6,6 +6,7 @@ import com.gmail.nossr50.datatypes.interactions.NotificationType;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.skills.mining.BlastMining;
 import com.gmail.nossr50.skills.mining.MiningManager;
@@ -23,7 +24,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.BlockHitResult;
@@ -269,7 +269,7 @@ public final class BlastMiningListener {
     }
 
     private static String blockPath(BlockState state) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return McKeys.of(state);
     }
 
     /**

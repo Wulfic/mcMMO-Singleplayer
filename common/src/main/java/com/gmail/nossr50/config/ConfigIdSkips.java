@@ -5,7 +5,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -43,9 +45,23 @@ public final class ConfigIdSkips {
     private final String fileName;
     /** section -> ids dropped there, insertion-ordered so the summary reads in config order. */
     private final Map<String, List<String>> skipped = new LinkedHashMap<>();
+    /**
+     * "section: key" -> the modded ids whose path that bare key spells (§88.C C-D4). A bare key means
+     * {@code minecraft:} only, so a player who wrote {@code Ruby_Ore} for another mod's ore gets told
+     * the spelling that works rather than a row that silently matches nothing.
+     */
+    private final Map<String, List<String>> bareKeysNamingModdedIds = new LinkedHashMap<>();
+    /** A bare path -> every non-{@code minecraft} item / block id with that path. */
+    private final Function<String, List<String>> moddedIdsWithPath;
 
     public ConfigIdSkips(@NotNull String fileName) {
+        this(fileName, Materials::moddedIdsWithPath);
+    }
+
+    /** Test seam: the registry's "which modded ids have this path" answer, injected. */
+    ConfigIdSkips(@NotNull String fileName, @NotNull Function<String, List<String>> moddedIdsWithPath) {
         this.fileName = fileName;
+        this.moddedIdsWithPath = moddedIdsWithPath;
     }
 
     /**
@@ -59,7 +75,7 @@ public final class ConfigIdSkips {
         if (!Materials.itemRegistryIsPopulated() || Materials.isItem(id)) {
             return true;
         }
-        record(section, id);
+        recordMiss(section, id);
         return false;
     }
 
@@ -68,8 +84,27 @@ public final class ConfigIdSkips {
         if (!Materials.itemRegistryIsPopulated() || Materials.isBlock(id)) {
             return true;
         }
-        record(section, id);
+        recordMiss(section, id);
         return false;
+    }
+
+    /**
+     * Record a row whose id the registry does not have, and, for a bare key, which modded ids it
+     * would have meant. Package-private so the bare-key report is testable without a registry.
+     */
+    void recordMiss(@NotNull String section, @NotNull String id) {
+        record(section, id);
+        if (id.indexOf(':') < 0) {
+            final List<String> modded = moddedIdsWithPath.apply(id.trim().toLowerCase(Locale.ROOT));
+            if (!modded.isEmpty()) {
+                bareKeysNamingModdedIds.put(section + ": " + id, List.copyOf(modded));
+            }
+        }
+    }
+
+    /** "section: key" -> the modded ids it spells — the seam the bare-key test asserts against. */
+    @NotNull Map<String, List<String>> bareKeysNamingModdedIds() {
+        return Collections.unmodifiableMap(bareKeysNamingModdedIds);
     }
 
     /**
@@ -109,6 +144,14 @@ public final class ConfigIdSkips {
     public void logSummary(@NotNull Logger logger) {
         if (skipped.isEmpty()) {
             return;
+        }
+        // WARN, unlike the summary below: a bare key that only a modded id spells is a player's
+        // mistake on every Minecraft version, never a version gap.
+        for (Map.Entry<String, List<String>> e : bareKeysNamingModdedIds.entrySet()) {
+            logger.warn("{}: '{}' names no vanilla id, and a key without a namespace means minecraft:"
+                            + " only. For the modded one, key it by its full id, quoted: {}",
+                    fileName, e.getKey(), e.getValue().stream().map(id -> "\"" + id + "\"")
+                            .collect(Collectors.joining(" or ")));
         }
         final String detail = skipped.entrySet().stream()
                 .map(e -> e.getKey() + ": " + String.join(", ", e.getValue()))

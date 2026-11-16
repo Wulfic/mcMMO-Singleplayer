@@ -29,27 +29,33 @@ public final class ConfigStringUtils {
     private static final Map<String, String> configStrings = new ConcurrentHashMap<>();
 
     /**
-     * Config key for a material, addressed by its vanilla registry path (e.g. {@code "diamond_ore"}
-     * -> {@code "Diamond_Ore"}). A fully-qualified {@code minecraft:diamond_ore} has its namespace
-     * stripped first so the key matches the legacy unqualified form.
+     * Config key for a material. A vanilla id, bare or {@code minecraft:}, becomes the legacy form
+     * ({@code "diamond_ore"} -> {@code "Diamond_Ore"}). Any other namespace keeps its whole id,
+     * lower-cased ({@code "othermod:diamond_ore"}), which is the key a player writes in the YAML,
+     * quoted (TODO.md §88.C C-D4).
+     *
+     * <p>🔴 It used to strip every namespace, so another mod's {@code diamond_ore} read vanilla's
+     * {@code Diamond_Ore} row. The rule now lives in {@link RegistryKeys#key}.
      */
-    public static String getMaterialConfigString(@NotNull String materialRegistryPath) {
-        return configStrings.computeIfAbsent(stripNamespace(materialRegistryPath),
-                ConfigStringUtils::createConfigFriendlyString);
+    public static String getMaterialConfigString(@NotNull String materialRegistryId) {
+        return configKey(materialRegistryId);
     }
 
     /**
-     * Config key for an entity type, addressed by its vanilla registry path (e.g. {@code "wolf"} ->
-     * {@code "Wolf"}, {@code "zombie_villager"} -> {@code "Zombie_Villager"}).
+     * Config key for an entity type: {@code "wolf"} -> {@code "Wolf"}, {@code "zombie_villager"} ->
+     * {@code "Zombie_Villager"}, and a modded {@code "othermod:goblin"} stays {@code "othermod:goblin"}
+     * (see {@link #getMaterialConfigString}).
      */
-    public static String getConfigEntityTypeString(@NotNull String entityRegistryPath) {
-        return configStrings.computeIfAbsent(stripNamespace(entityRegistryPath),
-                ConfigStringUtils::createConfigFriendlyString);
+    public static String getConfigEntityTypeString(@NotNull String entityRegistryId) {
+        return configKey(entityRegistryId);
     }
 
-    private static String stripNamespace(@NotNull String registryId) {
-        final int colon = registryId.indexOf(':');
-        return colon >= 0 ? registryId.substring(colon + 1) : registryId;
+    private static String configKey(@NotNull String registryId) {
+        final String key = RegistryKeys.key(registryId);
+        if (!RegistryKeys.isVanilla(key)) {
+            return key;
+        }
+        return configStrings.computeIfAbsent(key, ConfigStringUtils::createConfigFriendlyString);
     }
 
     private static String createConfigFriendlyString(String baseString) {

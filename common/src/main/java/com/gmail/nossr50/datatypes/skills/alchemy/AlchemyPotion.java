@@ -154,7 +154,7 @@ public class AlchemyPotion {
     @Override
     public String toString() {
         return "AlchemyPotion{potionConfigName='" + potionConfigName + "', item="
-                + potionItem.getTypePath() + ", spec=" + spec + ", alchemyPotionChildren="
+                + potionItem.getTypeKey() + ", spec=" + spec + ", alchemyPotionChildren="
                 + alchemyPotionChildren + '}';
     }
 }

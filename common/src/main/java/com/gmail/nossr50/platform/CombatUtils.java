@@ -467,6 +467,6 @@ public final class CombatUtils {
      */
     private static int weaponTier(@NotNull ItemStack inHand) {
         return McMMOMod.getMaterialMapStore().getWeaponTier(
-                BuiltInRegistries.ITEM.getKey(inHand.getItem()).getPath());
+                McKeys.of(inHand));
     }
 }

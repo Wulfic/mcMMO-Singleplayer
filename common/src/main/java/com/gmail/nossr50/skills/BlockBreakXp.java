@@ -5,6 +5,7 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.BlockRules;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import com.gmail.nossr50.util.text.RegistryKeys;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,7 +54,7 @@ public final class BlockBreakXp {
             return PrimarySkillType.HERBALISM;
         }
         if ((tool == GatherTool.PICKAXE || tool == GatherTool.HOE)
-                && BlockRules.affectedBySuperBreaker(stripNamespace(blockRegistryId))) {
+                && BlockRules.affectedBySuperBreaker(RegistryKeys.key(blockRegistryId))) {
             return PrimarySkillType.MINING;
         }
         if (tool == GatherTool.AXE && config.getXp(PrimarySkillType.WOODCUTTING, materialConfigString) > 0) {
@@ -80,8 +81,4 @@ public final class BlockBreakXp {
         return xp > 0 ? new Reward(skill, xp) : null;
     }
 
-    private static String stripNamespace(String blockRegistryId) {
-        final int colon = blockRegistryId.indexOf(':');
-        return colon < 0 ? blockRegistryId : blockRegistryId.substring(colon + 1);
-    }
 }

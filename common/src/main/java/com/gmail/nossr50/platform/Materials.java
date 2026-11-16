@@ -1,9 +1,12 @@
 package com.gmail.nossr50.platform;
 
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.util.text.RegistryKeys;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -126,6 +129,27 @@ public final class Materials {
                 && BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace("stone"));
     }
 
+    /**
+     * Every item or block id outside the {@code minecraft} namespace whose path is {@code path},
+     * sorted, de-duplicated (a block and its item share an id). Empty on a vanilla-only game. Feeds
+     * {@code ConfigIdSkips}' warning for a bare YAML key a player meant for a modded id (§88.C C-D4);
+     * a whole-registry scan, so it is only called for a key that already missed.
+     */
+    public static @NotNull List<String> moddedIdsWithPath(@NotNull String path) {
+        final TreeSet<String> ids = new TreeSet<>();
+        for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
+            if (id.getPath().equals(path) && !RegistryKeys.VANILLA_NAMESPACE.equals(id.getNamespace())) {
+                ids.add(id.toString());
+            }
+        }
+        for (Identifier id : BuiltInRegistries.BLOCK.keySet()) {
+            if (id.getPath().equals(path) && !RegistryKeys.VANILLA_NAMESPACE.equals(id.getNamespace())) {
+                ids.add(id.toString());
+            }
+        }
+        return List.copyOf(ids);
+    }
+
     /** Whether a vanilla block exists for the given name. Does not log on miss. */
     public static boolean isBlock(@NotNull String name) {
         final Identifier id = idOf(name);
@@ -133,16 +157,18 @@ public final class Materials {
     }
 
     /**
-     * The vanilla registry-id <em>path</em> of an item resolved by name (e.g. {@code diamond_axe}),
-     * empty if the name resolves to no vanilla item.
+     * The table key ({@link McKeys}) of an item resolved by name: {@code diamond_axe} for a vanilla
+     * item, the whole id ({@code othermod:ruby_sword}) for another namespace; empty if the name
+     * resolves to no item.
      *
-     * <p>Deliberately the round-trip name → {@code Item} → registry path, not just
-     * {@code idOf(name).getPath()}: it is the resolved item's own canonical path that keys
-     * {@link com.gmail.nossr50.util.MaterialMapStore} and the repair/salvage tables, and the input
-     * name may be a pre-1.13 alias ({@link #LEGACY_NAME_ALIASES}) that differs from it.
+     * <p>Deliberately the round-trip name → {@code Item} → key, not {@code idOf(name)}: it is the
+     * resolved item's own canonical id that keys {@link com.gmail.nossr50.util.MaterialMapStore} and
+     * the repair/salvage tables, and the input name may be a pre-1.13 alias
+     * ({@link #LEGACY_NAME_ALIASES}) that differs from it. 🔴 It used to return the bare path, so a
+     * repair row for {@code othermod:ruby_sword} keyed as {@code ruby_sword} (§88.C C-D4).
      */
-    public static @NotNull Optional<String> itemPath(@NotNull String name) {
-        return item(name).map(item -> BuiltInRegistries.ITEM.getKey(item).getPath());
+    public static @NotNull Optional<String> itemKey(@NotNull String name) {
+        return item(name).map(McKeys::of);
     }
 
     /**

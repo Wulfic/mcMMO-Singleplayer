@@ -10,6 +10,7 @@ import com.gmail.nossr50.datatypes.treasure.Rarity;
 import com.gmail.nossr50.datatypes.treasure.ShakeTreasure;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.ItemSpecBuilder;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.fishing.FishingManager;
 import com.gmail.nossr50.skills.fishing.FishingManager.MasterAnglerWaitTimes;
@@ -41,7 +42,6 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Holder;
@@ -159,7 +159,7 @@ public final class FishingListener {
                 continue;
             }
             final String materialConfigString = ConfigStringUtils.getMaterialConfigString(
-                    BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+                    McKeys.of(stack));
             fishingManager.awardFishingXP(materialConfigString);
         }
 
@@ -447,7 +447,7 @@ public final class FishingListener {
         if (!fishingManager.isMagicHunterEnabled()) {
             return false;
         }
-        final String itemId = BuiltInRegistries.ITEM.getKey(treasureStack.getItem()).getPath();
+        final String itemId = McKeys.of(treasureStack);
         if (!McMMOMod.getMaterialMapStore().isEnchantable(itemId)) {
             return false;
         }
@@ -588,7 +588,7 @@ public final class FishingListener {
             return;
         }
 
-        final String entityPath = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).getPath();
+        final String entityPath = McKeys.of(target.getType());
         final Optional<ShakeTreasure> rolled = fishingManager.rollShakeTreasure(entityPath,
                 RollDraw.index(100));
         if (rolled.isEmpty()) {

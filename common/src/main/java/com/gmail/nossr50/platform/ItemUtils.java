@@ -5,7 +5,6 @@ import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.skills.GatherTool;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -33,12 +32,12 @@ public final class ItemUtils {
     private ItemUtils() {}
 
     /**
-     * The vanilla registry-id <em>path</em> of an item stack's item (e.g. {@code diamond_axe} for
-     * {@code minecraft:diamond_axe}) — the key {@link com.gmail.nossr50.util.MaterialMapStore} is keyed on. An empty stack
-     * is {@code minecraft:air}, i.e. path {@code air}, which is in none of the tool/armor sets.
+     * The stack's table key ({@link McKeys}): {@code diamond_axe} for {@code minecraft:diamond_axe}, the whole id for
+     * another namespace, so {@code othermod:iron_sword} is in none of {@link com.gmail.nossr50.util.MaterialMapStore}'s
+     * vanilla sets (§88.C C-D4). An empty stack is {@code minecraft:air}, key {@code air}, in none of them either.
      */
     private static @NotNull String idPath(@NotNull ItemStack item) {
-        return BuiltInRegistries.ITEM.getKey(item.getItem()).getPath();
+        return McKeys.of(item);
     }
 
     // --- Weapons ------------------------------------------------------------

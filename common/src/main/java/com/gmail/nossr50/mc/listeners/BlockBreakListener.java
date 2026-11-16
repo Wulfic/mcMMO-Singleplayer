@@ -14,6 +14,7 @@ import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.BlockDrops;
 import com.gmail.nossr50.platform.ItemSpecBuilder;
 import com.gmail.nossr50.platform.Materials;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.BlockBreakXp;
 import com.gmail.nossr50.skills.GatherTool;
@@ -733,7 +734,7 @@ public final class BlockBreakListener {
     }
 
     private static String pathOf(BlockState state) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return McKeys.of(state);
     }
 
     private static void awardBlockXp(McMMOPlayer mmoPlayer, String blockId, GatherTool tool) {

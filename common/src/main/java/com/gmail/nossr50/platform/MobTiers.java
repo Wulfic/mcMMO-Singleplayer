@@ -8,7 +8,6 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -104,6 +103,6 @@ public final class MobTiers {
      */
     static @NotNull String configKeyOf(@NotNull EntityType<?> type) {
         return ConfigStringUtils.getConfigEntityTypeString(
-                BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath());
+                McKeys.of(type));
     }
 }

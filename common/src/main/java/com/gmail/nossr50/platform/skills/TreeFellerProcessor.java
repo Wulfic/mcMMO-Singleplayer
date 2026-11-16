@@ -10,6 +10,7 @@ import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.BlockDrops;
 import com.gmail.nossr50.platform.BlockUtils;
 import com.gmail.nossr50.platform.CombatUtils;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.platform.PlatformItem;
 import com.gmail.nossr50.skills.woodcutting.TreeFellerTraversal;
 import com.gmail.nossr50.skills.woodcutting.TreeFellerTraversal.FelledBlock;
@@ -241,7 +242,7 @@ public final class TreeFellerProcessor {
 
     /** Whether a dropped item is a sapling or mangrove propagule (Knock on Wood salvage filter). */
     private static boolean isSaplingOrPropagule(@NotNull ItemStack stack) {
-        final String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        final String path = McKeys.of(stack);
         return path.contains(WoodcuttingManager.SAPLING) || path.contains(WoodcuttingManager.PROPAGULE);
     }
 }

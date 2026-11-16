@@ -8,6 +8,7 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.Materials;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.skills.repair.RepairManager;
 import com.gmail.nossr50.skills.repair.repairables.Repairable;
 import com.gmail.nossr50.skills.repair.repairables.RepairableManager;
@@ -37,7 +38,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -259,7 +259,7 @@ public final class RepairSalvageListener {
 
     /** A stack's registry path ({@code minecraft:iron_sword} → {@code iron_sword}), the config key. */
     private static String itemPath(ItemStack stack) {
-        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return McKeys.of(stack);
     }
 
     /**

@@ -67,7 +67,7 @@ public class AlchemyManager extends SkillManager {
         final StringBuilder list = new StringBuilder();
         for (PlatformItem ingredient : getIngredients()) {
             final String name =
-                    ConfigStringUtils.getMaterialConfigString(ingredient.getTypePath());
+                    ConfigStringUtils.getMaterialConfigString(ingredient.getTypeKey());
             list.append(", ").append(name);
         }
         return list.length() >= 2 ? list.substring(2) : "";

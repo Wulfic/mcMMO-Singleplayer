@@ -17,6 +17,7 @@ import com.gmail.nossr50.util.random.Probability;
 import com.gmail.nossr50.util.random.ProbabilityUtil;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import com.gmail.nossr50.util.text.RegistryKeys;
 import java.util.Locale;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -178,7 +179,7 @@ public class MiningManager extends SkillManager {
         // actually lists Budding_Amethyst under Bonus_Drops.Mining. Legacy got away without it
         // because its drop-multiply metadata was never read for those blocks; the singleplayer
         // re-roll model spawns fresh loot, so the illegal-block check has to happen here.
-        if (isDropIllegal(stripToPath(blockRegistryId))) {
+        if (isDropIllegal(RegistryKeys.key(blockRegistryId))) {
             return false;
         }
         if (!Permissions.isSubSkillEnabled(getPlayer(), SubSkillType.MINING_DOUBLE_DROPS)) {
@@ -299,12 +300,6 @@ public class MiningManager extends SkillManager {
      */
     public boolean rollDebrisDrop() {
         return Probability.ofPercent(10).evaluate();
-    }
-
-    private static @NotNull String stripToPath(@NotNull String registryId) {
-        final int colon = registryId.indexOf(':');
-        return (colon >= 0 ? registryId.substring(colon + 1) : registryId)
-                .toLowerCase(Locale.ENGLISH);
     }
 
     private boolean isInfestedBlock(@NotNull String blockRegistryPath) {

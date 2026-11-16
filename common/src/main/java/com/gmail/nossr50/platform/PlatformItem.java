@@ -56,11 +56,12 @@ public final class PlatformItem {
     }
 
     /**
-     * Registry <em>path</em> of the item, e.g. {@code diamond_pickaxe} — the key the MC-free
-     * repair/salvage tables are built on, so callers can look a stack up without an {@link Identifier}.
+     * The item's table key ({@link McKeys}), e.g. {@code diamond_pickaxe}, or the whole id for another
+     * namespace — the key the MC-free repair/salvage tables are built on, so callers can look a stack
+     * up without an {@link Identifier}.
      */
-    public @NotNull String getTypePath() {
-        return getTypeId().getPath();
+    public @NotNull String getTypeKey() {
+        return McKeys.of(getTypeId());
     }
 
     // --- Amount -------------------------------------------------------------

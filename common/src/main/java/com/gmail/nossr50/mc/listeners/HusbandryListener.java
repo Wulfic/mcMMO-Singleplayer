@@ -10,6 +10,7 @@ import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.loader.Loader;
 import com.gmail.nossr50.platform.GhastlingPlacerData;
 import com.gmail.nossr50.platform.ItemSpecBuilder;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.skills.husbandry.HusbandryManager;
 import com.gmail.nossr50.util.LogUtils;
@@ -33,7 +34,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
@@ -192,7 +192,7 @@ public final class HusbandryListener {
         }
 
         final String entityConfigString = ConfigStringUtils.getConfigEntityTypeString(
-                BuiltInRegistries.ENTITY_TYPE.getKey(parent.getType()).getPath());
+                McKeys.of(parent.getType()));
         final HusbandryManager.BreedAward award =
                 husbandry.onBreed(entityConfigString, parent.level().getGameTime());
         if (award.capReached()) {
@@ -1185,7 +1185,7 @@ public final class HusbandryListener {
     /** The animal's {@code experience.yml} key, e.g. {@code "Cow"}. */
     private static String configStringOf(Entity animal) {
         return ConfigStringUtils.getConfigEntityTypeString(
-                BuiltInRegistries.ENTITY_TYPE.getKey(animal.getType()).getPath());
+                McKeys.of(animal.getType()));
     }
 
     /**

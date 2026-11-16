@@ -79,7 +79,7 @@ public class RepairConfig extends ConfigLoader {
             if (!skips.keepItem("Repairables", key)) {
                 continue;
             }
-            final String itemPath = Materials.itemPath(key).orElseThrow();
+            final String itemPath = Materials.itemKey(key).orElseThrow();
 
             final List<String> reasons = new ArrayList<>();
 
@@ -107,7 +107,7 @@ public class RepairConfig extends ConfigLoader {
                 skips.record("Repairables", key + " (repair material " + resolvedName + ")");
                 continue;
             }
-            final String repairMaterialPath = Materials.idOf(resolvedName).getPath();
+            final String repairMaterialPath = Materials.itemKey(resolvedName).orElseThrow();
 
             // Maximum durability: vanilla value, falling back to the config for non-damageable items.
             short maximumDurability = (short) Materials.maxDamage(key);

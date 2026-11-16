@@ -3,6 +3,7 @@ package com.gmail.nossr50.mc.listeners;
 import com.gmail.nossr50.datatypes.interactions.NotificationType;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.skills.cooking.CookingManager;
 import com.gmail.nossr50.skills.smelting.SmeltingManager;
 import com.gmail.nossr50.util.player.NotificationManager;
@@ -421,7 +422,7 @@ public final class SmeltingListener {
         return BuiltInRegistries.ITEM.stream()
                 .filter(item -> item instanceof BlockItem)
                 .filter(item -> McMMOMod.getMaterialMapStore()
-                        .isOre(BuiltInRegistries.ITEM.getKey(item).getPath()))
+                        .isOre(McKeys.of(item)))
                 .map(BuiltInRegistries.ITEM::wrapAsHolder)
                 .toList();
     }
@@ -454,6 +455,6 @@ public final class SmeltingListener {
      */
     static String materialConfigString(ItemStack stack) {
         return ConfigStringUtils.getMaterialConfigString(
-                BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+                McKeys.of(stack));
     }
 }

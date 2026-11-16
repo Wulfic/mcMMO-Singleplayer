@@ -70,7 +70,7 @@ public class SalvageConfig extends ConfigLoader {
             if (!skips.keepItem("Salvageables", key)) {
                 continue;
             }
-            final String itemPath = Materials.itemPath(key).orElseThrow();
+            final String itemPath = Materials.itemKey(key).orElseThrow();
 
             final List<String> reasons = new ArrayList<>();
 
@@ -97,7 +97,7 @@ public class SalvageConfig extends ConfigLoader {
                 skips.record("Salvageables", key + " (salvage material " + resolvedName + ")");
                 continue;
             }
-            final String salvageMaterialPath = Materials.idOf(resolvedName).getPath();
+            final String salvageMaterialPath = Materials.itemKey(resolvedName).orElseThrow();
 
             final short maximumDurability = (short) Materials.maxDamage(key);
 

@@ -6,7 +6,6 @@ import java.util.List;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.registries.Registries;
@@ -67,11 +66,11 @@ public final class BlockUtils {
     private BlockUtils() {}
 
     /**
-     * The vanilla registry-id <em>path</em> of a block (e.g. {@code oak_log} for
-     * {@code minecraft:oak_log}) — the key {@link BlockRules} is keyed on.
+     * The block's table key ({@link McKeys}): {@code oak_log} for {@code minecraft:oak_log}, the whole id for another
+     * namespace, so another mod's block never matches a vanilla row in {@link BlockRules} (§88.C C-D4).
      */
     private static @NotNull String idPath(@NotNull Block block) {
-        return BuiltInRegistries.BLOCK.getKey(block).getPath();
+        return McKeys.of(block);
     }
 
     // --- Super-ability activation gates -------------------------------------

@@ -13,6 +13,7 @@ import com.gmail.nossr50.mc.McMMOMod;
 /*import com.gmail.nossr50.mc.mixin.HoeTillingActionsAccessor;
 *///?}
 import com.gmail.nossr50.platform.Materials;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.skills.herbalism.Herbalism;
 import com.gmail.nossr50.skills.herbalism.HerbalismManager;
 import com.gmail.nossr50.skills.unarmed.Unarmed;
@@ -45,7 +46,6 @@ import net.minecraft.world.item.ItemStack;
 /*import net.minecraft.world.item.context.UseOnContext;
 *///?}
 import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
@@ -822,10 +822,10 @@ public final class SuperAbilityListener {
     }
 
     private static String blockPath(BlockState state) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return McKeys.of(state);
     }
 
     private static String itemPath(ItemStack stack) {
-        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return McKeys.of(stack);
     }
 }

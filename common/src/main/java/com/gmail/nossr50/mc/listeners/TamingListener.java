@@ -2,6 +2,7 @@ package com.gmail.nossr50.mc.listeners;
 
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.platform.MobOrigins;
 import com.gmail.nossr50.skills.taming.TamingManager;
 import com.gmail.nossr50.util.LogUtils;
@@ -9,7 +10,6 @@ import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -56,7 +56,7 @@ public final class TamingListener {
         }
 
         final String entityConfigString = ConfigStringUtils.getConfigEntityTypeString(
-                BuiltInRegistries.ENTITY_TYPE.getKey(tamed.getType()).getPath());
+                McKeys.of(tamed.getType()));
         final MobOrigin origin = MobOrigins.of(tamed);
         if (!TamingManager.paysForOrigin(origin)) {
             LogUtils.debug("Refusing Taming XP for " + serverPlayer.getUUID() + ": the tamed "

@@ -6,6 +6,7 @@ import com.gmail.nossr50.datatypes.skills.subskills.taming.TamingSummon;
 import com.gmail.nossr50.mc.CotwSummon;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.skills.taming.TamingManager;
 import com.gmail.nossr50.util.TransientEntityTracker;
 import com.gmail.nossr50.util.player.NotificationManager;
@@ -32,7 +33,6 @@ import net.minecraft.world.entity.animal.equine.Horse;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
@@ -73,7 +73,7 @@ public final class CallOfTheWildHandler {
         }
 
         final ItemStack inHand = player.getMainHandItem();
-        final String itemId = BuiltInRegistries.ITEM.getKey(inHand.getItem()).getPath();
+        final String itemId = McKeys.of(inHand);
         final Optional<TamingSummon> maybeSummon = McMMOMod.getCallOfTheWild().summonForItem(itemId);
         if (maybeSummon.isEmpty()) {
             return; // not a summoning item.

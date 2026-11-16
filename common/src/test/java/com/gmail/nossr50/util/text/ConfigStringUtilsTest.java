@@ -27,9 +27,17 @@ class ConfigStringUtilsTest {
     }
 
     @Test
-    void namespaceIsStrippedBeforeFormatting() {
+    void theMinecraftNamespaceIsStrippedBeforeFormatting() {
         assertEquals("Sculk_Vein", ConfigStringUtils.getMaterialConfigString("minecraft:sculk_vein"));
         assertEquals("Wolf", ConfigStringUtils.getConfigEntityTypeString("minecraft:wolf"));
+    }
+
+    @Test
+    void anotherNamespaceIsKeptWholeSoAModdedIdNeverReadsTheVanillaRow() {
+        // §88.C C-D4: this used to answer "Diamond_Ore", so another mod's ore paid vanilla's 2400.
+        assertEquals("othermod:diamond_ore", ConfigStringUtils.getMaterialConfigString("othermod:diamond_ore"));
+        assertEquals("othermod:zombie", ConfigStringUtils.getConfigEntityTypeString("othermod:zombie"));
+        assertEquals("othermod:ruby_ore", ConfigStringUtils.getMaterialConfigString("OtherMod:Ruby_Ore"));
     }
 
     @Test

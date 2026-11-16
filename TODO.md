@@ -2242,6 +2242,62 @@ public contract, so it is fixed here, versioned, before any code.
 additive). Before each gate 14 / 15 run the 26.3 cells' shipped YAML is reset per the E.x routine (backup, cmp,
 remove; undo = copy back), because C.2 adds `experience.yml` keys.
 
+#### C.1 — namespace-correct keying (session 115) — ✅ DONE (local commit), NOT PUSHED; owner review next
+
+**Owner, session 115:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*: taken as the yes on C.0. C.1 is this session's one milestone; stop after it for review.
+**Restore point:** `24e332d81`.
+
+**Plan.**
+1. **One key rule, one place.** `util/text/RegistryKeys.key(String id)`, MC-free: a bare id or a `minecraft:` id →
+   its path; any other namespace → the whole id, lower-cased. `platform/McKeys.of(Block | Item | ItemStack |
+   EntityType | Identifier)` is the MC half. Every table mcMMO keys on a registry id (MaterialMapStore, BlockRules,
+   repair / salvage, COTW, shake / treasure, conversions) now gets this key, so a vanilla id keys exactly as before and
+   a modded id can never equal a vanilla row.
+2. **`ConfigStringUtils`**: a non-`minecraft` id becomes its full lower-case id (`othermod:diamond_ore`, the YAML key a
+   player writes, quoted); a vanilla id is unchanged (`Diamond_Ore`).
+3. **Every key-producing namespace strip goes**: `ItemUtils.idPath`, `BlockUtils.idPath`, `BlockBreakListener.pathOf`,
+   `BlastMiningListener.blockPath`, `SuperAbilityListener.blockPath / itemPath`, `RepairSalvageListener.itemPath`,
+   `CallOfTheWildHandler`, `FishingListener` (catch XP, enchantable treasure, Shake), `FoodListener`,
+   `HusbandryListener` ×2, `TamingListener`, `MobTiers`, `CombatUtils.weaponTier`, `SmeltingListener` ×2,
+   `PlatformItem.getTypePath` callers (`AlchemyManager`, `SkillUtils`), `Materials.itemPath` + the repair / salvage
+   material in `RepairConfig` / `SalvageConfig`, and the private strip helpers in `BlockBreakXp`, `HerbalismManager`,
+   `MiningManager`.
+4. **A ratchet test** scans `common/src/main/java` for a registry key turned into a bare path (`getKey(…).getPath()`,
+   `identifier().getPath()`, `idOf(…).getPath()`, `getTypePath()`, a private strip helper) and fails on any line not
+   on its allowlist, each allowlisted line with its reason. That is the test that fails when one call site regresses;
+   unit tests alone would cover the helper, not the 25 callers.
+5. **A bare YAML key that names no vanilla id but matches a loaded modded id's path** is WARNed by the existing
+   unresolvable-row report, naming the namespaced spelling to use (C-D4).
+
+**Decisions made while planning (mine):**
+- **Explicit `0` / `false` for a namespaced key moves to C.2.** In C.1 there is no default for it to override, so
+  "absent" and "0" both pay 0 and there is nothing to observe or test; C.2 adds it beside the defaults it beats.
+- **Out of C.1, recorded:** enchantment ids (`FishingListener`'s whitelist strips them too: `othermod:mending` would
+  match `Mending`) and potion ids are other registries; a follow-up row, not this stop.
+- **Expected interim change (unpushed):** between C.1 and C.2 an unlisted modded MONSTER pays 0 (it used to pay its
+  vanilla namesake's multiplier, or 0 if it had none); C.2 makes it 1.0.
+
+**Proof:** unit (RegistryKeys, ConfigStringUtils, ExperienceConfig from YAML with a quoted namespaced key,
+BlockBreakXp / CombatXp / MaterialMapStore on a modded key, the ratchet) + mutations (helper reverted to strip; one
+call site reverted to `getPath()`); gate 2; gate 1 common ×3 + loaders 26.3; gate 15 **whole registry** on one 26.3
+cell as the vanilla-regression check, since C.1 touches every skill's key path.
+
+**RESULT (session 115, 2026-11-15/16, uncommitted tree on `24e332d81`):**
+- Gate 2 `mixin-allow-audit --check` exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2268 / 2264 / 2264**, 0 failures,
+  stale_xml 0 (E.5's 2252 / 2248 / 2248 + 16 new); fabric / neoforge / forge 26.3 = 54 / 18 / 29, 0 failures.
+- Mutations **6 / 6 killed** (key strips every namespace; RepairSalvageListener back to `getPath()`; BlockBreakXp
+  hand-strips; ConfigStringUtils capitalises a modded id; bare-key WARN dropped; bare-key detection never records).
+  ⚠️ The first mutation run measured nothing (Python `bash` = WSL, no Gradle ran); the runner now calls
+  `gradlew.bat` and reports HARNESS-ERROR on a missing fresh XML.
+- Gate 14 exit 0 on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 × 26.3.
+- Gate 15 whole registry, fabric-26.3: run 1 killed at the 2400 s default (132 / 218 PASS, 0 FAIL; Open rows). Run 2
+  (`CLIENT_CHECK_TIMEOUT=5400`): **214 PASS, 3 FAIL, 1 INCONCLUSIVE** (`combat.xp.every_entity` allay 16 XP for 7
+  damage; `husbandry.brood` + `.rate` "hatched 0 chicks"; `fishing.ice_fishing` 1 of 3 not shown). The same jar,
+  `--only` those four, **twice: 8 / 8 PASS**. None reads a registry key C.1 changed (brood = `EggHatchMixin` +
+  `HusbandryManager`, untouched; allay keys `allay` as before), so this is order / world-state interference inside
+  a whole-registry run, an Open row. ⚠️ Not proven against the pre-C.1 jar (a ~70 min run), stated as evidence.
+
 **NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
 tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which
 has no reliable tag): each is an additive table later, no format bump; letting a mod file change any `minecraft:` id;
@@ -2295,6 +2351,24 @@ stayed in the archive).*
       (sessions 67 – 93; closed-sections table). The code of E7a-3, E7b, E8 and E9 is done (R1 – R4, sessions 95 –
       97), proven in game by T1 (session 98) and T2 (session 99: gates 1, 2, 3 + 14, the grid ×21, control, the seven
       mutation batches; RESULT under "T"). 87.F F1 done (gate 6's four checks in gate 15; D-87F-1, Forge spawner mobs unmarked, fixed: `92e2f9153`). 87.F F2 done (session 102): gate 15 is a ship gate in AGENTS.md, gate 6 deleted (ruling 38). Per-stop grids run `--only` that stop's skills (owner, session 71); 85.J runs the whole registry.
+- [ ] 🔴 **Gate 15's default client timeout cannot fit the whole registry any more** (found 88.C C.1, session 115).
+      `client-world-check.sh` gives a `--scenarios` run 2400 s unless `CLIENT_CHECK_TIMEOUT` is set, sized when the
+      suite had 29 scenarios (§87.C3). With 218, fabric-26.3 had passed 132 / 218 (0 failed, steady progress) when
+      it was killed at 2400 s: about 66 minutes for the whole registry on this machine. 85.J's release proof runs the
+      whole registry on every cell, so it must set `CLIENT_CHECK_TIMEOUT` (C.1 used 5400) or the default must scale
+      with the count. A timeout is exit 1 here, which is misleading: nothing failed, nothing was proven.
+- [ ] 🔴 **Gate 15's whole registry is not order-independent** (found 88.C C.1, session 115). In one 218-scenario
+      run on fabric-26.3, `combat.xp.every_entity` (allay: 16 XP for 20 → 13 health, formula says 13 – 14),
+      `husbandry.brood` and `husbandry.brood.rate` ("the egg hatched 0 chicks, 4 due") FAILED and
+      `fishing.ice_fishing` was INCONCLUSIVE; the same jar with `--only` those four passed 8 / 8 over two runs. Suspects:
+      chickens / allays left by earlier scenarios (entity cramming, a heal tick), world time / weather. 85.J's release
+      proof is the whole registry on every cell, so this blocks it: find what the earlier scenarios leave behind, and
+      first confirm on the pre-C.1 jar that it is not C.1 (results: scratchpad s115 `g15/`).
+- [ ] **Enchantment ids are still keyed by path** (found planning 88.C C.1, session 115). `FishingListener`'s
+      enchanted-treasure whitelist maps each enchantment by `identifier().getPath()`, so another mod's
+      `othermod:mending` matches the `Mending` row the way `othermod:diamond_ore` matched `Diamond_Ore` before C.1.
+      Another registry, outside C.1's items / blocks / entities; on `RegistryKeyRatchetTest`'s allowlist until fixed
+      (then drop that allowlist row, which the test's exact count forces).
 - [x] **A camel kill paid Swords twice, once in 28 runs** (87.C3). ✅ **Closed, T2 (session 99): not a defect in
       mcMMO.** A zombie horse did it again on quilt-26.1.2 with one damage forward: `AbstractHorse` heals 1 in 1 of 900
       ticks, so the 1-health target was at 2 when struck and mcMMO correctly paid for 2. The harness read "before" too

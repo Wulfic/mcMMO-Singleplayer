@@ -1,6 +1,7 @@
 package com.gmail.nossr50.mc.listeners;
 
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
+import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.platform.Potions;
 import com.gmail.nossr50.skills.cooking.CookingManager;
 import com.gmail.nossr50.skills.fishing.FishingManager;
@@ -16,7 +17,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.food.FoodConstants;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -102,7 +102,7 @@ public final class FoodListener {
             return; // data not loaded (e.g. mid-join).
         }
 
-        final String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        final String itemPath = McKeys.of(stack);
 
         // ⚠️⚠️ THE ORDERING TRAP — READ THIS BEFORE ADDING A SKILL TO THIS SEAM.
         //

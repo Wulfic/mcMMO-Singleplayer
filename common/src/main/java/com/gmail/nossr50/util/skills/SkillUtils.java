@@ -170,7 +170,7 @@ public final class SkillUtils {
         if (repairableManager == null) {
             return item.getMaxDurability(); // configs not loaded (no world session).
         }
-        final Repairable repairable = repairableManager.getRepairable(item.getTypePath());
+        final Repairable repairable = repairableManager.getRepairable(item.getTypeKey());
         return repairable != null ? repairable.getMaximumDurability() : item.getMaxDurability();
     }
 
