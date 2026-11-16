@@ -207,6 +207,7 @@ public class SkillTools {
         tempToolMap.put(PrimarySkillType.ARCHERY, ToolType.BOW);
         tempToolMap.put(PrimarySkillType.CROSSBOWS, ToolType.CROSSBOW);
         tempToolMap.put(PrimarySkillType.TRIDENTS, ToolType.TRIDENTS);
+        tempToolMap.put(PrimarySkillType.SPEARS, ToolType.SPEARS);
 
         return ImmutableMap.copyOf(tempToolMap);
     }
@@ -242,8 +243,8 @@ public class SkillTools {
             // getPrimarySkillToolType answers null for all three, and that is safe ONLY because the
             // tool-readying path (McMMOPlayer#processAbilityActivation / #checkAbilityActivation,
             // both of which dereference that tool) is driven exclusively by SuperAbilityListener
-            // with the seven hard-coded tool skills (and Archery / Crossbows / Tridents, readied only by a sneaking
-            // right-click with the bow / crossbow / trident). All three are triggered by a HELD ITEM instead
+            // with the seven hard-coded tool skills (and Archery / Crossbows / Tridents / Spears, readied only by a
+            // sneaking right-click with the bow / crossbow / trident / spear). All three are triggered by a HELD ITEM instead
             // and must never be routed through those two methods.
             //
             // ⚠️ SWIMMING and FLYING get no entry here at all, because Second Wind's one nominal
@@ -315,7 +316,7 @@ public class SkillTools {
             case TEMPEST -> PrimarySkillType.TRIDENTS;
             case EXPLOSIVE_SHOT -> PrimarySkillType.ARCHERY;
             case SHOCKWAVE -> PrimarySkillType.MACES;
-            case SPEARS_SUPER_ABILITY -> PrimarySkillType.SPEARS;
+            case SKEWER -> PrimarySkillType.SPEARS;
             // NOMINAL, and the same choice A-2 made for SECOND_WIND.subSkillTypeDefinition:
             // Second Wind is ONE super ability whose body is resolved from the medium at
             // activation, so it has no single parent. PARKOUR is named because the land body is

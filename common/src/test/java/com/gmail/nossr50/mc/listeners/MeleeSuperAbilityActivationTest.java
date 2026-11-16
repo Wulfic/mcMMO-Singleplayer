@@ -16,6 +16,7 @@ import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.skills.MeleeDamageBonus.MeleeWeapon;
 import com.gmail.nossr50.skills.axes.AxesManager;
 import com.gmail.nossr50.skills.maces.MacesManager;
+import com.gmail.nossr50.skills.spears.SpearsManager;
 import com.gmail.nossr50.skills.swords.SwordsManager;
 import com.gmail.nossr50.skills.unarmed.UnarmedManager;
 import com.gmail.nossr50.util.player.UserManager;
@@ -72,6 +73,7 @@ class MeleeSuperAbilityActivationTest {
         when(mmoPlayer.getAxesManager()).thenReturn(new AxesManager(mmoPlayer));
         when(mmoPlayer.getUnarmedManager()).thenReturn(new UnarmedManager(mmoPlayer));
         when(mmoPlayer.getMacesManager()).thenReturn(new MacesManager(mmoPlayer));
+        when(mmoPlayer.getSpearsManager()).thenReturn(new SpearsManager(mmoPlayer));
     }
 
     @AfterEach
@@ -126,6 +128,16 @@ class MeleeSuperAbilityActivationTest {
     }
 
     @Test
+    void readiedSpearActivatesSpears() {
+        // Skewer's activation (88.E E.5): readied by a sneaking right-click, fired by the next spear hit.
+        ready(ToolType.SPEARS);
+
+        EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.SPEAR);
+
+        verify(mmoPlayer).checkAbilityActivation(PrimarySkillType.SPEARS);
+    }
+
+    @Test
     void unreadiedToolDoesNotActivate() {
         // Nothing readied: canActivateAbility() is false for all four, so a swing must not activate
         // anything. This is the guard legacy wraps the call in.
@@ -133,11 +145,13 @@ class MeleeSuperAbilityActivationTest {
         EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.AXE);
         EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.UNARMED);
         EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.MACE);
+        EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.SPEAR);
 
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.SWORDS);
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.AXES);
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.UNARMED);
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.MACES);
+        verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.SPEARS);
     }
 
     @Test
@@ -154,20 +168,23 @@ class MeleeSuperAbilityActivationTest {
 
     @Test
     void weaponsWithoutAMeleeSuperAbilityNeverActivate() {
-        // Tridents' and Spears' supers are still placeholders (88.E E.4 / E.5). Every tool readied,
-        // to prove the arms are inert by shape and not by gate.
+        // A trident's super is fired by its throw (88.E E.4, Tempest#onThrow), never a jab. Every tool
+        // readied, the trident and the spear included, to prove the arms are inert by shape and not by gate.
         ready(ToolType.SWORD);
         ready(ToolType.AXE);
         ready(ToolType.FISTS);
         ready(ToolType.MACES);
+        ready(ToolType.TRIDENTS);
+        ready(ToolType.SPEARS);
 
         EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.TRIDENT);
-        EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.SPEAR);
         EntityDamageListener.maybeActivateSuperAbility(mmoPlayer, MeleeWeapon.OTHER);
 
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.SWORDS);
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.AXES);
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.UNARMED);
         verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.MACES);
+        verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.TRIDENTS);
+        verify(mmoPlayer, never()).checkAbilityActivation(PrimarySkillType.SPEARS);
     }
 }

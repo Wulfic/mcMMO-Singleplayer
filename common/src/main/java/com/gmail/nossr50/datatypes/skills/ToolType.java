@@ -11,7 +11,8 @@ public enum ToolType {
     CROSSBOW("Crossbows.Ability.Lower", "Crossbows.Ability.Ready"),
     BOW("Archery.Ability.Lower", "Archery.Ability.Ready"),
     TRIDENTS("Tridents.Ability.Lower", "Tridents.Ability.Ready"),
-    MACES("Maces.Ability.Lower", "Maces.Ability.Ready");
+    MACES("Maces.Ability.Lower", "Maces.Ability.Ready"),
+    SPEARS("Spears.Ability.Lower", "Spears.Ability.Ready");
 
     private final String lowerTool;
     private final String raiseTool;

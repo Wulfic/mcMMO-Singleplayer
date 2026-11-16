@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 – E.4 done sessions 109 – 112); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 – E.5 done sessions 109 – 113; 88.C next); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1650,7 +1650,7 @@ caveat grep for any claim that sub-skill detail is missing.
     gate 14 (the release proof runs every cell). Docs: wiki Commands (new section), Differences-from-mcMMO
     (`/mmoinfo` is this page), README.
 
-### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅, E.2 Explosive Shot ✅, E.3 Super Shotgun ✅, E.4 Tempest ✅; E.5 Skewer next)
+### 88.E — the five placeholder super abilities (session 109, Tier 2) — ✅ DONE (local commits; E.1 Shockwave, E.2 Explosive Shot, E.3 Super Shotgun, E.4 Tempest, E.5 Skewer, sessions 109 – 113)
 
 **Owner approval (session 109, 2026-11-15), asked at the session's start:** *"Approve all five"*, as proposed below.
 No upstream design exists for any of them (87.D D-M1), so these are new designs, not ports.
@@ -2023,6 +2023,99 @@ trident then lands as a plain one), a Riptide arm.
   - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
     runs every cell, full registry); in game: the trident's flight home (vanilla's, from the Loyalty byte the scenario
     reads), a miss, a Riptide trident, a lightning rod under the strike (the same cancelled tick as the copper).
+
+#### E.5 — Skewer (Spears) — session 113 — ✅ DONE (local commit)
+
+**Restore point:** `918a0964f`. Undo while unpushed: `git revert` the E.5 commit. Milestone: E.5 proven → STOP (the
+last of 88.E; 88.C is next).
+
+**Owner, session 113 (asked at the start):** Skewer pierces from **any spear hit, the jab and the charge** (a mounted
+charge copies its own damage). The sneaking right-click that readies also starts the charge, so charging into a mob
+turns Skewer on in one motion.
+
+**Measured (javap, 26.1.2 / 26.2 / 26.3 alike):** a spear's left-click is `PiercingWeapon#attack` and its right-click
+charge is `KineticWeapon#damageEntities`; **both** ask `ProjectileUtil.getHitEntitiesAlong(attacker, AttackRange, …)`
+and call `LivingEntity#stabAttack` → `hurtServer` with the spear's damage source (direct entity = the player) for
+**every** mob along the look inside the reach, so mcMMO's damage seam already sees each one as a spear hit, one call
+per mob. A spear's `AttackRange` is reach 2 – 4.5 (creative 2 – 6.5), hitbox margin 0.125. So vanilla's jab already
+pierces everything in reach; Skewer's line has to reach past it. `getAttackRangeWith`, `getEyePosition`,
+`getLookAngle`, `AABB#clip` / `#contains`, `AttackRange#hitboxMargin` exist on all three nodes. No `ToolType` for a
+spear yet (`Spears.Ability.Lower/Ready` locale keys already ship, from legacy). `TickScheduler.runLater(task, 0)` runs
+at the end of a server tick, after the attack that scheduled it.
+
+**Decisions (mine, inside the approved design):**
+1. `SPEARS_SUPER_ABILITY` → `SKEWER` (config key `Skewer`; a `cooldowns.SPEARS_SUPER_ABILITY` profile key is ignored on
+   load and dropped on save, ruling 40), `SubSkillType.SPEARS_SKEWER(1)`, token `skewer`, locale
+   `Spears.Skills.Skewer.*` + `Spears.SubSkill.Skewer.*`.
+2. Ready: new `ToolType.SPEARS`; `SPEARS → ToolType.SPEARS` in the tool map; `isToolInHand(SPEARS)` = `isSpear`; the
+   sneaking ready (`readyRangedWhenSneaking`) readies Spears too. A plain right-click is the charge and readies nothing.
+3. Activation: `maybeActivateSuperAbility`'s SPEAR arm, via `SpearsManager#canActivateAbility` (a readied spear), the
+   Maces shape. Before the hit's bonus, so the activating hit skewers too.
+4. Once per attack, not once per mob: while Skewer is on (`canUseSkewer`), the seam's spear arm records the hit in
+   `platform/Skewer`, keyed by the player and the game tick: the struck mob's box (at the hit, before its knockback),
+   the hit's boosted damage, the attacker's eye, look and the spear's hitbox margin. The first record of a tick
+   schedules one `runLater(0)`, which fires the skewer after vanilla has struck everything in reach.
+5. The line: it starts at the far side, along the look, of the **farthest** mob the attack struck and runs `Range`
+   (3.0) blocks on. A mob is in it when its box, grown by the spear's hitbox margin, meets that segment. Taken: live
+   hostile mobs (`isHostileAbilityTarget`, Shockwave's exclusions: never players, the player's pets, passive mobs or
+   villagers) that this attack did not already strike, nearest first, at most `Max_Targets` (3). Each pays Spears'
+   per-hit XP first (pre-hit health), then takes the damage the farthest struck mob took through `safeDealDamage`
+   (no bonus twice, no second XP). The geometry and the pick are MC-free in `skills/spears/SkewerLine`.
+6. `advanced.yml Skills.Spears.Skewer`: `Range 3.0` in (0, 8], `Max_Targets 3` in [1, 10]; out of range → the default
+   with one load warning.
+7. `/mcstats spears` gains `Skewer Length`. ModMenu cooldown slider, plaque `rank/spears_skewer` (generator).
+8. `PlaceholderSuperAbilityTest`: the derived set is now **empty** and stays asserted empty, so a sixth placeholder
+   fails it; its surface tests stay as the guard for that day (no test deleted).
+
+**Proof:** unit: `SkewerLine` (start from the farthest struck, the range end, the margin, struck excluded, ineligible
+skipped and not counted, nearest first, the cap), `SpearsManager` gates (not readied / readied / rank-locked / on),
+`AdvancedConfig` range + defaults for both keys, the sneaking spear ready (`RangedReadyTest`), the tool map, the
+activation arm (`MeleeSuperAbilityActivationTest`), `PlaceholderSuperAbilityTest` 1 → 0, sub-skill floors 115 → 116.
+Gate 15 `spears.skewer`, a spear at Skewer's unlock, rolls OFF, the player facing +x level; sturdy armourless NoAI
+creatures on the line: the struck zombie at 4.6 (inside the reach), a villager at 5.4, zombies at 6.2 and 7.0 (inside
+the 3-block line), a zombie at 9.0 (past it). (1) a plain jab: only the struck zombie loses health, nothing readied or
+on, Spears paid for it alone. (2) fresh creatures; a sneaking right-click (aimed at the sky) readies the spear; a jab:
+Skewer on; the zombies at 6.2 and 7.0 each lose what the struck one lost; the villager and the zombie past the line
+lose nothing; Spears paid for the three zombies. Mutations: M1 the spear's sneaking ready dropped, M2 the SPEAR
+activation arm emptied, M3 the hostile filter dropped (the villager is struck), M4 no skewer fired (gate 15, mutant
+jars); M5 the cap, M6 struck-mob exclusion, M7 the range end, M8 the Range check (unit). Gate 1 (common × 3 + loaders
+26.3), gate 2, gate 14 + gate 15 `--only spears.skewer` (+ `--control`) on all four loaders at 26.3. Wiki + README +
+caveat grep ("Not implemented", "placeholder").
+
+**NOT doing in E.5:** a charge in the harness (a mounted charge's damage is speed-scaled and timing-bound; the charge
+reaches the same seam arm as the jab, and that arm is what the scenario proves), knockback on the skewered, piercing
+through blocks (the line ignores walls: it is 3 blocks), a particle trail, PvP.
+
+- **RESULT (session 113, 2026-11-15): done.** In game, every loader at 26.3: a plain iron-spear jab on the zombie at 4.6
+  readied nothing, turned nothing on, and only that zombie lost health (**3.8**); Spears paid legacy's figure for it. A
+  sneaking right-click aimed at the sky readied the spear without turning Skewer on; the jab then turned it on; the
+  zombie struck lost **3.8** and both zombies in the line lost **3.8** each; the villager in the line and the zombie past
+  its end lost nothing; Spears paid legacy's figure for the three zombies.
+  - Tests +19: `SkewerLineTest` 10 (no line without a strike; start at the farthest struck + range; struck order; range
+    end; margin at the end and beside the line; struck excluded by id; ineligible skipped without using a place; nearest
+    first + cap; a downward look), `SpearsManagerTest` 2, `AdvancedConfigTest` 3, `MeleeSuperAbilityActivationTest` 1
+    (and the activation test now gives SPEAR a real `SpearsManager`: before, SPEAR was asserted inert against a null
+    manager, which could not fail), `RangedReadyTest` 2, `MacesSpearsPassivesWikiTest` 1 (the Skewer row's range, cap,
+    gesture, "a jab or a charge" and who it spares). Floors moved on purpose: 115 → 116 sub-skills,
+    `PlaceholderSuperAbilityTest` one → **none** (asserted empty), `EXPECTED_COUNT` 217 → 218, tool map SPEARS null →
+    SPEARS, `ItemUtilsTest` SPEARS case, settings id `abilities.cooldown_skewer`, plaque `rank/spears_skewer` generated
+    (341 files; the other 340 unchanged in content).
+  - Mutations 11/11 killed. Gate 15, Fabric 26.3 mutant jars (`s113/mut-g15-e5.sh`, each source restored and
+    hash-checked before the game launched, node jar rebuilt after): M1 sneaking spear ready dropped → `(2) the sneaking
+    right-click did not ready the spear`; M2 SPEAR activation arm emptied → `(2) the readied jab did not turn Skewer on`;
+    M3 hostile filter dropped → `(2) Skewer struck the villager in the line (lost 3.800003)`; M4 no hit recorded →
+    `(2) a zombie in the line lost 0.0`. Unit (`s113/mut_unit_e5.py`): M5 cap, M6 struck exclusion, M7 range end, M8
+    the Range check, M9 farthest = last instead of max, M10 margin dropped, M11 the readied-spear gate, each by name.
+  - Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2252 / 2248 / 2248** (E.4's 2233 / 2229 / 2229 + 19, as
+    predicted), loaders 26.3 fabric / neoforge / forge = **54 / 18 / 29**; all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) exit **0** on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 (26.3).
+  - Gate 15 `--only spears.skewer` exit **0** on the same four cells; `--control` exit **0** on each (the scenario
+    FAILED with mcMMO unhooked: `(1): Spears gained 0.0 XP`).
+  - The 26.3 client cells' advanced / config / skillranks.yml (12 files) were proven parse-identical to HEAD's shipped
+    files, backed up to `s113/yml-backup/` (cmp ok) and removed BEFORE gate 14; undo = copy back.
+  - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
+    runs every cell, full registry); in game: the charge (same seam arm; unit-covered geometry), the cap (the in-game
+    line holds two zombies; `SkewerLineTest` + M5), a downward jab.
 
 ---
 

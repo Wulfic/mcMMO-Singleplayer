@@ -10,13 +10,16 @@ import java.util.List;
 
 /**
  * {@code /mcstats spears} — port of legacy {@code SpearsCommand}. Shows Spear Mastery bonus damage
- * and Momentum (apply chance + duration). Limit Break omitted (dropped from the port).
+ * and Momentum (apply chance + duration), and Skewer's length (88.E E.5; legacy declared a Spears
+ * super and never built it). Limit Break omitted (dropped from the port).
  */
 public final class SpearsStatsRenderer extends SkillStatsRenderer {
 
     private boolean canMomentum;
     private String momentumChanceToApply;
     private String momentumDuration;
+    private boolean canSkewer;
+    private String skewerLength;
 
     public SpearsStatsRenderer() {
         super(PrimarySkillType.SPEARS);
@@ -32,6 +35,10 @@ public final class SpearsStatsRenderer extends SkillStatsRenderer {
             momentumChanceToApply =
                     McMMOMod.getAdvancedConfig().getMomentumChanceToApplyOnHit(momentumRank) + "%";
         }
+        canSkewer = hasUnlocked(SubSkillType.SPEARS_SKEWER);
+        if (canSkewer) {
+            skewerLength = calculateLength(skillValue);
+        }
     }
 
     @Override
@@ -45,6 +52,9 @@ public final class SpearsStatsRenderer extends SkillStatsRenderer {
         if (canMomentum) {
             messages.add(getStatMessage(SubSkillType.SPEARS_MOMENTUM, momentumChanceToApply));
             messages.add(getStatMessage(true, true, SubSkillType.SPEARS_MOMENTUM, momentumDuration));
+        }
+        if (canSkewer) {
+            messages.add(getStatMessage(SubSkillType.SPEARS_SKEWER, skewerLength));
         }
 
         return messages;

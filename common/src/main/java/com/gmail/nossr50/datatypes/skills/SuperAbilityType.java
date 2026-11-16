@@ -109,13 +109,19 @@ public enum SuperAbilityType {
             "Maces.Skills.Shockwave.Refresh",
             "Maces.Skills.Shockwave.Other.Off",
             "Maces.SubSkill.Shockwave.Name"),
-    SPEARS_SUPER_ABILITY(
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder"),
+    /**
+     * Spears' super ability (88.E E.5, owner-approved design; upstream never designed one): while it is
+     * on, a spear hit (the jab or the charge) runs on past the last mob it struck and hits up to three
+     * more hostile mobs in a line behind it. Readied by a sneaking right-click with the spear, fired by
+     * the next spear hit.
+     */
+    SKEWER(
+            "Spears.Skills.Skewer.On",
+            "Spears.Skills.Skewer.Off",
+            "Spears.Skills.Skewer.Other.On",
+            "Spears.Skills.Skewer.Refresh",
+            "Spears.Skills.Skewer.Other.Off",
+            "Spears.SubSkill.Skewer.Name"),
 
     /**
      * The movement active (Pass 2). The mod's first super ability that is not gated on holding a
@@ -195,6 +201,7 @@ public enum SuperAbilityType {
         EXPLOSIVE_SHOT.subSkillTypeDefinition = SubSkillType.ARCHERY_EXPLOSIVE_SHOT;
         SUPER_SHOTGUN.subSkillTypeDefinition = SubSkillType.CROSSBOWS_SUPER_SHOTGUN;
         TEMPEST.subSkillTypeDefinition = SubSkillType.TRIDENTS_TEMPEST;
+        SKEWER.subSkillTypeDefinition = SubSkillType.SPEARS_SKEWER;
         // ⚠️ NOMINAL binding, and the only one in this map that is. Second Wind has THREE sub-skills
         // (PARKOUR_/SWIMMING_/FLYING_SECOND_WIND, one per medium) because a sub-skill's parent is
         // derived from its enum name prefix and no one constant can span three parents -- but it is

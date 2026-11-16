@@ -24,6 +24,7 @@ Most abilities use mcMMO's traditional **ready → activate** gesture:
 | **Explosive Shot** | Archery | Bow | Every arrow you fire explodes where it lands, hurting hostile mobs only. **New in this port.** |
 | **Super Shotgun** | Crossbows | Crossbow | Every crossbow shot also fires a fan of extra bolts. **New in this port.** |
 | **Tempest** | Tridents | Trident | A thrown trident calls down lightning on the mob it hits, for extra damage, and comes back to you. **New in this port.** |
+| **Skewer** | Spears | Spear | Every spear hit runs on past the last mob it struck and skewers up to 3 more hostile mobs in a line. **New in this port.** |
 
 The four **combat** abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right-click, then fire on your **next hit** rather than on a block.
 
@@ -32,6 +33,8 @@ The four **combat** abilities (Serrated Strikes, Skull Splitter, Berserk, Shockw
 **Super Shotgun** arms the same way: a **sneaking right-click** with the crossbow, whether it starts loading it or fires it loaded. A crossbow's right-click is its load or its shot, so a plain one arms nothing. Your next crossbow shot within the arming window (four seconds; a plain load takes 1.25) turns the ability on. Sneaking as you fire a loaded crossbow arms it and turns it on in one click.
 
 **Tempest** arms the same way: a **sneaking right-click** with the trident, which also starts the throw's charge. A trident's right-click is its throw, so a plain one arms nothing. Your next throw within the arming window (four seconds; a throw needs half a second of charge) turns the ability on. Hitting a mob with the trident in your hand does not use the arming: only a throw does.
+
+**Skewer** arms the same way: a **sneaking right-click** with the spear, which also starts its charge. A spear's right-click is its charge, so a plain one arms nothing. Your next spear hit within the arming window (four seconds), a jab or a charge, turns the ability on.
 
 ### Serrated Strikes and Skull Splitter: who else gets hit
 
@@ -96,6 +99,20 @@ While it is running, **every trident you throw** comes back to you, and one that
 - **The return:** the trident flies back as if it had **Loyalty III** (a trident with its own Loyalty keeps the higher level), whether it hit or missed.
 - **Riptide** tridents launch you instead of being thrown, so they never use Tempest.
 - Tune it in `advanced.yml` under `Skills.Tridents.Tempest`: `Bonus_Damage` (above 0, at most 20). A value outside that is refused, with a warning in the log, and 5 is used.
+
+### Skewer: the line
+
+Spears' super ability, **new in this port** (upstream mcMMO had an empty slot for it). It unlocks at **Spears 50** (RetroMode, the default; **5** in Standard), lasts as long as the other supers, and has a **240-second** cooldown.
+
+A spear's jab already hits every mob along your aim inside its reach (2 to 4.5 blocks): that is vanilla. While Skewer is running, **every spear hit, a jab or a charge,** runs on past the farthest mob it struck. The hit that turns it on counts too.
+
+- **The line:** from the far side of the farthest mob your hit struck, **3 blocks** further along your aim. A mob is in it when the line passes through it (with the spear's own small margin, as vanilla's reach has).
+- **How many:** up to **3** hostile mobs in that line, nearest first.
+- **Damage to each:** the damage your hit dealt the farthest mob it struck, after mcMMO's own bonuses such as Spear Mastery; each mob's own armour then applies.
+- **Never** you, your own pets, passive animals or villagers, and never a mob the hit already struck. One of those in the line is passed over and does not use up a place.
+- **Each one skewered pays Spears XP**, like a hit of its own.
+- **A charge** (holding right-click while you move; on a mount it hits hard) skewers behind whatever it runs into, once per game tick.
+- Tune it in `advanced.yml` under `Skills.Spears.Skewer`: `Range` (above 0, at most 8) and `Max_Targets` (1 to 10). A value outside that is refused, with a warning in the log, and the default (3) is used.
 
 > **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From mcMMO's first 26.x release, copper counts as stone (vanilla gives the two the same damage bonus).
 
@@ -240,11 +257,7 @@ Abilities:
 
 ## Not implemented
 
-**One** `SuperAbilityType` constant is still a registered placeholder with no behaviour: the Spears ability. It has an approved design and is the last to be built; Maces' [Shockwave](#shockwave-who-else-gets-hit), Archery's [Explosive Shot](#explosive-shot-what-the-blast-hits), Crossbows' [Super Shotgun](#super-shotgun-the-fan) and Tridents' [Tempest](#tempest-the-strike) came first.
-
-Upstream mcMMO never shipped a behaviour for it: it is a named slot, not a port that was dropped. Spears is fully playable without one on the Minecraft versions that have spear items (see the note below).
-
-**Until it lands there is nothing to level toward and nothing to see.** It has no rank ladder in `skillranks.yml`, no tuning block in `advanced.yml`, and no `/mcstats` line. Apart from its locale strings it is invisible from inside the game.
+**No** `SuperAbilityType` constant is a placeholder any more. Upstream mcMMO declared five weapon super abilities it never gave any behaviour (Maces, Archery, Crossbows, Tridents and Spears); this port designed and built all five: [Shockwave](#shockwave-who-else-gets-hit), [Explosive Shot](#explosive-shot-what-the-blast-hits), [Super Shotgun](#super-shotgun-the-fan), [Tempest](#tempest-the-strike) and [Skewer](#skewer-the-line).
 
 Separately, **any skill not named in the tables above has no super ability at all**, by design rather than by omission — the processing skills (Repair, Alchemy, [Cooking](Cooking), Salvage, Smelting), Fishing, Taming, [Hunter](Hunter), [Unarmored](Unarmored), and the child skills. The three movement skills do have one — the shared [Second Wind](#second-wind) — and it is counted above. None of the rest is planned.
 

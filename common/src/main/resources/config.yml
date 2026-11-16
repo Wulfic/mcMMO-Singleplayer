@@ -102,6 +102,7 @@ Abilities:
         Second_Wind: 240
         Serrated_Strikes: 240
         Shockwave: 240
+        Skewer: 240
         Skull_Splitter: 240
         Smoke_Bomb: 240
         Super_Breaker: 240
@@ -118,6 +119,7 @@ Abilities:
         Second_Wind: 0
         Serrated_Strikes: 0
         Shockwave: 0
+        Skewer: 0
         Skull_Splitter: 0
         Smoke_Bomb: 0
         Super_Breaker: 0

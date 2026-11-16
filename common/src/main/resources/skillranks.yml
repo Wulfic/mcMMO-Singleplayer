@@ -641,6 +641,11 @@ Spears:
             Rank_8: 600
             Rank_9: 800
             Rank_10: 950
+    Skewer:
+        Standard:
+            Rank_1: 5
+        RetroMode:
+            Rank_1: 50
 Salvage:
     ScrapCollector:
         Standard:

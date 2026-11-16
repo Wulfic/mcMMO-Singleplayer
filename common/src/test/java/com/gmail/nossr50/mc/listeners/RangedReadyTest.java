@@ -82,11 +82,27 @@ class RangedReadyTest {
     }
 
     @Test
+    void aSneakingSpearClickReadiesSpears() {
+        final McMMOPlayer mmoPlayer = mock(McMMOPlayer.class);
+        SuperAbilityListener.readyRangedWhenSneaking(mmoPlayer, player(true, Items.IRON_SPEAR));
+        verify(mmoPlayer).processAbilityActivation(PrimarySkillType.SPEARS);
+    }
+
+    @Test
+    void aPlainSpearClickReadiesNothing() {
+        // A plain right-click is the spear's charge: every charge would announce "You ready your spear".
+        final McMMOPlayer mmoPlayer = mock(McMMOPlayer.class);
+        SuperAbilityListener.readyRangedWhenSneaking(mmoPlayer, player(false, Items.IRON_SPEAR));
+        verify(mmoPlayer, never()).processAbilityActivation(PrimarySkillType.SPEARS);
+    }
+
+    @Test
     void theOffhandHintNeverClaimsARangedWeaponWasBlocked() {
         // The off-hand rule exempts a sneaking player, and only a sneaking click readies a bow or a crossbow, so no
         // ranged ready can ever be blocked by it: a "your off hand blocked the ready" hint for one would be a lie.
         assertFalse(SuperAbilityListener.wouldHaveReadiedATool(player(false, Items.BOW)));
         assertFalse(SuperAbilityListener.wouldHaveReadiedATool(player(false, Items.CROSSBOW)));
         assertFalse(SuperAbilityListener.wouldHaveReadiedATool(player(false, Items.TRIDENT)));
+        assertFalse(SuperAbilityListener.wouldHaveReadiedATool(player(false, Items.IRON_SPEAR)));
     }
 }

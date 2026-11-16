@@ -75,6 +75,8 @@ class SkillToolsTest {
         assertSame(ToolType.CROSSBOW, skillTools.getPrimarySkillToolType(PrimarySkillType.CROSSBOWS));
         // Tridents' trident readies Tempest (E.4).
         assertSame(ToolType.TRIDENTS, skillTools.getPrimarySkillToolType(PrimarySkillType.TRIDENTS));
+        // Spears' spear readies Skewer (E.5).
+        assertSame(ToolType.SPEARS, skillTools.getPrimarySkillToolType(PrimarySkillType.SPEARS));
         assertNull(skillTools.getPrimarySkillToolType(PrimarySkillType.FISHING));
     }
 

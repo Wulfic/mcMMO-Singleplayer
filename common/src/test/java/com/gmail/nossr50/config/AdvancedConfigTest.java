@@ -419,4 +419,42 @@ class AdvancedConfigTest {
         Files.writeString(file, shipped.replace("Bonus_Damage: 5.0", "Bonus_Damage: 0.5"));
         assertEquals(0.5F, new AdvancedConfig(dataFolder).getTempestBonusDamage(), 0.0001F, "just above 0");
     }
+
+    @Test
+    void skewerShipsThreeBlocksAndThreeMobs(@TempDir Path dataFolder) {
+        final AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(3.0D, config.getSkewerRange(), 1.0E-9D);
+        assertEquals(3, config.getSkewerMaxTargets());
+    }
+
+    @Test
+    void anOutOfRangeSkewerValueIsRefusedBackToItsDefault(@TempDir Path dataFolder) throws Exception {
+        // A range of 0 or below is an ability that does nothing; 0 targets the same; past the caps the line is a wall.
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        for (String bad : new String[] {"0.0", "-3.0", "8.5", "100.0"}) {
+            Files.writeString(file, shipped.replace("Range: 3.0", "Range: " + bad));
+            assertEquals(3.0D, new AdvancedConfig(dataFolder).getSkewerRange(), 1.0E-9D, "Range " + bad);
+        }
+        for (String bad : new String[] {"0", "-1", "11", "1000"}) {
+            Files.writeString(file, shipped.replace("Max_Targets: 3", "Max_Targets: " + bad));
+            assertEquals(3, new AdvancedConfig(dataFolder).getSkewerMaxTargets(), "Max_Targets " + bad);
+        }
+    }
+
+    @Test
+    void skewerValuesOnTheirBoundariesAreHonoured(@TempDir Path dataFolder) throws Exception {
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        Files.writeString(file, shipped.replace("Range: 3.0", "Range: 8.0").replace("Max_Targets: 3", "Max_Targets: 10"));
+        AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(8.0D, config.getSkewerRange(), 1.0E-9D, "the top of the range");
+        assertEquals(10, config.getSkewerMaxTargets(), "the top of the target count");
+        Files.writeString(file, shipped.replace("Range: 3.0", "Range: 0.5").replace("Max_Targets: 3", "Max_Targets: 1"));
+        config = new AdvancedConfig(dataFolder);
+        assertEquals(0.5D, config.getSkewerRange(), 1.0E-9D, "just above 0");
+        assertEquals(1, config.getSkewerMaxTargets(), "the bottom of the target count");
+    }
 }

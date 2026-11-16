@@ -55,13 +55,14 @@ class PlaceholderSuperAbilityTest {
     }
 
     /**
-     * The placeholders left, named — so that implementing one is a deliberate edit here rather than a silent
-     * change, and so a <em>sixth</em> appearing (a new weapon's placeholder) fails loudly.
+     * The placeholders left: <b>none</b> since 88.E E.5 (Skewer) built the last of the five. Named rather than
+     * dropped, so a <em>sixth</em> appearing (a new weapon's placeholder) fails here loudly; the surface tests below
+     * have nothing to sweep until then, and are kept as the guard for that day.
      */
     @Test
     void thePlaceholderSetIsDerivedNotHandKept() {
         assertEquals(
-                EnumSet.of(SuperAbilityType.SPEARS_SUPER_ABILITY),
+                EnumSet.noneOf(SuperAbilityType.class),
                 placeholders(),
                 "the set of super abilities with no SubSkillType changed. Implementing one? Give it "
                         + "a SubSkillType, a plaque and a cooldown key, and drop it from this list. "

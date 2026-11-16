@@ -237,12 +237,11 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 |---|---|---|
 | Spear Mastery | 50 | **+0.4** damage per rank on every spear hit: 8 ranks, at Spears 50, 150, 300, 450, 600, 750, 900 and 1000, so **+3.2** from Spears 1000. Less on a swing that is not fully charged. |
 | Momentum | 1 | A chance on each spear hit that **you** get **Speed III** for **2** seconds per rank: **5 %** at rank 1 up to **50 %** at rank 10 (Spears 950), which lasts **20** seconds. 10 ranks, 5 % more each. Less on a swing that is not fully charged. A Speed you already have that is stronger is kept. |
+| **Skewer** | 50 | **Super ability, new in this port.** Ready the spear by **sneaking while you right-click it** (the start of its charge), then hit with it, a jab or a charge: for the ability's length every spear hit runs on **3** blocks past the farthest mob it struck, along your aim, and hits up to **3** more hostile mobs in that line, nearest first, each for the damage your hit dealt; each pays Spears XP. A mob the hit already struck is not hit twice. Never you, your pets, passive animals or villagers. 240-second cooldown. See [Super Abilities](Super-Abilities#skewer-the-line). |
 | Spears Limit Break | 100 | **Off by default.** Flat +1 damage per rank (rank 1 at level 100, rising to +10 at level 1000), added after every other bonus: less on a melee swing that is not fully charged, while an arrow, bolt or thrown trident always gets all of it. Enable in Settings -> Abilities. |
 
 Trained with any of the seven vanilla spears (wooden, stone, copper, iron, golden, diamond, netherite). XP is paid per hit on the damage that lands, like every other melee skill.
 
-> **Spears has no super ability yet** — the `SuperAbilityType` constant is a registered placeholder with no behaviour. This is not a Fabric limitation; upstream never shipped one either. A design is approved and in the build queue, the last of the five (Maces' Shockwave was the first of these to land).
->
 > ⚠️ **Fixed in GitHub #7:** before that, spears paid **no XP and no bonus damage at all** — the combat dispatch had no arm for them, on a stale belief that spears weren't vanilla items. If you swung a spear on an older build, none of it counted.
 
 ## Taming

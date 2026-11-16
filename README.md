@@ -229,6 +229,7 @@ Super abilities use the classic **two‑step gesture**:
 | Explosive Shot (new in this port) | Archery | Bow (sneak while you draw it) |
 | Super Shotgun (new in this port) | Crossbows | Crossbow (sneak while you right‑click it) |
 | Tempest (new in this port) | Tridents | Trident (sneak while you right‑click it) |
+| Skewer (new in this port) | Spears | Spear (sneak while you right‑click it) |
 | Blast Mining | Mining | Right‑click TNT with the detonator (flint & steel) |
 
 Combat abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right‑click and
@@ -236,7 +237,8 @@ then fire on your next hit. Explosive Shot arms on a **sneaking** draw of the bo
 is its draw, so a plain one arms nothing) and fires with your next shot. Super Shotgun arms the same
 way on a **sneaking** right‑click with the crossbow (loading it, or firing it loaded) and fires with
 your next crossbow shot. Tempest arms on a **sneaking** right‑click with the trident (the throw's
-charge) and fires with your next throw.
+charge) and fires with your next throw. Skewer arms on a **sneaking** right‑click with the spear (the
+start of its charge) and fires with your next spear hit, a jab or a charge.
 
 ### Item‑triggered abilities
 
@@ -458,11 +460,6 @@ Deliberately **not** ported (and not coming back):
 - Admin chat, scoreboards, MOTD/broadcast systems
 - MySQL and database conversion tooling
 - Chimaera Wing, Flux Mining, permission‑node integrations
-- The **Spears** super ability — a registered placeholder with no behaviour yet, upstream
-  included. It has no rank ladder, no config and no `/mcstats` line, so there is nothing to level
-  toward. The skill itself is fully playable. It has an approved design and is the last to be built;
-  **Maces' Shockwave**, **Archery's Explosive Shot**, **Crossbows' Super Shotgun** and **Tridents'
-  Tempest**, all new in this port, came first (see the wiki's Super Abilities page).
 
 **Limit Break** *is* implemented, for all eight weapons, but ships **off** — and off is invisible: no
 damage, no `/mcstats` entry, no rank plaques. Upstream's `AllowPVE` gate means "PVP only", which

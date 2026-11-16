@@ -187,3 +187,4 @@ abilities.cooldown_shockwave
 abilities.cooldown_explosive_shot
 abilities.cooldown_super_shotgun
 abilities.cooldown_tempest
+abilities.cooldown_skewer

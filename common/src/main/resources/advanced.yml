@@ -1278,3 +1278,10 @@ Skills:
                 Rank_8: 40
                 Rank_9: 45
                 Rank_10: 50
+        # Skewer, Spears' super ability: while it is on, a spear hit (the jab or the charge) runs on past the
+        # farthest mob it struck, Range blocks along your look, and hits up to Max_Targets hostile mobs in that
+        # line, nearest first, each for the damage the hit dealt. Players, your own pets, passive mobs and
+        # villagers are never struck, and nothing the hit already struck is struck twice.
+        Skewer:
+            Range: 3.0
+            Max_Targets: 3

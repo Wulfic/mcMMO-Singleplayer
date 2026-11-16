@@ -45,6 +45,7 @@ class MacesSpearsPassivesWikiTest {
         final Map<String, String> spears = new LinkedHashMap<>();
         spears.put("Spear Mastery", "SpearMastery");
         spears.put("Momentum", "Momentum");
+        spears.put("Skewer", "Skewer");
         spears.put("Spears Limit Break", "SpearsLimitBreak");
         RANK_KEYS.put("Spears", spears);
     }
@@ -147,6 +148,21 @@ class MacesSpearsPassivesWikiTest {
                 + smash + ": " + row);
         assertTrue(row.contains(share), "Shockwave must state " + share + ": " + row);
         assertTrue(row.contains("Never you, your pets, passive animals or villagers"), "who Shockwave spares: " + row);
+    }
+
+    /** Skewer (TODO.md 88.E E.5): its gesture, its line, its cap and who it spares, read from advanced.yml. */
+    @Test
+    void skewerStatesItsLineItsCapAndWhoItSpares() throws IOException {
+        final YamlConfiguration advanced = advanced();
+        final String section = "Skills.Spears.Skewer.";
+        final String range = "runs on **" + number(advanced.getDouble(section + "Range")) + "** blocks past the farthest mob";
+        final String cap = "up to **" + number(advanced.getInt(section + "Max_Targets")) + "** more hostile mobs";
+        final String row = effect("Spears", "Skewer");
+        assertTrue(row.contains(range), "Skewer must state " + range + ": " + row);
+        assertTrue(row.contains(cap), "Skewer must state " + cap + ": " + row);
+        assertTrue(row.contains("**sneaking while you right-click it**"), "Skewer's gesture: " + row);
+        assertTrue(row.contains("a jab or a charge"), "Skewer fires from both spear hits (owner, session 113): " + row);
+        assertTrue(row.contains("Never you, your pets, passive animals or villagers"), "who Skewer spares: " + row);
     }
 
     @Test

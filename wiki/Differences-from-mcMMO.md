@@ -118,17 +118,12 @@ Stored in `<world save>/mcmmo/players/`, not in a global profile or a database. 
 
 - **Chimaera Wing**
 - **Flux Mining** — never ported. Its config knobs were culled rather than left as switches over nothing.
-- **One super ability** — see below.
 
 ---
 
-## The unimplemented super ability
+## Five super abilities upstream never built
 
-The **Spears** ability is a registered `SuperAbilityType` constant with **no behaviour yet**. Upstream never shipped one either — this is not a Fabric limitation. It has an approved design and is the last of the five to be built.
-
-It is listed here for completeness rather than as a warning, because **there is nothing to level toward and nothing to see**: it has no rank ladder in `skillranks.yml`, no tuning block in `advanced.yml`, and no `/mcstats` line. Apart from its locale strings, the constant is invisible from inside the game.
-
-**Maces' Shockwave, Archery's Explosive Shot, Crossbows' Super Shotgun and Tridents' Tempest are new in this port**, not upstream's: upstream had the same empty slots for all four. See [Super Abilities](Super-Abilities#shockwave-who-else-gets-hit), [Explosive Shot](Super-Abilities#explosive-shot-what-the-blast-hits), [Super Shotgun](Super-Abilities#super-shotgun-the-fan) and [Tempest](Super-Abilities#tempest-the-strike).
+Upstream declares super abilities for Maces, Archery, Crossbows, Tridents and Spears and gives none of them any behaviour. **Maces' Shockwave, Archery's Explosive Shot, Crossbows' Super Shotgun, Tridents' Tempest and Spears' Skewer are new in this port**, designed for it. See [Shockwave](Super-Abilities#shockwave-who-else-gets-hit), [Explosive Shot](Super-Abilities#explosive-shot-what-the-blast-hits), [Super Shotgun](Super-Abilities#super-shotgun-the-fan), [Tempest](Super-Abilities#tempest-the-strike) and [Skewer](Super-Abilities#skewer-the-line).
 
 ---
 

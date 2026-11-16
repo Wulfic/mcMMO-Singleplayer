@@ -225,6 +225,7 @@ public enum SubSkillType {
     SPEARS_SPEARS_LIMIT_BREAK(10),
     SPEARS_MOMENTUM(10),
     SPEARS_SPEAR_MASTERY(8),
+    SPEARS_SKEWER(1),
 
     /* Stealth */
     // Pass 2. Thief (mobs notice you less while sneaking) is deliberately absent rather than

@@ -629,9 +629,10 @@ public final class SuperAbilityListener {
     }
 
     /**
-     * The ranged weapons' ready: Explosive Shot (88.E E.2, a bow), Super Shotgun (E.3, a crossbow) and Tempest (E.4, a
-     * trident). A bow's right-click is its draw, a crossbow's is its load or its shot and a trident's is its throw's
-     * charge, so only a <b>sneaking</b> one readies, or every shot would announce a ready. {@code processAbilityActivation} readies only the skill whose weapon is held. Every
+     * The ready for the weapons whose right-click is their own use: Explosive Shot (88.E E.2, a bow), Super Shotgun
+     * (E.3, a crossbow), Tempest (E.4, a trident) and Skewer (E.5, a spear). A bow's right-click is its draw, a
+     * crossbow's is its load or its shot, a trident's is its throw's charge and a spear's is its charge, so only a
+     * <b>sneaking</b> one readies, or every use would announce a ready. {@code processAbilityActivation} readies only the skill whose weapon is held. Every
      * loader's use-item hook runs before the item's own {@code use()}, so a sneaking right-click on a loaded crossbow
      * readies it and then fires the shot that turns Super Shotgun on, in one click.
      *
@@ -646,6 +647,7 @@ public final class SuperAbilityListener {
             mmoPlayer.processAbilityActivation(PrimarySkillType.ARCHERY);
             mmoPlayer.processAbilityActivation(PrimarySkillType.CROSSBOWS);
             mmoPlayer.processAbilityActivation(PrimarySkillType.TRIDENTS);
+            mmoPlayer.processAbilityActivation(PrimarySkillType.SPEARS);
         }
     }
 

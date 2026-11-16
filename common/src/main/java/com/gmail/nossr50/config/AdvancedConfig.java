@@ -148,6 +148,18 @@ public class AdvancedConfig extends ConfigLoader {
                     + TEMPEST_BONUS_MAX + ". Using " + TEMPEST_BONUS_DEFAULT + " instead.");
         }
 
+        /* SPEARS */
+        final double skewerRange = config.getDouble(SKEWER_RANGE_KEY, SKEWER_RANGE_DEFAULT);
+        if (!isSkewerRangeAccepted(skewerRange)) {
+            reason.add(SKEWER_RANGE_KEY + " is " + skewerRange + "; it must be greater than 0 and at most "
+                    + SKEWER_RANGE_MAX + ". Using " + SKEWER_RANGE_DEFAULT + " instead.");
+        }
+        final int skewerTargets = config.getInt(SKEWER_TARGETS_KEY, SKEWER_TARGETS_DEFAULT);
+        if (!isSkewerTargetsAccepted(skewerTargets)) {
+            reason.add(SKEWER_TARGETS_KEY + " is " + skewerTargets + "; it must be at least 1 and at most "
+                    + SKEWER_TARGETS_MAX + ". Using " + SKEWER_TARGETS_DEFAULT + " instead.");
+        }
+
         /* AXES */
         if (getAxeMasteryRankDamageMultiplier() < 0) {
             reason.add("Skills.Axes.AxeMastery.RankDamageMultiplier should be at least 0!");
@@ -1665,5 +1677,40 @@ public class AdvancedConfig extends ConfigLoader {
 
     public double getSpearMasteryRankDamageMultiplier() {
         return config.getDouble("Skills.Spears.SpearMastery.Rank_Damage_Multiplier", 0.4D);
+    }
+
+    static final String SKEWER_RANGE_KEY = "Skills.Spears.Skewer.Range";
+    static final double SKEWER_RANGE_DEFAULT = 3.0D;
+    /** Twice a spear's whole survival reach (4.5) is past anything a player can see to aim at in a crowd. */
+    static final double SKEWER_RANGE_MAX = 8.0D;
+    static final String SKEWER_TARGETS_KEY = "Skills.Spears.Skewer.Max_Targets";
+    static final int SKEWER_TARGETS_DEFAULT = 3;
+    static final int SKEWER_TARGETS_MAX = 10;
+
+    static boolean isSkewerRangeAccepted(double range) {
+        return range > 0 && range <= SKEWER_RANGE_MAX;
+    }
+
+    static boolean isSkewerTargetsAccepted(int targets) {
+        return targets >= 1 && targets <= SKEWER_TARGETS_MAX;
+    }
+
+    /**
+     * How far past the farthest mob a spear hit struck Skewer's line runs, in blocks (88.E E.5). A value outside
+     * (0, 8] is <b>refused back to the default</b>: 0 or below is an ability that does nothing. Logged once at load by
+     * {@link #validateKeys()}; this runs on every skewer, so it refuses silently.
+     */
+    public double getSkewerRange() {
+        final double configured = config.getDouble(SKEWER_RANGE_KEY, SKEWER_RANGE_DEFAULT);
+        return isSkewerRangeAccepted(configured) ? configured : SKEWER_RANGE_DEFAULT;
+    }
+
+    /**
+     * The most mobs one skewer hits, nearest first (88.E E.5). Outside [1, 10] it is refused back to the default, as
+     * {@link #getSkewerRange()}.
+     */
+    public int getSkewerMaxTargets() {
+        final int configured = config.getInt(SKEWER_TARGETS_KEY, SKEWER_TARGETS_DEFAULT);
+        return isSkewerTargetsAccepted(configured) ? configured : SKEWER_TARGETS_DEFAULT;
     }
 }

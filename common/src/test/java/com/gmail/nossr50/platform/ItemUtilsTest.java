@@ -118,5 +118,8 @@ class ItemUtilsTest {
         assertTrue(ItemUtils.isToolInHand(ToolType.BOW, new ItemStack(Items.BOW)));
         assertFalse(ItemUtils.isToolInHand(ToolType.BOW, new ItemStack(Items.CROSSBOW)));
         assertFalse(ItemUtils.isToolInHand(ToolType.BOW, ItemStack.EMPTY));
+        // SPEARS = a spear, since Skewer (88.E E.5). Never a trident, the other pointed weapon.
+        assertTrue(ItemUtils.isToolInHand(ToolType.SPEARS, new ItemStack(Items.IRON_SPEAR)));
+        assertFalse(ItemUtils.isToolInHand(ToolType.SPEARS, new ItemStack(Items.TRIDENT)));
     }
 }

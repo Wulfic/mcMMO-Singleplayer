@@ -6,6 +6,8 @@ import com.gmail.nossr50.datatypes.interactions.NotificationType;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.skills.SkillManager;
 import com.gmail.nossr50.util.Permissions;
@@ -32,6 +34,22 @@ import com.gmail.nossr50.util.skills.RankUtils;
 public class SpearsManager extends SkillManager {
     public SpearsManager(McMMOPlayer mmoPlayer) {
         super(mmoPlayer, PrimarySkillType.SPEARS);
+    }
+
+    /**
+     * Whether this spear hit may turn Skewer on (88.E E.5): the spear was readied (a sneaking right-click), the Maces
+     * shape. The rank, cooldown and "already on" gates are {@code checkAbilityActivation}'s.
+     */
+    public boolean canActivateAbility() {
+        return mmoPlayer.getToolPreparationMode(ToolType.SPEARS);
+    }
+
+    /** Whether Skewer is unlocked and on, so this spear hit runs on past the mobs it struck. */
+    public boolean canUseSkewer() {
+        if (!RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.SPEARS_SKEWER)) {
+            return false;
+        }
+        return mmoPlayer.getAbilityMode(SuperAbilityType.SKEWER);
     }
 
     public static int getMomentumTickDuration(int momentumRank) {

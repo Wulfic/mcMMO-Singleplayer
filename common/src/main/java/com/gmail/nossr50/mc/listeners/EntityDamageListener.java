@@ -34,6 +34,7 @@ import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.platform.CombatUtils;
 import com.gmail.nossr50.platform.ExplosiveShot;
+import com.gmail.nossr50.platform.Skewer;
 import com.gmail.nossr50.platform.Tempest;
 import com.gmail.nossr50.platform.ParticleEffectUtils;
 import com.gmail.nossr50.util.sounds.SoundManager;
@@ -1403,6 +1404,7 @@ public final class EntityDamageListener {
             maybeProcessShockwave(mmoPlayer, attacker, target, source, boostedDamage);
         } else if (weapon == MeleeWeapon.SPEAR) {
             maybeProcessMomentum(mmoPlayer);
+            maybeRecordSkewer(mmoPlayer, attacker, target, boostedDamage);
         }
 
         // Per-hit combat XP, paid on the *boosted* damage — legacy ends every processXCombat with
@@ -1659,7 +1661,7 @@ public final class EntityDamageListener {
     /**
      * The combat half of the super-ability activation trigger: a strike on a living entity with a
      * readied sword / axe / fist / mace activates Serrated Strikes / Skull Splitter / Berserk /
-     * Shockwave. Ports the
+     * Shockwave / Skewer. Ports the
      * {@code canActivateAbility()} guard that opens legacy's {@code processSwordCombat},
      * {@code processAxeCombat} and {@code processUnarmedCombat}.
      *
@@ -1669,9 +1671,9 @@ public final class EntityDamageListener {
      * punched mob as well as a punched block, and {@code checkAbilityActivation} is idempotent — it
      * returns immediately when the ability is already running.
      *
-     * <p>Only the first three have a combat activation upstream. Shockwave is this port's own (88.E
-     * E.1, owner-approved). Tempest (E.4) is fired by a throw, not a jab ({@code Tempest#onThrow}),
-     * Spears' super is still a placeholder, and Archery / Crossbows are not melee.
+     * <p>Only the first three have a combat activation upstream. Shockwave and Skewer are this port's
+     * own (88.E E.1 / E.5, owner-approved). Tempest (E.4) is fired by a throw, not a jab
+     * ({@code Tempest#onThrow}), and Archery / Crossbows are not melee.
      *
      * <p>Package-private rather than private so the weapon→skill dispatch can be unit-tested MC-free
      * (both parameters are MC-free). Note what that test can and cannot prove: it pins the mapping and
@@ -1706,10 +1708,17 @@ public final class EntityDamageListener {
                     mmoPlayer.checkAbilityActivation(PrimarySkillType.MACES);
                 }
             }
-            case TRIDENT, SPEAR, OTHER -> {
+            case SPEAR -> {
+                // Skewer (88.E E.5): no upstream counterpart. Readied by a sneaking right-click (the
+                // charge's own gesture); the next spear hit, a jab or a charge, turns it on.
+                final SpearsManager spears = mmoPlayer.getSpearsManager();
+                if (spears != null && spears.canActivateAbility()) {
+                    mmoPlayer.checkAbilityActivation(PrimarySkillType.SPEARS);
+                }
+            }
+            case TRIDENT, OTHER -> {
                 // No super ability fired by a melee hit here. A readied trident fires Tempest by its
-                // next THROW (TODO.md 88.E E.4, Tempest#onThrow), so a jab leaves the ready waiting;
-                // Spears' is still a placeholder with no behaviour (E.5).
+                // next THROW (TODO.md 88.E E.4, Tempest#onThrow), so a jab leaves the ready waiting.
             }
         }
     }
@@ -1781,6 +1790,21 @@ public final class EntityDamageListener {
             return;
         }
         maces.processCripple(new PlatformLivingEntity(target), mmoPlayer.getAttackStrength());
+    }
+
+    /**
+     * Spears <b>Skewer</b> (88.E E.5): while the super ability is on, a spear hit is recorded so the
+     * skewer can fire once the whole attack has landed. A jab or a charge strikes every mob along the
+     * look in reach and this seam runs once for each, so the strike itself is {@code Skewer#fire}'s,
+     * from the farthest of them. Runs whether or not the hit kills: the spear runs on regardless.
+     */
+    private static void maybeRecordSkewer(McMMOPlayer mmoPlayer, ServerPlayer attacker,
+            LivingEntity target, float boostedDamage) {
+        final SpearsManager spears = mmoPlayer.getSpearsManager();
+        if (spears == null || !spears.canUseSkewer()) {
+            return;
+        }
+        Skewer.recordHit(attacker, target, boostedDamage);
     }
 
     /**

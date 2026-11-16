@@ -22,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -70,7 +71,7 @@ final class CombatAbilityScenarios {
 
     static List<Scenario> all() {
         return List.of(serratedStrikes(), serratedStrikesTiers(), skullSplitter(), skullSplitterTiers(),
-                berserkDamage(), shockwave());
+                berserkDamage(), shockwave(), skewer());
     }
 
     // --- the arena ------------------------------------------------------------------------------------------------
@@ -609,5 +610,187 @@ final class CombatAbilityScenarios {
             before.putAll(ctx.skillSnapshot());
             health[0] = ctx.player().getHealth();
         });
+    }
+
+    // --- Skewer (TODO.md 88.E E.5) ---------------------------------------------------------------------------------
+
+    private static final SuperAbilityType SKEWER = SuperAbilityType.SKEWER;
+    /**
+     * Where Skewer's arena stands each creature: its centre this many blocks along +x from the player's. The struck
+     * zombie's box (4.3 - 4.9) is inside a spear's 2 - 4.5 reach, so the jab strikes it; every other box starts past
+     * 4.625 (the reach plus the spear's 0.125 margin), so vanilla's jab reaches none of them. Skewer's line runs from
+     * 4.9 to 7.9: the villager (5.1 - 5.7) and the zombies at 6.2 and 7.0 are in it, 0.2 apart; the zombie at 9.0
+     * (8.7 - 9.3) is 0.675 past its end, the margin included.
+     */
+    private static final double SKEWER_STRUCK_AT = 4.6D;
+    private static final double SKEWER_VILLAGER_AT = 5.4D;
+    private static final double[] SKEWER_LINE_AT = {6.2D, 7.0D};
+    private static final double SKEWER_PAST_AT = 9.0D;
+    /** The level look along the arena's +x lane that every Skewer jab is made with. */
+    private static final float LEVEL = 0.0F;
+    /** Looking well up into the sky: the sneaking right-click that readies aims at no creature and no block. */
+    private static final float SKY = -60.0F;
+    /** Ticks the use key is held for the sneaking right-click: the press is what readies; the charge is let go. */
+    private static final int READY_HOLD_TICKS = 3;
+    /** Ticks after the jab before the score: Skewer fires at the end of the tick the jab landed in. */
+    private static final int SKEWER_SETTLE_TICKS = 5;
+
+    /** Skewer's arena: the zombie the jab strikes, the villager and zombies in the line behind it, one past its end. */
+    private record Line(LivingEntity struck, LivingEntity villager, List<LivingEntity> inLine, LivingEntity past) {
+
+        /** Every creature but the struck one, in a fixed order, for a loss report. */
+        List<LivingEntity> others() {
+            final List<LivingEntity> all = new ArrayList<>();
+            all.add(villager);
+            all.addAll(inLine);
+            all.add(past);
+            return all;
+        }
+    }
+
+    /** Server thread: the arena emptied and {@link Line}'s creatures placed down the +x lane, all sturdy. */
+    private static Line skewerLine(ScenarioContext ctx) {
+        Mobs.clear(ctx);
+        final LivingEntity struck = sturdy(Mobs.spawnAt(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL,
+                SKEWER_STRUCK_AT));
+        final LivingEntity villager = sturdy(Mobs.spawnAt(ctx, Mobs.type("villager"), EntitySpawnReason.NATURAL,
+                SKEWER_VILLAGER_AT));
+        final List<LivingEntity> inLine = new ArrayList<>();
+        for (double at : SKEWER_LINE_AT) {
+            inLine.add(sturdy(Mobs.spawnAt(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL, at)));
+        }
+        final LivingEntity past = sturdy(Mobs.spawnAt(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL,
+                SKEWER_PAST_AT));
+        final double range = McMMOMod.getAdvancedConfig().getSkewerRange();
+        require(struck.getBoundingBox().maxX - ctx.player().getX() + range < SKEWER_PAST_AT - 0.3D - 0.125D,
+                "advanced.yml's Skewer range (" + range + ") reaches the zombie placed past the line");
+        require(SKEWER_LINE_AT.length < McMMOMod.getAdvancedConfig().getSkewerMaxTargets() + 1,
+                "advanced.yml's Skewer Max_Targets is below the zombies placed in the line");
+        return new Line(struck, villager, inLine, past);
+    }
+
+    /**
+     * Client: the look along the arena's +x lane, level, and the server shown to see it (INCONCLUSIVE when it never
+     * does). A spear strikes along the look the SERVER holds, so the line is the server's to agree to.
+     */
+    private static Step faceTheLane(String what) {
+        return Step.sequence(what, List.of(
+                Step.client("look along +x, level", ctx -> Ranged.aim(ctx, LEVEL)),
+                Step.untilServer("the server sees the level +x look", ctx -> {
+                    Ranged.aim(ctx, LEVEL);
+                    return Math.abs(Mth.wrapDegrees(ctx.player().getYRot() + 90.0F)) < 0.5F
+                            && Math.abs(ctx.player().getXRot() - LEVEL) < 0.5F;
+                }, 40, Verdict.Kind.INCONCLUSIVE)));
+    }
+
+    /** Server: no XP into the level and the skills, before a jab. */
+    private static Step skewerSnapshot(String what, Map<PrimarySkillType, String> before) {
+        return Step.server(what + ": no XP into the level, the skills", ctx -> {
+            ctx.setLevel(PrimarySkillType.SPEARS, ctx.skillLevel(PrimarySkillType.SPEARS));
+            before.clear();
+            before.putAll(ctx.skillSnapshot());
+        });
+    }
+
+    /** Server thread, after a jab: Spears gained legacy's per-hit figure for every creature in {@code paid}, nothing else. */
+    private static void scoreLine(ScenarioContext ctx, String what, List<LivingEntity> paid,
+            Map<PrimarySkillType, String> before) {
+        final List<String> stray = new ArrayList<>();
+        for (String line : ctx.movedSince(before)) {
+            if (PrimarySkillType.valueOf(line.substring(0, line.indexOf(' '))) != PrimarySkillType.SPEARS) {
+                stray.add(line);
+            }
+        }
+        check(stray.isEmpty(), what + ": the jab moved " + stray);
+        float low = 0.0F;
+        float high = 0.0F;
+        for (LivingEntity one : paid) {
+            final float[] xp = Mobs.legacyHitXp(PrimarySkillType.SPEARS, one, EntitySpawnReason.NATURAL,
+                    STURDY_HEALTH, one.getHealth());
+            low += xp[0];
+            high += xp[1];
+        }
+        final float gained = ctx.xp(PrimarySkillType.SPEARS);
+        check(gained >= low - 0.001F && gained <= high + 0.001F, what + ": Spears gained " + gained + " XP; legacy's "
+                + "per-hit figure for the " + paid.size() + " creature(s) struck says " + low + " to " + high);
+    }
+
+    /**
+     * 88.E E.5, as approved (owner, session 113: the jab and the charge both pierce). An iron spear at Skewer's unlock,
+     * rolls OFF, the player looking level along +x; sturdy NoAI creatures down the lane (see {@link #SKEWER_STRUCK_AT}).
+     * (1) A plain jab: only the struck zombie loses health, nothing is readied or on, Spears is paid for it alone.
+     * (2) Fresh creatures; a sneaking right-click aimed at the sky readies the spear; the same jab turns Skewer on; each
+     * zombie in the line loses what the struck one lost; the villager in the line and the zombie past its end lose
+     * nothing; Spears is paid for the three zombies. Not covered here, stated in TODO.md: the charge (it reaches the same
+     * seam arm), the cap (a unit test: the line holds two zombies).
+     */
+    static Scenario skewer() {
+        final Line[] line = new Line[1];
+        final float[] plainLoss = new float[1];
+        final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
+        return new Scenario("spears.skewer", "the unhooked control: a spear jab nobody hooks pays nothing", List.of(
+                Step.server("set up: the arena, a spear, the level", ctx -> {
+                    CombatScenarios.arena(ctx);
+                    CombatScenarios.requirePve(PrimarySkillType.SPEARS);
+                    ctx.holdInMainHand(new ItemStack(Items.IRON_SPEAR));
+                    final LivingEntity probe = sturdy(Mobs.spawn(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL));
+                    // The struck zombie and both in the line pay: hold that many full hits without a level-up.
+                    Abilities.levelHolding(ctx, PrimarySkillType.SPEARS, Abilities.unlock(SKEWER),
+                            Mobs.mostOneHitPays(PrimarySkillType.SPEARS, probe) * (SKEWER_LINE_AT.length + 1));
+                    probe.discard();
+                    Rolls.set(Rolls.Mode.OFF);
+                    fresh(ctx);
+                    line[0] = skewerLine(ctx);
+                }),
+                faceTheLane("(1) face the lane"),
+                skewerSnapshot("(1)", before),
+                Actions.attack("(1) not readied: jab", HIT, ctx -> line[0].struck()),
+                Step.waitTicks(SKEWER_SETTLE_TICKS),
+                Step.server("(1) nothing readied or on, nobody behind struck, the struck one paid", ctx -> {
+                    plainLoss[0] = struckLoss(ctx);
+                    check(plainLoss[0] > 0.0F, "(1) the jab landed no damage");
+                    check(!ctx.mmo().getToolPreparationMode(ToolType.SPEARS), "(1) a plain jab readied the spear");
+                    check(!ctx.mmo().getAbilityMode(SKEWER), "(1) a jab with no ready turned Skewer on");
+                    check(losses(line[0].others()).stream().allMatch(lost -> lost == 0.0F), "(1) creatures behind "
+                            + "lost " + losses(line[0].others()));
+                    scoreLine(ctx, "(1)", List.of(line[0].struck()), before);
+                    line[0] = skewerLine(ctx);
+                }),
+                Abilities.withShift("(2) sneaking", Ranged.holdUse("(2) a sneaking right-click with the spear",
+                        ctx -> READY_HOLD_TICKS, ctx -> Ranged.aim(ctx, SKY))),
+                Ranged.letGo(),
+                Abilities.letGoOfShift(),
+                Step.server("(2) the spear is ready, Skewer not yet on", ctx -> {
+                    check(ctx.mmo().getToolPreparationMode(ToolType.SPEARS), "(2) the sneaking right-click did not "
+                            + "ready the spear");
+                    check(!ctx.mmo().getAbilityMode(SKEWER), "(2) readying the spear turned Skewer on before a hit");
+                }),
+                faceTheLane("(2) face the lane"),
+                skewerSnapshot("(2)", before),
+                Actions.attack("(2) readied: jab", HIT, ctx -> line[0].struck()),
+                Step.waitTicks(SKEWER_SETTLE_TICKS),
+                Abilities.on(SKEWER, "(2) the readied jab"),
+                Step.server("(2) the line lost the hit; the villager and the zombie past it untouched; Spears paid",
+                        ctx -> {
+                    final float hit = struckLoss(ctx);
+                    final List<Float> inLine = losses(line[0].inLine());
+                    for (float lost : inLine) {
+                        check(Math.abs(lost - hit) <= DAMAGE_TOLERANCE, "(2) a zombie in the line lost " + lost
+                                + ", not the hit's " + hit + " (all in the line: " + inLine + ")");
+                    }
+                    check(line[0].villager().getHealth() == STURDY_HEALTH, "(2) Skewer struck the villager in the line "
+                            + "(lost " + (STURDY_HEALTH - line[0].villager().getHealth()) + ")");
+                    check(line[0].past().getHealth() == STURDY_HEALTH, "(2) the zombie past the line's end lost "
+                            + (STURDY_HEALTH - line[0].past().getHealth()));
+                    final List<LivingEntity> paid = new ArrayList<>();
+                    paid.add(line[0].struck());
+                    paid.addAll(line[0].inLine());
+                    scoreLine(ctx, "(2)", paid, before);
+                    ctx.note("(1) the struck zombie lost " + plainLoss[0] + "; (2) it lost " + hit + ", the line "
+                            + inLine);
+                    Mobs.clear(ctx);
+                }),
+                Abilities.ends(SKEWER),
+                Abilities.settle()));
     }
 }
