@@ -1,5 +1,6 @@
 package com.gmail.nossr50.skills;
 
+import com.gmail.nossr50.config.compat.CompatTable;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.mc.McMMOMod;
@@ -59,6 +60,12 @@ public final class CombatXp {
             return 0;
         }
         final String key = ConfigStringUtils.getConfigEntityTypeString(entityRegistryId);
+        // TODO.md §88.C C.3: a YAML row wins; then the mod's own file (it never holds a minecraft: key); then each
+        // category's fallback below.
+        final Double filed = config.hasCombatXP(key) ? null : CompatTable.current().combatXp(key);
+        if (filed != null) {
+            return filed * COMBAT_XP_SCALAR;
+        }
         final double base = switch (category) {
             // Animals fall back to the generic Animals multiplier when unlisted.
             case ANIMAL -> config.getAnimalsXP(key);

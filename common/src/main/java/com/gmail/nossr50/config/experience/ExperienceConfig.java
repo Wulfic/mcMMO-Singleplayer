@@ -3,6 +3,7 @@ package com.gmail.nossr50.config.experience;
 import com.gmail.nossr50.config.ConfigIdSkips;
 import com.gmail.nossr50.config.ConfigLoader;
 import com.gmail.nossr50.config.YamlConfiguration;
+import com.gmail.nossr50.config.compat.CompatTable;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.experience.FormulaType;
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
@@ -403,7 +404,12 @@ public class ExperienceConfig extends ConfigLoader {
         if (row != null) {
             return row;
         }
-        return RegistryKeys.isVanilla(materialConfigString) ? 0 : getModDefaultXp(skill, materialConfigString);
+        if (RegistryKeys.isVanilla(materialConfigString)) {
+            return 0;
+        }
+        // TODO.md §88.C C.3: YAML row -> the mod's own file -> tag default.
+        final Integer filed = CompatTable.current().blockXp(skill.name(), materialConfigString);
+        return filed != null ? filed : getModDefaultXp(skill, materialConfigString);
     }
 
     /**

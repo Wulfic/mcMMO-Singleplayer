@@ -1,5 +1,6 @@
 package com.gmail.nossr50.config;
 
+import com.gmail.nossr50.config.compat.CompatTable;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
@@ -337,7 +338,9 @@ public class GeneralConfig extends ConfigLoader {
         if (config.contains(path) || RegistryKeys.isVanilla(materialConfigString)) {
             return config.getBoolean(path);
         }
-        return getModDefaultBonusDrops(skill, materialConfigString);
+        // TODO.md §88.C C.3: then the mod's own file (it can only turn them on), then the tag default.
+        return CompatTable.current().bonusDrops(skill.name(), materialConfigString)
+                || getModDefaultBonusDrops(skill, materialConfigString);
     }
 
     /**

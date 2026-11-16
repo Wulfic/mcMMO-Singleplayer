@@ -262,6 +262,8 @@ Mod_Defaults:
 
 To set one modded block or mob yourself, add a row keyed by its **full id, in quotes**, where its vanilla cousins are listed: `"othermod:ruby_ore": 1500` under `Experience_Values.Mining`, `"othermod:ruby_ore": false` under `Bonus_Drops.Mining`, `"othermod:goblin": 2.5` under `Experience_Values.Combat.Multiplier`. A row always wins over the defaults, and a `0` or `false` row switches that one id off. A bare key such as `Ruby_Ore` means `minecraft:ruby_ore` only.
 
+A mod (or a modpack's data pack) can also ship its own mcMMO values for its content, in `data/<namespace>/mcmmo/compat/*.json`. The order is: **your row**, then **the mod's file**, then **the tag defaults** above. Your row still wins, and a mod's file can never change a vanilla block, item or mob. The server log names every file read and every entry it skipped, under `mcMMO/ModCompat`.
+
 ### Quieten it down
 
 `sounds.yml` has a per-event enable plus volume and pitch. `config.yml` has `Abilities.Messages` and per-skill `Anvil_Messages` / `Anvil_*_Sounds`. On **26.x jars**, the ones on the settings screen (the master volume, `Abilities.Messages`, the anvil messages) are in `settings.toml` instead.

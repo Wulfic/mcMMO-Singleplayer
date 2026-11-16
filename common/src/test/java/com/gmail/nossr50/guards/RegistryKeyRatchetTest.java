@@ -43,7 +43,12 @@ class RegistryKeyRatchetTest {
             // Potion ids: another registry, its own namespace handling (PotionSpecStageTest covers mymod:).
             "com/gmail/nossr50/datatypes/skills/alchemy/PotionSpec.java", 1,
             // Enchantment whitelist: another registry; open follow-up row in TODO.md 88.C C.1.
-            "com/gmail/nossr50/mc/listeners/FishingListener.java", 1);
+            "com/gmail/nossr50/mc/listeners/FishingListener.java", 1,
+            // 88.C C.3 mod compat files: "has no namespace" is a colon test that WARNs (keys come from
+            // RegistryKeys.key), and JsonReader.getPath() is a JSON location in an error, never a registry id.
+            "com/gmail/nossr50/config/compat/CompatFile.java", 2,
+            // The resource filter's Identifier.getPath() picks *.json FILES under mcmmo/compat; no table is keyed by it.
+            "com/gmail/nossr50/mc/compat/CompatLoader.java", 1);
 
     @Test
     void noRegistryIdIsStrippedToItsPathOutsideTheAllowlist() throws IOException {

@@ -1,6 +1,7 @@
 package com.gmail.nossr50.mc;
 
 import com.gmail.nossr50.config.AdvancedConfig;
+import com.gmail.nossr50.config.compat.CompatTable;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.config.skills.alchemy.PotionConfig;
@@ -11,6 +12,7 @@ import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.config.SoundConfig;
 import com.gmail.nossr50.mc.commands.McMMOCommands;
+import com.gmail.nossr50.mc.compat.CompatLoader;
 import com.gmail.nossr50.mc.compat.TagDefaultsScan;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.database.FlatFileProfileStore;
@@ -326,6 +328,9 @@ public class McMMOMod {
             // closed on its own: a throw installs no defaults and logs, and never takes the session down.
             TagDefaultsScan.run(generalConfig == null || generalConfig.getModDefaultsEnabled(),
                     getMaterialMapStore());
+            // TODO.md §88.C C.3: other mods' own mcMMO files (data/<ns>/mcmmo/compat/*.json), the middle link of
+            // YAML -> mod files -> tag defaults. Same moment, same fail-closed contract as the scan above.
+            CompatLoader.run(startingServer);
             // TODO 5.5 / risk R5: same moment, same argument. The shipped configs name ~690 items
             // and blocks and the mod supports a band of Minecraft versions, so a row naming
             // something this version does not have is normal -- dropping it SILENTLY is not.
@@ -423,6 +428,7 @@ public class McMMOMod {
             AlchemyListener.clearOwners();
             // §88.C C.2: the tag defaults belong to the stopping server's registries and data packs.
             TagDefaults.reset();
+            CompatTable.reset();
             // Pass 2 (Cooking): the campfire-owner tracker is a third map of the same kind and has
             // to be dropped for the same reason — a stale entry would pay the next world's cooks to
             // a UUID that owns nothing there.

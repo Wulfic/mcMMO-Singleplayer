@@ -2117,7 +2117,7 @@ through blocks (the line ignores walls: it is 3 blocks), a particle trail, PvP.
     runs every cell, full registry); in game: the charge (same seam arm; unit-covered geometry), the cap (the in-game
     line holds two zombies; `SkewerLineTest` + M5), a downward jab.
 
-### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 DESIGN STOP (no code before the owner's yes)
+### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.2 done sessions 114 – 116; C.3 session 117)
 
 **Restore point:** `14cc22c07`. This stop writes only TODO.md + `.agent/memory/`; nothing to undo in code.
 
@@ -2370,6 +2370,101 @@ swords, axes, combat on one 26.3 cell (vanilla regression; modded content in gam
 
 **NOT doing in C.2:** repair / salvage (C.4); mod files (C.3); Excavation / `mineable/shovel` defaults (no reliable
 tag, 88.C NOT doing); modded `isEnchantable` (fishing treasure, outside scope); re-scan on `/reload`.
+
+#### C.3 — schema v1 reader + precedence + `CompatLoader` for XP, bonus drops, combat (session 117) — ✅ DONE (local commit), NOT PUSHED; owner review next
+
+**Owner, session 117:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*: taken as the yes on C.2. C.3 is this session's one milestone; stop after it. No owner-level question was
+open (schema, precedence and scope were fixed at C.0); the decisions below are mine.
+**Restore point:** `be7841a13`.
+
+**Measured (2026-11-16, javap on every node):** `ResourceManager.listResourceStacks(String, …)` / `listPacks()` /
+`Resource.sourcePackId()` / `openAsReader()` / `MinecraftServer.getResourceManager()` on 26.1.2, 26.2 and 26.3. 🔑 The
+filter parameter **changed type**: `Predicate<Identifier>` on 26.1.2 / 26.2, `ResourceManager.Selector`
+(`boolean isIncluded(Identifier)`, functional) on 26.3, so a lambda compiles on all three and a method reference
+typed as either does not. `HolderGetter.get(TagKey)` → `Optional<HolderSet.Named>` on every node (an absent tag is
+told apart from an empty one). Gson is on `common`'s classpath via Minecraft (no new dependency). mcMMO registers no
+content of its own, so the dev server has no non-`minecraft` id: an **accepted** entry in a real server is C.6's
+(probe fixtures); C.3 proves the reading, tag lookup and rejection paths in a real server.
+
+**Plan.**
+1. **`config/compat/CompatFile`, MC-free.** Parses one document with Gson's streaming `JsonReader` into its own tree
+   (strict, the whole document consumed), so a **duplicate key** is seen and WARNed (Gson's tree silently keeps the
+   last). Validates against schema v1 (C-D5) and an `Ids` view (`exists(kind, id)`, `tag(kind, tagId)` → members or
+   `null` for no such tag). Output: values (table, skill, key, number, `fromTag`) + diagnostics (level, message), never
+   a log call, so every rejection path is asserted in a unit test.
+   - **Whole file refused (ERROR):** not JSON, trailing content, top level not an object, `format` missing / not an
+     integer / `< 1` / **`> 1`** (a newer file is refused, never half-read).
+   - **WARN, skipped, rest kept:** unknown top-level table; `$schema` is accepted silently (C.7 ships a JSON Schema
+     editors link to); unknown or wrong-table skill (`block_xp`: mining, woodcutting, excavation, herbalism;
+     `bonus_drops`: mining, woodcutting, herbalism); a table of the wrong JSON type; an entry with no namespace, bad
+     characters, a `minecraft:` id, an id no registry has, a tag that does not exist, a non-integer / non-positive /
+     out-of-range XP, a non-positive combat multiplier, a non-string `bonus_drops` member; a duplicate key.
+   - **INFO:** a tag's `minecraft:` members skipped (C-D3) and the count it expanded to; `repair` / `salvage` present
+     (known v1 tables, applied from C.4: until then counted and named, never silently dropped); one summary per file.
+   - **WARN cap:** at most 25 per file, then one line with the remaining count (a modpack file naming 200 absent mods
+     would otherwise bury the log); the full list at DEBUG. The count is exact, so no rejection is silent.
+   - **Within one file:** a direct id beats a tag that also covers it; two tags covering one id, the later wins.
+2. **`config/compat/CompatTable`, MC-free.** Merges the files in pack order per (table, skill, key), each value
+   carrying its **source** (file id + pack id, for C.5's inspect). 🔑 **Specificity first, then order:** a direct entry
+   beats any tag expansion from any file; between two of the same specificity the later file wins and the override is
+   logged naming both files and both values. Rejected: pure "later file wins" (a modpack's `#c:ores: 500` would
+   flatten every mod's own explicit ore value, each logged, with no way back but a YAML row per ore). Installed like
+   `TagDefaults` (`current` / `install` / `reset`, `EMPTY`). Also the file order rule (`order`: pack priority index,
+   then id), pure, so it is unit-tested.
+3. **`mc/compat/CompatLoader`** at server start, after `TagDefaultsScan`: `listResourceStacks("mcmmo/compat", *.json)`
+   (a same-path file in a higher pack replaces a lower one, as for every data pack file; INFO names the shadowed
+   pack), `Ids` over `BuiltInRegistries.BLOCK` / `ENTITY_TYPE` and their bound tags, logs every diagnostic under
+   `mcMMO/ModCompat`, installs the table, one INFO summary (files read / refused, values per table; "no mod compat
+   files" when none, which gate 14 reads on each loader). An unreadable file → ERROR, that file skipped. Any other
+   throw → ERROR + `EMPTY` (fail closed: mod files ignored, defaults and vanilla untouched). Reset at stop.
+4. **Consumers** (namespaced keys only; a file never holds a `minecraft:` key):
+   - `ExperienceConfig.getXp`: YAML row (0 included) → **file** → tag default. `doesBlockGiveSkillXP`, Super Breaker,
+     Tree Feller and Green Terra follow from it as they do for vanilla.
+   - `GeneralConfig.getDoubleDropsEnabled`: YAML row (`false` included) → **file** (listed = on) → tag default.
+   - `CombatXp.baseXp`: YAML row → **file** → today's fallback (MONSTER: modded default / vanilla 0; ANIMAL: `Animals`;
+     OTHER: 1.0).
+
+**Proof:** unit (`CompatFileTest`: every refusal and rejection path above produces its diagnostic and keeps the rest;
+`CompatTableTest`: pack order, specificity, override line names both files, order rule, `EMPTY`; `ModCompatFileTest`:
+YAML 0 / `false` beats the file, file beats the tag default, vanilla untouched, combat per category) + mutations;
+gate 2; gate 1 common ×3 + loaders 26.3; gate 14 on 4 loaders × 26.3 with the summary line read from each log;
+**dev-server smoke** on 26.3 with a temporary world data pack (a `format: 2` file refused, a `minecraft:` id and an
+absent mod's id rejected, `#minecraft:logs` expanded against the live bound tag with its vanilla members skipped),
+`@expect` on each line; gate 15 `--only mining.,woodcutting.,herbalism.,excavation.,swords.,axes.,combat.` on one
+26.3 cell (vanilla regression). No new YAML key, so no cell YAML reset is owed (checked before gate 14 anyway).
+
+**Rollback:** one local commit, `git revert`s cleanly (two new packages' files + three getter edits + one call in
+`McMMOMod`). The dev-smoke data pack is a new directory I create under `run/server/world/datapacks/`; I remove exactly
+that directory after the run (a copy stays in the session scratchpad).
+
+**RESULT (session 117, 2026-11-16, uncommitted tree on `be7841a13`):**
+- Gate 2 `mixin-allow-audit --check` exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2341 / 2337 / 2337**, 0 failures,
+  stale_xml 0 (C.2 + CompatFileTest 33, CompatTableTest 8, CompatLoaderIdsTest 2, ModCompatFileTest 6); fabric /
+  neoforge / forge 26.3 = 54 / 18 / 29, 0 failures.
+- 🔑 The first gate 1 run went red on **C.1's `RegistryKeyRatchetTest`**: three new lines matched its strip pattern
+  (`CompatFile`'s no-namespace colon test and `JsonReader.getPath()`, `CompatLoader`'s `*.json` resource filter). None
+  keys a table; each is now on `ALLOWED` with its reason and exact count (a fourth hit in either file still fails).
+  The ratchet did its job: my targeted run had not included `guards/`.
+- Mutations **15 / 15 killed** (newer format accepted; `minecraft:` id accepted; tag keeps vanilla members; duplicate
+  key unseen; tag beats direct in a file; 0 XP / 0 multiplier accepted; WARN cap off; earlier pack wins; specificity
+  ignored; order ignores pack; skill case-sensitive; getXp / bonus drops ignore the file; combat file beats YAML).
+  Not mutated: `CompatLoader`'s top-of-stack pick (vanilla's same-path rule; C.6's fixtures can cover it).
+- **Dev-server smoke** fabric 26.3 exit 0 with a temporary world data pack: `format: 2` file refused whole (the one
+  `@allow-error`), `minecraft:stone` / `minecraft:zombie` rejected, `absentmod:ruby_ore` and `#absentmod:ores`
+  rejected, **`#minecraft:logs` expanded against the live bound tag with 48 vanilla members skipped,
+  `#minecraft:skeletons` with 6**, `repair` counted, summary `1 read, 1 refused`. The pack was removed after (⚠️ the
+  node's run dir is `run/fabric/26.3/server`, not `run/server`: gotchas.md 2026-11-16).
+- Gate 14 exit 0 on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 × 26.3, each console with the
+  scan line (tags bound) **and** `No mod compat files … in this world's data packs.` and no compat ERROR: the new
+  server-start path runs on all four loaders. Cell YAML checked first: parse-identical to shipped, no reset owed.
+- Gate 15 `--only mining.,woodcutting.,herbalism.,excavation.,swords.,axes.,combat.` on fabric-26.3: **53 / 53 PASS**.
+- Docs: `wiki/Configuration.md` gains one paragraph (row → mod file → tag default; vanilla never changed by a file).
+
+**NOT doing in C.3:** repair / salvage application (C.4: read, counted, named, not applied); `/mcmmo inspect` (C.5,
+the sources are stored for it); in-game fixtures for an accepted entry (C.6); docs and the JSON Schema (C.7); a
+`config.yml` switch to ignore every mod file (per-entry YAML rows already win; additive later if asked); re-reading on
+`/reload`.
 
 **NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
 tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which
