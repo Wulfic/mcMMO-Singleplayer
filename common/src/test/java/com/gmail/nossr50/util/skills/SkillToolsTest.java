@@ -71,6 +71,8 @@ class SkillToolsTest {
         assertSame(ToolType.FISTS, skillTools.getPrimarySkillToolType(PrimarySkillType.UNARMED));
         // Archery's bow readies Explosive Shot (88.E E.2); skills without a readying tool have no mapping.
         assertSame(ToolType.BOW, skillTools.getPrimarySkillToolType(PrimarySkillType.ARCHERY));
+        // Crossbows' crossbow readies Super Shotgun (E.3).
+        assertSame(ToolType.CROSSBOW, skillTools.getPrimarySkillToolType(PrimarySkillType.CROSSBOWS));
         assertNull(skillTools.getPrimarySkillToolType(PrimarySkillType.FISHING));
     }
 

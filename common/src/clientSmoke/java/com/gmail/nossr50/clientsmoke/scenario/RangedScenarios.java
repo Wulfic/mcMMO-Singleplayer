@@ -24,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -40,6 +41,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
@@ -95,7 +97,8 @@ final class RangedScenarios {
                 notASkill(),
                 ownPet(),
                 hunterRangedKill(),
-                explosiveShot());
+                explosiveShot(),
+                superShotgun());
     }
 
     // --- shared ---------------------------------------------------------------------------------------------------
@@ -690,6 +693,216 @@ final class RangedScenarios {
                     Mobs.clearLane(ctx);
                 }),
                 Abilities.ends(EXPLOSIVE_SHOT),
+                Abilities.settle()));
+    }
+
+    // --- Super Shotgun (TODO.md 88.E E.3) -----------------------------------------------------------------------------
+
+    private static final SuperAbilityType SUPER_SHOTGUN = SuperAbilityType.SUPER_SHOTGUN;
+    /** How far from the player the fan's zombies stand, each on the same arc so each extra flies the same range. */
+    private static final double FAN_RANGE = 10.0D;
+    /** Ticks after the struck zombie is hit for the extras, which fly the same range, to land. */
+    private static final int FAN_LAND_TICKS = 20;
+    /** The volley is fired level: its arrows land on the arena floor about 25 blocks out. */
+    private static final float VOLLEY_PITCH = 0.0F;
+    /** How far a landed arrow's bearing may sit from its planned one: vanilla's spread is under 1 degree a shot. */
+    private static final double BEARING_SLACK = 2.5D;
+
+    /**
+     * Server thread: the lane cleared and five sturdy zombies on an arc {@link #FAN_RANGE} from the player, at 0 (the
+     * one struck, on the lane), +-1 and +-2 steps of Super Shotgun's spread off it: where the four shipped extras fly.
+     */
+    private static List<LivingEntity> fanArena(ScenarioContext ctx) {
+        require(McMMOMod.getAdvancedConfig().getSuperShotgunExtraBolts() == 4, "the fan is laid out for 4 extra bolts, "
+                + "not " + McMMOMod.getAdvancedConfig().getSuperShotgunExtraBolts());
+        Mobs.clearLane(ctx);
+        final double step = McMMOMod.getAdvancedConfig().getSuperShotgunSpreadDegrees();
+        final List<LivingEntity> zombies = new ArrayList<>();
+        for (double bearing : new double[] {0.0D, step, -step, 2.0D * step, -2.0D * step}) {
+            final LivingEntity zombie = sturdy(Mobs.spawnAt(ctx, Mobs.type("zombie"), EntitySpawnReason.NATURAL,
+                    FAN_RANGE));
+            final double radians = Math.toRadians(bearing);
+            zombie.snapTo(ctx.player().getX() + FAN_RANGE * Math.cos(radians), zombie.getY(),
+                    ctx.player().getZ() + FAN_RANGE * Math.sin(radians), 90.0F, 0.0F);
+            zombies.add(zombie);
+        }
+        return zombies;
+    }
+
+    /**
+     * Server thread, after a crossbow shot: Crossbows gained legacy's per-hit figure for each of {@code paid} (100 health
+     * down to what it has now), each times its own range from where the shot was made; nothing else moved.
+     */
+    private static void scoreFan(ScenarioContext ctx, String what, List<LivingEntity> paid,
+            Map<PrimarySkillType, String> before) {
+        final List<String> stray = new ArrayList<>();
+        for (String line : ctx.movedSince(before)) {
+            if (PrimarySkillType.valueOf(line.substring(0, line.indexOf(' '))) != PrimarySkillType.CROSSBOWS) {
+                stray.add(line);
+            }
+        }
+        check(stray.isEmpty(), what + ": the shot moved " + stray);
+        final Vec3 from = ctx.recall(SHOT + ".from", Vec3.class);
+        float low = 0.0F;
+        float high = 0.0F;
+        final StringBuilder why = new StringBuilder();
+        for (LivingEntity one : paid) {
+            final double distance = from.distanceTo(one.position());
+            final float[] xp = Mobs.legacyHitXp(PrimarySkillType.CROSSBOWS, one, EntitySpawnReason.NATURAL,
+                    STURDY_HEALTH, one.getHealth(), range(distance - RANGE_SLACK), range(distance + RANGE_SLACK));
+            low += xp[0];
+            high += xp[1];
+            why.append(why.isEmpty() ? "" : "; ").append(STURDY_HEALTH).append(" -> ").append(one.getHealth())
+                    .append(" at ").append(String.format("%.2f", distance));
+        }
+        final float gained = ctx.xp(PrimarySkillType.CROSSBOWS);
+        ctx.note(what + ": Crossbows " + gained + " (" + why + ")");
+        check(gained >= low - 0.001F && gained <= high + 0.001F, what + ": Crossbows gained " + gained + " XP; legacy's "
+                + "per-hit figure for the " + paid.size() + " zombie(s) struck says " + low + " to " + high + " (" + why
+                + ")");
+    }
+
+    /** Server: no XP into the level and the skills, before a shot. */
+    private static Step fanSnapshot(String what, Map<PrimarySkillType, String> before) {
+        return Step.server(what + ": no XP into the level, the skills", ctx -> {
+            ctx.setLevel(PrimarySkillType.CROSSBOWS, ctx.skillLevel(PrimarySkillType.CROSSBOWS));
+            before.clear();
+            before.putAll(ctx.skillSnapshot());
+        });
+    }
+
+    /**
+     * The horizontal bearing, in degrees off the lane, of a shot turned {@code angle} degrees about the up vector of a
+     * player looking {@code pitch} degrees below level (vanilla's {@code CrossbowItem#shootProjectile}).
+     */
+    private static double bearing(double angle, double pitch) {
+        final double a = Math.toRadians(angle);
+        return Math.toDegrees(Math.atan2(Math.sin(a), Math.cos(a) * Math.cos(Math.toRadians(pitch))));
+    }
+
+    /**
+     * 88.E E.3, as approved (owner, session 111: a loaded rocket is copied too; not exercised here, stated in TODO.md).
+     * A crossbow at Super Shotgun's unlock, rolls OFF, five sturdy zombies on an arc 10 blocks out at 0 and +-1, +-2
+     * steps. (1) A plain load and shot at the 0 one: nothing readied, nothing on, only it loses health, Crossbows paid for
+     * it alone. (2) The same while sneaking: the load readies the crossbow, the shot turns Super Shotgun on; all five lose
+     * health; Crossbows paid for each at its own range; the off hand lost one arrow. (3) Once it has ended and cooled
+     * down, a Multishot crossbow fired level, sneaking: seven arrows land, at 0 and +-1, +-2, +-3 steps; exactly one
+     * can be picked up; the off hand lost one arrow; the crossbow lost 3 durability (Multishot's own three).
+     */
+    static Scenario superShotgun() {
+        final List<LivingEntity> fan = new ArrayList<>();
+        final List<AbstractArrow> volley = new ArrayList<>();
+        final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
+        final Ranged.Launcher crossbow = Ranged.Launcher.crossbow("a crossbow", arrows());
+        return new Scenario("crossbows.super_shotgun", "the unhooked control: a shot nobody hooks pays nothing",
+                SHOTS_TIMEOUT_TICKS, List.of(
+                Step.server("set up: the arena, the level", ctx -> {
+                    arena(ctx);
+                    requirePve(PrimarySkillType.CROSSBOWS);
+                    ctx.mmo().resetAbilityMode();
+                    for (ToolType tool : ToolType.values()) {
+                        ctx.mmo().setToolPreparationMode(tool, false);
+                    }
+                    ctx.mmo().resetCooldowns();
+                    Rolls.set(Rolls.Mode.OFF);
+                    fan.clear();
+                    fan.addAll(fanArena(ctx));
+                    // Five zombies pay at most: hold that many of the most one shot pays without a level-up.
+                    Abilities.levelHolding(ctx, PrimarySkillType.CROSSBOWS, Abilities.unlock(SUPER_SHOTGUN),
+                            5.0F * mostOneShotPays(PrimarySkillType.CROSSBOWS, fan.get(0)));
+                }),
+                fanSnapshot("(1)", before),
+                Ranged.shot("(1) a plain load: shoot the zombie on the lane", SHOT, ctx -> fan.get(0), crossbow),
+                Step.waitTicks(FAN_LAND_TICKS),
+                Step.server("(1) nothing readied, nothing on, only the struck zombie hurt and paid", ctx -> {
+                    check(!ctx.mmo().getToolPreparationMode(ToolType.CROSSBOW), "(1) a plain load readied the "
+                            + "crossbow");
+                    check(!ctx.mmo().getAbilityMode(SUPER_SHOTGUN), "(1) a plain shot turned Super Shotgun on");
+                    final List<Float> sides = lost(fan.subList(1, fan.size()));
+                    check(sides.stream().allMatch(l -> l == 0.0F), "(1) the zombies off the lane lost " + sides);
+                    scoreFan(ctx, "(1)", List.of(fan.get(0)), before);
+                    fan.clear();
+                    fan.addAll(fanArena(ctx));
+                }),
+                fanSnapshot("(2)", before),
+                Abilities.withShift("(2) sneaking", Ranged.shot("(2) a sneaking load: shoot the zombie on the lane",
+                        SHOT, ctx -> fan.get(0), crossbow)),
+                Abilities.letGoOfShift(),
+                Abilities.on(SUPER_SHOTGUN, "(2) the sneaking load and shot"),
+                Step.waitTicks(FAN_LAND_TICKS),
+                Step.server("(2) all five struck and paid; one arrow spent", ctx -> {
+                    final List<Float> all = lost(fan);
+                    check(all.stream().allMatch(l -> l > 0.0F), "(2) the fan's zombies (0, +1, -1, +2, -2 steps) lost "
+                            + all);
+                    scoreFan(ctx, "(2)", fan, before);
+                    final int arrowsLeft = ctx.player().getOffhandItem().getCount();
+                    check(arrowsLeft == 63, "(2) the off hand holds " + arrowsLeft + " arrows after one shot from 64: "
+                            + "the extras must cost no ammo");
+                    ctx.note("(2) zombies lost " + all);
+                    Mobs.clearLane(ctx);
+                }),
+                Abilities.ends(SUPER_SHOTGUN),
+                Abilities.cooldownPassed(SUPER_SHOTGUN),
+                Abilities.withShift("(3) sneaking", Ranged.volley("(3) a Multishot crossbow, fired level", SHOT, ctx -> {
+                    final ItemStack multishot = new ItemStack(Items.CROSSBOW);
+                    multishot.enchant(ctx.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                            .getOrThrow(Enchantments.MULTISHOT), 1);
+                    return multishot;
+                }, arrows(), VOLLEY_PITCH, ctx -> {
+                    check(ctx.mmo().getToolPreparationMode(ToolType.CROSSBOW), "(3) the sneaking load did not ready "
+                            + "the crossbow");
+                    ctx.note("(3) loaded; the crossbow is ready");
+                }, volley)),
+                Abilities.letGoOfShift(),
+                Abilities.on(SUPER_SHOTGUN, "(3) the sneaking Multishot load and shot"),
+                Step.server("(3) seven arrows in a 10-degree fan; one can be picked up; one arrow and 3 durability "
+                        + "spent", ctx -> {
+                    final double step = McMMOMod.getAdvancedConfig().getSuperShotgunSpreadDegrees();
+                    final Vec3 from = ctx.recall(SHOT + ".from", Vec3.class);
+                    final List<Double> landed = new ArrayList<>();
+                    int pickable = 0;
+                    for (AbstractArrow arrow : volley) {
+                        landed.add(Math.toDegrees(Math.atan2(arrow.getZ() - from.z, arrow.getX() - from.x)));
+                        if (arrow.pickup == AbstractArrow.Pickup.ALLOWED) {
+                            pickable++;
+                        }
+                    }
+                    landed.sort(null);
+                    final List<Double> planned = new ArrayList<>();
+                    for (int k = -3; k <= 3; k++) {
+                        planned.add(bearing(k * step, VOLLEY_PITCH));
+                    }
+                    planned.sort(null);
+                    final List<String> shown = new ArrayList<>();
+                    for (double one : landed) {
+                        shown.add(String.format("%.1f", one));
+                    }
+                    ctx.note("(3) arrows landed at bearings " + shown);
+                    final List<String> nearby = new ArrayList<>();
+                    for (AbstractArrow any : ctx.level().getEntitiesOfClass(AbstractArrow.class,
+                            ctx.player().getBoundingBox().inflate(40.0D))) {
+                        nearby.add(String.format("%s(%.1f,%.1f,%.1f %s %s)", Mobs.name(any.getType()), any.getX() - from.x,
+                                any.getY() - from.y, any.getZ() - from.z, any.pickup,
+                                any.getOwner() == ctx.player() ? "mine" : String.valueOf(any.getOwner())));
+                    }
+                    check(landed.size() == planned.size(), "(3) " + landed.size() + " arrows landed at " + shown
+                            + "; Multishot's 3 and Super Shotgun's 4 are 7 (within 40 blocks: " + nearby + ")");
+                    for (int i = 0; i < landed.size(); i++) {
+                        check(Math.abs(landed.get(i) - planned.get(i)) <= BEARING_SLACK, "(3) the arrows landed at "
+                                + shown + "; the fan is planned at " + planned + " (+-" + BEARING_SLACK + ")");
+                    }
+                    check(pickable == 1, "(3) " + pickable + " of the " + volley.size() + " arrows can be picked up; "
+                            + "only the one the player loaded may be");
+                    final int arrowsLeft = ctx.player().getOffhandItem().getCount();
+                    check(arrowsLeft == 63, "(3) the off hand holds " + arrowsLeft + " arrows after one volley from 64");
+                    final int worn = ctx.mainHand().getDamageValue();
+                    check(worn == 3, "(3) the crossbow took " + worn + " durability; Multishot's three bolts cost 3 and "
+                            + "the extras none");
+                    // The fan lands past the lane's sides, where clearing the lane does not reach.
+                    volley.forEach(AbstractArrow::discard);
+                    Mobs.clearLane(ctx);
+                }),
+                Abilities.ends(SUPER_SHOTGUN),
                 Abilities.settle()));
     }
 }

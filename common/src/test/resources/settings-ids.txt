@@ -185,3 +185,4 @@ level_caps.level_cap_unarmored
 level_caps.level_cap_woodcutting
 abilities.cooldown_shockwave
 abilities.cooldown_explosive_shot
+abilities.cooldown_super_shotgun

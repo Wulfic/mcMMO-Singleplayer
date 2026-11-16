@@ -61,8 +61,7 @@ class PlaceholderSuperAbilityTest {
     @Test
     void thePlaceholderSetIsDerivedNotHandKept() {
         assertEquals(
-                EnumSet.of(SuperAbilityType.SUPER_SHOTGUN,
-                        SuperAbilityType.TRIDENTS_SUPER_ABILITY,
+                EnumSet.of(SuperAbilityType.TRIDENTS_SUPER_ABILITY,
                         SuperAbilityType.SPEARS_SUPER_ABILITY),
                 placeholders(),
                 "the set of super abilities with no SubSkillType changed. Implementing one? Give it "

@@ -50,6 +50,7 @@ class RangedSubSkillsWikiTest {
         crossbows.put("Powered Shot", "PoweredShot");
         crossbows.put("Trick Shot", "TrickShot");
         crossbows.put("Crossbows Limit Break", "CrossbowsLimitBreak");
+        crossbows.put("Super Shotgun", "SuperShotgun");
         RANK_KEYS.put("Crossbows", crossbows);
         final Map<String, String> tridents = new LinkedHashMap<>();
         tridents.put("Impale", "Impale");
@@ -141,6 +142,29 @@ class RangedSubSkillsWikiTest {
                 + "Shot spares: " + row);
         assertTrue(!advanced.getBoolean("Skills.Archery.ExplosiveShot.Breaks_Blocks", true)
                 && row.contains("no blocks broken"), "Breaks_Blocks ships false and the row must say so: " + row);
+    }
+
+    /**
+     * Super Shotgun (TODO.md 88.E E.3): how many extra bolts, how far apart, the fan with and without Multishot, its
+     * ready gesture, and that the extras cost nothing and cannot be picked up (owner, session 111: a loaded rocket is
+     * copied too), read from advanced.yml.
+     */
+    @Test
+    void superShotgunStatesItsBoltsSpreadAndCost() throws IOException {
+        final YamlConfiguration advanced = advanced();
+        final int bolts = advanced.getInt("Skills.Crossbows.SuperShotgun.Extra_Bolts");
+        final double step = advanced.getDouble("Skills.Crossbows.SuperShotgun.Spread_Degrees");
+        final String row = effect("Crossbows", "Super Shotgun");
+        assertTrue(row.contains("**" + bolts + "** extra bolts"), "Super Shotgun's extra bolts " + bolts + ": " + row);
+        assertTrue(row.contains("**" + number(step) + "\u00b0** apart"), "Super Shotgun's spread " + step + ": " + row);
+        assertTrue(row.contains("\u00b1" + number(step) + "\u00b0 and \u00b1" + number(2.0D * step) + "\u00b0"),
+                "Super Shotgun's fan without Multishot: " + row);
+        assertTrue(row.contains("\u00b1" + number(2.0D * step) + "\u00b0 and \u00b1" + number(3.0D * step)
+                + "\u00b0"), "Super Shotgun's fan with Multishot: " + row);
+        assertTrue(row.contains("**sneaking while you right-click it**"), "Super Shotgun's ready gesture: " + row);
+        assertTrue(row.contains("no ammo and no durability") && row.contains("cannot be picked up"), "what Super "
+                + "Shotgun's extras cost: " + row);
+        assertTrue(row.contains("firework rocket"), "a loaded rocket is copied (owner, session 111): " + row);
     }
 
     /** Skill Shot and Powered Shot: {@code rank x RankDamageMultiplier} percent, capped at {@code + MaxDamage}. */

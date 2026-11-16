@@ -362,6 +362,11 @@ Cooking:
             Rank_2: 500
             Rank_3: 850
 Crossbows:
+    SuperShotgun:
+        Standard:
+            Rank_1: 5
+        RetroMode:
+            Rank_1: 50
     TrickShot:
         Standard:
             Rank_1: 5

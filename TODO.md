@@ -1446,7 +1446,7 @@ section's work); touching world NBT; any frozen band; the release.
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 + E.2 done sessions 109 / 110); before 85.J under ruling 39 (§90's road)
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.B done session 106, 88.A session 107, 88.D session 108, 88.E designs approved session 109, E.1 + E.2 + E.3 done sessions 109 / 110 / 111); before 85.J under ruling 39 (§90's road)
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -1650,7 +1650,7 @@ caveat grep for any claim that sub-skill detail is missing.
     gate 14 (the release proof runs every cell). Docs: wiki Commands (new section), Differences-from-mcMMO
     (`/mmoinfo` is this page), README.
 
-### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅, E.2 Explosive Shot ✅; E.3 next)
+### 88.E — the five placeholder super abilities (session 109, Tier 2) — 🔄 IN PROGRESS (E.1 Shockwave ✅, E.2 Explosive Shot ✅, E.3 Super Shotgun ✅; E.4 Tempest next)
 
 **Owner approval (session 109, 2026-11-15), asked at the session's start:** *"Approve all five"*, as proposed below.
 No upstream design exists for any of them (87.D D-M1), so these are new designs, not ports.
@@ -1827,6 +1827,109 @@ caveat grep.
     runs every cell, full registry); in game: the push, an arrow landing in a block, a spectral / tipped arrow,
     `Breaks_Blocks: true` (unit-read only). Scenario (1)'s XP check is 0 = 0 (the struck wolf pays × 0), so (1) proves
     "no blast, no ready", not the payment; (2) proves the payment.
+
+#### E.3 — Super Shotgun (Crossbows) — session 111 — ✅ DONE (local commit)
+
+**Restore point:** `4b36c73e0`. Undo while unpushed: `git revert` the E.3 commit. Milestone: E.3 proven → STOP.
+
+**Owner, session 111 (asked at the start):** a crossbow loaded with a **firework rocket** fires 4 extra **rockets**:
+the extras copy whatever is loaded (arrow, tipped, spectral, rocket), Multishot's own rule. A rocket's blast keeps
+vanilla's rules (it is not mcMMO's blast).
+
+**Measured (javap, 26.1.2 / 26.2 / 26.3 alike):** a crossbow fires only through `CrossbowItem#performShooting(Level,
+LivingEntity, InteractionHand, ItemStack, float velocity, float inaccuracy, LivingEntity target)`: it clears
+`CHARGED_PROJECTILES`, then `ProjectileWeaponItem#shoot` creates each projectile (`createProjectile(level, shooter,
+weapon, ammo, crit)`: a rocket stack → `FireworkRocketEntity`, else the arrow with the weapon recorded), aims it
+(`shootProjectile(shooter, projectile, index, velocity, inaccuracy, angle°, target)`: the view vector turned `angle`
+about the shooter's up vector, plus the index's sound), spawns it through `Projectile#spawnProjectile` (mcMMO's launch
+funnel) and charges 1 durability per projectile (3 for a rocket). Vanilla's fan: `n` loaded, spread `s` =
+`processProjectileSpread` (Multishot 10°), angles `0, ±s/(n−1)·k`, so its outermost is `s` when `n > 1`, else 0. An ammo
+stack carrying `INTANGIBLE_PROJECTILE` becomes an arrow with `pickup = CREATIVE_ONLY` (`AbstractArrow` constructor;
+Multishot's own copies are made so). Every loader's use-item hook runs before the item's `use()`, so a sneaking
+right-click on a loaded crossbow readies it and then fires in the same click; a ready lasts 4 s; an unboosted load is
+25 ticks.
+
+**Decisions (mine, inside the approved design):**
+1. `SUPER_SHOTGUN` keeps its name (config key `Super_Shotgun`, locale `Crossbows.Skills.SSG.*`, legacy's family; the
+   broken `&Super` colour code fixed), `SubSkillType.CROSSBOWS_SUPER_SHOTGUN(1)`, token `super-shotgun`.
+2. Ready: `CROSSBOWS → ToolType.CROSSBOW` in the tool map; E.2's sneaking ready widens to both ranged weapons
+   (`readyRangedWhenSneaking`: `processAbilityActivation` readies only the skill whose tool is held). A sneaking
+   right-click readies whether it starts a load or fires a loaded crossbow.
+3. New `CrossbowSuperShotgunMixin` on `performShooting`: HEAD (a server player, a loaded crossbow) →
+   `SuperShotgun.beginShot`: a readied crossbow → `checkAbilityActivation(CROSSBOWS)`; if Super Shotgun is on (rank
+   unlocked), keep the volley (a copy of the weapon, one intangible copy of the first loaded stack, vanilla's outermost
+   angle) in a thread-local. TAIL → `SuperShotgun.endShot` spawns the extras through `CrossbowItemInvoker`
+   (`createProjectile` + `shootProjectile` via `Projectile#spawnProjectile`, so every launch mark applies) and clears
+   it. The weapon copy is HEAD's: a crossbow that broke on the shot still fires its extras as Crossbows shots.
+   (Planned as RETURN with `allow = 4`; gate 2 measured vanilla's 3 returns against NeoForge's / Forge's 4. Every
+   early return is a shot that did not happen, so TAIL, one point on every loader, is the exact hook. Ready and
+   activation both happen at TAIL, so a cancelled shot neither turns the ability on nor fans.)
+4. The fan **stacks with Multishot** by sitting outside vanilla's: extra `k` at `±(edge + step·(k/2 + 1))`, alternating
+   sides; no Multishot → ±10°, ±20° (as approved); Multishot → ±20°, ±30° (seven bolts, 10° apart).
+5. Extras are free: no ammo, **no durability**, no pickup (intangible). After launch they are ordinary crossbow shots:
+   Powered Shot, Trick Shot and Crossbows' per-hit XP × range apply to each hit (the approved "pays like any hit").
+6. `advanced.yml Skills.Crossbows.SuperShotgun`: `Extra_Bolts 4` (1 – 16) and `Spread_Degrees 10.0` ((0, 45]); out of
+   range → the default, warned once at load (Explosive Shot's pattern).
+7. `/mcstats crossbows` gains `Super Shotgun Length`. Locale `.Name/.Description/.Stat` + `.On/.Off/.Other.Off`.
+
+**Proof:** unit: `CrossbowsManager` gates (not readied / readied / rank-locked / on), the fan's angles (none / Multishot
+/ odd count), `AdvancedConfig` range + defaults, the sneaking crossbow ready (`BowReadyTest`), the tool map,
+`PlaceholderSuperAbilityTest` 3 → 2, sub-skill floors 113 → 114. Gate 15 `crossbows.super_shotgun`: zombies (100
+health) on an arc 10 blocks out at 0°, ±10°, ±20°. (1) a plain load + fire at the 0° one: nothing readied, nothing on,
+only it loses health, Crossbows paid for it. (2) the same, sneaking: Super Shotgun on; all five lose health; Crossbows
+= each one's hit × its range; the off-hand stack lost one arrow. (3) a Multishot crossbow, sneaking, aimed at the floor
+of the cleared lane: 7 arrows land, bearings 0°, ±10°, ±20°, ±30° (± 2.5°); exactly 1 can be picked up; the off-hand
+lost one arrow; the crossbow lost 3 durability (Multishot's own). `Ranged.watch` takes "the shot" as the new projectile
+flying most nearly down the lane (unchanged for one projectile). Mutations: M1 the crossbow's sneaking ready dropped,
+M2 no extras spawned, M3 extras tangible, M4 the fan ignores Multishot's edge (gate 15, mutant jars); M5 the
+Extra_Bolts range check dropped (unit). Gate 1 (common × 3 + loaders 26.3), gate 2, gate 14 + gate 15
+`--only crossbows.super_shotgun` (+ `--control`) on all four loaders at 26.3. Wiki + README + caveat grep.
+
+**NOT doing in E.3:** a sound per extra beyond `shootProjectile`'s own; extras for a dispenser's or a mob's crossbow
+(players only); changing a rocket's own blast rules.
+
+- **RESULT (session 111, 2026-11-15): done.** In game, every loader at 26.3: a plain load + shot readied nothing and hit
+  only the zombie on the lane; a sneaking load turned Super Shotgun on and the shot hit all five zombies on the arc
+  (**15.9 – 19.8** each), Crossbows paid **2134 – 2356** (legacy's per-hit figure for the five × each one's range,
+  ≈ 10.07), and the off hand lost one arrow. A Multishot crossbow fired sneaking put **7** arrows down at bearings
+  −29.3 / −19.9 / −10.0 / 0.0 / 9.2 / 19.7 / 30.2 (Fabric shakeout), exactly **1** pickable, one arrow and **3**
+  durability spent (Multishot's own; the extras cost none).
+  - Tests +11: `CrossbowsManagerTest` 2, `AdvancedConfigTest` 3 (shipped values; 0 / -2 / 17 / 500 bolts and 0 / -10 /
+    45.5 / 90 degrees refused; 16 / 1 bolts and 45 / 0.5 degrees honoured), `RangedReadyTest` +2 (was `BowReadyTest`,
+    git-mv'd: the sneaking crossbow click readies Crossbows, a plain one nothing), `SuperShotgunTest` 3 (the fan without
+    / with Multishot, odd counts), `RangedSubSkillsWikiTest` 1 (the Skills.md row's bolts, spread, both fans, gesture,
+    cost and the rocket, from advanced.yml). Floors moved on purpose: 113 → 114 sub-skills,
+    `PlaceholderSuperAbilityTest` three → two, `EXPECTED_COUNT` 215 → 216, the tool map's CROSSBOWS null → CROSSBOW,
+    settings id `abilities.cooldown_super_shotgun` appended, plaque `rank/crossbows_super_shotgun` generated.
+  - Mutations 7/7 killed. Gate 15, Fabric 26.3 mutant jars (`s111/mut-g15.sh`; each source restored and hash-checked
+    before the game launched, node jar rebuilt after): M1 the crossbow's sneaking ready dropped → `(2) the sneaking
+    load and shot did not turn Super_Shotgun on` (the runner's own expected string said `SUPER_SHOTGUN` and printed
+    "NOT KILLED"; the enum prints `Super_Shotgun`, the failing check is the named one: killed, the runner's text was
+    wrong); M2 no extras → `(2) the fan's zombies … lost [17.86, 0.0, 0.0, 0.0, 0.0]`; M3 extras tangible → `(3) 5 of
+    the 7 arrows can be picked up`; M4 the fan ignores Multishot's edge → `(3) the arrows landed at [-20.7, -10.1,
+    -9.7, 0.2, 8.6, 9.9, 19.0]`. Unit (`s111/mut_unit.py`): M5 the Extra_Bolts range check →
+    `anOutOfRangeSuperShotgunValueIsRefusedBackToItsDefault`, M6 the readied-crossbow gate →
+    `superShotgunActivatesOnlyFromAReadiedCrossbow`, M7 the Multishot edge in `extraAngles` →
+    `withMultishotTheFanStartsOutsideMultishotsOwnBolts`.
+  - Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2224 / 2220 / 2220** (E.2's 2213 / 2209 / 2209 + 11),
+    loaders 26.3 fabric / neoforge / forge = **54 / 18 / 29**; all 0 failures, 0 stale XML.
+  - Gate 14 (`--self-test` exit 0) exit **0** on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 (26.3).
+  - Gate 15 `--only crossbows.super_shotgun` exit **0** on the same four cells; `--control` exit **0** on each (the
+    scenario FAILED with mcMMO unhooked: `(1): Crossbows gained 0.0 XP`).
+  - ⚠️ Gate 2 refused the planned `@At("RETURN") allow = 4`: vanilla has 3 returns, NeoForge / Forge 4. Moved to TAIL
+    (decision 3 above). ⚠️ `ChargedProjectiles#itemCopies()` is a List on 26.1.2 / 26.2 and a Stream on 26.3: the first
+    jar build failed on those two nodes after 26.3's suite was green; `items()` is the same on all three (gotchas).
+  - ⚠️ Scenario shakeout, before any gate ran: (3) first counted 3 arrows. A census found all 7, at the right bearings,
+    ~25 blocks out with the outer ones at z ±14, past `Ranged.lane`'s ±8: the volley "aimed 15° down" flew level on
+    the server. Now fired level and read within 48 blocks; the volley's arrows are discarded at the end (gotchas).
+    `Ranged.watch` takes the shot as the new projectile flying most nearly down the lane (one projectile: unchanged).
+  - The 26.3 cells' advanced / config / skillranks.yml (the four above) were proven parse-identical to HEAD's shipped
+    files, backed up to `s111/yml-backup/` (cmp ok) and removed BEFORE gate 14, so the new keys' one-time back-fill
+    never tripped the YAML guard; undo = copy back.
+  - Not run, stated: gate 3 (no server boot path changed); the 26.1.x / 26.2 cells of gates 14 / 15 (the release proof
+    runs every cell, full registry); in game: a loaded rocket (unit-read: the extras copy the loaded stack, and
+    `createProjectile` makes a rocket of a rocket), a tipped / spectral bolt, a NeoForge / Forge cancelled shot
+    (read, not driven), Trick Shot on an extra.
 
 ---
 

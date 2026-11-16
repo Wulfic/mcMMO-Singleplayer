@@ -207,6 +207,7 @@
   "mcmmo.configuration.cooldown_skull_splitter": "Skull Splitter Cooldown (sec)",
   "mcmmo.configuration.cooldown_smoke_bomb": "Smoke Bomb Cooldown (sec)",
   "mcmmo.configuration.cooldown_super_breaker": "Super Breaker Cooldown (sec)",
+  "mcmmo.configuration.cooldown_super_shotgun": "Super Shotgun Cooldown (sec)",
   "mcmmo.configuration.cooldown_tree_feller": "Tree Feller Cooldown (sec)",
   "mcmmo.configuration.skills_taming_pet_combat_mode_enabled": "Pet Combat Mode",
   "mcmmo.configuration.skills_taming_pet_combat_mode_enabled.tooltip": "Sneak + right-click a pet holding a bone to switch your pets between passive (they fight what you fight) and aggressive (they pick their own fights). Off also restores vanilla pet pathing.",

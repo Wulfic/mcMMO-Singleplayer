@@ -172,6 +172,17 @@ Skills:
             Power: 2.0
             Breaks_Blocks: false
     #
+    #  Settings for Crossbows
+    ###
+    Crossbows:
+        # Super Shotgun, Crossbows' super ability: while it is on, every crossbow shot also fires Extra_Bolts more
+        # bolts in a fan, Spread_Degrees apart, outside the crossbow's own spread (so with Multishot the fan is
+        # wider still). The extras are copies of what was loaded, a firework rocket included; they use no ammo and no
+        # durability and cannot be picked up. Extra_Bolts must be from 1 to 16; Spread_Degrees above 0 and at most 45.
+        SuperShotgun:
+            Extra_Bolts: 4
+            Spread_Degrees: 10.0
+    #
     #  Settings for Axes
     ###
     Axes:

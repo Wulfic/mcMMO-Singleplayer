@@ -129,6 +129,18 @@ public class AdvancedConfig extends ConfigLoader {
                     + "most " + EXPLOSIVE_SHOT_POWER_MAX + ". Using " + EXPLOSIVE_SHOT_POWER_DEFAULT + " instead.");
         }
 
+        /* CROSSBOWS */
+        final int superShotgunBolts = config.getInt(SUPER_SHOTGUN_BOLTS_KEY, SUPER_SHOTGUN_BOLTS_DEFAULT);
+        if (!isSuperShotgunBoltsAccepted(superShotgunBolts)) {
+            reason.add(SUPER_SHOTGUN_BOLTS_KEY + " is " + superShotgunBolts + "; it must be from 1 to "
+                    + SUPER_SHOTGUN_BOLTS_MAX + ". Using " + SUPER_SHOTGUN_BOLTS_DEFAULT + " instead.");
+        }
+        final double superShotgunSpread = config.getDouble(SUPER_SHOTGUN_SPREAD_KEY, SUPER_SHOTGUN_SPREAD_DEFAULT);
+        if (!isSuperShotgunSpreadAccepted(superShotgunSpread)) {
+            reason.add(SUPER_SHOTGUN_SPREAD_KEY + " is " + superShotgunSpread + "; it must be greater than 0 and at "
+                    + "most " + SUPER_SHOTGUN_SPREAD_MAX + ". Using " + SUPER_SHOTGUN_SPREAD_DEFAULT + " instead.");
+        }
+
         /* AXES */
         if (getAxeMasteryRankDamageMultiplier() < 0) {
             reason.add("Skills.Axes.AxeMastery.RankDamageMultiplier should be at least 0!");
@@ -1163,6 +1175,41 @@ public class AdvancedConfig extends ConfigLoader {
 
     public double getPoweredShotDamageMax() {
         return config.getDouble("Skills.Archery.SkillShot.MaxDamage", 9.0D);
+    }
+
+    static final String SUPER_SHOTGUN_BOLTS_KEY = "Skills.Crossbows.SuperShotgun.Extra_Bolts";
+    static final int SUPER_SHOTGUN_BOLTS_DEFAULT = 4;
+    /** Sixteen extra bolts at the shipped 10 degrees already fan past 80 degrees either side. */
+    static final int SUPER_SHOTGUN_BOLTS_MAX = 16;
+    static final String SUPER_SHOTGUN_SPREAD_KEY = "Skills.Crossbows.SuperShotgun.Spread_Degrees";
+    static final double SUPER_SHOTGUN_SPREAD_DEFAULT = 10.0D;
+    static final double SUPER_SHOTGUN_SPREAD_MAX = 45.0D;
+
+    static boolean isSuperShotgunBoltsAccepted(int bolts) {
+        return bolts >= 1 && bolts <= SUPER_SHOTGUN_BOLTS_MAX;
+    }
+
+    static boolean isSuperShotgunSpreadAccepted(double degrees) {
+        return degrees > 0 && degrees <= SUPER_SHOTGUN_SPREAD_MAX;
+    }
+
+    /**
+     * How many extra bolts each Super Shotgun shot fires (88.E E.3). A value outside 1 to 16 is <b>refused back to the
+     * default</b>, never honoured: 0 or below would be an ability that does nothing, and a huge one an entity flood per
+     * shot. Logged once at load by {@link #validateKeys()}; this runs on every shot, so it refuses silently.
+     */
+    public int getSuperShotgunExtraBolts() {
+        final int configured = config.getInt(SUPER_SHOTGUN_BOLTS_KEY, SUPER_SHOTGUN_BOLTS_DEFAULT);
+        return isSuperShotgunBoltsAccepted(configured) ? configured : SUPER_SHOTGUN_BOLTS_DEFAULT;
+    }
+
+    /**
+     * The angle between neighbouring Super Shotgun bolts, in degrees (88.E E.3); a value outside (0, 45] is refused back
+     * to the default, as {@link #getSuperShotgunExtraBolts()}.
+     */
+    public float getSuperShotgunSpreadDegrees() {
+        final double configured = config.getDouble(SUPER_SHOTGUN_SPREAD_KEY, SUPER_SHOTGUN_SPREAD_DEFAULT);
+        return (float) (isSuperShotgunSpreadAccepted(configured) ? configured : SUPER_SHOTGUN_SPREAD_DEFAULT);
     }
 
     /* EXCAVATION */

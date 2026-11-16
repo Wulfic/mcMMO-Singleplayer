@@ -71,13 +71,19 @@ public enum SuperAbilityType {
             "Swords.Skills.SS.Refresh",
             "Swords.Skills.SS.Other.Off",
             "Swords.SubSkill.SerratedStrikes.Name"),
+    /**
+     * Crossbows' super ability (88.E E.3, owner-approved design; upstream never designed one): while it is on, every
+     * crossbow shot also fires extra bolts in a fan outside vanilla's own (Multishot's) spread, copies of what was
+     * loaded that cost no ammo or durability and cannot be picked up. Readied by a sneaking right-click with the
+     * crossbow, fired by the next crossbow shot.
+     */
     SUPER_SHOTGUN(
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder",
-            "Placeholder"),
+            "Crossbows.Skills.SSG.On",
+            "Crossbows.Skills.SSG.Off",
+            "Crossbows.Skills.SSG.Other.On",
+            "Crossbows.Skills.SSG.Refresh",
+            "Crossbows.Skills.SSG.Other.Off",
+            "Crossbows.SubSkill.SuperShotgun.Name"),
     TRIDENTS_SUPER_ABILITY(
             "Placeholder",
             "Placeholder",
@@ -181,6 +187,7 @@ public enum SuperAbilityType {
         SERRATED_STRIKES.subSkillTypeDefinition = SubSkillType.SWORDS_SERRATED_STRIKES;
         SHOCKWAVE.subSkillTypeDefinition = SubSkillType.MACES_SHOCKWAVE;
         EXPLOSIVE_SHOT.subSkillTypeDefinition = SubSkillType.ARCHERY_EXPLOSIVE_SHOT;
+        SUPER_SHOTGUN.subSkillTypeDefinition = SubSkillType.CROSSBOWS_SUPER_SHOTGUN;
         // ⚠️ NOMINAL binding, and the only one in this map that is. Second Wind has THREE sub-skills
         // (PARKOUR_/SWIMMING_/FLYING_SECOND_WIND, one per medium) because a sub-skill's parent is
         // derived from its enum name prefix and no one constant can span three parents -- but it is

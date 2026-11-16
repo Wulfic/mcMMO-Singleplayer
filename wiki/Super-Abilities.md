@@ -22,10 +22,13 @@ Most abilities use mcMMO's traditional **ready → activate** gesture:
 | **Skull Splitter** | Axes | Axe | AoE damage. |
 | **Shockwave** | Maces | Mace | Each hit also strikes the hostile mobs around your target. **New in this port.** |
 | **Explosive Shot** | Archery | Bow | Every arrow you fire explodes where it lands, hurting hostile mobs only. **New in this port.** |
+| **Super Shotgun** | Crossbows | Crossbow | Every crossbow shot also fires a fan of extra bolts. **New in this port.** |
 
 The four **combat** abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right-click, then fire on your **next hit** rather than on a block.
 
 **Explosive Shot** arms on a **sneaking draw**: hold sneak as you start to draw the bow. A bow's right-click is its draw, so a plain draw arms nothing. The shot it fires (within the arming window) turns the ability on.
+
+**Super Shotgun** arms the same way: a **sneaking right-click** with the crossbow, whether it starts loading it or fires it loaded. A crossbow's right-click is its load or its shot, so a plain one arms nothing. Your next crossbow shot within the arming window (four seconds; a plain load takes 1.25) turns the ability on. Sneaking as you fire a loaded crossbow arms it and turns it on in one click.
 
 ### Serrated Strikes and Skull Splitter: who else gets hit
 
@@ -66,6 +69,18 @@ While it is running, **every arrow you fire from a bow** (plain, tipped or spect
 - **Each mob the blast hurts pays Archery XP**, like an arrow hit of its own: on the damage that lands, times the shot's draw and distance bonuses.
 - **No fire, and no blocks broken** as shipped. The arrow is used up by its blast.
 - Tune it in `advanced.yml` under `Skills.Archery.ExplosiveShot`: `Power` (above 0, at most 8; a value outside that is refused, with a warning in the log, and 2 is used) and `Breaks_Blocks` (`true` lets the blast break blocks as TNT would, under the TNT game rule).
+
+### Super Shotgun: the fan
+
+Crossbows' super ability, **new in this port** (upstream mcMMO named it and never built it). It unlocks at **Crossbows 50** (RetroMode, the default; **5** in Standard), lasts as long as the other supers, and has a **240-second** cooldown.
+
+While it is running, **every crossbow shot** also fires **4 extra bolts** in a fan, **10°** apart, beside the crossbow's own. The shot that turns it on counts too.
+
+- **The fan:** at ±10° and ±20° of your aim. With **Multishot** the extras go outside its own three bolts, to ±20° and ±30°: seven bolts, evenly spread.
+- **What they are:** copies of what you loaded, so a tipped arrow's potion and a spectral arrow's glow come with them, and a loaded **firework rocket** fires four more rockets (each with vanilla's own blast, which can hurt anything near it, you and your pets included).
+- **What they cost:** nothing. No ammo, **no durability**, and an extra arrow **cannot be picked up**, as Multishot's own copies cannot.
+- **Each extra is an ordinary crossbow bolt** once it flies: Powered Shot, Trick Shot and Crossbows XP (times the shot's distance bonus) apply to each hit.
+- Tune it in `advanced.yml` under `Skills.Crossbows.SuperShotgun`: `Extra_Bolts` (1 to 16) and `Spread_Degrees` (above 0, at most 45). A value outside its range is refused, with a warning in the log, and the default is used.
 
 > **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From mcMMO's first 26.x release, copper counts as stone (vanilla gives the two the same damage bonus).
 
@@ -210,11 +225,11 @@ Abilities:
 
 ## Not implemented
 
-**Three** `SuperAbilityType` constants are still registered placeholders with no behaviour: **Super Shotgun** (Crossbows), and the Tridents and Spears abilities. Each has an approved design and is being built, one at a time; Maces' [Shockwave](#shockwave-who-else-gets-hit) and Archery's [Explosive Shot](#explosive-shot-what-the-blast-hits) came first.
+**Two** `SuperAbilityType` constants are still registered placeholders with no behaviour: the Tridents and Spears abilities. Each has an approved design and is being built, one at a time; Maces' [Shockwave](#shockwave-who-else-gets-hit), Archery's [Explosive Shot](#explosive-shot-what-the-blast-hits) and Crossbows' [Super Shotgun](#super-shotgun-the-fan) came first.
 
 Upstream mcMMO never shipped a behaviour for any of them: they are named slots, not ports that were dropped. Tridents is fully playable without one, as is Spears on the Minecraft versions that have spear items (see the note below).
 
-**Until each one lands there is nothing to level toward and nothing to see.** None of the three has a rank ladder in `skillranks.yml`, a tuning block in `advanced.yml`, or a `/mcstats` line. Apart from their locale strings they are invisible from inside the game.
+**Until each one lands there is nothing to level toward and nothing to see.** Neither has a rank ladder in `skillranks.yml`, a tuning block in `advanced.yml`, or a `/mcstats` line. Apart from their locale strings they are invisible from inside the game.
 
 Separately, **any skill not named in the tables above has no super ability at all**, by design rather than by omission — the processing skills (Repair, Alchemy, [Cooking](Cooking), Salvage, Smelting), Fishing, Taming, [Hunter](Hunter), [Unarmored](Unarmored), and the child skills. The three movement skills do have one — the shared [Second Wind](#second-wind) — and it is counted above. None of the rest is planned.
 

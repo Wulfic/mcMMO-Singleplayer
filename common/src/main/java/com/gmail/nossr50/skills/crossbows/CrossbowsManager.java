@@ -3,6 +3,8 @@ package com.gmail.nossr50.skills.crossbows;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.skills.SkillManager;
@@ -27,6 +29,22 @@ import com.gmail.nossr50.util.skills.RankUtils;
 public class CrossbowsManager extends SkillManager {
     public CrossbowsManager(McMMOPlayer mmoPlayer) {
         super(mmoPlayer, PrimarySkillType.CROSSBOWS);
+    }
+
+    /**
+     * Whether this crossbow shot may turn Super Shotgun on (88.E E.3): the crossbow was readied by a sneaking
+     * right-click. The rank, cooldown and "already on" gates are {@code checkAbilityActivation}'s.
+     */
+    public boolean canActivateAbility() {
+        return mmoPlayer.getToolPreparationMode(ToolType.CROSSBOW);
+    }
+
+    /** Whether Super Shotgun is unlocked and on, so the crossbow shot being fired adds its extra bolts. */
+    public boolean canUseSuperShotgun() {
+        if (!RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.CROSSBOWS_SUPER_SHOTGUN)) {
+            return false;
+        }
+        return mmoPlayer.getAbilityMode(SuperAbilityType.SUPER_SHOTGUN);
     }
 
     /**

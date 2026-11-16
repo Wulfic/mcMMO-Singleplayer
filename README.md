@@ -227,11 +227,14 @@ Super abilities use the classic **two‑step gesture**:
 | Skull Splitter | Axes | Axe |
 | Shockwave (new in this port) | Maces | Mace |
 | Explosive Shot (new in this port) | Archery | Bow (sneak while you draw it) |
+| Super Shotgun (new in this port) | Crossbows | Crossbow (sneak while you right‑click it) |
 | Blast Mining | Mining | Right‑click TNT with the detonator (flint & steel) |
 
 Combat abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right‑click and
 then fire on your next hit. Explosive Shot arms on a **sneaking** draw of the bow (a bow's right‑click
-is its draw, so a plain one arms nothing) and fires with your next shot.
+is its draw, so a plain one arms nothing) and fires with your next shot. Super Shotgun arms the same
+way on a **sneaking** right‑click with the crossbow (loading it, or firing it loaded) and fires with
+your next crossbow shot.
 
 ### Item‑triggered abilities
 
@@ -453,11 +456,11 @@ Deliberately **not** ported (and not coming back):
 - Admin chat, scoreboards, MOTD/broadcast systems
 - MySQL and database conversion tooling
 - Chimaera Wing, Flux Mining, permission‑node integrations
-- The **Crossbows**, **Tridents** and **Spears** super abilities — three registered placeholders
-  with no behaviour yet, upstream included. They have no rank ladders, no config and no `/mcstats`
-  line, so there is nothing to level toward. The skills themselves are fully playable. All three have
-  approved designs and are being built one at a time; **Maces' Shockwave** and **Archery's Explosive
-  Shot**, both new in this port, came first (see the wiki's Super Abilities page).
+- The **Tridents** and **Spears** super abilities — two registered placeholders with no behaviour
+  yet, upstream included. They have no rank ladders, no config and no `/mcstats` line, so there is
+  nothing to level toward. The skills themselves are fully playable. Both have approved designs and
+  are being built one at a time; **Maces' Shockwave**, **Archery's Explosive Shot** and **Crossbows'
+  Super Shotgun**, all new in this port, came first (see the wiki's Super Abilities page).
 
 **Limit Break** *is* implemented, for all eight weapons, but ships **off** — and off is invisible: no
 damage, no `/mcstats` entry, no rank plaques. Upstream's `AllowPVE` gate means "PVP only", which

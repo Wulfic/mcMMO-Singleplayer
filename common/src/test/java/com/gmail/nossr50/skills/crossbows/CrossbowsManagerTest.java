@@ -11,9 +11,13 @@ import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.UserManager;
+import com.gmail.nossr50.util.skills.RankUtils;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -136,5 +140,35 @@ class CrossbowsManagerTest {
     void trickShotRefusesANegativeBounceCount() {
         atCrossbowsLevel(400);
         assertFalse(crossbowsManager.canTrickShot(-1, GLANCING));
+    }
+
+    // --- Super Shotgun (88.E E.3) -------------------------------------------------------------------
+
+    @Test
+    void superShotgunActivatesOnlyFromAReadiedCrossbow() {
+        assertFalse(crossbowsManager.canActivateAbility(), "a crossbow that was never readied fired Super Shotgun");
+
+        when(mmoPlayer.getToolPreparationMode(ToolType.CROSSBOW)).thenReturn(true);
+        assertTrue(crossbowsManager.canActivateAbility(), "a readied crossbow did not offer Super Shotgun");
+
+        when(mmoPlayer.getToolPreparationMode(ToolType.CROSSBOW)).thenReturn(false);
+        when(mmoPlayer.getToolPreparationMode(ToolType.BOW)).thenReturn(true);
+        assertFalse(crossbowsManager.canActivateAbility(), "a readied BOW offered the crossbow's Super Shotgun");
+    }
+
+    @Test
+    void aShotFansOutOnlyWhenSuperShotgunIsUnlockedAndOn() {
+        final int unlock = RankUtils.getRankUnlockLevel(SubSkillType.CROSSBOWS_SUPER_SHOTGUN, 1);
+        assertTrue(unlock > 0, "Super Shotgun has no rank 1 in skillranks.yml");
+
+        when(mmoPlayer.getAbilityMode(SuperAbilityType.SUPER_SHOTGUN)).thenReturn(true);
+        atCrossbowsLevel(unlock - 1);
+        assertFalse(crossbowsManager.canUseSuperShotgun(), "extra bolts one level below the unlock");
+
+        atCrossbowsLevel(unlock);
+        assertTrue(crossbowsManager.canUseSuperShotgun(), "no extra bolts at the unlock while the ability was on");
+
+        when(mmoPlayer.getAbilityMode(SuperAbilityType.SUPER_SHOTGUN)).thenReturn(false);
+        assertFalse(crossbowsManager.canUseSuperShotgun(), "extra bolts while the ability was off");
     }
 }

@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * {@code /mcstats crossbows} — port of legacy {@code CrossbowsCommand}. Shows Powered Shot damage
- * bonus and Trick Shot max bounce count. No Limit Break line: it ships off, and off is invisible
+ * bonus and Trick Shot max bounce count, and Super Shotgun's length (88.E E.3; legacy declared the
+ * ability and never built it). No Limit Break line: it ships off, and off is invisible
  * (wiki Differences-from-mcMMO).
  */
 public final class CrossbowsStatsRenderer extends SkillStatsRenderer {
@@ -16,9 +17,16 @@ public final class CrossbowsStatsRenderer extends SkillStatsRenderer {
         super(PrimarySkillType.CROSSBOWS);
     }
 
+    private boolean canSuperShotgun;
+    private String superShotgunLength;
+
     @Override
     protected void dataCalculations(float skillValue) {
-        // Values are read straight from the manager in statsDisplay.
+        // Powered Shot and Trick Shot are read straight from the manager in statsDisplay.
+        canSuperShotgun = hasUnlocked(SubSkillType.CROSSBOWS_SUPER_SHOTGUN);
+        if (canSuperShotgun) {
+            superShotgunLength = calculateLength(skillValue);
+        }
     }
 
     @Override
@@ -32,6 +40,9 @@ public final class CrossbowsStatsRenderer extends SkillStatsRenderer {
         if (hasUnlocked(SubSkillType.CROSSBOWS_TRICK_SHOT)) {
             messages.add(getStatMessage(SubSkillType.CROSSBOWS_TRICK_SHOT, String.valueOf(
                     mmoPlayer.getCrossbowsManager().getTrickShotMaxBounceCount())));
+        }
+        if (canSuperShotgun) {
+            messages.add(getStatMessage(SubSkillType.CROSSBOWS_SUPER_SHOTGUN, superShotgunLength));
         }
 
         return messages;

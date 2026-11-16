@@ -348,4 +348,46 @@ class AdvancedConfigTest {
         Files.writeString(file, shipped.replace("Power: 2.0", "Power: 0.1"));
         assertEquals(0.1F, new AdvancedConfig(dataFolder).getExplosiveShotPower(), 0.0001F, "just above 0");
     }
+
+    @Test
+    void superShotgunShipsFourExtraBoltsTenDegreesApart(@TempDir Path dataFolder) {
+        final AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(4, config.getSuperShotgunExtraBolts());
+        assertEquals(10.0F, config.getSuperShotgunSpreadDegrees(), 0.0001F);
+    }
+
+    @Test
+    void anOutOfRangeSuperShotgunValueIsRefusedBackToItsDefault(@TempDir Path dataFolder) throws Exception {
+        // No bolts is an ability that does nothing; a huge count floods the world with arrows; a fan past 45 degrees a
+        // step shoots behind the player. Refused, never honoured.
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        for (String bad : new String[] {"0", "-2", "17", "500"}) {
+            Files.writeString(file, shipped.replace("Extra_Bolts: 4", "Extra_Bolts: " + bad));
+            assertEquals(4, new AdvancedConfig(dataFolder).getSuperShotgunExtraBolts(), "Extra_Bolts " + bad);
+        }
+        for (String bad : new String[] {"0.0", "-10.0", "45.5", "90.0"}) {
+            Files.writeString(file, shipped.replace("Spread_Degrees: 10.0", "Spread_Degrees: " + bad));
+            assertEquals(10.0F, new AdvancedConfig(dataFolder).getSuperShotgunSpreadDegrees(), 0.0001F,
+                    "Spread_Degrees " + bad);
+        }
+    }
+
+    @Test
+    void superShotgunValuesOnTheirBoundariesAreHonoured(@TempDir Path dataFolder) throws Exception {
+        final Path file = dataFolder.resolve("advanced.yml");
+        new AdvancedConfig(dataFolder);
+        final String shipped = Files.readString(file);
+        Files.writeString(file, shipped.replace("Extra_Bolts: 4", "Extra_Bolts: 16")
+                .replace("Spread_Degrees: 10.0", "Spread_Degrees: 45.0"));
+        AdvancedConfig config = new AdvancedConfig(dataFolder);
+        assertEquals(16, config.getSuperShotgunExtraBolts(), "the top of the bolt range");
+        assertEquals(45.0F, config.getSuperShotgunSpreadDegrees(), 0.0001F, "the top of the spread range");
+        Files.writeString(file, shipped.replace("Extra_Bolts: 4", "Extra_Bolts: 1")
+                .replace("Spread_Degrees: 10.0", "Spread_Degrees: 0.5"));
+        config = new AdvancedConfig(dataFolder);
+        assertEquals(1, config.getSuperShotgunExtraBolts(), "the bottom of the bolt range");
+        assertEquals(0.5F, config.getSuperShotgunSpreadDegrees(), 0.0001F, "just above 0");
+    }
 }

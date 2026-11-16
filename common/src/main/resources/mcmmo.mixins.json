@@ -20,6 +20,8 @@
     "CampfireCookMixin",
     "CowMilkMixin",
     "CraftingResultSlotMixin",
+    "CrossbowItemInvoker",
+    "CrossbowSuperShotgunMixin",
     "DriedGhastBlockMixin",
     "EggHatchMixin",
     "EndermanEndermiteLureMixin",

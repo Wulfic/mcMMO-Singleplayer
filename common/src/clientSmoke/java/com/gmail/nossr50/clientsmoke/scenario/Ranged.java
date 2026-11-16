@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -252,10 +253,17 @@ public final class Ranged {
                 return true;
             }
             if (shot[0] == null) {
+                // A volley (Multishot, Super Shotgun: TODO.md 88.E E.3) puts several new projectiles in the lane at
+                // once; the shot is the one flying most nearly down it, at the target. One projectile: that one.
+                double straightest = Double.MAX_VALUE;
                 for (Projectile projectile : ctx.level().getEntitiesOfClass(Projectile.class, lane(ctx),
                         p -> p.getOwner() == ctx.player() && !known.contains(p.getUUID()))) {
-                    shot[0] = projectile;
-                    break;
+                    final Vec3 velocity = projectile.getDeltaMovement();
+                    final double sideways = Math.abs(velocity.z) / Math.max(velocity.length(), 1.0E-6D);
+                    if (sideways < straightest) {
+                        straightest = sideways;
+                        shot[0] = projectile;
+                    }
                 }
                 if (shot[0] == null) {
                     seen[0] = "no shot in the lane (" + launcher.name() + ", server draw " + lastBowDraw + ")";
@@ -289,6 +297,68 @@ public final class Ranged {
             }
             return false;
         }, LAUNCH_TIMEOUT_TICKS + FLIGHT_TIMEOUT_TICKS + 10, Verdict.Kind.INCONCLUSIVE, () -> seen[0]);
+    }
+
+    /** Ticks after a volley is fired before its arrows are read: a level shot lands about 25 blocks out in under 15. */
+    private static final int VOLLEY_SETTLE_TICKS = 30;
+    /**
+     * How far around the player a volley's arrows are looked for: a fan 30 degrees wide lands about 15 blocks off the
+     * lane's side, past {@link #lane}'s 8 (measured, 88.E E.3 shakeout: a level volley's outer arrows at z +-14).
+     */
+    private static final double VOLLEY_READ_RADIUS = 48.0D;
+
+    /**
+     * A crossbow ({@code weapon}, made on the server thread) loaded with {@code ammo} and fired along the lane at
+     * {@code pitch} (positive: below level) with no target (TODO.md 88.E E.3): every new arrow the player owns within
+     * {@link #VOLLEY_READ_RADIUS} of them {@link #VOLLEY_SETTLE_TICKS} later is put in {@code arrows}. {@code onLoaded} runs on the server once the
+     * crossbow is loaded, before it is fired. Remembers, under {@code key}: {@code .from}
+     * where vanilla creates each shot (the shooter's eye less 0.1).
+     */
+    static Step volley(String what, String key, Function<ScenarioContext, ItemStack> weapon,
+            Supplier<ItemStack> ammo, float pitch, java.util.function.Consumer<ScenarioContext> onLoaded,
+            List<AbstractArrow> arrows) {
+        final Set<UUID> known = new HashSet<>();
+        final ItemStack[] held = new ItemStack[2];
+        final int[] charge = new int[1];
+        return Step.sequence(what, List.of(
+                Step.server("arm the player", ctx -> {
+                    held[0] = weapon.apply(ctx);
+                    held[1] = ammo.get();
+                    Verdict.require(held[0].getItem() instanceof CrossbowItem, "a volley needs a crossbow, not "
+                            + held[0]);
+                    ctx.holdInMainHand(held[0].copy());
+                    ctx.player().setItemSlot(EquipmentSlot.OFFHAND, held[1].copy());
+                    known.clear();
+                    arrows.clear();
+                    for (Projectile projectile : ctx.level().getEntitiesOfClass(Projectile.class,
+                            ctx.player().getBoundingBox().inflate(VOLLEY_READ_RADIUS))) {
+                        known.add(projectile.getUUID());
+                    }
+                    ctx.remember(key + ".from", new Vec3(ctx.player().getX(),
+                            ctx.player().getEyeY() - LAUNCH_BELOW_EYE, ctx.player().getZ()));
+                    charge[0] = CrossbowItem.getChargeDuration(held[0], ctx.player());
+                }),
+                Step.untilClient("the client holds the crossbow and the ammunition", ctx -> {
+                    final var player = ctx.minecraft().player;
+                    return player != null && player.getMainHandItem().is(held[0].getItem())
+                            && player.getOffhandItem().is(held[1].getItem());
+                }, CLIENT_SYNC_TICKS, Verdict.Kind.INCONCLUSIVE),
+                Step.client("turn to the aim", ctx -> aim(ctx, pitch)),
+                Step.waitTicks(1),
+                holdUse("load the crossbow", ctx -> charge[0] + CHARGE_MARGIN_TICKS, ctx -> aim(ctx, pitch)),
+                letGo(),
+                Step.untilServer("the crossbow is loaded", ctx -> {
+                    final ChargedProjectiles loaded = ctx.mainHand().get(DataComponents.CHARGED_PROJECTILES);
+                    return loaded != null && !loaded.isEmpty();
+                }, LAUNCH_TIMEOUT_TICKS, Verdict.Kind.INCONCLUSIVE),
+                Step.server("loaded", onLoaded),
+                Step.waitTicks(CLICK_DELAY_TICKS),
+                holdUse("fire the crossbow", ctx -> 1, ctx -> aim(ctx, pitch)),
+                letGo(),
+                Step.waitTicks(VOLLEY_SETTLE_TICKS),
+                Step.server("read the volley", ctx -> arrows.addAll(ctx.level().getEntitiesOfClass(
+                        AbstractArrow.class, ctx.player().getBoundingBox().inflate(VOLLEY_READ_RADIUS),
+                        a -> a.getOwner() == ctx.player() && !known.contains(a.getUUID()))))));
     }
 
     private static void rememberDraw(ScenarioContext ctx, String key, Launcher launcher) {
