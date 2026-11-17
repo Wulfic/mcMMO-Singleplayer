@@ -3,7 +3,10 @@ package com.gmail.nossr50.config.experience;
 import com.gmail.nossr50.config.ConfigIdSkips;
 import com.gmail.nossr50.config.ConfigLoader;
 import com.gmail.nossr50.config.YamlConfiguration;
+import com.gmail.nossr50.config.compat.CompatFile;
 import com.gmail.nossr50.config.compat.CompatTable;
+import com.gmail.nossr50.config.compat.Sourced;
+import com.gmail.nossr50.config.compat.Sourced.Origin;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.experience.FormulaType;
 import com.gmail.nossr50.datatypes.mobs.MobOrigin;
@@ -24,6 +27,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -399,17 +403,32 @@ public class ExperienceConfig extends ConfigLoader {
 
     /* Materials — keyed by config-material string (see ConfigStringUtils). */
     public int getXp(PrimarySkillType skill, String materialConfigString) {
+        return xpSourced(skill, materialConfigString).value();
+    }
+
+    /**
+     * The XP a block pays and where that number came from (TODO.md §88.C C.5): {@link #getXp} returns its value and
+     * {@code /mcmmo inspect} prints its label, so the two cannot disagree. Order (C-D3): the YAML row (an explicit
+     * {@code 0} for another mod's id included); a vanilla id stops there; then the mod's own file; then the tag default.
+     */
+    public @NotNull Sourced<Integer> xpSourced(@NotNull PrimarySkillType skill, @NotNull String materialConfigString) {
+        final String rowPath = "Experience_Values." + StringUtils.getCapitalized(skill.toString()) + "."
+                + materialConfigString;
         final Map<String, Integer> skillMap = blockExperienceMap.get(skill);
         final Integer row = skillMap == null ? null : skillMap.get(materialConfigString);
         if (row != null) {
-            return row;
+            return Sourced.of(row, Origin.YAML, "experience.yml " + rowPath);
         }
         if (RegistryKeys.isVanilla(materialConfigString)) {
-            return 0;
+            // A vanilla row of 0 is dropped at load (it has no default to beat), so it reads as the row it is.
+            return config.contains(rowPath)
+                    ? Sourced.of(0, Origin.YAML, "experience.yml " + rowPath)
+                    : Sourced.of(0, Origin.NONE, "no experience.yml row");
         }
-        // TODO.md §88.C C.3: YAML row -> the mod's own file -> tag default.
-        final Integer filed = CompatTable.current().blockXp(skill.name(), materialConfigString);
-        return filed != null ? filed : getModDefaultXp(skill, materialConfigString);
+        final CompatTable.Entry filed = CompatTable.current().entry(CompatFile.Table.BLOCK_XP, skill.name(),
+                materialConfigString);
+        return filed != null ? Sourced.modFile((int) filed.number(), filed)
+                : modDefaultXpSourced(skill, materialConfigString);
     }
 
     /**
@@ -419,29 +438,60 @@ public class ExperienceConfig extends ConfigLoader {
      * @param key the block's table key ({@code othermod:ruby_ore})
      */
     public int getModDefaultXp(@NotNull PrimarySkillType skill, @NotNull String key) {
+        return modDefaultXpSourced(skill, key).value();
+    }
+
+    private @NotNull Sourced<Integer> modDefaultXpSourced(@NotNull PrimarySkillType skill, @NotNull String key) {
         final TagDefaults defaults = TagDefaults.current();
         if (!defaults.enabled()) {
-            return 0;
+            return Sourced.of(0, Origin.NONE, "no row, no mod file; Mod_Defaults are off");
         }
-        return switch (skill) {
+        switch (skill) {
             case MINING -> {
                 final TagDefaults.OreTier tier = defaults.ore(key);
-                yield tier == null ? 0 : getModDefaultOreXp(tier);
+                if (tier != null) {
+                    final String setting = MOD_DEFAULT_ORE_KEYS.get(tier);
+                    return Sourced.of(getModDefaultOreXp(tier), Origin.MOD_DEFAULT, "ore tag"
+                            + (tier == TagDefaults.OreTier.ANY ? ", no needs_*_tool tag"
+                            : " + #minecraft:needs_" + tier.name().toLowerCase(Locale.ROOT) + "_tool")
+                            + " -> experience.yml " + setting);
+                }
             }
-            case WOODCUTTING -> defaults.isLog(key) ? getModDefaultLogXp() : 0;
-            case HERBALISM -> defaults.crop(key) != null ? getModDefaultCropXp() : 0;
-            default -> 0;
-        };
+            case WOODCUTTING -> {
+                if (defaults.isLog(key)) {
+                    return Sourced.of(getModDefaultLogXp(), Origin.MOD_DEFAULT,
+                            "#minecraft:logs -> experience.yml Mod_Defaults.Woodcutting.Log");
+                }
+            }
+            case HERBALISM -> {
+                if (defaults.crop(key) != null) {
+                    return Sourced.of(getModDefaultCropXp(), Origin.MOD_DEFAULT,
+                            "#minecraft:crops -> experience.yml Mod_Defaults.Herbalism.Crop");
+                }
+            }
+            default -> {
+                // no tag default for this skill
+            }
+        }
+        return Sourced.of(0, Origin.NONE, "no row, no mod file, no tag default");
     }
+
+    /** The {@code experience.yml} key behind each ore tier's default, named by inspect and read by the getter below. */
+    private static final Map<TagDefaults.OreTier, String> MOD_DEFAULT_ORE_KEYS = Map.of(
+            TagDefaults.OreTier.DIAMOND, "Mod_Defaults.Mining.Ore_Needs_Diamond_Tool",
+            TagDefaults.OreTier.IRON, "Mod_Defaults.Mining.Ore_Needs_Iron_Tool",
+            TagDefaults.OreTier.STONE, "Mod_Defaults.Mining.Ore_Needs_Stone_Tool",
+            TagDefaults.OreTier.ANY, "Mod_Defaults.Mining.Ore");
 
     /** {@code Mod_Defaults.Mining.*}: a modded ore's Mining XP by the tier its {@code needs_*_tool} tag names. */
     public int getModDefaultOreXp(@NotNull TagDefaults.OreTier tier) {
-        return switch (tier) {
-            case DIAMOND -> config.getInt("Mod_Defaults.Mining.Ore_Needs_Diamond_Tool", 2400);
-            case IRON -> config.getInt("Mod_Defaults.Mining.Ore_Needs_Iron_Tool", 1300);
-            case STONE -> config.getInt("Mod_Defaults.Mining.Ore_Needs_Stone_Tool", 900);
-            case ANY -> config.getInt("Mod_Defaults.Mining.Ore", 400);
+        final int fallback = switch (tier) {
+            case DIAMOND -> 2400;
+            case IRON -> 1300;
+            case STONE -> 900;
+            case ANY -> 400;
         };
+        return config.getInt(MOD_DEFAULT_ORE_KEYS.get(tier), fallback);
     }
 
     /** {@code Mod_Defaults.Woodcutting.Log}: a modded {@code #minecraft:logs} block's Woodcutting XP. */

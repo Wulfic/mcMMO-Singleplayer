@@ -2117,7 +2117,7 @@ through blocks (the line ignores walls: it is 3 blocks), a particle trail, PvP.
     runs every cell, full registry); in game: the charge (same seam arm; unit-covered geometry), the cap (the in-game
     line holds two zombies; `SkewerLineTest` + M5), a downward jab.
 
-### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.4 done sessions 114 – 118; C.5 next)
+### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.5 done sessions 114 – 119; C.6 next)
 
 **Restore point:** `14cc22c07`. This stop writes only TODO.md + `.agent/memory/`; nothing to undo in code.
 
@@ -2235,7 +2235,7 @@ public contract, so it is fixed here, versioned, before any code.
 | **C.3** | schema v1 parser / validator + `CompatTable` precedence + `CompatLoader` for XP, bonus drops, combat | unit: every rejection path logs + is skipped, newer format refused, precedence chain, pack-order override logged |
 | **C.4** | repair + salvage: automatic (component + recipe count) and file entries | unit: count rule incl. smithing + no-recipe refusal; mutation |
 | **C.5** | `/mcmmo inspect` | unit on the source labels; dev smoke `@expect` |
-| **C.6** | in-game fixtures: the probe jar (already on every loader's gate 14 / 15 classpath; to be confirmed) registers `mcmmo_probe:probe_ore` (`c:ores` + `needs_iron_tool`), `probe_sword` (`minecraft:swords`, repairable iron, 2-ingot recipe) and ships `data/mcmmo_probe/mcmmo/compat/probe.json` with a filed ore | gate 15 scenarios `compat.*` (tier XP, file XP beats tag, Swords XP from the modded sword, repair, salvage count) + `--control`, 4 loaders × 26.3; gate 3 (a new server-start path) |
+| **C.6** | in-game fixtures (+ C.5's look-at `/mcmmo inspect` run by a real player: it needs one, so no console smoke reaches it): the probe jar (already on every loader's gate 14 / 15 classpath; to be confirmed) registers `mcmmo_probe:probe_ore` (`c:ores` + `needs_iron_tool`), `probe_sword` (`minecraft:swords`, repairable iron, 2-ingot recipe) and ships `data/mcmmo_probe/mcmmo/compat/probe.json` with a filed ore | gate 15 scenarios `compat.*` (tier XP, file XP beats tag, Swords XP from the modded sword, repair, salvage count) + `--control`, 4 loaders × 26.3; gate 3 (a new server-start path) |
 | **C.7** | docs: `wiki/Mod-Compatibility.md` (for mod authors: path, schema, example, precedence, validation, inspect), the JSON Schema, README / `Configuration.md` links, caveat-expiry pass | links resolve; `BandDocsMatchRealityTest` |
 
 **Rollback:** every stop is a local commit that `git revert`s cleanly (new package + getter edits; new YAML keys are
@@ -2568,6 +2568,75 @@ directory is removed after (copy in scratchpad).
 (C.6); docs + JSON Schema (C.7); fixing the `short` durability for a **YAML** row naming an item above 32767 (pre-existing,
 an Open row); a "not salvageable" value in a mod file; accepting any member of a multi-item repair set at the anvil
 (Repair consumes one named material, as vanilla rows do).
+
+#### C.5 — `/mcmmo inspect` (session 119) — ✅ DONE (local commit), NOT PUSHED; owner review next
+
+**Owner, session 119:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*: taken as the yes on C.4. C.5 is this session's one milestone; stop after it. Asked at the start:
+1. **A by-id form too:** `/mcmmo inspect block|item|entity <id>` beside the look-at form; runs from the console.
+2. **Verbosity:** every table with a value on its own line with its source; every empty table on **one** gray
+   `none:` line, so "why does my ore pay nothing?" still has an answer.
+**Restore point:** `9278b4383`.
+
+**Plan.**
+1. 🔑 **One resolution, two readers (my decision).** `inspect` must never show a value the game does not use, so the
+   getters themselves become "value **and** source", and both gameplay and `inspect` read that one answer:
+   `config/compat/Sourced<T>` (MC-free: value, `Origin` = `YAML | MOD_FILE | TAG_DEFAULT | AUTOMATIC | BUILT_IN | NONE`,
+   a detail string). `ExperienceConfig.xpSourced(skill, key)` (getXp delegates), `GeneralConfig.bonusDropsSourced`
+   (getDoubleDropsEnabled delegates), `CombatXp.baseSourced(id, category)` (baseXp delegates). Rejected: a separate
+   inspect-only resolver re-asking each layer (a second copy of the precedence that drifts silently).
+2. **`config/compat/Inspection`, MC-free:** the rows for one block / item / entity key from those resolvers plus
+   `TagDefaults` (a modded id's tag classes, ore tier, log / leaves / crop), `MaterialMapStore` (an item's classes and
+   tier) and the Repair / Salvage managers with `GearDefaults.Resolution` origins (+ `notSalvageableReason`) and the
+   mod file's `CompatTable.Source`. Output: value rows + one `none` row. Source labels: `experience.yml`, `config.yml`,
+   `repair.vanilla.yml`, `mod file <id> (pack <name>)` (+ `via #tag`), `default: <tags> -> <the key that sets it>`,
+   `automatic: repairable component + recipe count`, `built in: <why>`, `none` (+ why when it is a switch).
+3. **Command** (`McMMOCommands`): `/mcmmo inspect` (player: held item, block looked at within 5 blocks, entity looked at
+   within 5 blocks; nothing → a failure line saying what to do) and `/mcmmo inspect block|item|entity <id>` (any
+   source, id suggestions from the live registries; unknown id → failure naming it). Ungated (read-only, as `/mcmmo`).
+   A by-id entity's category (MONSTER / ANIMAL / OTHER) comes from a transient instance (`EntityType.create`, never
+   added to the level) through the same `categoryOf` the combat path uses; a throw → WARN logged + the type's spawn
+   category, labelled as estimated.
+4. **Locale:** `Commands.Inspect.*` in `locale_en_US.properties` (headers, the none line, failures).
+
+**Proof:** unit (`InspectionTest` over the real bundled YAML + a tag view + a compat table: every `Origin` reached
+for every table, the label text, the none line; a test that `xpSourced`/`bonusDropsSourced`/`baseSourced` values
+equal the old getters' over every case) + mutations; `McMMOCommandsTest` (the `inspect` subtree registered, ungated);
+gate 2; gate 1 common ×3 + loaders 26.3; dev-server smoke fabric 26.3 (console: `mcmmo inspect block
+minecraft:diamond_ore` → `experience.yml`, `mcmmo inspect entity minecraft:zombie`, an unknown id refused, bare
+`mcmmo inspect` → player required); gate 14 on 4 loaders × 26.3 (no new YAML keys, so no cell reset needed; checked
+by grep before); gate 15 not needed (no gameplay path changes behaviour; the refactored getters are pinned by the
+equality test and gate 1) — a `--only mining.,woodcutting.,herbalism.` run on one cell anyway as the regression.
+
+**Rollback:** one local commit, `git revert`s cleanly. No data, no YAML key, no world change.
+
+**RESULT (session 119, 2026-11-16, uncommitted tree on `9278b4383`):**
+- Gate 2 `mixin-allow-audit --check` exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2402 / 2398 / 2398**, 0 failures,
+  stale_xml 0 (C.4 + InspectionTest 21 + McMMOCommandsTest 2); fabric / neoforge / forge 26.3 = 54 / 18 / 29, 0 failures.
+- Mutations **22 / 22 killed** (YAML row labelled none; vanilla 0 row reads none; file XP skipped; `via #tag` dropped;
+  bonus-drop file mislabelled; Animals row mislabelled; modded-monster default flipped; none line takes set rows;
+  reasons not de-duplicated; AUTOMATIC / FILE gear origin ignored; not-salvageable reason dropped; vanilla class
+  labelled as tags; tier for every item; inspect reads another key; CREATURE estimated OTHER; blank source accepted;
+  Lily_Pad rule dropped; estimated label lost; ore-tier label constant; ore key swapped; subtree not registered).
+  🔑 **M20 survived first**: the only tier label asserted was iron, so a label hard-coding "iron" passed. A stone and a
+  no-tier ore with their own labels killed it (gotchas: the same shape as C.4's M13).
+- **Dev-server smoke** fabric 26.3 exit 0 from the console: `diamond_ore` → `Mining XP: 2400 - experience.yml
+  Experience_Values.Mining.Diamond_Ore`, the bonus-drop row, `Block class: ore, pickaxe block (Super Breaker)`, and ONE
+  `none:` line for five tables with two reasons; `iron_sword` → class, tier 3, `Repair: iron_ingot x2, level 0, XP x0.5 -
+  repair.vanilla.yml iron_sword` and its Salvage row; zombie / cow → category from a transient instance (never
+  "estimated") + multiplier with its row; an unknown id refused by name; bare `inspect` → player required; no `!key!`.
+- Gate 14 exit 0 on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 × 26.3 (scan, compat, GearScan and the
+  identical self-check line on each). Cell YAML: dry run 16 identical, **0 refused** (no key changed; nothing removed).
+- Gate 15 `--only mining.,woodcutting.,herbalism.,excavation.,combat.xp.` on fabric-26.3: **42 / 42 PASS** (the rewritten
+  getters' regression).
+- ⚠️ **Not proven at runtime: the look-at form** (held item + `pick` + `ProjectileUtil.getEntityHitResult`). It needs a
+  player; it compiles on all three nodes and its rows come from the same `Inspection` the by-id form proved. Moved to
+  C.6 (a real-player scenario), not claimed here.
+- Docs: `wiki/Commands.md` (row + section), README row, `Configuration.md` pointer; caveat pass: upstream's `/inspect`
+  stays "not ported" on three pages, now saying it is not `/mcmmo inspect`.
+
+**NOT doing in C.5:** in-game modded fixtures (C.6); docs page (C.7, one `Configuration.md` line here only);
+inspect of Smelting / Alchemy / Fishing / treasures (outside 88.C's tables); clickable chat; a permission node.
 
 **NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
 tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which

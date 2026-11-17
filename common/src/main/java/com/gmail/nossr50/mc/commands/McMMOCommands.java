@@ -148,7 +148,8 @@ public final class McMMOCommands {
     @VisibleForTesting
     static void registerAll(CommandDispatcher<CommandSourceStack> dispatcher) {
         // Read-only, and deliberately ungated: they show the caller their own data and nothing else.
-        dispatcher.register(literal("mcmmo").executes(ctx -> info(ctx.getSource())));
+        // TODO.md §88.C C.5: /mcmmo inspect is read-only too: it shows what a block, item or mob is worth and why.
+        dispatcher.register(literal("mcmmo").executes(ctx -> info(ctx.getSource())).then(InspectCommand.node()));
         dispatcher.register(literal("mcstats")
                 .executes(ctx -> stats(ctx.getSource()))
                 .then(skillScreen(argument("skill", StringArgumentType.word()).suggests(skillOnlySuggestions()),

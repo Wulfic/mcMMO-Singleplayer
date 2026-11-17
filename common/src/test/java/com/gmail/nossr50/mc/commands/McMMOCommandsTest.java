@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.skills.CombatXp;
 import com.gmail.nossr50.util.McTestRegistries;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.world.entity.MobCategory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -85,6 +87,40 @@ class McMMOCommandsTest {
 
         assertEquals(new TreeSet<>(McMMOCommands.commandGating().keySet()), registeredNames,
                 "every registered command must have a recorded gating decision");
+    }
+
+    /**
+     * TODO.md §88.C C.5: {@code /mcmmo inspect} hangs under {@code /mcmmo}, runs bare (the look-at form) and with
+     * {@code block|item|entity <id>}, carries no gate (read-only, owner C-D8), and every locale key the command
+     * itself prints resolves ({@code LocaleLoader} answers {@code !key!} for a miss rather than throwing).
+     */
+    @Test
+    void inspectIsAnUngatedSubtreeOfMcmmoWithThreeByIdForms() {
+        final CommandNode<CommandSourceStack> mcmmo = registered().getRoot().getChild("mcmmo");
+        assertNotNull(mcmmo);
+        final CommandNode<CommandSourceStack> inspect = mcmmo.getChild("inspect");
+        assertNotNull(inspect, "/mcmmo inspect is not registered");
+        assertNotNull(inspect.getCommand(), "bare /mcmmo inspect (the look-at form) must execute");
+        assertNotEquals(McMMOCommands.CHEAT_COMMAND, inspect.getRequirement(), "inspect is read-only: no op gate");
+        for (String subject : List.of("block", "item", "entity")) {
+            final CommandNode<CommandSourceStack> branch = inspect.getChild(subject);
+            assertNotNull(branch, "/mcmmo inspect " + subject + " is not registered");
+            final CommandNode<CommandSourceStack> id = branch.getChild(InspectCommand.ID_ARG);
+            assertNotNull(id, "/mcmmo inspect " + subject + " takes an id");
+            assertNotNull(id.getCommand(), "/mcmmo inspect " + subject + " <id> must execute");
+        }
+        for (String key : List.of("Commands.Inspect.Nothing", "Commands.Inspect.NoSession",
+                "Commands.Inspect.Subject.Block", "Commands.Inspect.Subject.Item", "Commands.Inspect.Subject.Entity")) {
+            assertFalse(LocaleLoader.getString(key).startsWith("!"), key + " has no locale string");
+        }
+        assertFalse(LocaleLoader.getString("Commands.Inspect.Unknown", "block", "x:y").contains("!"));
+    }
+
+    @Test
+    void aSpawnCategoryEstimatesTheCombatCategory() {
+        assertEquals(CombatXp.MobCategory.MONSTER, InspectCommand.estimate(MobCategory.MONSTER));
+        assertEquals(CombatXp.MobCategory.ANIMAL, InspectCommand.estimate(MobCategory.CREATURE));
+        assertEquals(CombatXp.MobCategory.OTHER, InspectCommand.estimate(MobCategory.MISC));
     }
 
     /**

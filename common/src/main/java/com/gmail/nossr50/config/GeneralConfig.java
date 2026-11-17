@@ -1,6 +1,9 @@
 package com.gmail.nossr50.config;
 
+import com.gmail.nossr50.config.compat.CompatFile;
 import com.gmail.nossr50.config.compat.CompatTable;
+import com.gmail.nossr50.config.compat.Sourced;
+import com.gmail.nossr50.config.compat.Sourced.Origin;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
@@ -328,19 +331,37 @@ public class GeneralConfig extends ConfigLoader {
      * ConfigStringUtils) that callers derive from a registry path.
      */
     public boolean getDoubleDropsEnabled(PrimarySkillType skill, String materialConfigString) {
+        return bonusDropsSourced(skill, materialConfigString).value();
+    }
+
+    /**
+     * Whether a block gets bonus drops and where that answer came from (TODO.md §88.C C.5): {@link
+     * #getDoubleDropsEnabled} returns its value and {@code /mcmmo inspect} prints its label, so the two cannot
+     * disagree. Order (C-D3): the {@code config.yml} row ({@code false} included); a vanilla id stops there; then the
+     * mod's own file (it can only turn them on); then the tag default.
+     */
+    public @NotNull Sourced<Boolean> bonusDropsSourced(@NotNull PrimarySkillType skill,
+            @NotNull String materialConfigString) {
         // Temporary measure to fix an exploit caused by a Spigot bug (legacy note, kept for parity).
         if (materialConfigString.equalsIgnoreCase("Lily_Pad")) {
-            return false;
+            return Sourced.of(false, Origin.BUILT_IN, "Lily_Pad never gets bonus drops (legacy exploit fix)");
         }
         final String path = "Bonus_Drops." + StringUtils.getCapitalized(skill.toString()) + "." + materialConfigString;
         // TODO.md §88.C C.2: an explicit row wins, `false` included; only ANOTHER mod's id with no row reaches the
         // tag default. A vanilla id with no row stays off, as it always was.
-        if (config.contains(path) || RegistryKeys.isVanilla(materialConfigString)) {
-            return config.getBoolean(path);
+        if (config.contains(path)) {
+            return Sourced.of(config.getBoolean(path), Origin.YAML, "config.yml " + path);
+        }
+        if (RegistryKeys.isVanilla(materialConfigString)) {
+            return Sourced.of(false, Origin.NONE, "no config.yml row");
         }
         // TODO.md §88.C C.3: then the mod's own file (it can only turn them on), then the tag default.
-        return CompatTable.current().bonusDrops(skill.name(), materialConfigString)
-                || getModDefaultBonusDrops(skill, materialConfigString);
+        final CompatTable.Entry filed = CompatTable.current().entry(CompatFile.Table.BONUS_DROPS, skill.name(),
+                materialConfigString);
+        if (filed != null) {
+            return Sourced.modFile(true, filed);
+        }
+        return modDefaultBonusDropsSourced(skill, materialConfigString);
     }
 
     /**
@@ -351,18 +372,26 @@ public class GeneralConfig extends ConfigLoader {
      * @param key the block's table key ({@code othermod:ruby_ore})
      */
     public boolean getModDefaultBonusDrops(@NotNull PrimarySkillType skill, @NotNull String key) {
+        return modDefaultBonusDropsSourced(skill, key).value();
+    }
+
+    private @NotNull Sourced<Boolean> modDefaultBonusDropsSourced(@NotNull PrimarySkillType skill,
+            @NotNull String key) {
         final TagDefaults defaults = TagDefaults.current();
         if (!defaults.enabled()) {
-            return false;
+            return Sourced.of(false, Origin.NONE, "no row, no mod file; Mod_Defaults are off");
         }
-        final boolean defaulted = switch (skill) {
-            case MINING -> defaults.ore(key) != null;
-            case WOODCUTTING -> defaults.isLog(key);
-            case HERBALISM -> defaults.crop(key) != null;
-            default -> false;
+        final String tag = switch (skill) {
+            case MINING -> defaults.ore(key) != null ? "ore tag" : null;
+            case WOODCUTTING -> defaults.isLog(key) ? "#minecraft:logs" : null;
+            case HERBALISM -> defaults.crop(key) != null ? "#minecraft:crops" : null;
+            default -> null;
         };
-        return defaulted && config.getBoolean(
-                "Mod_Defaults.Bonus_Drops." + StringUtils.getCapitalized(skill.toString()), true);
+        if (tag == null) {
+            return Sourced.of(false, Origin.NONE, "no row, no mod file, no tag default");
+        }
+        final String setting = "Mod_Defaults.Bonus_Drops." + StringUtils.getCapitalized(skill.toString());
+        return Sourced.of(config.getBoolean(setting, true), Origin.MOD_DEFAULT, tag + " -> config.yml " + setting);
     }
 
     /**

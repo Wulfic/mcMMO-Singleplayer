@@ -1,6 +1,9 @@
 package com.gmail.nossr50.skills;
 
+import com.gmail.nossr50.config.compat.CompatFile;
 import com.gmail.nossr50.config.compat.CompatTable;
+import com.gmail.nossr50.config.compat.Sourced;
+import com.gmail.nossr50.config.compat.Sourced.Origin;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.mc.McMMOMod;
@@ -55,31 +58,52 @@ public final class CombatXp {
      * @return the per-damage base XP, or {@code 0} if configs aren't loaded
      */
     public static double baseXp(@NotNull String entityRegistryId, @NotNull MobCategory category) {
+        return baseSourced(entityRegistryId, category).value() * COMBAT_XP_SCALAR;
+    }
+
+    /**
+     * An entity's combat XP multiplier (before the ×10) and where it came from (TODO.md §88.C C.5): {@link #baseXp}
+     * scales its value and {@code /mcmmo inspect} prints its label, so the two cannot disagree. Order: a YAML row; the
+     * mod's own file (it never holds a {@code minecraft:} key); then each category's fallback.
+     */
+    public static @NotNull Sourced<Double> baseSourced(@NotNull String entityRegistryId,
+            @NotNull MobCategory category) {
         final ExperienceConfig config = McMMOMod.getExperienceConfig();
         if (config == null) {
-            return 0;
+            return Sourced.of(0.0, Origin.NONE, "mcMMO's configs are not loaded");
         }
         final String key = ConfigStringUtils.getConfigEntityTypeString(entityRegistryId);
-        // TODO.md §88.C C.3: a YAML row wins; then the mod's own file (it never holds a minecraft: key); then each
-        // category's fallback below.
-        final Double filed = config.hasCombatXP(key) ? null : CompatTable.current().combatXp(key);
-        if (filed != null) {
-            return filed * COMBAT_XP_SCALAR;
+        final String rowPath = "experience.yml Experience_Values.Combat.Multiplier.";
+        if (config.hasCombatXP(key)) {
+            return Sourced.of(config.getCombatXP(key), Origin.YAML, rowPath + key);
         }
-        final double base = switch (category) {
+        // TODO.md §88.C C.3: then the mod's own file; then each category's fallback below.
+        final CompatTable.Entry filed = CompatTable.current().entry(CompatFile.Table.COMBAT_XP, null, key);
+        if (filed != null) {
+            return Sourced.modFile(filed.number(), filed);
+        }
+        return switch (category) {
             // Animals fall back to the generic Animals multiplier when unlisted.
-            case ANIMAL -> config.getAnimalsXP(key);
+            case ANIMAL -> config.hasCombatXP(ANIMALS_ROW)
+                    ? Sourced.of(config.getAnimalsXP(), Origin.YAML, rowPath + ANIMALS_ROW + " (an unlisted animal)")
+                    : Sourced.of(config.getAnimalsXP(), Origin.BUILT_IN, "an unlisted animal, with no "
+                            + ANIMALS_ROW + " row");
             // Monsters use their configured multiplier. A vanilla one with no row pays 0 (CombatMultiplierCoverageTest
             // keeps every vanilla monster listed); ANOTHER mod's pays Mod_Defaults.Combat.Monster (TODO.md §88.C C.2,
             // owner answer 3), unless a row names it, 0 included, or the defaults are off.
-            case MONSTER -> config.hasCombatXP(key) || RegistryKeys.isVanilla(key) || !TagDefaults.current().enabled()
-                    ? config.getCombatXP(key)
-                    : config.getModDefaultMonsterXP();
-            // Everything else: configured value if present, else the legacy 1.0 floor.
-            case OTHER -> config.hasCombatXP(key) ? config.getCombatXP(key) : 1.0;
+            case MONSTER -> RegistryKeys.isVanilla(key)
+                    ? Sourced.of(0.0, Origin.NONE, "no experience.yml row")
+                    : !TagDefaults.current().enabled()
+                            ? Sourced.of(0.0, Origin.NONE, "no row, no mod file; Mod_Defaults are off")
+                            : Sourced.of(config.getModDefaultMonsterXP(), Origin.MOD_DEFAULT,
+                                    "an unlisted modded monster -> experience.yml Mod_Defaults.Combat.Monster");
+            // Everything else: the legacy 1.0 floor.
+            case OTHER -> Sourced.of(1.0, Origin.BUILT_IN, "an unlisted mob that is neither monster nor animal");
         };
-        return base * COMBAT_XP_SCALAR;
     }
+
+    /** The {@code Combat.Multiplier} row every unlisted animal falls back to. */
+    private static final String ANIMALS_ROW = "Animals";
 
     /**
      * How much of a hit's damage actually counts towards XP. Ports the two guards legacy's

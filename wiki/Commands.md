@@ -2,7 +2,7 @@
 
 All commands are **Brigadier-registered**, so tab-completion works everywhere — in chat, in command blocks, and in the dedicated-server console.
 
-The command list is **much shorter than upstream mcMMO's**. Most of the legacy tree was multiplayer or database tooling and went away with it. Don't go looking for `/mctop`, `/inspect`, `/skillreset` or `/mcconvert`. The per-skill commands (`/mining`, `/swords`, …) **are** here — see [Per-skill commands](#per-skill-commands-mining-swords-) below.
+The command list is **much shorter than upstream mcMMO's**. Most of the legacy tree was multiplayer or database tooling and went away with it. Don't go looking for `/mctop`, upstream's player `/inspect`, `/skillreset` or `/mcconvert`. The per-skill commands (`/mining`, `/swords`, …) **are** here — see [Per-skill commands](#per-skill-commands-mining-swords-) below.
 
 ---
 
@@ -19,6 +19,8 @@ The command list is **much shorter than upstream mcMMO's**. Most of the legacy t
 | `/mcstats <skill> <sub-skill>` | One sub-skill in detail: `/mcstats mining blast-mining`. See [below](#one-sub-skill-mining-blast-mining). |
 | `/<skill> <sub-skill>` | The same page: `/mining blast-mining`. |
 | `/mcability` | Toggle whether super abilities may be readied/activated **at all**. |
+| `/mcmmo inspect` | What mcMMO pays for the item you hold, the block and the mob you look at, and **where each value comes from**. See [below](#mcmmo-inspect). |
+| `/mcmmo inspect block\|item\|entity <id>` | The same for any id in the game, without having it in hand: `/mcmmo inspect block create:zinc_ore`. Works from the server console too. |
 
 ### `/mcstats <skill>`
 
@@ -54,6 +56,18 @@ Toggles super abilities off and on for you. Useful when you're **building** and 
 
 This is a toggle on *readying and activating*, not a config change — it doesn't persist to disk as a setting and it doesn't affect passive sub-skills.
 
+### `/mcmmo inspect`
+
+Shows the values mcMMO uses for one block, item or mob, and which file or rule each came from. It is for checking another mod's content, or your own config edits.
+
+- **Block:** Mining, Woodcutting, Excavation and Herbalism XP; Mining, Woodcutting and Herbalism bonus drops; and what mcMMO treats it as (ore, pickaxe block for Super Breaker, leaves for Tree Feller, a modded log or crop).
+- **Item:** what it counts as (sword, axe, pickaxe, bow, armor and so on), its weapon tier, and its Repair and Salvage entries.
+- **Mob:** its category (monster, animal or other) and its combat XP multiplier.
+
+Each value names its source: a row in `experience.yml`, `config.yml`, `repair.vanilla.yml` or `salvage.vanilla.yml`; another mod's compat file and the data pack it is in; a default from the item's or block's tags, with the config key that sets it; an automatic Repair or Salvage entry; or a rule built into mcMMO. Tables with no value are listed together on one gray `none` line, with the reason.
+
+Looking at something reaches 5 blocks. It is read-only and needs no permission.
+
 ---
 
 ## Admin commands
@@ -83,4 +97,4 @@ Upstream mcMMO has one command per skill (`/mining`, `/archery`, `/herbalism`, �
 
 ## Not ported
 
-`/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect`, `/mctop`, `/mcconvert`, `/skillreset` and the rest of the multiplayer/admin tree. They were cut along with the multiplayer layer and are **not coming back** — see [Differences from mcMMO](Differences-from-mcMMO).
+`/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect` (upstream's: another player's stats; `/mcmmo inspect` above is something else), `/mctop`, `/mcconvert`, `/skillreset` and the rest of the multiplayer/admin tree. They were cut along with the multiplayer layer and are **not coming back** — see [Differences from mcMMO](Differences-from-mcMMO).

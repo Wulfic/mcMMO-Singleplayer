@@ -449,7 +449,7 @@ public final class CombatUtils {
      * The victim's coarse category, mirroring legacy's {@code instanceof Animals} /
      * {@code instanceof Monster} / else branch in {@code processCombatXP}.
      */
-    private static CombatXp.MobCategory categoryOf(@NotNull LivingEntity entity) {
+    public static CombatXp.MobCategory categoryOf(@NotNull LivingEntity entity) {
         if (entity instanceof Monster) {
             return CombatXp.MobCategory.MONSTER;
         }

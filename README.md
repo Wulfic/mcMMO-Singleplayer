@@ -126,6 +126,7 @@ All commands are Brigadier‑registered, so tab‑completion works everywhere.
 | `/<skill>` | The same screen: `/mining`, `/swords`, `/archery`, … as on the server plugin, one per skill. `/acrobatics` says where its perks went. |
 | `/<skill> <sub-skill>` | One sub‑skill in detail, also as `/mcstats <skill> <sub-skill>`: `/mining blast-mining` shows the description, your rank, the whole rank ladder, what unlocks next and the current values. Tab‑completion offers each skill's sub‑skills. |
 | `/mcability` | Toggle whether super abilities may be readied/activated at all. Useful when you're building and don't want Super Breaker firing. |
+| `/mcmmo inspect` | What mcMMO pays for the held item and the block and mob you look at, and which file or rule each value comes from. `/mcmmo inspect block\|item\|entity <id>` does the same for any id. |
 
 ### Admin commands
 
@@ -140,7 +141,7 @@ Require **permission level 2** (op level 2, or "Allow Cheats" in a single‑play
 `<skill>` accepts any skill name, lowercased (`mining`, `woodcutting`, `tridents`, …); `all` targets
 every non‑child skill.
 
-> **Not ported:** `/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect`,
+> **Not ported:** `/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect` (another player's stats; not `/mcmmo inspect`),
 > `/mcconvert` and the rest of the multiplayer/admin tree. They were cut with the multiplayer layer.
 
 ---

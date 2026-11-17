@@ -112,7 +112,7 @@ Stored in `<world save>/mcmmo/players/`, not in a global profile or a database. 
 
 ### Commands
 
-`/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect`, `/mctop`, `/mcconvert`, `/skillreset` and the rest of the multiplayer/admin tree. See [Commands](Commands) for what does exist.
+`/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect` (another player's stats; `/mcmmo inspect` is a different, new command), `/mctop`, `/mcconvert`, `/skillreset` and the rest of the multiplayer/admin tree. See [Commands](Commands) for what does exist.
 
 ### Features
 
