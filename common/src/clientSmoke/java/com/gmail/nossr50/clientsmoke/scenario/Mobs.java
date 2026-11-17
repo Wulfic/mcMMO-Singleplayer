@@ -225,8 +225,17 @@ final class Mobs {
      */
     static float[] legacyHitXp(PrimarySkillType skill, LivingEntity target, EntitySpawnReason reason, float before,
             float after, double low, double high) {
+        return hitXpForBase(skill, legacyBase(target) * originMultiplier(reason, target), before, after, low, high);
+    }
+
+    /**
+     * Legacy's per-hit figure for a target whose combat multiplier the caller states ({@code multiplier}, before the
+     * x 10), as {@link #legacyHitXp}: for a creature no experience.yml row names (TODO.md 88.C C.6b, a modded monster).
+     */
+    static float[] hitXpForBase(PrimarySkillType skill, double multiplier, float before, float after, double low,
+            double high) {
         final ExperienceConfig experience = McMMOMod.getExperienceConfig();
-        final double base = legacyBase(target) * originMultiplier(reason, target) * 10.0D;
+        final double base = multiplier * 10.0D;
         final double loss = (double) before - (double) after;
         return new float[] {once(skill, experience, base * low, loss - LOSS_SLACK),
                 once(skill, experience, base * high, loss + LOSS_SLACK)};

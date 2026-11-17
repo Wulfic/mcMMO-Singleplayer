@@ -105,9 +105,7 @@ section or open row it names. Update this list in the commit that changes a stat
 
 1. ✅ **§90**, the clean break + the comment-keeping writer (session 105).
 2. **§88, the owner's feature requests.** 88.A, 88.B, 88.D and 88.E are done (sessions 106 – 113). **88.C** (modded
-   items and blocks) is done through C.6a (sessions 114 – 120). Left:
-   - **C.6b**: ten `compat.*` gate 15 scenarios, a real player's look-at `/mcmmo inspect` among them. Proof: 4
-     loaders × 26.3 + `--control`, the whole registry once on fabric-26.3, gate 3 ×4.
+   items and blocks) is done through C.6b (sessions 114 – 122: ten `compat.*` gate 15 scenarios on 4 loaders). Left:
    - **C.7**: `wiki/Mod-Compatibility.md` for mod authors, the JSON Schema, README / `Configuration.md` links, the
      caveat-expiry pass.
 3. **Open rows I can close** (*Open rows* below): gate 15's whole-registry timeout and its order-dependence (both
@@ -336,7 +334,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.A, 88.B, 88.D, 88.E done sessions 106 – 113; 88.C done through C.6a, session 120; C.6b and C.7 left); before 85.J under ruling 39
+## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.A, 88.B, 88.D, 88.E done sessions 106 – 113; 88.C done through C.6b, session 122; C.7 left); before 85.J under ruling 39
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -354,7 +352,7 @@ code, a test that fails when it breaks, the dev smoke, and a gate 15 scenario wh
 The request table and the four finished stops (**88.B**, **88.A**, **88.D**, **88.E**) are verbatim in the
 section-90 archive (moved by §91); their one-line outcomes are in the closed-sections table.
 
-### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.5 done sessions 114 – 119; C.6a done session 120; C.6b next)
+### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.5 done sessions 114 – 119; C.6a / C.6b done sessions 120 / 122; C.7 next)
 
 **Restore point:** `14cc22c07`. This stop writes only TODO.md + `.agent/memory/`; nothing to undo in code.
 
@@ -492,7 +490,7 @@ the section-90 archive (moved by §91).
 | C.4 | `9278b4383` | Repair + Salvage for modded gear: automatic from the repair component and recipes, plus mod-file entries |
 | C.5 | `b5c1801c1` | `/mcmmo inspect`: what a block, item or mob is worth to mcMMO, and where each value comes from |
 
-#### C.6 — in-game modded fixtures + `compat.*` scenarios (session 120) — 🔄 IN PROGRESS: C.6a ✅ DONE (local commit), C.6b next
+#### C.6 — in-game modded fixtures + `compat.*` scenarios (sessions 120, 122) — ✅ DONE: C.6a and C.6b (local commits)
 
 **Owner, session 120:** *"continue with the project, ask any questions early, you make the major technical
 decisions"*: taken as the yes on C.5. Asked at the start: **a modded hostile mob too: yes** (the probe registers a
@@ -589,6 +587,50 @@ probe ore holding the sword: the chat rows name `default: #c:ores + needs_iron_t
 scenario now); gate 3 boot of the built jar with the probe on 4 loaders × 26.3 (a new server-start path with real
 content).
 
+**C.6b plan (session 122; owner: "continue … you make the major technical decisions", taken as the yes on C.6a).**
+Restore point `536f639ce`. One new file, `clientsmoke/scenario/CompatScenarios.java`, registered last; small seams in
+`CombatAbilityScenarios` (the per-weapon tier activation shared with the vanilla sweep, `restatedTier` package-
+private) and `Mobs` (legacy's per-hit formula for a stated base). Every expectation is **restated in the scenario**
+from the fixture's own facts (`ProbeContent`: iron tier, 1500 filed, durability 1600, 2-ingot recipe) and the
+experience.yml `Mod_Defaults.*` keys read as numbers, never from `xpSourced` / `GearDefaults` (mcMMO grading itself):
+- `compat.weapon_tier`'s count is the ladder restated from the vanilla swords / axes in the registry (lowest
+  durability per tier; highest tier the sword reaches: diamond, 4), never the repair material's (iron, 3).
+- `compat.repair` / `compat.salvage` first check the registered entry **is** the fixture (material `iron_ingot`,
+  quantity 2, maximum durability 1600), then score the anvil with `Anvils`' restated arithmetic.
+- 🔑 `compat.inspect.look_at` would pass under the unhooked control on chat alone (a command is no forward). So it
+  ends with gameplay: after the rows, the same ore is broken and the Mining XP paid must equal the number inspect
+  printed. Under the control that break pays nothing, so it FAILs; with mcMMO on it proves inspect tells the truth.
+- Every lookup of a probe id is in a step (`ScenarioRegistryTest` builds the registry with no probe content and no
+  config); an absent probe id is INCONCLUSIVE (the probe is not on the classpath), never a pass.
+- Decision on the whole-registry run (open rows: 66 min, and four known order-dependent scenarios): run it with
+  `CLIENT_CHECK_TIMEOUT=5400`. If only the known four (`combat.xp.every_entity`, `husbandry.brood`,
+  `husbandry.brood.rate`, `fishing.ice_fishing`) fail, it is recorded against that open row and does not block C.6b;
+  any other failure, or any `compat.*` failure, does.
+
+**C.6b RESULT (session 122, 2026-11-17, uncommitted tree on `536f639ce`) — ✅ DONE (local commit), NOT PUSHED; owner
+review next:**
+- Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2404 / 2400 / 2400**, fabric / neoforge / forge 26.3 = **54 /
+  18 / 29**, 0 failures, stale_xml 0 (unchanged from C.6a: the scenarios are client-side; `ScenarioRegistryTest` holds
+  the new `EXPECTED_COUNT` 228 and builds the registry with no probe content and no config). Probe jars carry
+  `CompatScenarios` + the fixtures (3 of 3 on each); cell YAML dry run 16 identical, 0 refused.
+- Gate 15 `--only compat.` on **Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 × 26.3: 10 / 10 PASS on
+  each**, exit 0 (`compat.weapon_tier`: the restated ladder puts durability 1600 at tier 4, 4 struck). `--control
+  --only compat.` on the same four cells: **10 / 10 FAIL on each**, exit 0 (the control held).
+- Mutation: tag default asked before the mod file in `ExperienceConfig.xpSourced` → `compat.file_beats_tag` FAILs
+  ("Mining gained 900.0 XP; the probe's compat file says 1500.0"), `compat.ore_tier` still PASSes; restored
+  byte-identical (`cmp` + `git diff` clean).
+- Gate 3 with the probe, 4 loaders × 26.3: **exit 0 on each** (Fabric / Quilt PASS 12 + 13 persistence; NeoForge /
+  Forge PASS 44 forward + 13 persistence). Each server log reads the probe content: 4 items / 3 blocks scanned, `Mod
+  compat files: 1 read, 0 refused`, 1 automatic repair + 1 automatic salvage, no WARN / ERROR naming `mcmmo_probe`.
+  ⚠️ Each cell's FIRST boot exited 1 on the YAML guard only (`config / experience / skillranks / advanced.yml changed
+  during the run`): its server config dir was last seeded 2026-11-15, and 88.E + C.2 added 44 keys since. Before the
+  boots each dir was missing keys only (0 extra, 0 changed); after, every file equals the shipped one leaf-for-leaf; the
+  second boot exits 0 (gotchas 2026-11-17). Not a C.6b effect: C.6b changes nothing in mcMMO's jar.
+- **Whole registry on fabric-26.3** (`CLIENT_CHECK_TIMEOUT=5400`): 228 ran in 62 min, **225 PASS, 3 FAIL, 0
+  INCONCLUSIVE**; every `compat.*` PASS. The three FAILs are the known order-dependent set (open row): `combat.xp.every_entity`
+  (skeleton_horse this time: 80 XP for 15 → 8, formula 69 – 70), `husbandry.brood` and `husbandry.brood.rate` ("hatched 0
+  chicks"). `fishing.ice_fishing` passed this run. Recorded against that open row, not blocking (plan above).
+
 **Rollback:** each stop is one local commit that `git revert`s cleanly (probe source + data, scenario sweeps, a test).
 Nothing in mcMMO's shipped jar changes in C.6a. Cell YAML: dry-run checked before gate 14 (no new key expected).
 
@@ -645,14 +687,18 @@ stayed in the archive).*
       suite had 29 scenarios (§87.C3). With 218, fabric-26.3 had passed 132 / 218 (0 failed, steady progress) when
       it was killed at 2400 s: about 66 minutes for the whole registry on this machine. 85.J's release proof runs the
       whole registry on every cell, so it must set `CLIENT_CHECK_TIMEOUT` (C.1 used 5400) or the default must scale
-      with the count. A timeout is exit 1 here, which is misleading: nothing failed, nothing was proven.
+      with the count. A timeout is exit 1 here, which is misleading: nothing failed, nothing was proven. Measured
+      (88.C C.6b, session 122): 228 scenarios took 62 min on fabric-26.3 under `CLIENT_CHECK_TIMEOUT=5400`.
 - [ ] 🔴 **Gate 15's whole registry is not order-independent** (found 88.C C.1, session 115). In one 218-scenario
       run on fabric-26.3, `combat.xp.every_entity` (allay: 16 XP for 20 → 13 health, formula says 13 – 14),
       `husbandry.brood` and `husbandry.brood.rate` ("the egg hatched 0 chicks, 4 due") FAILED and
       `fishing.ice_fishing` was INCONCLUSIVE; the same jar with `--only` those four passed 8 / 8 over two runs. Suspects:
       chickens / allays left by earlier scenarios (entity cramming, a heal tick), world time / weather. 85.J's release
       proof is the whole registry on every cell, so this blocks it: find what the earlier scenarios leave behind, and
-      first confirm on the pre-C.1 jar that it is not C.1 (results: scratchpad s115 `g15/`).
+      first confirm on the pre-C.1 jar that it is not C.1 (results: scratchpad s115 `g15/`). **Second data point
+      (88.C C.6b, session 122, 228 scenarios, 62 min under `CLIENT_CHECK_TIMEOUT=5400`):** 225 PASS, the same three
+      FAIL (`combat.xp.every_entity` now on skeleton_horse: 80 XP for 15 → 8, formula 69 – 70; both brood scenarios
+      "hatched 0 chicks"), `fishing.ice_fishing` PASS. So the victim in `every_entity` moves; the brood pair is stable.
 - [ ] **A YAML Repair / Salvage row for an item above 32767 durability wraps negative** (found planning 88.C C.4,
       session 118). `Repairable` / `Salvageable` hold durability as a `short`, and `RepairConfig` / `SalvageConfig`
       cast `max_damage` straight in, so a player's row for a modded item with `max_damage` 40000 repairs by a negative
@@ -710,7 +756,7 @@ stayed in the archive).*
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
 - [ ] **§88 — owner feature requests (session 77)**: 88.A, 88.B, 88.D and 88.E done; **88.C** done through C.6a.
-      Left: C.6b (the `compat.*` scenarios) and C.7 (the mod-author docs). Ruling 39: all of it ships before 2.0.
+      Left: C.7 (the mod-author docs). Ruling 39: all of it ships before 2.0.
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 
 ---

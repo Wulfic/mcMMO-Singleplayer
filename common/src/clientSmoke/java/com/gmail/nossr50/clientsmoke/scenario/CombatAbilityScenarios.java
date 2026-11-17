@@ -16,7 +16,9 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -343,7 +345,7 @@ final class CombatAbilityScenarios {
      * 14). By the item's own path, so a material Minecraft adds has no row here and FAILs: it must be ruled, never
      * defaulted.
      */
-    private static int restatedTier(Item item, String kind) {
+    static int restatedTier(Item item, String kind) {
         final String path = BuiltInRegistries.ITEM.getKey(item).getPath();
         check(path.endsWith(kind), path + " is tagged as a " + kind.substring(1) + " but is not named like one");
         return switch (path.substring(0, path.length() - kind.length())) {
@@ -382,25 +384,45 @@ final class CombatAbilityScenarios {
                     final List<Item> items = tagged(tag);
                     require(items.size() >= 7, "only " + items.size() + " items are tagged " + tag.location());
                     return items;
-                }, item -> BuiltInRegistries.ITEM.getKey(item).getPath(), item -> {
-                    final String name = BuiltInRegistries.ITEM.getKey(item).getPath();
-                    return Step.sequence(name, List.of(
-                            Step.server(name + ": in hand, a struck zombie and seven around it", ctx -> {
-                                // A material that failed never reached its cooldownPassed: without this, every
-                                // material after the first red reads "did not ready" and goes unmeasured (§87.D2).
-                                fresh(ctx);
-                                ctx.holdInMainHand(new ItemStack(item));
-                                ring[0] = ring(ctx, MANY, false);
-                            }),
-                            Abilities.readies(name + ": ready", CombatAbilityScenarios::ground, Direction.UP,
-                                    toolOf(ability)),
-                            Actions.attack(name + ": swing", HIT, ctx -> ring[0].struck()),
-                            Step.server(name + ": the restated count struck", ctx -> cleaved(ctx, name, ring[0],
-                                    ability, restatedTier(item, kind))),
-                            Abilities.ends(ability),
-                            Abilities.cooldownPassed(ability),
-                            Abilities.settle()));
+                }, item -> BuiltInRegistries.ITEM.getKey(item).getPath(), item -> tierActivation(
+                        BuiltInRegistries.ITEM.getKey(item).getPath(), ability, ctx -> new ItemStack(item),
+                        ctx -> restatedTier(item, kind), ring)),
+                Abilities.settle()));
+    }
+
+    /**
+     * One activation of {@code ability} with {@code weapon}: ready it, swing at a struck zombie with seven around it,
+     * and exactly {@code count} of them struck for the restated cleave. Both are read when the steps run.
+     */
+    private static Step tierActivation(String name, SuperAbilityType ability,
+            Function<ScenarioContext, ItemStack> weapon, ToIntFunction<ScenarioContext> count, Ring[] ring) {
+        return Step.sequence(name, List.of(
+                Step.server(name + ": in hand, a struck zombie and seven around it", ctx -> {
+                    // A material that failed never reached its cooldownPassed: without this, every material after
+                    // the first red reads "did not ready" and goes unmeasured (§87.D2).
+                    fresh(ctx);
+                    ctx.holdInMainHand(weapon.apply(ctx));
+                    ring[0] = ring(ctx, MANY, false);
                 }),
+                Abilities.readies(name + ": ready", CombatAbilityScenarios::ground, Direction.UP, toolOf(ability)),
+                Actions.attack(name + ": swing", HIT, ctx -> ring[0].struck()),
+                Step.server(name + ": the restated count struck", ctx -> cleaved(ctx, name, ring[0], ability,
+                        count.applyAsInt(ctx))),
+                Abilities.ends(ability),
+                Abilities.cooldownPassed(ability),
+                Abilities.settle()));
+    }
+
+    /**
+     * Serrated Strikes with one weapon the vanilla sweep does not hold (TODO.md 88.C C.6b, {@code compat.weapon_tier}):
+     * the same activation, {@code count} stated by the caller.
+     */
+    static Scenario serratedStrikesWith(String id, String converse, Function<ScenarioContext, ItemStack> weapon,
+            ToIntFunction<ScenarioContext> count) {
+        final Ring[] ring = new Ring[1];
+        return new Scenario(id, converse, TIERS_TIMEOUT_TICKS, List.of(
+                Step.server("set up: the arena, the level", ctx -> setUp(ctx, SERRATED, new ItemStack(Items.STICK))),
+                tierActivation("the weapon", SERRATED, weapon, count, ring),
                 Abilities.settle()));
     }
 
