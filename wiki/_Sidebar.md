@@ -25,3 +25,4 @@
 
 **Development**
 - [Building from Source](Building-from-Source)
+- [Mod Compatibility](Mod-Compatibility)

@@ -42,6 +42,10 @@ A combat skill that is **not a weapon skill** — it cares only what died, never
 
 **Smelting's other half.** The two skills share the furnace and split it by input — ore pays Smelting, food pays Cooking, never both. Three passives (**Master Chef**, **Power Cook**, **Kitchen Efficiency**), no super ability, and a single anti-farm gate (`Max_Cooks_Per_Hour`) because an item carries no record of where it came from. Full details: [Cooking](Cooking).
 
+### Other mods' content
+
+**From 2.0 (the 26.x jars):** another mod's ores, logs, crops, weapons, tools, armor and hostile mobs get mcMMO values from their tags, modded gear works at the Repair and Salvage anvils, and a mod can ship its own values in a small JSON file. `/mcmmo inspect` shows what any block, item or mob pays and why. Players: [Configuration](Configuration#other-mods-items-blocks-and-mobs). Mod authors: [Mod Compatibility](Mod-Compatibility).
+
 ### The speed-normalised XP model
 
 Movement and sneak XP are paid **per second** of travel with distance clamped at a reference speed, rather than per block. This is a genuinely new XP model, and it exists so that speed buffs aren't XP multipliers and so a movement skill can't accelerate its own levelling. [Explanation](Movement-Skills#how-movement-xp-works).

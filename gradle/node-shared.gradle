@@ -189,7 +189,8 @@ tasks.withType(Test).configureEach {
     // 🔑 A green build is not evidence a docs change was gated. It is evidence Gradle believed
     // nothing relevant changed -- and it was right, because nobody had told it otherwise.
     inputs.file(rootProject.file('README.md')).withPropertyName('readme')
-    inputs.files(rootProject.fileTree('wiki') { include '**/*.md' })
+    // *.json: ModCompatDocsTest reads wiki/mcmmo-compat.schema.json (TODO.md 88.C C.7); a schema-only edit must wake it.
+    inputs.files(rootProject.fileTree('wiki') { include '**/*.md', '**/*.json' })
             .withPropertyName('wiki')
 
     // Same rule, same directory of guards: five tests read gradle.properties directly, and

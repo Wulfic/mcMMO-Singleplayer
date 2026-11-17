@@ -104,10 +104,9 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
 section or open row it names. Update this list in the commit that changes a status.*
 
 1. ✅ **§90**, the clean break + the comment-keeping writer (session 105).
-2. **§88, the owner's feature requests.** 88.A, 88.B, 88.D and 88.E are done (sessions 106 – 113). **88.C** (modded
-   items and blocks) is done through C.6b (sessions 114 – 122: ten `compat.*` gate 15 scenarios on 4 loaders). Left:
-   - **C.7**: `wiki/Mod-Compatibility.md` for mod authors, the JSON Schema, README / `Configuration.md` links, the
-     caveat-expiry pass.
+2. ✅ **§88, the owner's feature requests.** 88.A, 88.B, 88.D and 88.E are done (sessions 106 – 113). **88.C** (modded
+   items and blocks) is done (sessions 114 – 123; C.7, the mod-author docs + JSON Schema, session 123). Owner review of
+   C.7 pending.
 3. **Open rows I can close** (*Open rows* below): gate 15's whole-registry timeout and its order-dependence (both
    block 85.J's release proof); the YAML Repair / Salvage `short` durability wrap; enchantment ids keyed by path; the
    comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per node, or retire with a reason);
@@ -299,6 +298,9 @@ after the band release is verified, jars backed up first, each deletion quoted w
                 build-gradle-identity- and manifest-identity-audit. 🔴 Retiring a guard is an AGENTS
                 absolute stop: each one is listed, the owner confirms it at this step, and its reason
                 is recorded. Never deleted silently.
+                Read back (88.C C.7): https://raw.githubusercontent.com/Wulfic/mcMMO-Singleplayer/master/wiki/
+                mcmmo-compat.schema.json must serve the schema. It is the `$id` / `$schema` URL that
+                wiki/Mod-Compatibility.md gives mod authors, and it 404s until mc/26.x's wiki/ reaches master.
      Rollback:  the strip is one commit (git revert); the code also lives on mc/26.x.
 85.L old bands  mc/26.2 and mc/26.1.2 -> [archived], KEPT. master's code history stays in git.
                 Their per-line releases (mc26.1.2-v1.5.2, mc26.2-v1.5.2, mc26.3-v1.5.2) are
@@ -308,6 +310,8 @@ after the band release is verified, jars backed up first, each deletion quoted w
 85.M docs       master's README names each band: 26.x (loaders + versions), 1.21.11 frozen and
                 Fabric only, the archived bands. Install page per loader. Caveat-expiry pass: grep
                 the symptom ("Fabric only", "requires Fabric API", "master is the newest band").
+                Known instance (found by C.7's pass, left for here): wiki/Hunter.md "Modded mobs are handled
+                for free, since Fabric writes into the same attribute registry".
 ```
 
 ### 85.A – 85.H and R-am (milestones 1 – 27): done, archived
@@ -334,7 +338,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §88 — owner feature requests (session 77, 2026-11-10) — 🔄 IN PROGRESS (88.A, 88.B, 88.D, 88.E done sessions 106 – 113; 88.C done through C.6b, session 122; C.7 left); before 85.J under ruling 39
+## §88 — owner feature requests (session 77, 2026-11-10) — ✅ DONE (88.A, 88.B, 88.D, 88.E done sessions 106 – 113; 88.C sessions 114 – 123); before 85.J under ruling 39
 
 **Owner, 2026-11-10, while C6c-1's gate 1 ran:** four features, *"add these things to the end of the todo list."*
 Placed after everything else (§87, then 85.J – 85.M). ⚠️ Re-ask at §88's start whether any of it must ship in the
@@ -352,7 +356,7 @@ code, a test that fails when it breaks, the dev smoke, and a gate 15 scenario wh
 The request table and the four finished stops (**88.B**, **88.A**, **88.D**, **88.E**) are verbatim in the
 section-90 archive (moved by §91); their one-line outcomes are in the closed-sections table.
 
-### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.5 done sessions 114 – 119; C.6a / C.6b done sessions 120 / 122; C.7 next)
+### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — ✅ DONE (C.0 – C.5 sessions 114 – 119; C.6a / C.6b sessions 120 / 122; C.7 session 123)
 
 **Restore point:** `14cc22c07`. This stop writes only TODO.md + `.agent/memory/`; nothing to undo in code.
 
@@ -639,6 +643,62 @@ compile there; gate 15 on 26.3, as C.2 – C.5); a YAML-row-beats-file scenario 
 in-memory override for `experience.yml` and adding one is test plumbing, not a feature); modded content in the
 vanilla sweeps.
 
+#### C.7 — the mod-author docs (session 123) — ✅ DONE (local commit), NOT PUSHED; owner review next
+
+**Owner, session 123:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*: taken as the yes on C.6b. No owner question: every choice here is technical. **Restore point**
+`3f9f37e7f`. One milestone, one local commit.
+
+**Decisions (mine):**
+- **The schema lives at `wiki/mcmmo-compat.schema.json`**, one file describing every format this mcMMO reads (today
+  only 1), so its URL never changes. `$id` = the raw `master` URL (master keeps `wiki/` after 85.K; a read-back is on
+  85.K's list). Rejected: one schema file per format (a second URL per bump, for no reader); the GitHub wiki's raw URL
+  (no workflow publishes `wiki/`; the repo path is the one we control).
+- **The schema is strict** (`additionalProperties: false` on the root, each table and each gear entry), where the
+  parser is lenient (unknown table / skill / field = WARN, skipped). The schema is for an author's editor: a typo
+  should be flagged there. The parser's leniency stays for forward compatibility (an older mcMMO reading a newer
+  additive table).
+- **No JSON Schema validator joins the build.** `ModCompatDocsTest` pins schema <-> parser (tables, skills, gear
+  fields, `format` ceiling, both directions) and page example <-> parser; the schema <-> example check ran once in a
+  scratch venv (`jsonschema` 4.23.0). A validator library is a new test dependency on four loader classpaths for one
+  file.
+- **A wiki link check** (every `](Page#anchor)` in `wiki/*.md` and every `../../wiki/` / `#` link in `README.md`, with
+  GitHub's anchor rule) joins the same test: C.7 adds links in five files and nothing checked a wiki link before.
+  Today's tree: 0 broken.
+
+**Landed:** `wiki/Mod-Compatibility.md` (what tags give for free; the file's path; a full example; each table and gear
+field with its unstated default; what a file cannot do; precedence; validation and the log lines; `/mcmmo inspect`;
+versioning); `wiki/mcmmo-compat.schema.json`; links from `_Sidebar.md`, `Home.md`, `Configuration.md`, `README.md`
+(config table row), `Differences-from-mcMMO.md` (*Added*); `CompatFile.Table.skills()` / `gearFields()` public, and
+`gear()` checks unknown fields through `gearFields()` (one list for the parser and the test);
+`gradle/node-shared.gradle` declares `wiki/**/*.json` a test input.
+**Caveat pass** (grep by symptom: modded / other mods / custom item / `mods/*.yml` / vanilla only): one wrong claim
+fixed, `Configuration.md`'s `Enabled: false` comment said modded content then "gets nothing unless a row names it";
+the mod's own file still applies (`ExperienceConfig.xpSourced`, `CombatXp.baseSourced`, `GearDefaults.resolve` all ask
+the file before the switch). One loader-scoped line left for 85.M (`Hunter.md`, "since Fabric writes ...", noted there).
+Each page claim was read against the code before the test pinned it; two corrected in the draft (a modded mob is hostile
+by class, `Monster`, not spawn category; ranged weapons also take `#c:tools/*`).
+
+**C.7 RESULT (session 123, 2026-11-17, uncommitted tree on `3f9f37e7f`):**
+- Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2413 / 2409 / 2409** (each +9, `ModCompatDocsTest`), fabric /
+  neoforge / forge 26.3 = **54 / 18 / 29** (unchanged), 0 failures, stale_xml 0.
+- Mutation, four at once, each killed by its own test with the right message, then restored byte-identical (`cmp`):
+  schema drops `block_xp.excavation` → `schemaSkillsAreExactlyTheParsersSkills`; `CompatFile.FORMAT = 2` →
+  `schemaFormatIsTheParsersFormat`; the page's goblin at `0` → `everyExampleOnThePageParsesWithNoWarning` (names the
+  parser's WARN); `_Sidebar.md` → `Mod-Compatability` → `everyWikiLinkReachesAPageAndHeading`. Each check also has a
+  negative twin in the class (examples against an empty game: all rejected; a synthetic page: 2 broken links found).
+- Cache: a schema-only edit (one appended space) re-ran `:common:26.3:test` (was UP-TO-DATE before the declaration was
+  proven); restored byte-identical.
+- Schema, once, `jsonschema` 4.23.0 in a scratch venv: the schema is valid draft 2020-12; the page's example is valid;
+  8 bad files rejected (a `minecraft:` key, 0 XP, format 2, an unknown table, a repair entry with `maximum_quantity`,
+  `bonus_drops.excavation`, no `format`, an upper-case id); a `minecraft:` material and a `#c:` tag accepted.
+- Gates 3 / 14 / 15 not run: nothing in the jar's behaviour changed (two accessors made public; `gear()`'s unknown-field
+  test reads the same four names through `gearFields()`, covered by `CompatFileTest:287`). They run in 85.J's release
+  proof.
+
+**NOT doing in C.7:** publishing the wiki (no workflow does; it goes with the release docs); a validator dependency;
+Home.md's Fabric-only rows (85.M); a page per loader (the file is loader-free).
+
 **NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
 tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which
 has no reliable tag): each is an additive table later, no format bump; letting a mod file change any `minecraft:` id;
@@ -755,8 +815,7 @@ stayed in the archive).*
 - [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
-- [ ] **§88 — owner feature requests (session 77)**: 88.A, 88.B, 88.D and 88.E done; **88.C** done through C.6a.
-      Left: C.7 (the mod-author docs). Ruling 39: all of it ships before 2.0.
+- [x] **§88 — owner feature requests (session 77)**: 88.A – 88.E all done (88.C's last stop, C.7, session 123).
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 
 ---

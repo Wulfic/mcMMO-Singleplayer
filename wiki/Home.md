@@ -30,6 +30,7 @@ RPG skills, levelling, sub-skills and active super abilities for vanilla Minecra
 | **[Differences from mcMMO](Differences-from-mcMMO)** | What was cut, what was added, what behaves differently. |
 | **[Troubleshooting](Troubleshooting)** | When something doesn't fire. |
 | **[Building from Source](Building-from-Source)** | Gradle targets and the test suite. |
+| **[Mod Compatibility](Mod-Compatibility)** | For mod authors: the file a mod ships to give its blocks, items and mobs mcMMO values. |
 
 ---
 

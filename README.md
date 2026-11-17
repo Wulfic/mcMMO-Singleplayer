@@ -368,6 +368,7 @@ Configs are plain YAML, written on first load to:
 | `settings.toml` | **26.x jars only:** every setting on the in‑game settings screen, deciding them over the same keys in the YAML files — see the wiki's [Configuration → settings.toml](../../wiki/Configuration#settingstoml-26x-jars). |
 | `treasures.yml` / `fishing_treasures.yml` | Excavation & Fishing loot tables, Hylian Luck, shake drops. |
 | `repair.vanilla.yml` / `salvage.vanilla.yml` | Repairable/salvageable items and their materials. |
+| *(another mod's own file)* | **26.x jars:** a mod or data pack can ship mcMMO values for its blocks, items and mobs in `data/<namespace>/mcmmo/compat/*.json`. Your rows above still win. Format for mod authors: the wiki's [Mod Compatibility](../../wiki/Mod-Compatibility). |
 | `potions.yml` | Alchemy brewing tree and custom potion concoctions. |
 | `sounds.yml` | Per‑event sound and volume/pitch tuning. |
 | `hidden.yml` | Rarely‑touched internals. ⚠️ **The only config that is never written to disk** — mcMMO reads it from inside the jar, so it will not appear in the folder above and cannot be changed without rebuilding the mod. |

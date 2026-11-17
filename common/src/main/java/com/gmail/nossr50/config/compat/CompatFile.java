@@ -89,18 +89,29 @@ public final class CompatFile {
             return !skills.isEmpty();
         }
 
+        /** The lower-case skills a by-skill table takes; empty for the others. The wiki's JSON Schema must agree. */
+        public @NotNull Set<String> skills() {
+            return skills;
+        }
+
         /** Whether each entry is a {@link Gear} object ({@code repair}, {@code salvage}) rather than a number. */
         public boolean isGear() {
             return kind == Kind.ITEM;
         }
 
         /** The entry's quantity field: {@code minimum_quantity} for repair, {@code maximum_quantity} for salvage. */
-        @Nullable String quantityField() {
+        public @Nullable String quantityField() {
             return switch (this) {
                 case REPAIR -> "minimum_quantity";
                 case SALVAGE -> "maximum_quantity";
                 default -> null;
             };
+        }
+
+        /** Every field a {@link Gear} entry of this table takes; empty for the number tables. The schema must agree. */
+        public @NotNull Set<String> gearFields() {
+            final String quantity = quantityField();
+            return quantity == null ? Set.of() : Set.of("material", "minimum_level", "xp_multiplier", quantity);
         }
     }
 
@@ -333,9 +344,9 @@ public final class CompatFile {
         }
         final Map<String, Object> fields = obj.fields();
         final String quantityField = table.quantityField();
+        final Set<String> known = table.gearFields();
         for (String field : fields.keySet()) {
-            if (!field.equals("material") && !field.equals("minimum_level") && !field.equals("xp_multiplier")
-                    && !field.equals(quantityField)) {
+            if (!known.contains(field)) {
                 warn(at + "\"" + field + "\" is not a field of a " + table.jsonName + " entry (known: material, "
                         + "minimum_level, xp_multiplier, " + quantityField + "); that field is ignored");
             }

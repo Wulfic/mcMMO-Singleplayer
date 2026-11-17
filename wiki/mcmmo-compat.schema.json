@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Wulfic/mcMMO-Singleplayer/master/wiki/mcmmo-compat.schema.json",
+  "title": "mcMMO-SP mod compat file",
+  "description": "A file another mod (or a modpack's data pack) ships at data/<namespace>/mcmmo/compat/<any>.json to give its own blocks, items and mobs mcMMO values. Every table is optional. See the wiki page Mod-Compatibility.",
+  "type": "object",
+  "required": ["format"],
+  "properties": {
+    "$schema": {
+      "description": "A link to this schema, for your editor. mcMMO ignores it.",
+      "type": "string"
+    },
+    "format": {
+      "description": "The schema version the file is written for. mcMMO refuses a file newer than it knows, and keeps reading every older one.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1
+    },
+    "block_xp": {
+      "description": "XP a block pays when broken, per skill.",
+      "type": "object",
+      "properties": {
+        "mining": { "$ref": "#/$defs/xpMap" },
+        "woodcutting": { "$ref": "#/$defs/xpMap" },
+        "excavation": { "$ref": "#/$defs/xpMap" },
+        "herbalism": { "$ref": "#/$defs/xpMap" }
+      },
+      "additionalProperties": false
+    },
+    "bonus_drops": {
+      "description": "Blocks whose drops the skill's bonus drops can double, per skill.",
+      "type": "object",
+      "properties": {
+        "mining": { "$ref": "#/$defs/idList" },
+        "woodcutting": { "$ref": "#/$defs/idList" },
+        "herbalism": { "$ref": "#/$defs/idList" }
+      },
+      "additionalProperties": false
+    },
+    "combat_xp": {
+      "description": "Combat XP multiplier per mob (entity type).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/idOrTag" },
+      "additionalProperties": { "$ref": "#/$defs/multiplier" }
+    },
+    "repair": {
+      "description": "How the Repair anvil repairs an item.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/idOrTag" },
+      "additionalProperties": { "$ref": "#/$defs/repairEntry" }
+    },
+    "salvage": {
+      "description": "What the Salvage anvil gives back for an item.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/idOrTag" },
+      "additionalProperties": { "$ref": "#/$defs/salvageEntry" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "modId": {
+      "description": "A full id outside the minecraft namespace: namespace:path, lower case.",
+      "type": "string",
+      "allOf": [
+        { "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$" },
+        { "not": { "pattern": "^minecraft:" } }
+      ]
+    },
+    "tag": {
+      "description": "A tag, #namespace:path. Any namespace; its minecraft: members are skipped.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_.-]+:[a-z0-9_./-]+$"
+    },
+    "idOrTag": {
+      "anyOf": [
+        { "$ref": "#/$defs/modId" },
+        { "$ref": "#/$defs/tag" }
+      ]
+    },
+    "itemId": {
+      "description": "A full item id, namespace:path. minecraft: is allowed here.",
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"
+    },
+    "xp": {
+      "description": "Whole XP, 1 or more. A mod file cannot set 0; a player does that in experience.yml.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "multiplier": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "xpMap": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/idOrTag" },
+      "additionalProperties": { "$ref": "#/$defs/xp" }
+    },
+    "idList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/idOrTag" }
+    },
+    "repairEntry": {
+      "type": "object",
+      "required": ["material"],
+      "properties": {
+        "material": {
+          "description": "The item Repair consumes.",
+          "$ref": "#/$defs/itemId"
+        },
+        "minimum_level": {
+          "description": "The Repair level needed. Unstated: 0.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "xp_multiplier": {
+          "description": "Scales the Repair XP. Unstated: 1.0.",
+          "$ref": "#/$defs/multiplier"
+        },
+        "minimum_quantity": {
+          "description": "How many of the material a full repair takes. Unstated: counted from the item's recipe.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "salvageEntry": {
+      "type": "object",
+      "required": ["material"],
+      "properties": {
+        "material": {
+          "description": "The item Salvage gives back.",
+          "$ref": "#/$defs/itemId"
+        },
+        "minimum_level": {
+          "description": "The Salvage level needed. Unstated: the level vanilla gear of the same material needs.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "xp_multiplier": {
+          "description": "Scales the Salvage XP. Unstated: 1.0.",
+          "$ref": "#/$defs/multiplier"
+        },
+        "maximum_quantity": {
+          "description": "The most of the material an undamaged item gives back. Unstated: counted from the item's recipe.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
