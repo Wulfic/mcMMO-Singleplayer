@@ -166,7 +166,7 @@ public final class Fishing {
     /** Every item with a Fishing row above 0, in id order (call 1: from the config, not a list). */
     static List<Item> rowItems() {
         final List<Item> items = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             if (row(item) > 0) {
                 items.add(item);
             }

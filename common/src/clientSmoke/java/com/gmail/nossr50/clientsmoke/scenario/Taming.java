@@ -101,7 +101,7 @@ final class Taming {
             return new ItemStack(item, 64);
         }
         final TagKey<Item> tag = TagKey.create(Registries.ITEM, Identifier.withDefaultNamespace(tameable.food()));
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             final ItemStack stack = new ItemStack(item, 64);
             if (stack.is(tag)) {
                 return stack;
@@ -230,7 +230,7 @@ final class Taming {
     /** Every creature with a row or a route, in id order: the sweep's items, read from the config (call 1). */
     static List<String> sweep() {
         final java.util.TreeSet<String> paths = new java.util.TreeSet<>();
-        for (var type : BuiltInRegistries.ENTITY_TYPE) {
+        for (var type : Vanilla.entityTypes()) {
             final String path = Mobs.name(type);
             if (McMMOMod.getExperienceConfig().getTamingXP(Mobs.configKey(type)) > 0) {
                 paths.add(path);

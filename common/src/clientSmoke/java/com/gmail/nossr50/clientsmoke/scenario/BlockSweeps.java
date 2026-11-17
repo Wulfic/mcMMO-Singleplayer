@@ -67,7 +67,7 @@ final class BlockSweeps {
     static List<Block> xpBlocks(PrimarySkillType skill) {
         final ExperienceConfig experience = McMMOMod.getExperienceConfig();
         final List<Block> blocks = new ArrayList<>();
-        for (Block block : BuiltInRegistries.BLOCK) {
+        for (Block block : Vanilla.blocks()) {
             if (experience.getXp(skill, configName(block)) > 0) {
                 blocks.add(block);
             }

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "mcmmo_probe:probe_filed_ore"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "mcmmo_probe:blocks/probe_filed_ore"
+}

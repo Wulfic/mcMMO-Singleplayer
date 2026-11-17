@@ -148,7 +148,7 @@ final class KitchenBonusScenarios {
             if (!(holder.value() instanceof SmeltingRecipe recipe)) {
                 continue;
             }
-            for (Item item : BuiltInRegistries.ITEM) {
+            for (Item item : Vanilla.items()) {
                 if (recipe.input().acceptsItem(BuiltInRegistries.ITEM.wrapAsHolder(item))) {
                     if (Kitchens.cooked(ctx, Kind.FURNACE, item).is(result)) {
                         return item;

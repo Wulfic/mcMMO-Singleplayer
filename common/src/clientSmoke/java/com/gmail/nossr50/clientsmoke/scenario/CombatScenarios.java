@@ -223,7 +223,7 @@ final class CombatScenarios {
         require(!McMMOMod.getGeneralConfig().getUnarmedItemsAsUnarmed(), "config.yml has Items_As_Unarmed on; this "
                 + "matrix states the shipped rule (only an empty hand is Unarmed)");
         final List<Weapon> weapons = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             final ItemStack stack = new ItemStack(item);
             if (stack.is(ItemTags.SPEARS)) {
                 weapons.add(new Weapon(item, PrimarySkillType.SPEARS));

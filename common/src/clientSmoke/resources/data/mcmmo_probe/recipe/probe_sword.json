@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "XX",
+    "# "
+  ],
+  "result": {
+    "id": "mcmmo_probe:probe_sword"
+  }
+}

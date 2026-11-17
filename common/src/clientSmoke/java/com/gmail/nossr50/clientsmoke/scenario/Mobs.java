@@ -59,7 +59,7 @@ final class Mobs {
      */
     static List<EntityType<?>> livingTypes(ScenarioContext ctx) {
         final List<EntityType<?>> living = new ArrayList<>();
-        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+        for (EntityType<?> type : Vanilla.entityTypes()) {
             if ("player".equals(name(type))) {
                 continue;
             }

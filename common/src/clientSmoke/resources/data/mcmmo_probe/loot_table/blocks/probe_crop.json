@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "mcmmo_probe:probe_seeds"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "mcmmo_probe:blocks/probe_crop"
+}

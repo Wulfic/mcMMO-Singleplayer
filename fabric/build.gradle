@@ -370,6 +370,9 @@ tasks.named('processProbeResources', ProcessResources) {
     // (its recorder mixin) shares a name with common's server-probe config, which Fabric's probe does not use.
     from(configurations.commonClientSmokeResources) {
         include 'mcmmo_scenario.mixins.json'
+        // The probe's modded content (TODO.md 88.C C.6): its tags, recipe, loot tables, compat file and models.
+        include 'data/**'
+        include 'assets/**'
     }
     def properties = [
             version          : project.version.toString(),

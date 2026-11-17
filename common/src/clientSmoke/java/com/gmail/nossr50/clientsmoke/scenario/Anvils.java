@@ -55,7 +55,7 @@ final class Anvils {
     /** Server thread: every registered item mcMMO calls repairable, by registry path, in registry order. */
     static List<String> repairables() {
         final List<String> paths = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             final String path = BuiltInRegistries.ITEM.getKey(item).getPath();
             if (McMMOMod.getRepairableManager().getRepairable(path) != null) {
                 paths.add(path);
@@ -67,7 +67,7 @@ final class Anvils {
     /** Server thread: every registered item mcMMO calls salvageable, by registry path, in registry order. */
     static List<String> salvageables() {
         final List<String> paths = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             final String path = BuiltInRegistries.ITEM.getKey(item).getPath();
             if (McMMOMod.getSalvageableManager().getSalvageable(path) != null) {
                 paths.add(path);
@@ -79,7 +79,7 @@ final class Anvils {
     /** Server thread: damageable vanilla items mcMMO repairs none of, for the PASS line (information, not a check). */
     static List<String> damageableNotRepairable() {
         final List<String> paths = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             final String path = BuiltInRegistries.ITEM.getKey(item).getPath();
             if (new ItemStack(item).isDamageableItem()
                     && McMMOMod.getRepairableManager().getRepairable(path) == null) {

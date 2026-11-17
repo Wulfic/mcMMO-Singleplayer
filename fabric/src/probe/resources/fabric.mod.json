@@ -3,7 +3,7 @@
   "id": "mcmmo_probe",
   "version": "${version}",
   "name": "mcMMO probe",
-  "description": "Beside mcMMO's BUILT jar on a real Fabric or Quilt install: gate 14's client smoke (TODO.md 85.F F.3b, inert without -Dmcmmo.clientSmoke) and gate 3's persistence probe (85.R-am M26 B, inert without -Dmcmmo.forwardProbe). Never shipped.",
+  "description": "Beside mcMMO's BUILT jar on a real Fabric or Quilt install: gate 14's client smoke (TODO.md 85.F F.3b, inert without -Dmcmmo.clientSmoke) and gate 3's persistence probe (85.R-am M26 B, inert without -Dmcmmo.forwardProbe); always registers the probe's modded content (TODO.md 88.C C.6). Never shipped.",
   "license": "GPL-3.0-only",
   "environment": "*",
   "entrypoints": {

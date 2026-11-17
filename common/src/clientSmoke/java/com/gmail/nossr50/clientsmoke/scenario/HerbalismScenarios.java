@@ -22,7 +22,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -163,7 +162,7 @@ final class HerbalismScenarios {
                 + "planted poppy must pay nothing", SWEEP_TIMEOUT_TICKS, List.of(
                 Step.server("list the crops and their ages", ctx -> {
                     requireUnthrottledXp();
-                    for (Block block : BuiltInRegistries.BLOCK) {
+                    for (Block block : Vanilla.blocks()) {
                         final IntegerProperty age = PlantSpecimens.age(block.defaultBlockState());
                         if (age != null && PlantSpecimens.xp(name(block)) > 0
                                 && !PlantSpecimens.multiBlock(name(block))) {

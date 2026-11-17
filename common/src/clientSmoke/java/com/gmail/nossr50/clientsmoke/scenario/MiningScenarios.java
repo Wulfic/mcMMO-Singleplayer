@@ -87,7 +87,7 @@ final class MiningScenarios {
     /** Server thread: every block config.yml's Bonus_Drops.Mining switches on, minus the ones mcMMO refuses. */
     private static List<Block> miningBonusDropBlocks(ScenarioContext ctx) {
         final List<Block> blocks = new ArrayList<>();
-        for (Block block : BuiltInRegistries.BLOCK) {
+        for (Block block : Vanilla.blocks()) {
             if (McMMOMod.getGeneralConfig().getDoubleDropsEnabled(PrimarySkillType.MINING, configName(block))
                     && !ctx.mmo().getMiningManager().isDropIllegal(name(block))) {
                 blocks.add(block);

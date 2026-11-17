@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "block_xp": {
+    "mining": {
+      "mcmmo_probe:probe_filed_ore": 1500
+    }
+  },
+  "bonus_drops": {
+    "mining": [
+      "mcmmo_probe:probe_filed_ore"
+    ]
+  }
+}

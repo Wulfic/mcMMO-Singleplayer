@@ -362,7 +362,7 @@ final class CombatAbilityScenarios {
     /** Every item this Minecraft tags {@code tag}: the weapons the sweep tries. */
     private static List<Item> tagged(TagKey<Item> tag) {
         final List<Item> items = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             if (new ItemStack(item).is(tag)) {
                 items.add(item);
             }

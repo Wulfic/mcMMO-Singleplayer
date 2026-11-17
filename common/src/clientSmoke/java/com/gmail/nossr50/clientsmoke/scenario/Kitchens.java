@@ -412,7 +412,7 @@ final class Kitchens {
     static List<Item> ingredients(RecipeHolder<?> holder) {
         final List<Item> items = new ArrayList<>();
         for (Ingredient ingredient : holder.value().placementInfo().ingredients()) {
-            items.add(BuiltInRegistries.ITEM.stream()
+            items.add(Vanilla.items().stream()
                     .filter(item -> ingredient.acceptsItem(BuiltInRegistries.ITEM.wrapAsHolder(item))).findFirst()
                     .orElseThrow(() -> new Verdict.Inconclusive(holder.id() + " has an ingredient that accepts no "
                             + "item")));

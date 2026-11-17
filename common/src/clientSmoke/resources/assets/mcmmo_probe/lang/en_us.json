@@ -1,0 +1,8 @@
+{
+  "block.mcmmo_probe.probe_ore": "Probe Ore",
+  "block.mcmmo_probe.probe_filed_ore": "Probe Filed Ore",
+  "block.mcmmo_probe.probe_crop": "Probe Crop",
+  "item.mcmmo_probe.probe_seeds": "Probe Seeds",
+  "item.mcmmo_probe.probe_sword": "Probe Sword",
+  "entity.mcmmo_probe.probe_monster": "Probe Monster"
+}

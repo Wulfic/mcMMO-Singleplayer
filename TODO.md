@@ -2117,7 +2117,7 @@ through blocks (the line ignores walls: it is 3 blocks), a particle trail, PvP.
     runs every cell, full registry); in game: the charge (same seam arm; unit-covered geometry), the cap (the in-game
     line holds two zombies; `SkewerLineTest` + M5), a downward jab.
 
-### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.5 done sessions 114 – 119; C.6 next)
+### 88.C — modded items and blocks: tag defaults + a mod-author file (session 114, Tier 2) — 🔄 IN PROGRESS (C.0 – C.5 done sessions 114 – 119; C.6a done session 120; C.6b next)
 
 **Restore point:** `14cc22c07`. This stop writes only TODO.md + `.agent/memory/`; nothing to undo in code.
 
@@ -2637,6 +2637,111 @@ equality test and gate 1) — a `--only mining.,woodcutting.,herbalism.` run on 
 
 **NOT doing in C.5:** in-game modded fixtures (C.6); docs page (C.7, one `Configuration.md` line here only);
 inspect of Smelting / Alchemy / Fishing / treasures (outside 88.C's tables); clickable chat; a permission node.
+
+#### C.6 — in-game modded fixtures + `compat.*` scenarios (session 120) — 🔄 IN PROGRESS: C.6a ✅ DONE (local commit), C.6b next
+
+**Owner, session 120:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*: taken as the yes on C.5. Asked at the start: **a modded hostile mob too: yes** (the probe registers a
+monster on every loader, so the 1.0 modded-monster default is proven in game, not only by unit tests).
+**Restore point:** `b5c1801c1`. Two stops (my call: the fixtures on four loaders are a reviewable unit by themselves,
+and they touch every registry-wide sweep gate 15 already runs).
+
+**Measured (2026-11-16):**
+- `Item.Properties.setId / sword(ToolMaterial, float, float) / useItemDescriptionPrefix`, `ToolMaterial`'s public
+  record constructor, `BlockBehaviour.Properties.setId / requiresCorrectToolForDrops`, `CropBlock(Properties)` +
+  `getBaseSeedId()`, `EntityType.Builder.of(...).build(ResourceKey)`, `monster.zombie.Zombie(EntityType, Level)` +
+  `createAttributes()`, `ZombieRenderer(Context)`: identical on 26.1.2 / 26.2 / 26.3 (javap).
+- Fabric API 0.161.0+26.3: `FabricDefaultAttributeRegistry.register` (object-builder 24.1.9), `EntityRendererRegistry
+  .register` (rendering-v1 27.0.14). NeoForge 26.3.0.99: mod-bus `RegisterEvent`, `EntityAttributeCreationEvent`,
+  `EntityRenderersEvent.RegisterRenderers`. Forge 66.1.0 (EventBus 7): `RegisterEvent.getBus(context.getModBusGroup())`,
+  static `EntityAttributeCreationEvent.BUS`, `EntityRenderersEvent.RegisterRenderers.BUS`. Other nodes: the build says.
+- The probe jars: Fabric / Quilt mod id `mcmmo_probe`, NeoForge / Forge `mcmmo_gametest`. Content namespace is
+  `mcmmo_probe` on all four (one set of data files, one set of ids in the scenarios); whether Forge / NeoForge log a
+  namespace-mismatch line is measured in C.6a's gate 14 logs.
+- 🔴 **16 sweeps in gate 15's scenarios iterate the whole registry or a vanilla tag** (`Anvils` ×3, `BlockSweeps`,
+  `CombatAbilityScenarios` (`#minecraft:swords`/`axes` tiers), `CombatScenarios` (weapon matrix by tag), `Fishing`,
+  `HerbalismScenarios`, `Husbandry` ×2, `KitchenBonusScenarios`, `Kitchens`, `MiningScenarios`, `Mobs`, `Taming` ×2).
+  Probe content tagged `#minecraft:swords` would join the vanilla weapon matrix with expectations computed from a bare
+  path. No gate script reads the compat / scan log lines (they were read by hand in C.2 – C.5).
+
+**C.6a — the fixtures (stop 1).**
+1. **`clientsmoke/fixture/ProbeContent`** (common's clientSmoke source, so every loader's probe compiles the same one):
+   the ids and factories, handed to a per-loader sink in registry order (blocks, items, entity types). Content:
+   - `mcmmo_probe:probe_ore`: `#c:ores` + `#minecraft:needs_iron_tool` + `#minecraft:mineable/pickaxe`, needs the
+     right tool, drops itself. Tag default: Mining 1300, bonus drops on.
+   - `mcmmo_probe:probe_filed_ore`: `#c:ores` + `#minecraft:needs_stone_tool` (tag default 900), **and** the probe's
+     compat file pays it **1500** with bonus drops on: file beats tag, two distinct numbers.
+   - `mcmmo_probe:probe_sword`: a sword on a probe `ToolMaterial` (durability **1600**, repaired with
+     `#minecraft:iron_tool_materials`), `#minecraft:swords`, shaped recipe 2 iron ingots + 1 stick. 1600 sits between
+     the vanilla ladder's diamond (1561) and netherite (2031) rungs, so a tier read from the repair material (iron)
+     would be wrong and visible. Automatic Repair: iron ingot ×2; automatic Salvage: iron ingot ×2.
+   - `mcmmo_probe:probe_crop` (a `CropBlock`, `#minecraft:crops`, seeds `mcmmo_probe:probe_seeds` as its block item,
+     drops its seeds): tag default Herbalism 50, Green Thumb replant.
+   - `mcmmo_probe:probe_monster`: a `Zombie` under its own `EntityType` (MONSTER), zombie attributes and renderer:
+     unlisted modded monster → combat ×1.0.
+   - Client assets reuse vanilla models (iron ore, coal ore, iron sword, wheat stages, wheat seeds); a lang file.
+   - `data/mcmmo_probe/mcmmo/compat/probe.json`: `format 1`, the filed ore's 1500 XP and bonus drops.
+2. **Per-loader registration** in each probe's entrypoint, **unconditional** (the probe is never on a player's install,
+   and content cannot be half-registered: a registered mob with no renderer crashes the client). Fabric:
+   `Registry.register` + attributes in `onInitialize`, renderer in the client entrypoint. NeoForge: the mod bus
+   (`IEventBus` constructor parameter). Forge: `RegisterEvent.getBus(modBusGroup)` + the two static buses.
+3. **Every vanilla sweep says so:** a `Vanilla` helper (`items()`, `blocks()`, `entityTypes()`: `minecraft:` ids only)
+   replaces each of the 16 iterations; a tag-based sweep filters through it too. A ratchet test (common's test source
+   set, like `RegistryKeyRatchetTest`) fails on any `BuiltInRegistries.<X>` iteration in `clientsmoke/scenario/`
+   outside `Vanilla`. Rejected: letting the modded sword join the vanilla matrices (their expectations key by bare path
+   and vanilla tier names; modded content gets its own scenarios in C.6b, where each expectation is stated).
+
+**C.6a proof:** gate 2; gate 1 common ×3 + loaders 26.3 (+ the ratchet); `assemble` on every node of every loader
+branch (the probe compiles on 26.1.2 / 26.2 / 26.3); gate 14 on Fabric, Quilt, NeoForge, Forge × 26.3, and from each
+log: the tag scan counts include the probe's 2 ores / 1 sword / 1 crop, the compat loader reads **1 file, 0 refused**
+with the filed ore's values, GearScan registers **1 automatic repair + 1 automatic salvage**, the vanilla self-check
+line is unchanged, no ERROR; gate 15 `--only` the families whose sweeps changed, on one 26.3 cell (`mining.,
+herbalism.,combat.,swords.,axes.,repair.,salvage.,fishing.,husbandry.,taming.` + Kitchens' prefix).
+
+**C.6a RESULT (session 120, 2026-11-16, uncommitted tree on `b5c1801c1`) — ✅ DONE (local commit), NOT PUSHED; owner
+review next:**
+- `assemble`-equivalent `probeJar` on **every node of every loader branch** (9 jars, 26.1.2 / 26.2 / 26.3): exit 0, so the
+  fixtures compile against every node; only pre-existing deprecations. Fabric API's `EntityRendererRegistry` is deprecated
+  in 0.161.0: the probe uses vanilla `EntityRenderers.register`, which Fabric API's transitive access wideners open.
+- Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2404 / 2400 / 2400**, 0 failures, stale_xml 0 (C.5 +
+  `VanillaSweepRatchetTest` 2); fabric / neoforge / forge 26.3 = 54 / 18 / 29, 0 failures. ⚠️ The first chain run stopped
+  on `stale_xml=1`: `--rerun` applies only to the task named before it, so `tagBoundTest` (the second suite) was served
+  up to date from my build ten minutes earlier. The chain now re-runs both; the second run was clean.
+- Mutation: one sweep (`Mobs.livingTypes`) back to `BuiltInRegistries.ENTITY_TYPE` → the ratchet FAILS naming
+  `Mobs.java:62`; restored byte-identical.
+- Gate 14 exit 0 on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.0 × 26.3, and on **each**, read from
+  the console: `registered 3 blocks, 4 items, 1 entity type under mcmmo_probe`; the tag scan `4 modded items, 3 modded
+  blocks … sword=1 … ores=2 pickaxe_mineable=2 … crops=1`; `Mod compat files: 1 read, 0 refused; values: block_xp 1,
+  bonus_drops 1`; GearScan `1 damageable modded items, 79 crafting / smithing recipes read; repair … + 1 automatic;
+  salvage … + 1 automatic`; the vanilla self-check line **unchanged** (57 agree, mace, elytra, 18); **no WARN or ERROR
+  names `mcmmo_probe`** on any loader (so registering under a namespace other than the Forge / NeoForge mod id is
+  silent). This is the first in-game proof of an **accepted** mod compat file and an **automatic** modded repair /
+  salvage entry, on all four loaders. Cell YAML dry run: 16 identical, 0 refused (nothing removed).
+- Gate 15 `--only mining.,herbalism.,combat.,swords.,axes.,repair.,salvage.` on fabric-26.3: **56 / 56 PASS** with the
+  fixtures live (the families whose sweeps the probe's sword, ores, crop, monster and repairables could enter). The
+  other sweep edits are mechanical (compile + ratchet); the whole registry runs in C.6b.
+- Review fix: five probe docs / metadata (`fabric.mod.json`, both `mods.toml`, three entrypoint javadocs) said the probe
+  "does nothing" without its property; they now say it always registers the modded content.
+
+**C.6b — the scenarios (stop 2).** `CompatScenarios`: `compat.ore_tier` (probe_ore → 1300 Mining XP, Mining only),
+`compat.file_beats_tag` (filed ore → 1500, not 900), `compat.bonus_drops` (forced roll → a second drop of each ore),
+`compat.sword_xp` (probe_sword hit → Swords XP, Unarmed unmoved), `compat.weapon_tier` (Serrated Strikes reaches the
+ladder tier's target count), `compat.repair` (anvil + iron ingot restores durability, Repair XP), `compat.salvage`
+(at most 2 iron ingots back, Salvage XP), `compat.crop` (mature crop → 50 Herbalism XP + replanted), `compat.monster`
+(probe_monster hit → Combat XP at ×1.0), `compat.inspect.look_at` (a real player's `/mcmmo inspect` looking at the
+probe ore holding the sword: the chat rows name `default: #c:ores + needs_iron_tool` and `automatic: …`).
+`EXPECTED_COUNT` +10. **Proof:** gate 15 `--only compat.` on 4 loaders × 26.3 + `--control` on one cell per loader
+(every compat scenario FAILS unhooked); the whole registry once on fabric-26.3 (the fixtures are live in every
+scenario now); gate 3 boot of the built jar with the probe on 4 loaders × 26.3 (a new server-start path with real
+content).
+
+**Rollback:** each stop is one local commit that `git revert`s cleanly (probe source + data, scenario sweeps, a test).
+Nothing in mcMMO's shipped jar changes in C.6a. Cell YAML: dry-run checked before gate 14 (no new key expected).
+
+**NOT doing in C.6:** probe content on a player's install (never); the fixtures on 26.1.2 / 26.2 at runtime (they
+compile there; gate 15 on 26.3, as C.2 – C.5); a YAML-row-beats-file scenario (unit-proven since C.3: there is no
+in-memory override for `experience.yml` and adding one is test plumbing, not a feature); modded content in the
+vanilla sweeps.
 
 **NOT doing in 88.C:** `/reload` / mid-session `/datapack enable` re-reads (a per-world-session read, like the YAML);
 tables beyond the owner's scope (Smelting / Alchemy / Fishing loot / treasures / Excavation XP for modded soil, which

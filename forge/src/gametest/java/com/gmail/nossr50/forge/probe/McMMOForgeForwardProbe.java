@@ -17,15 +17,19 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
  * The forward probe on Forge (TODO.md 85.H H.2), written as gate 6's stand-in here (gate 6 deleted, §87.F): on a
  * real server it drives each of mcMMO's server-side forwards and each forge-only mixin copy through vanilla's own code path with a
  * {@link ProbePlayer}, and writes {@code PASS <n>} or {@code FAIL: <names>} to the file {@code -Dmcmmo.forwardProbe}
- * names. Without that property it does nothing. Common's {@link ProbeRun} has the steps (ruling 9); this is Forge's
- * adapter.
+ * names. Without that property it only registers the probe's modded content (TODO.md 88.C C.6, every run). Common's
+ * {@link ProbeRun} has the steps (ruling 9); this is Forge's adapter.
  */
 @Mod("mcmmo_gametest")
 public final class McMMOForgeForwardProbe {
 
     public McMMOForgeForwardProbe(FMLJavaModLoadingContext context) {
+        // Every run of the probe, whatever it was started for (TODO.md 88.C C.6): content is all or nothing, and on a
+        // client its monster's renderer with it (one in view with no renderer crashes).
+        McMMOForgeProbeContent.register(context.getModBusGroup());
         // Gate 14's driver (H.3): Forge's @Mod has no dist, so the client half is started from here.
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            McMMOForgeProbeContentClient.register();
             McMMOForgeClientSmoke.init();
         }
         final String out = System.getProperty("mcmmo.forwardProbe");

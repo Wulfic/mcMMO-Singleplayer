@@ -21,6 +21,8 @@ public final class McMMOFabricClientSmoke implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // Unconditional: the probe's monster is registered on every run, and one in view with no renderer crashes.
+        McMMOFabricProbeContentClient.register();
         ClientDriver.fromSystemProperties(ProbeRecorder::count, new McMMOFabricScreenCheck()).ifPresentOrElse(smoke -> {
             ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
                 smoke.onScreenOpened(screen);

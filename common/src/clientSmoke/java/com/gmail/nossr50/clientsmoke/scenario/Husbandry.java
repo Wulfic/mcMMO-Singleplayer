@@ -147,7 +147,7 @@ final class Husbandry {
     /** Every priced row's entity, in id order: the sweep's items, read from the config. */
     static List<String> pricedPaths() {
         final TreeSet<String> paths = new TreeSet<>();
-        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+        for (EntityType<?> type : Vanilla.entityTypes()) {
             if (experience().getHusbandryBreedXp(Mobs.configKey(type)) > 0) {
                 paths.add(Mobs.name(type));
             }
@@ -253,7 +253,7 @@ final class Husbandry {
             return new ItemStack(item, 64);
         }
         require(mob instanceof Animal, "a " + Mobs.name(mob.getType()) + " has no isFood and no measured food");
-        for (Item item : BuiltInRegistries.ITEM) {
+        for (Item item : Vanilla.items()) {
             final ItemStack stack = new ItemStack(item, 64);
             if (((Animal) mob).isFood(stack)) {
                 return stack;

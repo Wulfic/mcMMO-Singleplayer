@@ -6,6 +6,7 @@ import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -29,7 +30,9 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = "mcmmo_gametest", dist = Dist.CLIENT)
 public final class McMMONeoForgeClientSmoke {
 
-    public McMMONeoForgeClientSmoke() {
+    public McMMONeoForgeClientSmoke(IEventBus modBus) {
+        // Unconditional: the probe's monster is registered on every run, and one in view with no renderer crashes.
+        McMMONeoForgeProbeContentClient.register(modBus);
         ClientDriver.fromSystemProperties(ProbeRecorder::count, new McMMONeoForgeScreenCheck()).ifPresentOrElse(smoke -> {
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ScreenEvent.Opening.class,
                     event -> smoke.onScreenOpened(event.getNewScreen()));
