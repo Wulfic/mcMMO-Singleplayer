@@ -108,6 +108,22 @@ public interface Step {
         return waitTicks("wait " + ticks + " ticks", ctx -> ticks);
     }
 
+    /**
+     * After a teleport to the arena origin: the client stands there AND the server has the client's confirmation of the
+     * teleport (TODO.md §92 M1), each within {@code timeoutTicks}, else INCONCLUSIVE. The position alone held at once
+     * when the teleport was to where the player already stood, and the late packet then reset an aim made after it.
+     */
+    static Step atArena(String what) {
+        return atArena(what, 100);
+    }
+
+    static Step atArena(String what, int timeoutTicks) {
+        return sequence(what, List.of(
+                untilClient(what, ScenarioContext::clientAtOrigin, timeoutTicks, Verdict.Kind.INCONCLUSIVE),
+                untilServer("the server has the client's teleport confirmation", ScenarioContext::teleportConfirmed,
+                        timeoutTicks, Verdict.Kind.INCONCLUSIVE)));
+    }
+
     /** The steps in order, as one. */
     static Step sequence(String what, List<Step> steps) {
         return new Step() {

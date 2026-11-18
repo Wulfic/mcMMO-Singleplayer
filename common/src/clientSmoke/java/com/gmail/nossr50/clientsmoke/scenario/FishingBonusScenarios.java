@@ -351,8 +351,7 @@ final class FishingBonusScenarios {
         steps.add(round.boat()
                 ? Step.untilClient("the client sits in the boat", ctx -> ctx.minecraft().player != null
                         && ctx.minecraft().player.isPassenger(), 100, Verdict.Kind.INCONCLUSIVE)
-                : Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE));
+                : Step.atArena("the client is at the arena"));
         for (Fishing.WaitPin pin : List.of(Fishing.WaitPin.LOW, Fishing.WaitPin.HIGH)) {
             steps.add(waitCast(round, pin));
         }
@@ -863,8 +862,7 @@ final class FishingBonusScenarios {
                     round.draws().run();
                     draws[0] = Rolls.forcedDraws();
                 }),
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 Fishing.hookCreature(round.name(), creature),
                 Step.server("score the shake", ctx -> {
                     final int drawn = Rolls.forcedDraws() - draws[0];
@@ -1023,8 +1021,7 @@ final class FishingBonusScenarios {
                     before.clear();
                     before.putAll(ctx.skillSnapshot());
                 }),
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 Fishing.castOnly(round.name(), Fishing.CAST_PITCH, ctx -> {
                     final FishingHook hook = ctx.player().fishing;
                     require(!hook.isInWater(), round.name() + ": the cast fell into water, not onto the ice");

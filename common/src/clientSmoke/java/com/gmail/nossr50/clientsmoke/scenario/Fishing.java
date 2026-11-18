@@ -274,8 +274,7 @@ public final class Fishing {
     /** The client is at the arena and holds a rod: a cast before the client has the rod sends no hook out. */
     private static List<Step> clientReady() {
         return List.of(
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 clientHoldsRod());
     }
 

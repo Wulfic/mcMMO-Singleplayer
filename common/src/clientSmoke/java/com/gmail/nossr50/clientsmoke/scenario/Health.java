@@ -4,7 +4,8 @@ import com.gmail.nossr50.clientsmoke.probe.ProbeRecorder;
 import java.util.OptionalDouble;
 
 /**
- * A strike's "before" health, taken where the hit itself reached mcMMO (TODO.md §87 T2).
+ * A strike's "before" health, taken where the hit itself reached mcMMO (TODO.md §87 T2), and its "after", taken where
+ * the hit landed (§92 M1).
  *
  * <p>{@link Actions#attack} and {@link Ranged} first read the target's health while they wait for a full charge or
  * aim the shot, some ticks before the hit lands. A creature that heals in between makes that reading stale: a horse
@@ -34,6 +35,24 @@ final class Health {
         if (before != polled) {
             ctx.note(String.format("%s: the target had %.2f health when polled and %.2f as the hit landed", key,
                     polled, before));
+        }
+    }
+
+    /**
+     * Server thread, in the poll that saw the hit: {@code key.after} is the health where the target's last
+     * {@code actuallyHurt} since {@code forwardsBefore} returned, or {@code polled} when none is kept (a creature that
+     * handles its own hits, or a player, whose {@code actuallyHurt} is its own). The poll runs a server tick or more
+     * after the hit, and a creature that heals in {@code aiStep} reads high there: an allay at 13 polled 14 and a
+     * correct 16 XP read as one health too many (§92 M1, two whole-registry runs, a different victim each time).
+     */
+    static void afterTheHit(ScenarioContext ctx, String key, int entityId, int forwardsBefore, float polled) {
+        final OptionalDouble atHit = ProbeRecorder.healthAfterLastHurtAfter(entityId, forwardsBefore);
+        final float after = atHit.isPresent() ? (float) atHit.getAsDouble() : polled;
+        ctx.remember(key + ".after", after);
+        ctx.remember(key + ".afterPolled", polled);
+        if (after != polled) {
+            ctx.note(String.format("%s: the target had %.2f health as the hit landed and %.2f when polled", key,
+                    after, polled));
         }
     }
 }

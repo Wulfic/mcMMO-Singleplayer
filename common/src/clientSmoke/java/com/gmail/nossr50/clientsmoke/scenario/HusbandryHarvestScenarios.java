@@ -59,6 +59,8 @@ public final class HusbandryHarvestScenarios {
     /** Down and ahead: the egg lands a block or two in front of the player. */
     private static final float EGG_PITCH = 60.0F;
     private static final double COUNT_RADIUS = 12.0D;
+    /** How far a failed egg round looks for its egg and for chickens, to tell a missing hatch from one out of reach. */
+    private static final double WIDE_RADIUS = 48.0D;
 
     /**
      * While set, {@code BroodProbeMixin} hands mcMMO a missed roll in place of vanilla's own 1-in-8 and 1-in-32, so
@@ -180,8 +182,7 @@ public final class HusbandryHarvestScenarios {
                     draws.accept(ctx);
                     before[1] = Rolls.forcedDraws();
                 }),
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 verb.creature == null
                         ? Actions.useItemOn("use the " + verb.tool + " on the hive", HusbandryScenarios::hivePos,
                                 Direction.WEST)
@@ -373,8 +374,7 @@ public final class HusbandryHarvestScenarios {
                     ctx.holdInMainHand(new ItemStack(Items.GLASS_BOTTLE));
                     Rolls.set(Rolls.Mode.OFF);
                 }),
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 Actions.useItemOn("rob the hive", HusbandryScenarios::hivePos, Direction.WEST),
                 Step.server(name + ": score", ctx -> {
                     Rolls.set(Rolls.Mode.NATURAL);
@@ -543,6 +543,7 @@ public final class HusbandryHarvestScenarios {
             int drawCount) {
         final int[] before = new int[1];
         final int[] flying = new int[1];
+        final Vec3[] lastEgg = new Vec3[1];
         return Step.sequence(name, List.of(
                 Step.server(name + ": one egg in hand, vanilla's dice pinned to a miss", ctx -> {
                     Husbandry.home(ctx);
@@ -552,9 +553,9 @@ public final class HusbandryHarvestScenarios {
                     pinVanillaEgg = true;
                     draws.accept(ctx);
                     before[0] = Rolls.forcedDraws();
+                    lastEgg[0] = null;
                 }),
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 // 🔴 Vanilla drops a use, silently, while the server awaits a position confirmation (see
                 // Actions.useItemOn): measured once in 21 cells here (quilt 26.3, the egg never left the hand). A player
                 // whose throw is swallowed throws again, so this does, and names every resend.
@@ -571,15 +572,23 @@ public final class HusbandryHarvestScenarios {
                         ctx.note(name + ": the throw was resent " + (throwsMade - 1) + "x before it left the hand");
                     }
                 }),
-                Step.untilServer("the egg has landed", ctx -> (flying[0] = eggsNear(ctx)) == 0, EGG_TIMEOUT_TICKS,
+                Step.untilServer("the egg has landed", ctx -> {
+                    lastEgg[0] = eggSeen(ctx, lastEgg[0]);
+                    return (flying[0] = eggsNear(ctx)) == 0;
+                }, EGG_TIMEOUT_TICKS,
                         Verdict.Kind.INCONCLUSIVE, () -> flying[0] + " egg(s) still in flight"),
                 Step.server(name + ": score", ctx -> {
                     final int drawn = Rolls.forcedDraws() - before[0];
                     Rolls.set(Rolls.Mode.NATURAL);
                     pinVanillaEgg = false;
                     final int hatched = chicksNear(ctx);
+                    // TODO.md §92 M1: a whole-registry run hatched 0 where 1 or 4 were due, and --only passed. The
+                    // FAIL names everything needed to tell a missing hatch from a hatch out of reach.
+                    final String seen = hatched == chicks ? "" : "; " + drawn + " of " + drawCount + " forced rolls "
+                            + "drawn; egg last seen " + offset(ctx, lastEgg[0]) + "; " + chickensAround(ctx);
                     Mobs.clear(ctx);
-                    check(hatched == chicks, name + ": the egg hatched " + hatched + " chicks, " + chicks + " due");
+                    check(hatched == chicks, name + ": the egg hatched " + hatched + " chicks, " + chicks + " due"
+                            + seen);
                     check(drawn == drawCount, name + ": the egg drew " + drawn + " forced rolls, " + drawCount + " due");
                     ctx.note(name + ": " + hatched + " chick(s)");
                 })));
@@ -591,6 +600,33 @@ public final class HusbandryHarvestScenarios {
 
     private static int eggsNear(ScenarioContext ctx) {
         return ctx.level().getEntitiesOfClass(ThrownEgg.class, around(ctx)).size();
+    }
+
+    /** The thrower's egg nearest the arena within {@link #WIDE_RADIUS}, or {@code previous} when none is in flight. */
+    private static Vec3 eggSeen(ScenarioContext ctx, Vec3 previous) {
+        final List<ThrownEgg> eggs = ctx.level().getEntitiesOfClass(ThrownEgg.class,
+                new AABB(ctx.origin()).inflate(WIDE_RADIUS), egg -> egg.getOwner() == ctx.player());
+        return eggs.isEmpty() ? previous : eggs.get(0).position();
+    }
+
+    private static String offset(ScenarioContext ctx, Vec3 at) {
+        if (at == null) {
+            return "never";
+        }
+        final Vec3 o = Vec3.atBottomCenterOf(ctx.origin());
+        return String.format("at %+.1f %+.1f %+.1f", at.x - o.x, at.y - o.y, at.z - o.z);
+    }
+
+    /** Every chicken within {@link #WIDE_RADIUS} of the arena: its age and where it stands, relative to the origin. */
+    private static String chickensAround(ScenarioContext ctx) {
+        final List<AgeableMob> chickens = ctx.level().getEntitiesOfClass(AgeableMob.class,
+                new AABB(ctx.origin()).inflate(WIDE_RADIUS), mob -> "chicken".equals(Mobs.name(mob.getType())));
+        final StringBuilder out = new StringBuilder(chickens.size() + " chicken(s) within " + (int) WIDE_RADIUS);
+        for (AgeableMob chicken : chickens) {
+            out.append(" [age ").append(chicken.getAge()).append(chicken.isAlive() ? "" : " dead").append(' ')
+                    .append(offset(ctx, chicken.position())).append(']');
+        }
+        return out.toString();
     }
 
     private static int chicksNear(ScenarioContext ctx) {

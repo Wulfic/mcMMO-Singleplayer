@@ -32,11 +32,13 @@
     "FishingListenerProbeMixin",
     "FoodDataProbeAccessor",
     "FurnaceProbeAccessor",
+    "HitHealthProbeMixin",
     "HusbandryManagerProbeAccessor",
     "MovementManagerProbeAccessor",
     "PlayerProfileProbeAccessor",
     "RollDrawProbeMixin",
     "SelectiveBreedingProbeMixin",
+    "ServerGamePacketListenerProbeAccessor",
     "TickSchedulerEntryProbeAccessor",
     "TickSchedulerProbeAccessor",
     "TravelRecordProbeMixin"

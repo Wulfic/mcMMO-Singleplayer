@@ -211,8 +211,7 @@ final class HusbandryScenarios {
                     ctx.note(path + ": grew, paid " + expected);
                     Husbandry.home(ctx);
                 }),
-                Step.untilClient("the client is back at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE)));
+                Step.atArena("the client is back at the arena")));
     }
 
     /**

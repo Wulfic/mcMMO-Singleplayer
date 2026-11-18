@@ -105,10 +105,10 @@ section or open row it names. Update this list in the commit that changes a stat
 
 1. ✅ **§90**, the clean break + the comment-keeping writer (session 105).
 2. ✅ **§88, the owner's feature requests.** 88.A, 88.B, 88.D and 88.E are done (sessions 106 – 113). **88.C** (modded
-   items and blocks) is done (sessions 114 – 123; C.7, the mod-author docs + JSON Schema, session 123). Owner review of
-   C.7 pending.
-3. **Open rows I can close** (*Open rows* below): gate 15's whole-registry timeout and its order-dependence (both
-   block 85.J's release proof); the YAML Repair / Salvage `short` durability wrap; enchantment ids keyed by path; the
+   items and blocks) is done (sessions 114 – 123; C.7, the mod-author docs + JSON Schema, session 123). Owner accepted
+   C.7 (session 124).
+3. **Open rows I can close** (*Open rows* below): ✅ gate 15's whole-registry timeout and its order-dependence
+   (§92 M1, session 125); the YAML Repair / Salvage `short` durability wrap; enchantment ids keyed by path; the
    comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per node, or retire with a reason);
    re-check the Forge mooshroom-shears patch; the stated coverage gaps, each closed or given a written disposition
    (respawn on NeoForge / Forge gets a gate 15 death scenario); the `Backport-of:` trailer row (to be closed as not
@@ -732,6 +732,91 @@ archived text; any code.
 
 ---
 
+## §92 — the open rows that block 85.J's release proof, and the play-test (session 124) — ⬜ IN PROGRESS
+
+**Owner, session 124:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*, taken as the yes on C.7. Asked about the two owner-only blockers (the live play-test, the Forge upstream
+report): *"you test theem"*. So the play-test is mine now (M2). **Filing** the Forge report is outward-facing and in
+the owner's name: I re-verify the bug and hand over the draft; it is filed only on the owner's explicit go.
+**Restore point** `fe95b52de`. Never stage `.gitignore` or the 6 plaque json files (not ours).
+
+**Milestones — each a stop for the owner's review:**
+- **M1 — gate 15's whole registry: order-independent and inside its timeout** (the two 🔴 open rows below).
+- **M2 — the play-test, by me in the real client:** Taming (a passive wolf closes on a zombie shot at ~25 blocks;
+  sneak-right-click with a bone) as gate 15 scenarios where none exist yet; the Skills tab, its locked rows and the
+  greyed state, captured as screenshots from the real client and looked at; the Forge mooshroom shear dupe re-tested
+  on the newest Forge build of each 26.1.x line.
+
+### M1 — plan
+
+**Read before planning** (both whole-registry runs' result files, s115 and s122):
+- `combat.xp.every_entity`: the victim moves (allay in s115, skeleton_horse in s122), and both misses are the same
+  shape: the XP is legacy's figure for **one more** health than the before/after reading shows (allay 16 = 8 × 2 for
+  20 → 13; skeleton_horse 80 = 8 × 10 for 15 → 8). `Actions.attack` already takes "before" at the hit (`Health`,
+  §87 T2) but still **polls** "after" a tick later, and both creatures heal in `aiStep` (an allay 1 every 10 ticks,
+  `AbstractHorse` 1 in 900 per tick). **Hypothesis 1:** a heal between the hit and the poll; not order-dependence at
+  all, a timing flake whose odds grow with the sweep.
+- `husbandry.brood` / `.rate`: every round that **expects** a chick hatched 0; every round expecting 0 passed. The
+  hatch check runs before the draw-count check, so whether mcMMO drew the rolls is unknown. Vanilla
+  (`ThrownEgg.onHit`, 26.3 bytecode) creates each chick, `setAge(-24000)`, then `fudgePositionAfterSizeChange`;
+  a failed fudge **breaks the loop silently**. Unknown so far; reproduce first.
+
+**Steps:**
+1. Reproduce brood with `--only husbandry.` (one skill's scenarios, a few minutes), then widen by prefix until it
+   fails. Make a brood failure **diagnose itself** either way: every chicken within 32 blocks (age, position), where
+   the egg was last seen, and the draw count, in the FAIL line.
+2. Fix hypothesis 1 at its root: the probe records the target's health **after** `actuallyHurt` for the hit
+   (as `Health` does for "before"), and `Actions.attack`'s "after" uses it. A scenario that fails if the polled value
+   is used again (a target that heals every tick).
+3. Timeout: the default `--scenarios` budget scales with the number of scenarios the run will execute (measured 62 min
+   for 228 on fabric-26.3; budget = fixed overhead + a per-scenario allowance with ~2x headroom). A timeout prints
+   how far the run got, and is **exit 2** (nothing proven) unless a scenario already FAILED (exit 1).
+4. Proof: gate 1 (all nodes), gate 2, the whole registry on fabric-26.3 **twice** and on one other loader once,
+   228 / 228 each, under the **default** timeout.
+
+**NOT doing in M1:** the other open rows (durability `short`, enchantment ids, comment pass, pins, gates 4 / 12):
+they follow, in that order, after M2; any change to what mcMMO pays.
+
+**Found (session 124).** Neither failure was order-dependence of game state; both were scenario-harness timing, and
+mcMMO paid correctly every time.
+- **`combat.xp.every_entity`: hypothesis 1 confirmed.** A heal between the hit and the poll. Fix: the probe reads the
+  victim's health at every return of `LivingEntity.actuallyHurt` (`HitHealthProbeMixin`,
+  `ProbeRecorder.recordHurt` / `healthAfterLastHurtAfter`), and `Actions.attack` scores "after" from it
+  (`Health.afterTheHit`). New scenario **`combat.xp.healing_target`** (a cow with Regeneration X, swung until one
+  swing's poll shows the heal; every swing scored): PASS ("landed at 92.0, polled at 93.0, round 1"), and with the
+  polled value restored it FAILs exactly as s122 did ("SWORDS gained 80.0 XP for 100.0 -> 93.0 health; legacy's
+  formula says 69.0 to 70.0"). `EXPECTED_COUNT` 228 -> **229**.
+- **`husbandry.brood` / `.rate`: a teleport race.** `--only husbandry.` 22/22; bisect half A (mining .. taming +
+  brood) 88/88; half B (fishing .. spears + brood) 108/110, the brood pair FAILED. The new FAIL text: "2 of 2
+  forced rolls drawn ... 4 chicken(s) within 48 [age -23998 at +14.1 +0.0 +0.1] x4". mcMMO drew both rolls and
+  the chicks hatched, **14 blocks out**, past the 12-block count: a flat throw. Each egg round re-homes the player
+  with a teleport (pitch 0) to where they already stand, so the "client is at the arena" wait held at once; the
+  client aimed 60 degrees down, and the late teleport packet reset the pitch before the throw. A loaded long run loses
+  that race. Fix: `Step.atArena` waits for the position **and** the server's teleport confirmation
+  (`ServerGamePacketListenerProbeAccessor`, `awaitingPositionFromClient == null`; same field on all four MC
+  versions); all 14 `clientAtOrigin` waits replaced. Half B with the fix: **110/110**. The failing direction is the
+  unfixed code itself, measured three times (s115, s122, half B today).
+- **Timeout:** default budget = 600 s + 30 s x the registered count (229 -> 7470 s); a killed run is **exit 2**
+  ("NOTHING PROVEN", how far it got) unless a wrong verdict is already in the console (exit 1). Self-test 100 -> 107;
+  mutation (a FAIL never counts as wrong) turns 3 checks red.
+- Brood's FAIL now names the draws, where the egg was last seen and every chicken within 48 blocks: kept, since
+  it is what found the race.
+
+**M1 RESULT (sessions 124 – 125, 2026-11-17 / 18, tree on `fe95b52de` + M1; ✅ DONE):**
+- Gate 2 exit 0. Gate 1: common 26.3 / 26.2 / 26.1.2 = **2416 / 2412 / 2412** (each +3,
+  `ProbeRecorderDamageHealthTest`), fabric / neoforge / forge 26.3 = **54 / 18 / 29**, 0 failures, stale_xml 0.
+- `client-world-check.sh --self-test` 107 / 107.
+- Gate 15, the whole registry under the **default** budget (7470 s), session 125, 2026-11-18: fabric-26.3 run 1
+  **229 / 229** exit 0 in 3769 s; run 2 **229 / 229** exit 0 in 3780 s; neoforge-26.3 (26.3.0.99) **229 / 229** exit 0
+  in 3775 s. In all three: `combat.xp.healing_target` saw its heal in round 1 (landed 92.0, polled 94.0);
+  `every_entity` 91 of 92 types (armor_stand skipped as before); `husbandry.brood` / `.rate` hatched the chicks due.
+- `--only combat.xp.healing_target` on quilt-26.3 (0.30.2) and forge-26.3 (66.1.0): PASS, exit 0 each (landed 92.0,
+  polled 93.0), so both new probe mixins apply on all four loaders; `--control` on fabric-26.3: the scenario FAILED
+  (0 XP for 100 → 92), control held, exit 0.
+- Both 🔴 open rows below closed by this result.
+
+---
+
 ## Open rows — everything not done, in one place
 
 *Collected by §86 from the closed sections they were raised in. Each was checked against the code before it was
@@ -742,14 +827,17 @@ stayed in the archive).*
 (session 103): every row here is done before 2.0.0 ships**, in the order of *What's left before 2.0* (top of this file): §90, §88, these rows, then
 85.J release plumbing (2.0.0), 85.K `master` strip, 85.L the old per-line releases, 85.M docs.
 
-- [ ] 🔴 **Gate 15's default client timeout cannot fit the whole registry any more** (found 88.C C.1, session 115).
+- [x] ✅ **Closed by §92 M1 (session 125):** default budget now 600 s + 30 s × registered count, a kill is exit 2.
+      🔴 **Gate 15's default client timeout cannot fit the whole registry any more** (found 88.C C.1, session 115).
       `client-world-check.sh` gives a `--scenarios` run 2400 s unless `CLIENT_CHECK_TIMEOUT` is set, sized when the
       suite had 29 scenarios (§87.C3). With 218, fabric-26.3 had passed 132 / 218 (0 failed, steady progress) when
       it was killed at 2400 s: about 66 minutes for the whole registry on this machine. 85.J's release proof runs the
       whole registry on every cell, so it must set `CLIENT_CHECK_TIMEOUT` (C.1 used 5400) or the default must scale
       with the count. A timeout is exit 1 here, which is misleading: nothing failed, nothing was proven. Measured
       (88.C C.6b, session 122): 228 scenarios took 62 min on fabric-26.3 under `CLIENT_CHECK_TIMEOUT=5400`.
-- [ ] 🔴 **Gate 15's whole registry is not order-independent** (found 88.C C.1, session 115). In one 218-scenario
+- [x] ✅ **Closed by §92 M1 (session 125):** not order-dependence; two harness timing races (a heal before the poll,
+      a late teleport packet resetting the aim). Whole registry 229 / 229 three times.
+      🔴 **Gate 15's whole registry is not order-independent** (found 88.C C.1, session 115). In one 218-scenario
       run on fabric-26.3, `combat.xp.every_entity` (allay: 16 XP for 20 → 13 health, formula says 13 – 14),
       `husbandry.brood` and `husbandry.brood.rate` ("the egg hatched 0 chicks, 4 due") FAILED and
       `fishing.ice_fishing` was INCONCLUSIVE; the same jar with `--only` those four passed 8 / 8 over two runs. Suspects:

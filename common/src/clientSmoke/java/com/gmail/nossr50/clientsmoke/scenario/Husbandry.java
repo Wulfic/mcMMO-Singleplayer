@@ -356,8 +356,7 @@ final class Husbandry {
             home(ctx);
             Rolls.set(Rolls.Mode.NATURAL);
         }));
-        steps.add(Step.untilClient("the client is back at the arena", ScenarioContext::clientAtOrigin, 100,
-                Verdict.Kind.INCONCLUSIVE));
+        steps.add(Step.atArena("the client is back at the arena"));
         return Step.sequence(name, steps);
     }
 

@@ -54,6 +54,8 @@ final class CombatScenarios {
     /** A sweep over every living type this Minecraft registers. */
     private static final int SWEEP_TIMEOUT_TICKS = 20 * 60 * 8;
     static final String HIT = "hit";
+    /** How many swings {@link #healingTarget} may take to see one heal between the hit and the poll (each ~1 in 2). */
+    private static final int HEAL_SWINGS = 12;
     private static final Set<PrimarySkillType> NOTHING = EnumSet.noneOf(PrimarySkillType.class);
 
     private CombatScenarios() {
@@ -67,6 +69,7 @@ final class CombatScenarios {
                 origins(),
                 originRoutes(),
                 ownPet(),
+                healingTarget(),
                 hunterEveryEntity(),
                 hunterGates(),
                 unarmored(),
@@ -473,6 +476,37 @@ final class CombatScenarios {
         if (ctx.skillLevel(PrimarySkillType.SWORDS) < stab) {
             ctx.setLevel(PrimarySkillType.SWORDS, stab);
         }
+    }
+
+    /**
+     * The swing is scored on the health where the hit LANDED, not where the poll a tick later found it (TODO.md §92 M1):
+     * two whole-registry runs failed {@code every_entity} on whichever creature healed in that window (an allay, then
+     * a skeleton horse). A cow with 100 health and Regeneration X heals 1 every tick, so a swing whose poll came a
+     * tick after the hit reads 1 or more high there. Swung until one swing shows that heal (the hit and the poll
+     * share a tick about half the time), every swing scored; reverting {@code Health.afterTheHit} to the polled
+     * health fails the healed swing.
+     */
+    static Scenario healingTarget() {
+        return new Scenario("combat.xp.healing_target", "the unhooked control: a swing nobody hooks pays nothing",
+                List.of(
+                Step.server("the arena", CombatScenarios::arena),
+                Step.repeat("combat.healing", HEAL_SWINGS, () -> scoredHit("a cow that heals every tick",
+                        EntitySpawnReason.NATURAL, CombatScenarios::healingCow, netheriteSword(),
+                        PrimarySkillType.SWORDS, CombatScenarios::nothingElse),
+                        ctx -> ctx.recallFloat(HIT + ".afterPolled") > ctx.recallFloat(HIT + ".after"),
+                        "no swing's poll saw the cow heal after the hit landed"),
+                Step.server("name the heal", ctx -> ctx.note("the healed swing landed at "
+                        + ctx.recallFloat(HIT + ".after") + " and was polled at " + ctx.recallFloat(HIT + ".afterPolled")
+                        + ", round " + ctx.recallInt("combat.healing.rounds")))));
+    }
+
+    private static LivingEntity healingCow(ScenarioContext ctx) {
+        final LivingEntity cow = creature(ctx, Mobs.type("cow"), EntitySpawnReason.NATURAL);
+        cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100.0D);
+        cow.setHealth(100.0F);
+        // Amplifier 9: MobEffect's interval 50 >> 9 is 0, which vanilla reads as every tick.
+        cow.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 60 * 60, 9, false, false));
+        return cow;
     }
 
     private static LivingEntity sturdyWolf(ScenarioContext ctx, boolean tamed) {

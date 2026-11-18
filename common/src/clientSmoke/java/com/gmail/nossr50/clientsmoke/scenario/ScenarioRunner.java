@@ -301,8 +301,7 @@ public final class ScenarioRunner implements ClientDriver {
         // A scenario that ended early never reached its settle: its ability and lower tasks run out first (§87.D1).
         steps.add(Abilities.quiet());
         steps.add(Step.server("reset the player and move them to the arena", ScenarioContext::reset));
-        steps.add(Step.untilClient("the client applies the arena teleport", ScenarioContext::clientAtOrigin,
-                TELEPORT_TIMEOUT_TICKS, Verdict.Kind.INCONCLUSIVE));
+        steps.add(Step.atArena("the client applies the arena teleport", TELEPORT_TIMEOUT_TICKS));
         steps.add(Step.untilClient("the client plays in SURVIVAL", ScenarioContext::clientInSurvival,
                 TELEPORT_TIMEOUT_TICKS, Verdict.Kind.INCONCLUSIVE));
         // The server only accepts a use-on once the client has confirmed the teleport, a tick after it applied it.

@@ -225,6 +225,33 @@ scenario_verdict() {  # loader, mc, build, client_rc, console, result, mode (run
 }
 scenario_refused() { echo "   gate 15: $1" >&2; echo fail; }
 
+# Gate 15's default client budget (TODO.md §92 M1): a fixed allowance for the install, launch and world creation, plus
+# SCENARIO_SECONDS_EACH per registered scenario. Measured: 228 scenarios in 62 min on fabric-26.3 (16 s each, s122),
+# so 30 s each is about 2x headroom. The old flat 2400 s was sized for 29 scenarios (§87.C3) and killed a healthy
+# 218-scenario run at 132 (§88.C C.1). Sized on the whole registry even under --only: the selected count is only known
+# inside the game, and a budget only costs time when the client hangs.
+SCENARIO_FIXED_SECONDS=600
+SCENARIO_SECONDS_EACH=30
+scenario_timeout_default() {  # registered count
+    [[ "$1" =~ ^[1-9][0-9]*$ ]] || { echo 2400; return 0; }
+    echo $(( SCENARIO_FIXED_SECONDS + SCENARIO_SECONDS_EACH * $1 ))
+}
+
+# A gate 15 client killed by the budget (TODO.md §92 M1). Echoes fail | timeout. A run cut short proved nothing, so it
+# is never a pass; but a FAIL or INCONCLUSIVE already in the console (a PASS or INCONCLUSIVE under the control) is a
+# real verdict and stays fail. Otherwise 'timeout', which exits 2: before §92 a kill read as exit 1, "the check
+# failed", when nothing had failed. Stderr names how far the run got.
+scenario_timeout_verdict() {  # console, mode (run|control), registered count
+    local console="$1" mode="$2" expected="$3" done=0 wrong=0 bad
+    [[ "$mode" == control ]] && bad='PASS|INCONCLUSIVE' || bad='FAIL|INCONCLUSIVE'
+    if [[ -f "$console" ]]; then
+        done=$(grep -acE 'mcMMO scenarios: (PASS|FAIL|INCONCLUSIVE) [a-z]' "$console")
+        wrong=$(grep -acE "mcMMO scenarios: ($bad) [a-z]" "$console")
+    fi
+    echo "   gate 15: the client was killed by the budget after $done of $expected scenario verdicts ($wrong wrong for a $mode run)" >&2
+    if (( wrong > 0 )); then echo fail; else echo timeout; fi
+}
+
 # The client dir is where this script deletes (mods/*.jar, the stale result), so it must sit inside the real
 # installs' root, or a temp dir (the self-test). 🔑 Each root ends in `/`, as boot-check's work_dir_ok.
 client_dir_ok() {  # dir
@@ -329,16 +356,21 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
     ( cd "$game" && MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${cmd[@]}" ) > "$console" 2>&1 &
     pid=$!
     waited=0
+    timed_out=""
     while kill -0 "$pid" 2>/dev/null && (( waited < CLIENT_TIMEOUT )); do sleep 2; waited=$((waited + 2)); done
     if kill -0 "$pid" 2>/dev/null; then
         echo "❌ the client was still running after ${CLIENT_TIMEOUT}s; killing it (pid $pid, ours)" >&2
         kill_ours "$pid"
+        timed_out=1
     fi
     wait "$pid"; rc=$?
     echo "=== client exit: $rc"
 
     if [[ -n "$SCENARIOS_MODE" ]]; then
         verdict="$(scenario_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result" "$SCENARIOS_MODE" "$(scenario_expected)" "$SCENARIO_ONLY")"
+        if [[ -n "$timed_out" && "$verdict" != env ]]; then
+            verdict="$(scenario_timeout_verdict "$console" "$SCENARIOS_MODE" "$(scenario_expected)")"
+        fi
     else
         verdict="$(installed_client_verdict "$loader" "$mc" "$build" "$rc" "$console" "$result")"
     fi
@@ -373,6 +405,10 @@ run_installed() {  # loader, build, mc, probe jar, mcmmo jar, fabric-api coordin
         env)
             echo "❌ NOTHING PROVEN: the game never launched on $name $build for Minecraft $mc (client exit $rc). This is not a verdict on the mod." >&2
             echo "   Read $console." >&2
+            return 2 ;;
+        timeout)
+            echo "❌ NOTHING PROVEN: gate 15 on $name $build (Minecraft $mc) ran out of its ${CLIENT_TIMEOUT}s budget with nothing wrong so far." >&2
+            echo "   Not a pass and not a failure: re-run with a larger CLIENT_CHECK_TIMEOUT, or find what hung in $console." >&2
             return 2 ;;
         *) echo "❌ FAIL: the client launched and the check failed (exit $rc). See $console and $result" >&2; return 1 ;;
     esac
@@ -560,6 +596,30 @@ if [[ "${1:-}" == "--self-test" ]]; then
     else
         echo "  FAIL  scenarios: a run with no console was not env"; fail=$((fail+1))
     fi
+    # The budget and a killed run (TODO.md §92 M1): 7 checks. A kill is never a pass; it is 'timeout' (exit 2) unless a
+    # wrong verdict is already in the console.
+    tochk() {  # name, mode, console lines ('' = no console), want
+        local got
+        rm -f "$tmp/console.log"; [[ -n "$3" ]] && printf '%s\n' "$3" > "$tmp/console.log"
+        got="$(scenario_timeout_verdict "$tmp/console.log" "$2" 228 2>/dev/null)"
+        if [[ "$got" == "$4" ]]; then echo "  PASS  $1 (verdict '$got')"; pass=$((pass+1))
+        else echo "  FAIL  $1: got '$got', want '$4'"; fail=$((fail+1)); fi
+    }
+    c_p='[16:27:10] [Render thread/INFO]: mcMMO scenarios: PASS mining.xp 812 every check held'
+    c_f='[16:27:12] [Render thread/INFO]: mcMMO scenarios: FAIL husbandry.brood 3504 the egg hatched 0 chicks'
+    c_i='[16:27:14] [Render thread/INFO]: mcMMO scenarios: INCONCLUSIVE fishing.ice_fishing 9000 no bite'
+    tochk "timeout: 2 PASS then killed                     -> timeout" run "$(lines "$c_p" "$c_p")" timeout
+    tochk "timeout: a FAIL before the kill                 -> fail" run "$(lines "$c_p" "$c_f")" fail
+    tochk "timeout: an INCONCLUSIVE before the kill        -> fail" run "$(lines "$c_i")" fail
+    tochk "timeout: control, 2 FAIL then killed            -> timeout" control "$(lines "$c_f" "$c_f")" timeout
+    tochk "timeout: control, a PASS before the kill        -> fail" control "$(lines "$c_f" "$c_p")" fail
+    tochk "timeout: killed before any console              -> timeout" run "" timeout
+    if [[ "$(scenario_timeout_default 228)" == 7440 && "$(scenario_timeout_default '')" == 2400 \
+            && "$(scenario_timeout_default 10)" -lt "$(scenario_timeout_default 228)" ]]; then
+        echo "  PASS  the budget scales with the registry (228 -> 7440 s; unreadable -> the old 2400)"; pass=$((pass+1))
+    else
+        echo "  FAIL  the budget: 228 -> '$(scenario_timeout_default 228)', '' -> '$(scenario_timeout_default '')'"; fail=$((fail+1))
+    fi
     # The properties, the file's two fixed lines and the count are a CONTRACT with the Java sources.
     printf 'class X {}\n' > "$tmp/NoCount.java"
     if grep -qF "PROPERTY = \"$SCENARIO_PROPERTY\"" "$SCENARIO_RUNNER_SRC" 2>/dev/null \
@@ -734,11 +794,11 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
     echo
     echo "  $pass passed, $fail failed"
-    # A self-test that ran nothing proves nothing: 100 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
+    # A self-test that ran nothing proves nothing: 107 checks are declared above (10 Fabric dev, 25 NeoForge, 16 for
     # the Fabric and Quilt installs: 7 verdicts, 6 refusals, staging, the dir guard, the client ids; 17 for Forge: 8
-    # verdicts, 6 refusals, staging, the dir guard, the ids; 32 for gate 15: 28 verdicts (10 of them --only, §87.C3),
-    # 2 contracts, 2 refusals).
-    [[ "$fail" -eq 0 && "$pass" -eq 100 ]]; exit $?
+    # verdicts, 6 refusals, staging, the dir guard, the ids; 39 for gate 15: 28 verdicts (10 of them --only, §87.C3),
+    # 6 timeout verdicts and the budget (§92 M1), 2 contracts, 2 refusals).
+    [[ "$fail" -eq 0 && "$pass" -eq 107 ]]; exit $?
 fi
 
 # --- arguments ---------------------------------------------------------------------------------
@@ -779,10 +839,11 @@ if [[ -n "$SCENARIO_ONLY" && -z "$SCENARIOS_MODE" ]]; then
     echo "error: --only filters gate 15's scenarios; it needs --scenarios" >&2; exit 2
 fi
 # Gate 15's suite outgrew gate 14's 15 minutes (TODO.md §87.C3: 29 scenarios took ~14 min on Fabric, and a Quilt client
-# that had written its result was still quitting at 900 s and was killed). A scenario run gets 40 minutes unless
-# CLIENT_CHECK_TIMEOUT says otherwise; gate 14 keeps 15.
+# that had written its result was still quitting at 900 s and was killed), then its flat 40 (§92 M1). A scenario run's
+# budget scales with the registry (scenario_timeout_default) unless CLIENT_CHECK_TIMEOUT says otherwise; gate 14 keeps 15.
 if [[ -n "$SCENARIOS_MODE" && -z "${CLIENT_CHECK_TIMEOUT:-}" ]]; then
-    CLIENT_TIMEOUT=2400
+    CLIENT_TIMEOUT="$(scenario_timeout_default "$(scenario_expected)")"
+    echo "=== gate 15 budget: ${CLIENT_TIMEOUT}s for $(scenario_expected) registered scenarios (CLIENT_CHECK_TIMEOUT overrides)"
 fi
 
 abs() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }

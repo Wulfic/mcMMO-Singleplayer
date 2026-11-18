@@ -81,8 +81,7 @@ public final class HusbandryBreedScenarios {
                     Husbandry.prepare(ctx, pair[1], route.setup());
                     setup.accept(ctx);
                 }),
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 Husbandry.feed("feed one " + route.path(), route, pair, 0),
                 Husbandry.feed("feed the other", route, pair, 1),
                 Step.server("the player stands off; their AI on", ctx -> {
@@ -169,8 +168,7 @@ public final class HusbandryBreedScenarios {
                     before.clear();
                     before.putAll(ctx.skillSnapshot());
                 }),
-                Step.untilClient("the client is at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.atArena("the client is at the arena"),
                 Husbandry.feed("feed the first cow", cow, fed, 0),
                 Step.server("score the love", ctx -> {
                     for (AgeableMob mob : inside) {
@@ -314,8 +312,7 @@ public final class HusbandryBreedScenarios {
             calf[0].setNoAi(true);
             calf[0].snapTo(ctx.origin().getX() + 1.5D, ctx.origin().getY(), ctx.origin().getZ() + 0.5D, 90.0F, 0.0F);
         }));
-        steps.add(Step.untilClient("the client is back at the arena", ScenarioContext::clientAtOrigin, 100,
-                Verdict.Kind.INCONCLUSIVE));
+        steps.add(Step.atArena("the client is back at the arena"));
         steps.add(Step.server("wheat in hand; the feed's draw", ctx -> {
             ctx.holdInMainHand(new ItemStack(Items.WHEAT, 4));
             Rolls.set(feedMode);

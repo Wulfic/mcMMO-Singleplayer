@@ -4,6 +4,7 @@ import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.player.PlayerProfile;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.ToolType;
+import com.gmail.nossr50.clientsmoke.scenario.mixin.ServerGamePacketListenerProbeAccessor;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.skills.SkillTools;
@@ -328,6 +329,16 @@ public final class ScenarioContext {
     /** Client thread: the client itself plays in SURVIVAL (the server's game-mode change reached it). */
     boolean clientInSurvival() {
         return minecraft.gameMode != null && minecraft.gameMode.getPlayerMode() == GameType.SURVIVAL;
+    }
+
+    /**
+     * Server thread: the server holds no unconfirmed teleport for the player (TODO.md §92 M1), so the client has
+     * applied the last one, rotation included. {@link #clientAtOrigin} alone cannot say that when the teleport was to
+     * where the player already stood: it holds at once, the client aims, and the late teleport packet then resets the
+     * pitch to 0 (a Brood egg thrown flat landed 14 blocks out, past the count radius, in two whole-registry runs).
+     */
+    boolean teleportConfirmed() {
+        return ((ServerGamePacketListenerProbeAccessor) player().connection).mcmmoScenario$awaitingPosition() == null;
     }
 
     /** Client thread: the client has applied the arena teleport. */

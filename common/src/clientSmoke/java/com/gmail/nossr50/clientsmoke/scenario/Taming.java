@@ -180,8 +180,7 @@ final class Taming {
                     home(ctx);
                     creature[0].discard();
                 }),
-                Step.untilClient("the client is back at the arena", ScenarioContext::clientAtOrigin, 100,
-                        Verdict.Kind.INCONCLUSIVE)));
+                Step.atArena("the client is back at the arena")));
     }
 
     /** Server thread, after a feed or a ride: tamed, or else the attempt paid nothing at all. */
