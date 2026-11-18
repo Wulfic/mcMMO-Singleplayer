@@ -505,6 +505,16 @@ class MixinApplicationTest {
     }
 
     @Test
+    void petReachMixinApplies() {
+        // TODO.md §92 M2: without it the reach boost waits for a sweep that never sees the target (vanilla drops a
+        // target past 16 blocks the tick after taking it), and a wolf sicced at bow range stays at the player's side.
+        assertTrue(Arrays.stream(Mob.class.getDeclaredMethods())
+                        .anyMatch(method -> method.getName().contains("onSetTarget")),
+                "MobTargetEngageMixin did not apply to Mob — a pet sicced past 16 blocks would drop its target "
+                        + "the next tick and never close on what its owner shot");
+    }
+
+    @Test
     //? if <26.3 {
     /*void hoeTillingActionsAccessorApplies() {
         // GitHub #1's gate: SuperAbilityListener asks vanilla's own TILLING_ACTIONS table whether a

@@ -17,6 +17,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.Level;
@@ -39,6 +40,15 @@ import org.jetbrains.annotations.Nullable;
  *       where it is least recoverable.</li>
  *   <li><b>Acquiring a new target is the only part the stance gates</b>, and it needs the profile.</li>
  * </ul>
+ *
+ * <h2>🔴 The boost lands when the target is TAKEN, not at the next sweep (TODO.md §92 M2)</h2>
+ * The sweep alone never fixed the reported bug, and gate 15's {@code taming.pet.reach} is what showed it: a wolf
+ * sicced at 25 blocks held its target for about one tick. Vanilla's {@code TargetGoal.canContinueToUse} ends the goal
+ * once the target is past {@code getFollowDistance()} (bytecode, 26.3), and its {@code stop()} clears the target, so a
+ * sweep every 20 ticks saw a pet with no target and boosted nothing. {@link #onTargetSet} (from
+ * {@code MobTargetEngageMixin}, at the head of {@code Mob.setTarget}) raises the reach the moment a player's wolf takes
+ * a target, before vanilla's next {@code canContinueToUse} and before {@code MeleeAttackGoal} asks for a path. The
+ * sweep still owns taking it back off once the fight is over.
  *
  * <h2>🔑 Candidates are {@code Monster}, NOT {@code HostileEntity}</h2>
  * {@code HostileEntity} is what {@code CombatUtils.categoryOf} uses and it <b>silently omits slime,
@@ -148,6 +158,27 @@ public final class PetCombatSweep {
             }
             acquire(pet, player, candidates);
         }
+    }
+
+    /**
+     * A mob is about to take {@code target} ({@code Mob.setTarget}, at its head): when it is a player's tamed, standing
+     * wolf, its reach goes to the engage range now, so vanilla keeps the target it was just given (see the class doc).
+     *
+     * <p>Server side only, and asks nothing of the profile, as the sweep's reach half does not. A target vanilla or a
+     * loader event then refuses to set leaves a boost with no target, which the next sweep takes back off.
+     */
+    public static void onTargetSet(@NotNull Mob mob, @Nullable LivingEntity target) {
+        if (target == null || !(mob instanceof Wolf pet) || !(pet.level() instanceof ServerLevel)) {
+            return;
+        }
+        if (!pet.isTame() || pet.isOrderedToSit() || !(pet.getOwner() instanceof ServerPlayer)) {
+            return; // A wild wolf, a sitting pet, or one whose owner is offline or not a player: vanilla's reach.
+        }
+        final GeneralConfig config = McMMOMod.getGeneralConfig();
+        if (config == null || !config.isPetCombatModeEnabled()) {
+            return;
+        }
+        applyEngageBoost(pet, config.getPetEngageRange());
     }
 
     /**

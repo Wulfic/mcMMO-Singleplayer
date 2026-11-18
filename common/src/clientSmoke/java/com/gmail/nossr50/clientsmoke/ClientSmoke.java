@@ -78,6 +78,14 @@ public final class ClientSmoke implements ClientDriver {
     @FunctionalInterface
     public interface ScreenCheck {
         @Nullable String check(Minecraft minecraft, Screen title, Supplier<Screen> shown);
+
+        /**
+         * The settings screen this loader's registered factory builds over {@code parent}, for the screenshots taken
+         * after {@link #check} (TODO.md §92 M2); null when this loader has none to picture.
+         */
+        default @Nullable Screen settingsScreen(Minecraft minecraft, Screen parent) {
+            return null;
+        }
     }
 
     /** Per step. World creation is the slow one. */
@@ -106,7 +114,7 @@ public final class ClientSmoke implements ClientDriver {
     /** After the skill's LOCALIZED name, which is the locale's spelling ("MINING" in en_US, measured), not the enum's. */
     private static final String DISABLED_SUFFIX = " is disabled.";
 
-    private enum Step { MENU, WORLD, SESSION, PROFILE, STATS, LEAVE, TITLE, FLIP, DONE }
+    private enum Step { MENU, SHOTS, WORLD, SESSION, PROFILE, STATS, LEAVE, TITLE, FLIP, DONE }
 
     private final Path result;
     private final ToIntFunction<String> forwardCount;
@@ -126,6 +134,8 @@ public final class ClientSmoke implements ClientDriver {
     /** This run turned Mining off, so finish() must turn it back on. */
     private boolean flipped;
     private boolean statsRequested;
+    /** The settings screens pictured on the title screen before world 1 (§92 M2); null on a loader with none. */
+    private SettingsScreenshots shots;
 
     // Written on the server thread, read on the client thread.
     private volatile String sessionProblem;
@@ -209,7 +219,21 @@ public final class ClientSmoke implements ClientDriver {
                             check(problem == null, "the loader's screen check: " + problem);
                             check(shown == title, "the loader's screen check left the client on "
                                     + (shown == null ? "no screen" : shown.getClass().getName()));
+                            final Screen settings = screenCheck.settingsScreen(minecraft, title);
+                            if (settings != null) {
+                                shots = new SettingsScreenshots(title, settings);
+                                next(Step.SHOTS);
+                                return;
+                            }
                         }
+                        startWorld(minecraft);
+                    }
+                }
+                case SHOTS -> {
+                    shots.tick(minecraft);
+                    if (shots.done()) {
+                        check(shots.problem() == null, "the settings screenshots: " + shots.problem());
+                        McMMOMod.LOGGER.info("mcMMO client smoke: settings screenshots saved: {}", shots.taken());
                         startWorld(minecraft);
                     }
                 }
@@ -282,6 +306,8 @@ public final class ClientSmoke implements ClientDriver {
                                 + "skills.mining_enabled on and answered that it is disabled, naming that key, once "
                                 + "the smoke switched it off in settings.toml; " + (screenCheck == null
                                 ? "no loader screen check on this loader" : "the loader's screen check held")
+                                + "; " + (shots == null ? "no settings screenshots on this loader"
+                                : "settings screenshots " + shots.taken())
                                 + "; " + (vanillaLoggedOut
                                 ? "leaving world 2 ran the disconnect forward"
                                 : "vanilla skipped the logout on world 2's quit (its shutdown race)"));

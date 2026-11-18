@@ -44,6 +44,14 @@ final class McMMONeoForgeScreenCheck implements ClientSmoke.ScreenCheck {
         }
     }
 
+    /** The same registered factory {@link #check} walks, for the screenshots (TODO.md §92 M2). */
+    @Override
+    public @Nullable Screen settingsScreen(Minecraft minecraft, Screen parent) {
+        final Optional<? extends ModContainer> container = ModList.get().getModContainerById(McMMOMod.MOD_ID);
+        return container.flatMap(mod -> IConfigScreenFactory.getForMod(mod.getModInfo()))
+                .map(factory -> factory.createScreen(container.get(), parent)).orElse(null);
+    }
+
     private static @Nullable String walk(Minecraft minecraft, Screen title, Screen top) {
         if (!(top instanceof ConfigurationScreen)) {
             return "mcMMO's factory built a " + top.getClass().getName() + ", not NeoForge's ConfigurationScreen";

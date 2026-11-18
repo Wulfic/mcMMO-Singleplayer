@@ -173,9 +173,13 @@ public final class McMMOSettingsScreen extends Screen {
         }
 
         private LinearLayout number(ConfigSetting row) {
-            final LinearLayout line = LinearLayout.horizontal().spacing(ROW_WIDTH - LABEL_WIDTH - BOX_WIDTH);
-            line.addChild(new StringWidget(LABEL_WIDTH, ROW_HEIGHT, label(row), font)
-                    .setMaxWidth(LABEL_WIDTH, StringWidget.TextOverflow.SCROLLING));
+            // 🔑 A StringWidget with a max width is only as wide as its text (getWidth() = min(max, text), javap
+            // 26.1.2 / 26.3), so a fixed gap left every box where its label's text ended, no two in a column (seen in
+            // gate 14's screenshot, TODO.md §92 M2). The gap is what is left of the row, so every box ends at its edge.
+            final StringWidget name = new StringWidget(LABEL_WIDTH, ROW_HEIGHT, label(row), font)
+                    .setMaxWidth(LABEL_WIDTH, StringWidget.TextOverflow.SCROLLING);
+            final LinearLayout line = LinearLayout.horizontal().spacing(ROW_WIDTH - name.getWidth() - BOX_WIDTH);
+            line.addChild(name);
             final EditBox box = new EditBox(font, BOX_WIDTH, ROW_HEIGHT, label(row));
             // Text a rebuild finds still invalid stays on screen, so the player sees what Done is waiting on.
             final String pending = draft.invalid().get(row);

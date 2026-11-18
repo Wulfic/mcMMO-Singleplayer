@@ -1,6 +1,7 @@
 package com.gmail.nossr50.mc.listeners;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -48,6 +49,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -494,7 +496,79 @@ class PetCombatSweepTest {
         verify(stranger, never()).setTarget(any());
     }
 
+    // --- the boost at the moment a target is taken (TODO.md §92 M2) ------------------------------
+
+    /**
+     * 🔴 The reach fix's real entry. Vanilla's TargetGoal drops a target past the follow distance the tick after
+     * taking it, so a boost that waits for the sweep never lands (gate 15's taming.pet.reach measured exactly that).
+     * No sweep runs here: the boost must be there the moment the target is set.
+     */
+    @Test
+    void aPetTakingATargetIsBoostedAtOnceWithoutASweep() {
+        final Wolf pet = ownedByPlayer(idlePet());
+
+        PetCombatSweep.onTargetSet(pet, mock(Zombie.class));
+
+        assertEquals(16.0D, SkillAttributeService.appliedValue(pet,
+                SkillAttributeService.Managed.TAMING_PET_ENGAGE_RANGE), 1.0e-9);
+    }
+
+    @Test
+    void aClearedTargetASittingPetOrADisabledFeatureIsNotBoosted() {
+        final Wolf cleared = ownedByPlayer(idlePet());
+        PetCombatSweep.onTargetSet(cleared, null);
+        assertFalse(SkillAttributeService.isApplied(cleared, SkillAttributeService.Managed.TAMING_PET_ENGAGE_RANGE),
+                "setTarget(null) is the end of a fight, not the start of one");
+
+        final Wolf sitting = ownedByPlayer(idlePet());
+        lenient().when(sitting.isOrderedToSit()).thenReturn(true);
+        PetCombatSweep.onTargetSet(sitting, mock(Zombie.class));
+        assertFalse(SkillAttributeService.isApplied(sitting, SkillAttributeService.Managed.TAMING_PET_ENGAGE_RANGE),
+                "a sitting pet fights nothing, so it gets no reach");
+
+        lenient().when(config.isPetCombatModeEnabled()).thenReturn(false);
+        final Wolf disabled = ownedByPlayer(idlePet());
+        PetCombatSweep.onTargetSet(disabled, mock(Zombie.class));
+        assertFalse(SkillAttributeService.isApplied(disabled, SkillAttributeService.Managed.TAMING_PET_ENGAGE_RANGE),
+                "the feature switch covers the reach fix too");
+    }
+
+    @Test
+    void aWildWolfOrAWolfWithNoPlayerOwnerKeepsVanillasReach() {
+        final Wolf wild = idlePet();
+        lenient().when(wild.level()).thenReturn(world);
+        lenient().when(wild.isTame()).thenReturn(false);
+        PetCombatSweep.onTargetSet(wild, mock(Zombie.class));
+        assertFalse(SkillAttributeService.isApplied(wild, SkillAttributeService.Managed.TAMING_PET_ENGAGE_RANGE),
+                "a wild wolf is not mcMMO's to buff");
+
+        final Wolf orphan = idlePet();
+        lenient().when(orphan.level()).thenReturn(world);
+        lenient().when(orphan.getOwner()).thenReturn(null);
+        PetCombatSweep.onTargetSet(orphan, mock(Zombie.class));
+        assertFalse(SkillAttributeService.isApplied(orphan, SkillAttributeService.Managed.TAMING_PET_ENGAGE_RANGE),
+                "an owner who is offline (or not a player) has no stance and no reach to lend");
+    }
+
+    @Test
+    void aWolfOnTheClientIsNeverBoosted() {
+        final Wolf pet = ownedByPlayer(idlePet());
+        lenient().when(pet.level()).thenReturn(mock(Level.class));
+
+        PetCombatSweep.onTargetSet(pet, mock(Zombie.class));
+
+        assertFalse(SkillAttributeService.isApplied(pet, SkillAttributeService.Managed.TAMING_PET_ENGAGE_RANGE),
+                "attributes are the server's; a client-side setTarget must not write one");
+    }
+
     // --- fixture --------------------------------------------------------------------------------
+
+    /** {@code pet}, in the server world, owned by the test's player as {@code getOwner()} resolves it. */
+    private Wolf ownedByPlayer(Wolf pet) {
+        lenient().when(pet.level()).thenReturn(world);
+        lenient().when(pet.getOwner()).thenReturn(player);
+        return pet;
+    }
 
     /**
      * Makes {@code world.getEntitiesByClass} answer from {@link #pets} / {@link #mobs}, applying the

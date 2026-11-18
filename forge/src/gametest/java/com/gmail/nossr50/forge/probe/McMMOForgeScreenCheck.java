@@ -80,6 +80,14 @@ final class McMMOForgeScreenCheck implements ClientSmoke.ScreenCheck {
         }
     }
 
+    /** The same registered factory {@link #check} walks, for the screenshots (TODO.md §92 M2). */
+    @Override
+    public @Nullable Screen settingsScreen(Minecraft minecraft, Screen parent) {
+        return ModList.getModContainerById(McMMOMod.MOD_ID)
+                .flatMap(mod -> ConfigScreenHandler.getScreenFactoryFor(mod.getModInfo()))
+                .map(factory -> factory.apply(minecraft, parent)).orElse(null);
+    }
+
     private static @Nullable String walk(Minecraft minecraft, Screen top, McMMOSettingsSpec settings,
             ConfigSetting mining, Path toml) {
         if (!(top instanceof McMMOSettingsScreen list)) {

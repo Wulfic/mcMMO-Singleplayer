@@ -19,6 +19,7 @@
     "ControlGlideProbeMixin",
     "ControlHusbandryProbeMixin",
     "ControlMovementProbeMixin",
+    "ControlPetCombatProbeMixin",
     "ControlSmeltingProbeMixin",
     "ControlSnowWalkerProbeMixin",
     "ControlStealthProbeMixin",

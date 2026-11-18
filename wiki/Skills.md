@@ -282,7 +282,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 >
 > **Toggling back to passive mid-fight lets the current fight finish.** Passive stops your pets *picking* new targets; it doesn't call them off something already chewing on them.
 >
-> 🔑 **"My pets ignore what I shoot" is fixed, and it was never about the stance.** A wolf's natural follow range is 16 blocks, and past that it simply can't work out a path — so it stood next to you holding a target it would never walk to. A melee kill happens at about 3 blocks and a bow kill at 20–40, which is the whole of what players saw. Pets you sic by shooting something now chase it properly **in both stances**.
+> 🔑 **"My pets ignore what I shoot" is fixed, and it was never about the stance.** A wolf's natural follow range is 16 blocks, and past that vanilla drops the target the moment the wolf takes it — so it stayed at your side. A melee kill happens at about 3 blocks and a bow kill at 20–40, which is the whole of what players saw. Pets you sic by shooting something now chase it properly **in both stances** (a wolf closes on a zombie shot at 25 blocks in about 7 seconds). ⚠️ In **1.5.2 and older** jars this fix did not work: it raised the range too late, after vanilla had already dropped the target.
 >
 > Tune or disable all of it under `Skills.Taming.Pet_Combat_Mode` — see [Configuration](Configuration#change-how-your-pets-pick-their-fights).
 

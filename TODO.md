@@ -110,11 +110,12 @@ section or open row it names. Update this list in the commit that changes a stat
 3. **Open rows I can close** (*Open rows* below): ✅ gate 15's whole-registry timeout and its order-dependence
    (§92 M1, session 125); the YAML Repair / Salvage `short` durability wrap; enchantment ids keyed by path; the
    comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per node, or retire with a reason);
-   re-check the Forge mooshroom-shears patch; the stated coverage gaps, each closed or given a written disposition
+   ✅ re-check the Forge mooshroom-shears patch (§92 M2: 64.1.6 still dupes); the stated coverage gaps, each closed or given a written disposition
    (respawn on NeoForge / Forge gets a gate 15 death scenario); the `Backport-of:` trailer row (to be closed as not
    applicable: frozen history is never rewritten).
-4. **Owner-only, and they block the release under ruling 39:** the live play-test (Taming + the Skills tab), and
-   filing the drafted Forge upstream report.
+4. ✅ **The live play-test and the Forge report** (§92 M2, session 126): the play-test was done by me in the real
+   client as gate 15 scenarios + gate 14 screenshots (owner, session 124: *"you test theem"*) and found two defects,
+   both fixed; the Forge report is **not filed** (owner, session 126: *"skip reporting it to them"*).
 5. **85.J release:** CTCL's `release.py` + `ci.yml`, `mod_version=2.0.0`, tag `v2.0.0+26.1-26.3`, release notes that
    lead with the clean break, the jar-name docs (moved up from 85.M). Then the full release proof (gates 3, 14, 15 on
    every loader × version, plus control), recorded here. **Push on the owner's go only.**
@@ -732,7 +733,7 @@ archived text; any code.
 
 ---
 
-## §92 — the open rows that block 85.J's release proof, and the play-test (session 124) — ⬜ IN PROGRESS
+## §92 — the open rows that block 85.J's release proof, and the play-test (session 124) — ✅ DONE (M1 session 125, M2 session 126)
 
 **Owner, session 124:** *"continue with the project, ask any questions early, you make the major technical
 decisions"*, taken as the yes on C.7. Asked about the two owner-only blockers (the live play-test, the Forge upstream
@@ -815,6 +816,102 @@ mcMMO paid correctly every time.
   (0 XP for 100 → 92), control held, exit 0.
 - Both 🔴 open rows below closed by this result.
 
+### M2 — plan (session 126, 2026-11-18)
+
+**Owner, session 126:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*, taken as the yes on M1. Asked how the Forge mooshroom report should reach Forge (recommended: review,
+then I file): **"skip reporting it to them"**. So **no upstream report is filed, by anyone**; the wiki entry stays
+the delivery. Restore point `d5ee182b4`. Never stage `.gitignore` or the 6 plaque json files.
+
+**Read before planning:**
+- **No gate 15 scenario touches pet combat at all.** The 15 `taming.*` scenarios cover tame XP, the sub-skills and
+  Call of the Wild; `PetCombatModeListener` (the stance gesture) and `PetCombatSweep` (the reach boost + aggressive
+  acquisition) have unit tests only. That is the play-test debt, exactly.
+- 🔴 **Suspected defect, unmeasured:** `PetCombatSweep` boosts `FOLLOW_RANGE` only for a pet that **holds** a target
+  at a sweep (every 20 ticks). Vanilla's `TargetGoal.canContinueToUse` drops a target past the follow distance
+  (16), and `OwnerHurtTargetGoal` re-acquires only when the owner's last-hurt timestamp changes. If that reading is
+  right, a wolf sicced at 25 blocks loses its target within a tick and the sweep never sees it: the reach fix would
+  never have worked in a world. The scenario decides it; I do not fix on a reading.
+- **The Skills tab's "locked row / greyed state" no longer exists**: Cloth was deleted in R-am, and with it
+  `isLockedByVersion` (85.R-am ruling 5). What is left to see is the Skills section itself on each loader's screen
+  (NeoForge's `ConfigurationScreen`, native or via Forge Config API Port; mcMMO's own on Forge) and the one greyed
+  state that remains: a Forge number box holding invalid text (red, Done inactive), today a stated coverage gap.
+- **Forge 26.1.x newest builds (promotions, 2026-11-18):** 26.1 `62.0.9`, 26.1.1 `63.0.2` (both already measured),
+  26.1.2 `64.1.6` (`-latest`; `64.1.5` is `-recommended` and pinned). 64.1.6 is the only build not yet checked.
+
+**Steps:**
+1. **Pet combat scenarios** (new `TamingPetScenarios`, each real packets / real keys from the client):
+   - `taming.pet.reach` — passive stance (the default), a tamed wolf with AI standing behind the player, a NoAI
+     zombie 25 blocks down the lane; the player shoots it with a bow. PASS when the wolf reaches the zombie and bites
+     it inside 20 s. Under `--control` every `SkillAttributeService.set` is 0 (`ControlAttributeProbeMixin`), so the
+     wolf keeps vanilla's 16: it must FAIL there, which also measures that vanilla really does not close.
+   - `taming.pet.stance` — the gesture through the client's own keys: sneak held, a bone in hand, the crosshair on
+     the wolf, the use key pressed. PASS when the player's stance flips (PASSIVE → AGGRESSIVE → PASSIVE on a second
+     press) and the wolf did **not** sit; then the same click unsneaked sits the wolf (vanilla kept). Control: the
+     useEntity forward is cut, so the wolf sits and the stance does not move: FAIL.
+   - `taming.pet.aggressive` — AGGRESSIVE: a NoAI zombie 8 blocks off that the player never hit is acquired and
+     bitten inside 20 s; then PASSIVE, a fresh zombie: no acquisition in 10 s (the negative twin). Control: new
+     `ControlPetCombatProbeMixin` cancels `PetCombatSweep.acquire`, so the aggressive half FAILs.
+   - `EXPECTED_COUNT` 229 → 232. A failure here is a real defect: fix it at its root (budget 3), with the scenario
+     as its test.
+2. **The settings screens, seen:** the clientSmoke settings walk saves a screenshot of the section list and of the
+   Skills section on every loader, and on Forge also a number box holding out-of-range text, asserting it red and
+   Done inactive (closes that coverage gap). I open each PNG and look at it; what I saw goes in the RESULT.
+3. **Forge mooshroom on 64.1.6:** the husbandry shear scenario on forge-26.1.2 with 64.1.6, plus the bytecode
+   check of `MushroomCow.shearInternal`'s collector. `wiki/Troubleshooting.md` names whatever builds actually dupe.
+   The open row closes as "documented; report not filed (owner, session 126)".
+4. **Proof:** gate 2; gate 1 every branch × node; `--only taming.pet.` on fabric / quilt / neoforge / forge × 26.3,
+   and `--control --only taming.pet.` on the same four (every one FAILs); gate 14 on the four 26.3 cells (the settings
+   walk is gate 14's); the screenshots looked at.
+
+**NOT doing in M2:** filing anything upstream (owner); the other open rows (durability `short`, enchantment ids,
+comment pass, pins, gates 4 / 12), which follow M2; the Forge 26.3 pin (66.1.0 → the new `-recommended` 66.1.8) is
+the pins row's, noted there; any change to what mcMMO pays.
+
+**M2 RESULT (session 126, 2026-11-18, tree on `d5ee182b4` + M2; ✅ DONE, local commit, NOT PUSHED; owner review next):**
+- 🔴 **Defect 1, found by the play-test: the pet reach fix never worked in a world, in any shipped jar.**
+  `taming.pet.reach` on the pre-fix jar: FAIL, "target none, follow range 16.0 (base 16.0)", wolf still 20.5 blocks
+  off 20 s after the strike. Vanilla takes and drops the target inside one server tick (`TargetGoal.canContinueToUse`
+  past `getFollowDistance()`, bytecode 26.3; the control's per-tick sample never once sees a target: "held 0 ticks"),
+  and `PetCombatSweep` boosted only a pet holding one at its 20-tick sweep. The unit tests mocked `getTarget()` to
+  return the zombie, the state the world never holds long enough to be seen. **Fix:** `MobTargetEngageMixin` (HEAD of
+  `Mob.setTarget`, allow 1; 1 site on Fabric, NeoForge's patched and Forge's recompiled jar) ->
+  `PetCombatSweep.onTargetSet` raises the reach the moment a player's tamed, standing wolf takes a target; the sweep
+  still takes it off. With it: target at +1 - 2 ticks, held at follow range 32, bite 117 - 150 ticks after the strike.
+  `PetCombatSweepTest` +4, `MixinApplicationTest` +1; mutation (`onTargetSet` returns at once) turns
+  `aPetTakingATargetIsBoostedAtOnceWithoutASweep` red (expected 16.0, was 0.0); restored byte-identical.
+- 🔴 **Defect 2, found by the screenshots: Forge's number boxes were not in a column.** A `StringWidget` with a max
+  width is only as wide as its text (`getWidth()` = min(max, text), javap), so each box sat where its label ended.
+  Fixed in `McMMOSettingsScreen.number()` (the gap is what is left of the row). New check in gate 14: every number box
+  on the category ends at one x. Unfixed: FAIL "edges 251, 273, 289, 307"; fixed: PASS.
+- **The play-test, as gate 15 scenarios** (`TamingPetScenarios`, real keys and packets): `taming.pet.reach`,
+  `taming.pet.stance` (sneak + right-click with a bone through the client's own crosshair and use key: PASSIVE ->
+  AGGRESSIVE -> PASSIVE, the wolf never sits; a plain right-click still sits it), `taming.pet.aggressive` (+ its
+  passive twin). `ControlPetCombatProbeMixin` cuts the aggressive pick under `--control`; `ScenarioContext.reset` puts
+  the stance back to PASSIVE. `EXPECTED_COUNT` 229 -> **232**. The reach scenario records a per-tick chase trace in
+  every verdict, and requires (INCONCLUSIVE) the wolf within the engage range at the strike: one fixed run FAILED
+  because the AI wolf had wandered ~7 blocks back while the bow was drawn (4 / 4 PASS with the trace; the wolf is now
+  heeled right before the shot).
+- **The Skills tab, seen:** the locked rows no longer exist (Cloth deleted, 85.R-am ruling 5). Gate 14 now pictures
+  the settings screens on every loader (`SettingsScreenshots`, a tick-driven SHOTS step; the old checks ran in one
+  call, so no frame was ever drawn) into `run/real/<loader>/26.3/<build>/client/game/screenshots/`. Looked at: the
+  section list and the Skills section on all four (NeoForge's screen via FCAP on Fabric / Quilt, native on NeoForge;
+  mcMMO's own on Forge), and on Forge an out-of-range Autosave Interval: red `0`, the tooltip "Not a value from 1 to
+  60. Done saves nothing until this is fixed.", Done greyed (asserted inactive, and active again once back in range).
+  The first picture was the Mojang loading overlay: the stage now waits for no overlay. NeoForge titles the file
+  "Local", Fabric / Quilt "Common": the deliberate version-conditioned registration, not a defect.
+- **Forge mooshroom:** `husbandry.xp.shear` on Forge **64.1.6** (newest 26.1.2 build): "the loader dropped 5 shears and
+  no mushrooms", Husbandry paid 300 correctly; the session 127 agent confirmed `list.add(aload_1)` in 64.1.6's
+  bytecode. 62.0.9 / 63.0.2 are still the newest on their lines. `wiki/Troubleshooting.md` names 64.1.6. **No upstream
+  report (owner, session 126).**
+- **Caveat pass:** `wiki/Skills.md` and `wiki/Configuration.md` said the reach was fixed and that a wolf "stands next to
+  you holding a target"; both now give the real mechanism and say 1.5.2 and older jars did not have a working fix.
+- **Proof:** gate 2 exit 0 (Fabric 26.3 / 26.2 / 26.1.2, NeoForge 26.3.0.99 patched, Forge 66.1.0 recompiled). Gate 1:
+  common 26.3 / 26.2 / 26.1.2 = **2421 / 2417 / 2417** (+5 each), fabric / neoforge / forge 26.3 = **54 / 18 / 29**,
+  0 failures, stale_xml 0. Gate 15 `--only taming.pet.` on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge
+  66.1.0 x 26.3: **3 / 3 PASS each**, exit 0; `--control` on the same four: **3 / 3 FAIL each**, exit 0. Gate 14 on the
+  same four: PASS, exit 0, screenshots saved. Not run in M2: the whole registry (85.J's release proof runs it).
+
 ---
 
 ## Open rows — everything not done, in one place
@@ -857,7 +954,9 @@ stayed in the archive).*
       `othermod:mending` matches the `Mending` row the way `othermod:diamond_ore` matched `Diamond_Ore` before C.1.
       Another registry, outside C.1's items / blocks / entities; on `RegistryKeyRatchetTest`'s allowlist until fixed
       (then drop that allowlist row, which the test's exact count forces).
-- [ ] 🔴 **Forge 26.1.x duplicates shears on every mooshroom shear** (found by gate 15, 87.C5b, session 74; NOT an
+- [x] ✅ **Closed by §92 M2 (session 126):** documented on the wiki (now naming 64.1.6, which still dupes, measured in
+      game); the upstream report is not filed (owner: *"skip reporting it to them"*).
+      🔴 **Forge 26.1.x duplicates shears on every mooshroom shear** (found by gate 15, 87.C5b, session 74; NOT an
       mcMMO defect, mcMMO pays correctly). Forge 62.0.9, 63.0.2 and 64.1.5 patch `MushroomCow.shearInternal`; its drop
       collector `lambda$shearInternal$2(list, tool, level, drop)` runs `list.add(tool)` (bytecode `aload_1`), so the five
       red mushrooms arrive as five copies of the player's shears. Forge 65.1.5 / 66.1.0 have no such patch. Players on
@@ -865,7 +964,9 @@ stayed in the archive).*
       a drafted upstream report the owner files** (87.C6a). Gate 15 accepts that delivery by name and notes it in the
       PASS line. **Delivered (87.C6a):** the wiki entry, and the report drafted and handed to the owner; open until
       the owner files it. Re-check at 85.J whether a later 26.1.2 build (64.1.6 is `-latest` today) still carries the patch.
-- [ ] 🔴 **THE LIVE PLAY-TEST — owner only. Oldest debt in the queue.** **Taming:** shoot a zombie at ~25 blocks
+- [x] ✅ **Closed by §92 M2 (session 126):** done by me as gate 15 `taming.pet.*` + gate 14 screenshots; found and fixed
+      the reach fix that never worked and Forge's misaligned number boxes. The suspect named below was not it.
+      🔴 **THE LIVE PLAY-TEST — owner only. Oldest debt in the queue.** **Taming:** shoot a zombie at ~25 blocks
       with a wolf at your heels in **passive** mode and watch it close; then sneak-right-click it with a bone.
       **Skills tab:** neither the tab, nor a locked row, nor the greyed state has ever been seen rendered. Next suspect
       if a boosted wolf still will not close: `FollowOwnerGoal` outranking `MeleeAttackGoal`. **Budget: 3 attempts.**
@@ -873,6 +974,8 @@ stayed in the archive).*
   - NeoForge `26.1.0.19-beta` / `26.1.1.15-beta`, the 26.1.2 node's floors for 26.1 / 26.1.1 (2026-10-28): NeoForge
     has no release on those lines. Move each to a release if one ships (`maven.neoforged.net` metadata).
   - Forge `62.0.9` / `63.0.2`, the 26.1.2 node's floors: `-latest`, not `-recommended`. Move if Forge promotes a build.
+  - Forge 26.3: pinned `66.1.0`, and Forge now promotes **`66.1.8` as `-recommended`** (promotions, 2026-11-18, §92 M2).
+    The rule takes `-recommended`: move the pin (and `forge_range.26.3`'s floor) with that node's full proof.
   - `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt **dev** run only (2026-10-29, 85.F ruling 7): Quilt
     0.30.1 / 0.30.2's dev mode never runs mcMMO's entrypoint. Move to a release that does, then drop its
     `ReleaseOnlyPinsTest.ALLOWED` entry.
@@ -896,8 +999,9 @@ stayed in the archive).*
   - no gate drives a death, so **respawn** is unproven on NeoForge and Forge; the server forward probe covers no
     join / disconnect / respawn, and nothing client-side;
   - the persistence markers are stamped through the `EntityData` seam, not mcMMO's real breeding / spawner paths;
-  - the settings screens' number boxes (typing, red text, Done disabled) are proven by `SettingsDraftTest`, not on a
-    client; window resize and the pause-menu route to Forge's Mods list were never exercised;
+  - ✅ (§92 M2) the settings screens' number boxes are now seen on a client: gate 14 on Forge puts an out-of-range value
+    in a box (`EditBox.setValue`, the path typing ends in), asserts Done inactive and active again, and the screenshot
+    shows the red text. Still never exercised: window resize, and the pause-menu route to Forge's Mods list;
   - `dev-server-smoke.sh`'s leaked-JVM stop branch ran on synthetic process lists only;
   - `brew-smoke.sh` launches whatever launcher `boot-check.sh` last staged for that Minecraft.
 - [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no

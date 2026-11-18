@@ -43,6 +43,7 @@
     "LivingEntityShearDropsMixin",
     "LivingEntityTrophyHunterMixin",
     "MobConversionOriginMixin",
+    "MobTargetEngageMixin",
     "MooshroomStewMixin",
     "PassiveEntityGrowthMixin",
     "PistonMoveFlagsMixin",

@@ -197,7 +197,9 @@ Your pets have a **combat stance** — *passive* (they fight only what you fight
 
 **`Aggressive_Radius`** is how far **from you** — not from each pet — an aggressive-mode pet looks for a fight. Measuring from the player means the whole pack shares one search, and a pet that lagged behind can't drag something home from somewhere you've never been.
 
-**`Engage_Range`** is how far a pet will chase a target it *already has*. This is the fix for "my pets ignore what I shoot": a wolf's natural follow range is 16, and past that it can't compute a path at all, so it stands next to you holding a target it will never reach. It applies in **both** stances, and only while a pet actually has a target.
+**`Engage_Range`** is how far a pet will chase a target. This is the fix for "my pets ignore what I shoot": a wolf's natural follow range is 16, and past that vanilla drops the target the moment the wolf takes it, so the wolf stays at your side. mcMMO raises the range the instant a pet takes a target, and takes it back off once the fight is over. It applies in **both** stances, and only while a pet actually has a target.
+
+> ⚠️ **1.5.2 and older jars:** the range was raised too late (on the next check, by which time vanilla had already dropped the target), so pets still ignored what you shot past 16 blocks. Found and fixed by the 2.0 play-test.
 
 > ⚠️ **Raise `Engage_Range` with care.** Path-search cost grows with the **cube** of this number, and it applies per pet and per repath. Values above **64** are clamped to 64 with a warning in the log.
 

@@ -87,10 +87,11 @@ final class HusbandryScenarios {
 
     private static final Delivery WOOL = new Delivery("#wool", stack -> stack.is(ItemTags.WOOL));
     /**
-     * A sheared mooshroom's red mushrooms, or copies of the shears: 🔴 Forge 62.0.9, 63.0.2 and 64.1.5 (Minecraft 26.1.x)
+     * A sheared mooshroom's red mushrooms, or copies of the shears: 🔴 Forge 62.0.9, 63.0.2, 64.1.5 and 64.1.6 (26.1.x)
      * patch {@code MushroomCow.shearInternal}, whose drop collector adds the captured TOOL to the drop list instead of
      * the loot (bytecode, {@code lambda$shearInternal$2}: {@code list.add(aload_1)}), so the player gets five shears.
-     * A Forge item duplication, with or without mcMMO (TODO.md §87.C5b open row); 65.1.5 and 66.1.0 have no such patch.
+     * A Forge item duplication, with or without mcMMO (TODO.md §87.C5b; 64.1.6 seen in game, §92 M2); 65.1.5 and 66.1.0
+     * have no such patch.
      * mcMMO's part, the payment, is scored either way, and {@link #noteForgeShearsDupe} names it in the PASS line.
      */
     private static final Delivery MOOSHROOM = new Delivery("[red_mushroom, or shears on Forge 26.1.x]",
