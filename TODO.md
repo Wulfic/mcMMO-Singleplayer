@@ -116,10 +116,20 @@ section or open row it names. Update this list in the commit that changes a stat
 4. ✅ **The live play-test and the Forge report** (§92 M2, session 126): the play-test was done by me in the real
    client as gate 15 scenarios + gate 14 screenshots (owner, session 124: *"you test theem"*) and found two defects,
    both fixed; the Forge report is **not filed** (owner, session 126: *"skip reporting it to them"*).
-5. **85.J release:** CTCL's `release.py` + `ci.yml`, `mod_version=2.0.0`, tag `v2.0.0+26.1-26.3`, release notes that
+5. **Multi-language support** (owner, session 127, 2026-11-18: *"before we do the final release we should add multi
+   language support"*). Tier 2; planned as its own section before any code. **Today, measured:** every chat / command
+   message goes through `LocaleLoader`, which loads **only** `locale_en_US.properties` (1570 lines) and pins
+   `Locale.US` whatever the player's language; the client-side `assets/mcmmo/lang/en_us.json` (339 keys: the settings
+   screens) is English only; the advancements are not yet counted. `legacy/` carries no translations. **Technical
+   direction (mine):** each message in the **player's own** client language (the language the client reports to the
+   server, so a singleplayer world and a server with players in different languages both work), English as the
+   per-key fallback, a guard that every locale's keys and `{0}` placeholders match English, and gate 15 scenarios
+   that see a translated message in game. Owner answered (session 127): upstream mcMMO's translations + AI gap-fill,
+   every upstream language (20 + English). Plan and milestones: **§93**.
+6. **85.J release:** CTCL's `release.py` + `ci.yml`, `mod_version=2.0.0`, tag `v2.0.0+26.1-26.3`, release notes that
    lead with the clean break, the jar-name docs (moved up from 85.M). Then the full release proof (gates 3, 14, 15 on
    every loader × version, plus control), recorded here. **Push on the owner's go only.**
-6. **85.K** (`master` stripped to docs + tooling), **85.L** (delete the three superseded `26.x` per-line releases:
+7. **85.K** (`master` stripped to docs + tooling), **85.L** (delete the three superseded `26.x` per-line releases:
    an owner call, jars backed up first), **85.M** (docs per loader), after the release is published and read back.
 
 ---
@@ -911,6 +921,69 @@ the pins row's, noted there; any change to what mcMMO pays.
   0 failures, stale_xml 0. Gate 15 `--only taming.pet.` on Fabric 0.19.5, Quilt 0.30.2, NeoForge 26.3.0.99, Forge
   66.1.0 x 26.3: **3 / 3 PASS each**, exit 0; `--control` on the same four: **3 / 3 FAIL each**, exit 0. Gate 14 on the
   same four: PASS, exit 0, screenshots saved. Not run in M2: the whole registry (85.J's release proof runs it).
+
+---
+
+## §93 — multi-language support (session 127, Tier 2) — ⬜ PLANNED, not started; after the open rows, before 85.J
+
+**Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
+support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
+plus AI gap-fill** (AI-made strings marked so players can correct them), and **every language upstream ships**.
+Technical design is mine (owner, standing). Decision record: `.agent/memory/decisions.md`, 2026-11-18.
+
+**Measured (read-only, session 127):**
+- Server side: `LocaleLoader` loads only `locale_en_US.properties` (1408 keys, 1570 lines), pinned to `Locale.US`;
+  **138** `getString` call sites in **25** files; no `{n,number,..}` / `{n,choice,..}` format specs; 18 hard-coded
+  `Component.literal("..")` strings in `McMMOCommands`. Strings reach players through `PlatformPlayer.sendMessage`
+  (String → `TextUtils.toText`). `config.yml` `General.Locale: en_US` is **dead**: nothing reads it.
+- Client side: `assets/mcmmo/lang/en_us.json` holds 339 keys (the settings screens). All **341** advancement files
+  carry literal English `"text"`, none `"translate"`.
+- Upstream (`mcMMO-Dev/mcMMO` `058279c14`, GPL-3.0 like this repo): 20 languages besides English. Of the port's 1408
+  keys, **1051** still have upstream's exact English, **34** are reworded (upstream's translation is of the old text),
+  **323** are port-only. Usable upstream strings (same English, translated, non-empty), share of the port's keys:
+  zh_CN 73, es 71, ja_JP / pt_BR / it / zh_TW 69 – 70, ru / ko / de / hu_HU 65 – 66, fr / pl / lt_LT 63,
+  th_TH 30, cs_CZ 36, da / nl 25, fi 10, cy 9, sv 8 (%). 0 – 10 per language have `{n}` placeholders that disagree
+  with English: those are rejected, not repaired.
+
+**Design (mine):**
+1. **Each message in the recipient's own language**, resolved on the server from the language the client reports
+   (`ServerPlayer.clientInformation().language()`, updated live when they change it), so singleplayer and a server
+   with players in different languages both work, **and a player without the mod installed still gets their
+   language**. An explicit locale parameter: `LocaleLoader.getString(McLocale, key, args)`; the existing no-locale
+   form stays English for the console and the log. *Rejected:* `Component.translatable` everywhere (rewrites the
+   String message pipeline at 138 sites, and a client without mcMMO's assets would see only English); a thread-local
+   "current recipient" (hidden state, wrong the first time a message is built for one player and sent to another).
+2. **Fallback per key**: `de_at` → `de` → English; a missing key never shows `!key!` to a player in a language that
+   lacks it. Minecraft's language codes (`pt_br`, `zh_cn`, `es_mx`...) map to the locale files explicitly, not via
+   the JVM default locale (`ResourceBundle`'s default fallback consults it; ours must not).
+3. **`General.Locale`** becomes `auto` (default: each player's own language) or a code that forces one language for
+   everyone. An existing config holding the old shipped `en_US` (which was never read) migrates to `auto`, logged.
+4. **Advancements and screens** go through the client's own lang files: `"translate"` + `"fallback"` (the English),
+   so a client without mcMMO's assets still reads English, never a raw key.
+5. **Provenance in the file**: each locale file says which upstream commit its human translations came from, and
+   AI-made strings sit in one marked section (`# Machine-translated for 2.0.0 - corrections welcome`). A corrected
+   string moves out of that section; a guard keeps the section honest.
+6. **Guards (tests):** every locale's keys ⊆ English's; `{n}` placeholders identical to English per key; colour codes
+   well formed; every advancement text is `translate` with a fallback equal to `en_us.json`; no locale file the
+   resolver cannot reach; the language-code map round-trips. Each with a negative twin.
+
+**Milestones (each a stop for the owner's review):**
+- **L1 — the machinery, proven with one language.** McLocale + resolver + per-player resolution at the 138 sites
+  and the `SubSkillType.getLocale*` helpers; `General.Locale` auto / forced + migration; the 18 literals into the
+  locale; the guards; German imported from upstream as the first proof language. Gate 15: a scenario switches the
+  real client to `de_de` and sees a German mcMMO message, `de_at` falls back to German, an unknown language gets
+  English, a forced `General.Locale` wins; `--control` FAILs.
+- **L2 — upstream import, all 20 languages**, by `scripts/import-upstream-locales.py` (pinned commit, dry-run
+  default, `--write` to apply; prints per language what it took and what it rejected and why).
+- **L3 — advancements and screens to `translate` + `fallback`**; gate 15 sees a translated advancement title.
+- **L4 – L7 — AI gap-fill**, five languages per stop, every gap (port-only, reworded, rejected and missing keys,
+  the lang json keys) in the marked section; the guards hold; a spot check by back-translation recorded per language.
+- **L8 — proof + docs:** gate 1 / 2 / 15 (`--only` the locale scenarios on all four loaders × 26.3, control);
+  `wiki/Translations.md` (how to fix a string, where the files live, what the marked section means);
+  `wiki/Configuration.md` `General.Locale`; the caveat-expiry pass for "English only".
+
+**NOT doing:** translating the wiki; languages upstream does not ship; right-to-left layout (no upstream language
+needs it); changing any message's English text beyond the 18 literals moved into the locale; anything about XP.
 
 ---
 
