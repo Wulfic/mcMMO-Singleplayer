@@ -109,10 +109,11 @@ section or open row it names. Update this list in the commit that changes a stat
    C.7 (session 124).
 3. **Open rows I can close** (*Open rows* below; the rest are **§94**, session 128): ✅ gate 15's whole-registry timeout and its order-dependence
    (§92 M1, session 125); ✅ the YAML Repair / Salvage `short` durability wrap and ✅ enchantment ids keyed by path (§94 M1); the
-   comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per node, or retire with a reason);
-   ✅ re-check the Forge mooshroom-shears patch (§92 M2: 64.1.6 still dupes); the stated coverage gaps, each closed or given a written disposition
-   (respawn on NeoForge / Forge gets a gate 15 death scenario); the `Backport-of:` trailer row (to be closed as not
-   applicable: frozen history is never rewritten).
+   ✅ comment pass; ✅ re-check the pre-release pins (§94 M2: Forge 26.3 -> 66.1.9); ✅ gates 4 / 12 retired, replaced by
+   gate 16 (§94 M3a); ✅ re-check the Forge mooshroom-shears patch (§92 M2: 64.1.6 still dupes); ✅ the stated coverage
+   gaps, each closed or given a written disposition (§94 M3b / M3c: gate 15 `respawn.session` on all four loaders);
+   ✅ the `Backport-of:` trailer row (closed as not applicable, §94 M2). The pre-release pin row stays open by nature
+   (re-checked at every band change).
 4. ✅ **The live play-test and the Forge report** (§92 M2, session 126): the play-test was done by me in the real
    client as gate 15 scenarios + gate 14 screenshots (owner, session 124: *"you test theem"*) and found two defects,
    both fixed; the Forge report is **not filed** (owner, session 126: *"skip reporting it to them"*).
@@ -987,7 +988,7 @@ needs it); changing any message's English text beyond the 18 literals moved into
 
 ---
 
-## §94 — the remaining open rows I can close (session 128, Tier 1 per stop) — ⬜ IN PROGRESS (M1 done, M2 done)
+## §94 — the remaining open rows I can close (session 128, Tier 1 per stop) — ✅ DONE (M1 s128, M2 s129, M3 s130)
 
 **Owner, session 128 (2026-11-18):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Taken as the yes on §92 M2 and on the §93 plan. No owner-only call is in this section: every
@@ -1174,6 +1175,24 @@ new scenarios ×4 + control.
   the walk plus an empty manifest parse ("declares only 0 mixins (floor 30)"). ⚠️ The first walk mutation was
   **vacuous** (`sed -i` never matched and rewrote the CRLFs; gotchas.md 2026-11-19).
 
+**M3b + M3c — RESULT (session 130, 2026-11-19):**
+- **Gate 15 `respawn.session`** (`RespawnScenarios`, registered last; `EXPECTED_COUNT` 232 -> 233), `--only respawn.` on
+  26.3: **PASS on fabric 0.19.5, quilt 0.30.2, neoforge 26.3.0.99, forge 66.1.9**; `--control` on each: **FAILED, exit
+  0**, every time at the rebind check (*"mcMMO's handle is not the new player (it is the old one, removed=true)"*).
+  ⚠️ Vanilla gives the respawned player the old entity id, so the handle is compared by identity, never by id.
+- **Mutations of mcMMO's own code (fabric), both killed:** `onRespawn` without `actualizeRespawnATS` fails at *"respawn
+  stamp is 1795089585, before the respawn at 1795089588"*; `isRespawnGracePeriodOver` forced true fails at
+  *"grace.in: Parkour gained 2400.0, expected 0.0"*. Both files restored, clean vs HEAD.
+- **`brew-smoke.sh`** reads boot-check's launcher stamp (the gap's fix; see the open rows), self-test 34 / 34; the stamp
+  check removed fails 4 of its 5 new cases.
+- **The other stated gaps:** dispositions written in the open rows (one covered by composition, two accepted).
+- **Final proof (the committed tree, chain-m3):** gate 1 common **2427 / 2423 / 2423** (26.3 / 26.2 / 26.1.2), loaders
+  26.3 fabric **54**, neoforge **18**, forge **29**, 0 failures, 0 stale XML; jars rebuilt; gate 16 **3 jars × 5 cells
+  PASS** + control PASS (7 member + 5 class); gate 5 self-test 34 / 34; gate 15 `respawn.` fabric on the final jars PASS.
+- **Not re-run, with the reason:** gates 2, 3 and 14. M3 changed no `common/src/main`, mixin or loader source (the
+  chain asserts `common/src/main/java` equals HEAD); gate 14's driver reads the scenario registry only in
+  `--scenarios` mode. The whole-registry gate 15 run is 85.J's release proof.
+
 **NOT doing in M3:** re-plumbing gates 4 / 12; checking Fabric API / NeoForge / Forge API refs (each loader's own
 pin is proven by gates 3 / 14 / 15 on that build); a dodge or respawn rule change; pushing.
 
@@ -1261,21 +1280,34 @@ stayed in the archive).*
 - [ ] 🔴 **The `Latest` release badge race** (§80, §81): won by the wrong band twice. 85.J replaces the per-line
       `release.yml` with one band release, which takes away the race's subject. Verify that at 85.J rather than
       fixing the old workflow.
-- [x] ✅ **Ruled by §94 M2 (session 129): retired, replaced by a per-jar linkage check in §94 M3** (which also deletes the
+- [x] ✅ **Done by §94 M3a (session 130, `2636a62be`): gate 16 `jar-linkage-check.py`; the scripts deleted.** **Ruled by §94 M2 (session 129): retired, replaced by a per-jar linkage check in §94 M3** (which also deletes the
       scripts and moves `MixinManifestDeclarationTest`'s floor off `mc-surface.txt`). Reasoning: §94 *Decisions, M2*.
       ⏸ **Gates 4 and 12 suspended on `mc/26.x`** (`extract-mc-surface.py`, `probe-bands.py`): one project, one
       manifest. 85.J decides whether they are re-plumbed per node. If they are, fix two carried defects with them:
       `probe-bands.py` exits **1** on an uncaught exception (should be 2, environment), and `extract-mc-surface.py`'s
       *"expected 42 mixin files, found 41"* warning, never investigated.
-- [ ] **Stated coverage gaps** (each recorded in the RESULT that found it; none is a known defect):
-  - no gate drives a death, so **respawn** is unproven on NeoForge and Forge; the server forward probe covers no
-    join / disconnect / respawn, and nothing client-side;
-  - the persistence markers are stamped through the `EntityData` seam, not mcMMO's real breeding / spawner paths;
-  - ✅ (§92 M2) the settings screens' number boxes are now seen on a client: gate 14 on Forge puts an out-of-range value
-    in a box (`EditBox.setValue`, the path typing ends in), asserts Done inactive and active again, and the screenshot
-    shows the red text. Still never exercised: window resize, and the pause-menu route to Forge's Mods list;
-  - `dev-server-smoke.sh`'s leaked-JVM stop branch ran on synthetic process lists only;
-  - `brew-smoke.sh` launches whatever launcher `boot-check.sh` last staged for that Minecraft.
+- [x] ✅ **Stated coverage gaps: each given a disposition by §94 M3c (session 130)** (each was recorded in the RESULT
+      that found it; none was a known defect):
+  - ✅ **Closed (M3b):** *no gate drives a death, so respawn is unproven on NeoForge and Forge.* Gate 15
+    `respawn.session` kills the player, presses the death screen's own Respawn button and asserts the new entity, the
+    same profile, the rebound handle, the respawn stamp and the Dodge grace end to end, on fabric, quilt, neoforge and
+    forge, with its control failing on each. Join and disconnect are gate 14's (a new world joined and left on every
+    loader), and gates 14 / 15 are the client. The server forward probe's own scope stays as `ProbeRun` states it.
+  - **Covered by composition, kept stated:** *the persistence markers are stamped through the `EntityData` seam, not
+    mcMMO's real breeding / spawner paths.* The real routes (`combat.xp.origin.routes`: spawner, `/summon`, spawn egg,
+    dispenser; the `husbandry.*breed*` scenarios) write through that same seam (`MobOrigins` ->
+    `Loader.entityData()`), and mcMMO's payout reads it back in gate 15; gate 3's two boots prove the seam survives a
+    save on every loader × declared version. Not proven in one run: a real-route marker across a save. Reopen if a
+    route ever writes around the seam.
+  - **Accepted, kept stated:** *settings screens: window resize, and the pause-menu route to Forge's Mods list.* A resize
+    rebuilds the screen through its own `init`, the code gate 14 opens, drives and pictures; the pause-menu route is
+    Forge's navigation to the same factory gate 14 calls. Reopen on a layout report.
+  - **Accepted, kept stated:** *`dev-server-smoke.sh`'s leaked-JVM stop branch ran on synthetic process lists only.*
+    Driving it for real means leaking a server JVM on a machine other agents share; the selection logic runs on
+    synthetic lists, and the self-test asserts the stop is by PID only, never by image name.
+  - ✅ **Fixed (M3c):** *`brew-smoke.sh` launches whatever launcher `boot-check.sh` last staged for that Minecraft.* It now
+    reads boot-check's `fabric-server-launch.for` stamp, fetches on a miss through a temp file and writes the stamp, and
+    a failed fetch is exit 2 (was 1, a brewing failure). Self-test +5 cases (34 / 34); dropping the stamp check fails 4.
 - [x] ✅ **Closed by §94 M2 (session 129), not applicable:** no tooling reads `%(trailers)` or `Backport-of`, and fixing
       it means rewriting frozen shared history. 25 such commits on `--all` today (16 was a lower bound).
       ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no

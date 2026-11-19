@@ -200,6 +200,31 @@ resolve_mod_jar() {
     esac
 }
 
+# --- the Fabric server launcher, by its stamp ---------------------------------------------------------
+# 🔑 This used to launch `build/boot-check/$MC/fabric-server-launch.jar` if it EXISTED, whatever loader it was built
+# for, so a brew on Minecraft X ran on the loader boot-check.sh last staged for X, not the one this run resolved
+# (TODO.md §94 M3c, a stated gap since 85.H). boot-check.sh writes `fabric-server-launch.for` beside the jar
+# ("<mc> <loader> <installer>"); this reads the same stamp, and on a miss fetches through a temp file and writes it,
+# exactly as boot-check.sh does, so the two scripts share one launcher and never disagree about which one it is.
+# A failed fetch is exit 2 (ENVIRONMENT), never a brewing failure.
+stage_launcher() {  # launch path, mc, loader, installer
+    local launch="$1" want="$2 $3 $4" stamp="${1%.jar}.for"
+    if [[ -f "$launch" && -f "$stamp" && "$(tr -d '\r' < "$stamp")" == "$want" ]]; then
+        return 0
+    fi
+    mkdir -p "$(dirname "$launch")"
+    echo "=== fetching the Fabric server launcher for $want (cached: $([[ -f "$stamp" ]] && tr -d '\r' < "$stamp" || echo none))" >&2
+    rm -f "$stamp" "$launch.part"
+    if ! curl -fsS --max-time 300 -o "$launch.part" \
+            "https://meta.fabricmc.net/v2/versions/loader/$2/$3/$4/server/jar"; then
+        rm -f "$launch.part"
+        echo "❌ ENVIRONMENT: could not fetch the server launcher for $2 / $3" >&2
+        return 2
+    fi
+    mv -f "$launch.part" "$launch" || { echo "❌ ENVIRONMENT: could not replace $launch" >&2; return 2; }
+    printf '%s\n' "$want" > "$stamp"
+}
+
 # --- fabric-api: cache, then download, then REFUSE ------------------------------------------------
 # 🔑 THIS USED TO BE `[[ -n "$fapi_jar" ]] && cp ...` WITH NO `else`, so a cache miss staged NO
 # fabric-api and the run carried on regardless. mcMMO depends on fabric-api, so loader then refuses
@@ -356,6 +381,41 @@ STUB
     fchk "cache miss + fetch -> staged from maven, proceeds"   "$tmp/emptycache" 0   0 1
     fchk "cache miss + 404   -> exit 2 (ENVIRONMENT), stages nothing" "$tmp/emptycache" 22 2 0
 
+    # --- the server launcher's stamp (§94 M3c) -------------------------------------------------
+    # Each case pairs its cache state with the curl that would expose the wrong branch: a kept launcher with a curl
+    # that CANNOT succeed (a fetch would fail the case), a replaced one with marker content a fetch overwrites.
+    echo
+    echo "brew-smoke self-test: the server launcher's stamp"
+    lchk() { # name, stamp content ("" = none), stub_rc, want_rc, want ("kept" | "fetched")
+        local name="$1" d="$tmp/launch" rc got
+        rm -rf "$d"; mkdir -p "$d"
+        printf 'OLD' > "$d/fabric-server-launch.jar"
+        [[ -n "$2" ]] && printf '%s\n' "$2" > "$d/fabric-server-launch.for"
+        ( export PATH="$tmp/bin:$PATH" STUB_CURL_RC="$3"
+          stage_launcher "$d/fabric-server-launch.jar" 26.3 0.19.5 1.1.0 ) >/dev/null 2>&1
+        rc=$?
+        got=none
+        [[ "$(cat "$d/fabric-server-launch.jar" 2>/dev/null)" == OLD ]] && got=kept
+        [[ -f "$d/fabric-server-launch.jar" && ! -s "$d/fabric-server-launch.jar" ]] && got=fetched
+        if [[ "$got" == fetched && "$(tr -d '\r' < "$d/fabric-server-launch.for" 2>/dev/null)" != "26.3 0.19.5 1.1.0" ]]; then
+            got="fetched, stamp '$(cat "$d/fabric-server-launch.for" 2>/dev/null)'"
+        fi
+        if [[ "$rc" == "$4" && "$got" == "$5" ]]; then
+            echo "  PASS  $name (exit $rc, $got)"; pass=$((pass+1))
+        else
+            echo "  FAIL  $name: exit=$rc (want $4) launcher $got (want $5)"; fail=$((fail+1))
+        fi
+    }
+    lchk "stamp matches, network BROKEN  -> kept, no fetch"             "26.3 0.19.5 1.1.0" 22 0 kept
+    lchk "stamp for ANOTHER loader       -> fetched, stamp rewritten"   "26.3 0.18.4 1.1.0" 0  0 fetched
+    lchk "no stamp (an old cache)        -> fetched, stamp written"     ""                  0  0 fetched
+    lchk "stale stamp + fetch fails      -> exit 2, stale jar kept"     "26.3 0.18.4 1.1.0" 22 2 kept
+    if [[ -f "$tmp/launch/fabric-server-launch.for" ]]; then
+        echo "  FAIL  a failed fetch left the stale stamp, so the next run would trust the old launcher"; fail=$((fail+1))
+    else
+        echo "  PASS  a failed fetch leaves no stamp, so the next run fetches again"; pass=$((pass+1))
+    fi
+
 
     # --- §61: the boot verdict and the port ---------------------------------------------------
     # Calls the REAL boot_verdict, for the same reason the version cases call the real
@@ -490,12 +550,7 @@ run_one() {
     mkdir -p "$work/mods"
 
     local launch="$REPO/build/boot-check/$MC/fabric-server-launch.jar"
-    if [[ ! -f "$launch" ]]; then
-        mkdir -p "$(dirname "$launch")"
-        curl -fsS --max-time 300 -o "$launch" \
-            "https://meta.fabricmc.net/v2/versions/loader/${MC}/${LOADER}/${INSTALLER}/server/jar" \
-            || { echo "error: could not fetch the server launcher for $MC / $LOADER" >&2; return 1; }
-    fi
+    stage_launcher "$launch" "$MC" "$LOADER" "$INSTALLER" || return 2
 
     rm -f "$work"/mods/*.jar
     stage_fapi "$work/mods" || return 2
