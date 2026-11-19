@@ -27,7 +27,8 @@ version JSON names, from the Gradle module cache. A missing jar is exit 2, never
 NOT checked, stated rather than hidden: references to loader APIs (`net/fabricmc`, `net/neoforged`,
 `net/minecraftforge`) and to methods a loader puts INTO Minecraft classes (NeoForge / Forge patches, Fabric API's
 injected interfaces), made from the loader packages; each loader's own pin is proven by gates 3 / 14 / 15 on that
-build, and gate 3's persistence step drives exactly these entity-data calls on every declared version. The loader-patched refs are counted and named in the output (`LOADER-PATCHED`), so
+build, and gate 3's persistence step drives exactly these entity-data calls on every declared version. The
+loader-patched refs are counted and named in the output (`LOADER-PATCHED`), so
 the scope is a measured list, not an assumption. Reflection and string-named lookups are invisible to any linkage
 check.
 
