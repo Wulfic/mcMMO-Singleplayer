@@ -112,7 +112,7 @@ final class Anvils {
      * A fresh {@code path} with {@code damage} taken, after checking that the loaded {@code configMax} is the item's
      * own maximum: the repair amount, the XP and the salvage yield are all computed against the loaded number (call 3).
      */
-    static ItemStack damaged(String path, short configMax, int damage) {
+    static ItemStack damaged(String path, int configMax, int damage) {
         final ItemStack stack = new ItemStack(item(path, "the item"));
         check(stack.getMaxDamage() == configMax, path + ": mcMMO loaded a maximum durability of " + configMax
                 + ", the item's own is " + stack.getMaxDamage());

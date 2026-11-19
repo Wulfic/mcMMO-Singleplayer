@@ -61,12 +61,12 @@ class RepairConfigTest {
         assertEquals(MaterialType.DIAMOND, sword.getRepairMaterialType());
         assertEquals(ItemType.TOOL, sword.getRepairItemType());
         // Durability comes from the live vanilla item, not the config.
-        assertEquals((short) new ItemStack(Items.DIAMOND_SWORD).getMaxDamage(),
+        assertEquals(new ItemStack(Items.DIAMOND_SWORD).getMaxDamage(),
                 sword.getMaximumDurability());
         // MinimumQuantity is unset in the yml (-1) -> resolved from the recipe-count table: sword = 2.
         assertEquals(2, sword.getMinimumQuantity());
         // Base repair durability = maxDurability / minimumQuantity.
-        assertEquals((short) (sword.getMaximumDurability() / 2), sword.getBaseRepairDurability());
+        assertEquals((sword.getMaximumDurability() / 2), sword.getBaseRepairDurability());
     }
 
     @Test

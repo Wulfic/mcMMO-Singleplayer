@@ -12,14 +12,14 @@ public class SimpleSalvageable implements Salvageable {
     private final String salvageMaterial;
     private final int maximumQuantity;
     private final int minimumLevel;
-    private final short maximumDurability;
-    private final short baseSalvageDurability;
+    private final int maximumDurability;
+    private final int baseSalvageDurability;
     private final ItemType salvageItemType;
     private final MaterialType salvageMaterialType;
     private final double xpMultiplier;
 
     protected SimpleSalvageable(@NotNull String itemMaterial, @NotNull String salvageMaterial,
-            int minimumLevel, int maximumQuantity, short maximumDurability,
+            int minimumLevel, int maximumQuantity, int maximumDurability,
             @NotNull ItemType salvageItemType, @NotNull MaterialType salvageMaterialType,
             double xpMultiplier) {
         this.itemMaterial = itemMaterial;
@@ -29,7 +29,7 @@ public class SimpleSalvageable implements Salvageable {
         this.minimumLevel = minimumLevel;
         this.maximumQuantity = maximumQuantity;
         this.maximumDurability = maximumDurability;
-        this.baseSalvageDurability = (short) (maximumDurability / maximumQuantity);
+        this.baseSalvageDurability = maximumDurability / maximumQuantity;
         this.xpMultiplier = xpMultiplier;
     }
 
@@ -59,12 +59,12 @@ public class SimpleSalvageable implements Salvageable {
     }
 
     @Override
-    public short getMaximumDurability() {
+    public int getMaximumDurability() {
         return maximumDurability;
     }
 
     @Override
-    public short getBaseSalvageDurability() {
+    public int getBaseSalvageDurability() {
         return baseSalvageDurability;
     }
 

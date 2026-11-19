@@ -90,7 +90,7 @@ Every key is a **full id** (`examplemod:ruby_ore`) or a **tag** (`#examplemod:ge
 | `minimum_quantity` (`repair`) | How much material a full repair takes. Whole, 1 or more. | Counted from the item's crafting or smithing recipe, else from its name (a `_sword` is 2), else 1. |
 | `maximum_quantity` (`salvage`) | The most material an undamaged item gives back. Whole, 1 or more. | Counted from the item's recipe, else from its name. If neither gives a number, the entry is skipped with a warning: add `maximum_quantity`. |
 
-The item must take damage (`max_damage` above 0, and at most 32767, the most Repair and Salvage can hold).
+The item must take damage (`max_damage` above 0).
 
 **Tags.** A `#tag` key sets every member of the tag. A tag can be in any namespace (`#c:ores` is fine), but its `minecraft:` members are always skipped. When a file names an id directly and a tag also covers it, the direct entry wins, wherever each sits.
 

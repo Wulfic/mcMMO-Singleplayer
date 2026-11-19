@@ -285,6 +285,7 @@ Fishing:
         Rarity: LEGENDARY
 # Uncomment the below 3 lines to use the Whitelist, Alternatively rename it Enchantments_Blacklist to use the blacklist
 # NOTE: Enchantments_Whitelist and Enchantments_Blacklist only do anything for Enchanted_Books at the moment, you can't use it with any other treasure definition
+# A bare name (Fortune) is the vanilla enchantment; name another mod's by its whole id (othermod:fortune).
 #        Enchantments_Whitelist:
 #            - Fortune
 #            - Protection

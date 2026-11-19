@@ -15,7 +15,7 @@ public final class SalvageableFactory {
 
     public static @NotNull Salvageable getSalvageable(@NotNull String itemMaterial,
             @NotNull String salvageMaterial, int minimumLevel, int maximumQuantity,
-            short maximumDurability, @NotNull ItemType salvageItemType,
+            int maximumDurability, @NotNull ItemType salvageItemType,
             @NotNull MaterialType salvageMaterialType, double xpMultiplier) {
         return new SimpleSalvageable(itemMaterial, salvageMaterial, minimumLevel, maximumQuantity,
                 maximumDurability, salvageItemType, salvageMaterialType, xpMultiplier);

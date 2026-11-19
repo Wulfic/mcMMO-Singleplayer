@@ -110,9 +110,9 @@ public class RepairConfig extends ConfigLoader {
             final String repairMaterialPath = Materials.itemKey(resolvedName).orElseThrow();
 
             // Maximum durability: vanilla value, falling back to the config for non-damageable items.
-            short maximumDurability = (short) Materials.maxDamage(key);
+            int maximumDurability = Materials.maxDamage(key);
             if (maximumDurability <= 0) {
-                maximumDurability = (short) config.getInt(base + ".MaximumDurability");
+                maximumDurability = config.getInt(base + ".MaximumDurability");
             }
             if (maximumDurability <= 0) {
                 reasons.add("Maximum durability of " + key + " must be greater than 0!");

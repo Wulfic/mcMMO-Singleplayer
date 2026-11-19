@@ -61,6 +61,30 @@ class FishingTreasureBookTest {
                 book(List.of(), List.of("  FoRtUnE  ")).resolveAllowedEnchantmentIds(REGISTRY));
     }
 
+    /** A world with a mod's enchantment whose path is a vanilla one (keys from RegistryKeys.key, §94 M1). */
+    private static final Set<String> MODDED = Set.of("fortune", "othermod:fortune", "efficiency");
+
+    @Test
+    void aBareOrMinecraftRowNamesVanillaFortuneOnlyNeverTheModsNamesake() {
+        assertEquals(Set.of("fortune"), book(List.of(), List.of("Fortune")).resolveAllowedEnchantmentIds(MODDED));
+        assertEquals(Set.of("fortune"),
+                book(List.of(), List.of("minecraft:fortune")).resolveAllowedEnchantmentIds(MODDED));
+    }
+
+    @Test
+    void aNamespacedRowNamesTheModsEnchantmentOnly() {
+        assertEquals(Set.of("othermod:fortune"),
+                book(List.of(), List.of("OtherMod:Fortune")).resolveAllowedEnchantmentIds(MODDED));
+        assertEquals(Set.of("fortune", "efficiency"),
+                book(List.of("othermod:fortune"), List.of()).resolveAllowedEnchantmentIds(MODDED));
+    }
+
+    @Test
+    void blacklistingVanillaFortuneLeavesTheModsFortuneInThePool() {
+        assertEquals(Set.of("othermod:fortune", "efficiency"),
+                book(List.of("Fortune"), List.of()).resolveAllowedEnchantmentIds(MODDED));
+    }
+
     @Test
     void anAllTypoWhitelistDegradesToAllowingEverything() {
         // Upstream drops unmatched names at config load, so a whitelist of nothing but typos becomes

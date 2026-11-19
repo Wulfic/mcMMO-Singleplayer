@@ -16,7 +16,7 @@ public final class RepairableFactory {
 
     public static @NotNull Repairable getRepairable(@NotNull String itemMaterial,
             @NotNull String repairMaterial, @Nullable String repairMaterialPrettyName,
-            int minimumLevel, short maximumDurability, @NotNull ItemType repairItemType,
+            int minimumLevel, int maximumDurability, @NotNull ItemType repairItemType,
             @NotNull MaterialType repairMaterialType, double xpMultiplier, int minQuantity) {
         return new SimpleRepairable(itemMaterial, repairMaterial, repairMaterialPrettyName,
                 minimumLevel, maximumDurability, repairItemType, repairMaterialType, xpMultiplier,

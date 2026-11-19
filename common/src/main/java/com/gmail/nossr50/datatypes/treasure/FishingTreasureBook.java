@@ -1,8 +1,8 @@
 package com.gmail.nossr50.datatypes.treasure;
 
+import com.gmail.nossr50.util.text.RegistryKeys;
 import java.util.Collection;
 import java.util.LinkedHashSet;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -25,9 +25,9 @@ import org.jetbrains.annotations.NotNull;
  * {@code Enchantment.values()} and expanding each allowed enchantment into one entry per level
  * ({@code 1..getMaxLevel()}). It cannot be built at config-load in 1.21, where the enchantment registry
  * is <b>dynamic</b> (datapack-driven) and does not exist yet — the same constraint that shaped
- * {@link EnchantmentTreasure}. So this type keeps only the parsed intent (two sets of registry-path
+ * {@link EnchantmentTreasure}. So this type keeps only the parsed intent (two sets of registry-key
  * strings) and exposes {@link #resolveAllowedEnchantmentIds(Collection)}, which the listener calls with
- * the live registry's paths. The level expansion stays on the listener, since only Minecraft knows an
+ * the live registry's keys. The level expansion stays on the listener, since only Minecraft knows an
  * enchantment's maximum level.
  *
  * <p><b>That expansion is load-bearing for the odds, and is preserved:</b> because each enchantment
@@ -46,8 +46,8 @@ public class FishingTreasureBook extends FishingTreasure {
      *     {@link com.gmail.nossr50.config.treasure.FishingTreasureConfig} for why the configured
      *     {@code Amount} and {@code Lore} are ignored for books)
      * @param xp the Treasure-Hunter bonus XP this book pays
-     * @param blacklistedEnchantmentIds enchantment registry paths this book may <b>not</b> roll
-     * @param whitelistedEnchantmentIds enchantment registry paths this book may roll, to the exclusion
+     * @param blacklistedEnchantmentIds enchantment keys ({@code RegistryKeys.key}) this book may <b>not</b> roll
+     * @param whitelistedEnchantmentIds enchantment keys this book may roll, to the exclusion
      *     of all others; takes precedence over the blacklist when it resolves to anything
      */
     public FishingTreasureBook(@NotNull ItemSpec drop, int xp,
@@ -60,8 +60,9 @@ public class FishingTreasureBook extends FishingTreasure {
 
     /**
      * Config names are matched case-insensitively by legacy ({@code equalsIgnoreCase} against the
-     * enchantment's key), and the shipped example uses title case ({@code Fortune}), so entries are
-     * lower-cased into registry-path form here. Blank entries are dropped.
+     * enchantment's key), and the shipped example uses title case ({@code Fortune}), so each entry is
+     * lower-cased into its {@link RegistryKeys#key}: {@code Fortune} and {@code minecraft:fortune} are
+     * {@code fortune}, {@code SomeMod:Fortune} is {@code somemod:fortune}. Blank entries are dropped.
      */
     private static @NotNull Set<String> normalise(@NotNull Collection<String> enchantmentIds) {
         final Set<String> normalised = new LinkedHashSet<>();
@@ -69,17 +70,17 @@ public class FishingTreasureBook extends FishingTreasure {
             if (enchantmentId == null || enchantmentId.isBlank()) {
                 continue;
             }
-            normalised.add(enchantmentId.trim().toLowerCase(Locale.ROOT));
+            normalised.add(RegistryKeys.key(enchantmentId.trim()));
         }
         return Set.copyOf(normalised);
     }
 
-    /** The configured whitelist, as lower-case registry paths (empty when none is configured). */
+    /** The configured whitelist, as lower-case registry keys (empty when none is configured). */
     public @NotNull Set<String> getWhitelistedEnchantmentIds() {
         return whitelistedEnchantmentIds;
     }
 
-    /** The configured blacklist, as lower-case registry paths (empty when none is configured). */
+    /** The configured blacklist, as lower-case registry keys (empty when none is configured). */
     public @NotNull Set<String> getBlacklistedEnchantmentIds() {
         return blacklistedEnchantmentIds;
     }
@@ -100,13 +101,13 @@ public class FishingTreasureBook extends FishingTreasure {
      * resolved both lists against the registry at config load and silently dropped any name it could
      * not match, so a whitelist of nothing but typos collapsed to an <i>empty</i> whitelist and the
      * book degraded to allowing every enchantment rather than none. This port cannot resolve at load
-     * (dynamic registry), so it applies the same drop-then-check here: intersecting with the live paths
+     * (dynamic registry), so it applies the same drop-then-check here: intersecting with the live keys
      * first means an all-typo whitelist still falls through to the blacklist branch. Filtering the
      * blacklist would be a no-op — removing an unknown name removes nothing — so it is not done.
      *
-     * @param registryEnchantmentIds every enchantment registry path in the world, e.g. {@code
+     * @param registryEnchantmentIds every enchantment key in the world ({@code RegistryKeys.key}), e.g. {@code
      *     "efficiency"}
-     * @return the allowed paths; empty only if the registry itself is empty, or a whitelist-free book
+     * @return the allowed keys; empty only if the registry itself is empty, or a whitelist-free book
      *     blacklists literally everything
      */
     public @NotNull Set<String> resolveAllowedEnchantmentIds(

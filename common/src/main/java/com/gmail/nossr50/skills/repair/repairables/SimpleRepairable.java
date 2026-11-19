@@ -16,7 +16,7 @@ public class SimpleRepairable implements Repairable {
     private final String itemMaterial;
     private final String repairMaterial;
     private final int minimumLevel;
-    private final short maximumDurability;
+    private final int maximumDurability;
     private final @Nullable String repairMaterialPrettyName;
     private final ItemType repairItemType;
     private final MaterialType repairMaterialType;
@@ -24,7 +24,7 @@ public class SimpleRepairable implements Repairable {
     private final int minQuantity;
 
     protected SimpleRepairable(@NotNull String itemMaterial, @NotNull String repairMaterial,
-            @Nullable String repairMaterialPrettyName, int minimumLevel, short maximumDurability,
+            @Nullable String repairMaterialPrettyName, int minimumLevel, int maximumDurability,
             @NotNull ItemType repairItemType, @NotNull MaterialType repairMaterialType,
             double xpMultiplier, int minQuantity) {
         this.itemMaterial = itemMaterial;
@@ -72,13 +72,13 @@ public class SimpleRepairable implements Repairable {
     }
 
     @Override
-    public short getMaximumDurability() {
+    public int getMaximumDurability() {
         return maximumDurability;
     }
 
     @Override
-    public short getBaseRepairDurability() {
-        return (short) (maximumDurability / getMinimumQuantity());
+    public int getBaseRepairDurability() {
+        return maximumDurability / getMinimumQuantity();
     }
 
     @Override

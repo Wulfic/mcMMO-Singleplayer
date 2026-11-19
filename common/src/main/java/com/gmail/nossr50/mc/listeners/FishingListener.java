@@ -20,6 +20,7 @@ import com.gmail.nossr50.util.random.RollDraw;
 import com.gmail.nossr50.platform.CombatUtils;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
+import com.gmail.nossr50.util.text.RegistryKeys;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -350,12 +351,12 @@ public final class FishingListener {
      * like any other, and the enchantment is part of what the reward <i>is</i>, so drawing it is not a
      * separate perk. Legacy likewise reaches this with no further check.
      *
-     * <p><b>Known simplification:</b> the pool is keyed by registry <i>path</i>, with the namespace
-     * dropped, because that is what the config's filters name — legacy matches on Bukkit's
-     * {@code getKey().getKey()}, which is likewise the namespace-less key. If a mod ever registered an
-     * enchantment whose path collides with a vanilla one ({@code somemod:fortune}), only one of the two
-     * would reach the pool. Upstream would carry both and let the filter match either; the difference
-     * is unreachable in this singleplayer port's vanilla registry and is not built for.
+     * <p><b>The pool is keyed by {@link RegistryKeys#key}</b>, the rule items, blocks and entities use:
+     * a {@code minecraft:} enchantment by its path ({@code fortune}, what the config's filters have
+     * always named), any other namespace by its whole id ({@code somemod:fortune}). Legacy matched on
+     * Bukkit's namespace-less {@code getKey().getKey()}; keyed that way here, a mod's {@code
+     * somemod:fortune} replaced vanilla Fortune in this map and answered the {@code Fortune} filter
+     * row (§94 M1). Both now reach the pool, and each filter row names exactly one of them.
      *
      * @return whether an enchantment was applied (the caller sends the notification if so)
      */
@@ -364,7 +365,7 @@ public final class FishingListener {
         final Map<String, Holder<Enchantment>> byId = new LinkedHashMap<>();
         for (Holder<Enchantment> entry : serverPlayer.registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT).listElements().toList()) {
-            entry.unwrapKey().ifPresent(key -> byId.put(key.identifier().getPath(), entry));
+            entry.unwrapKey().ifPresent(key -> byId.put(RegistryKeys.key(key.identifier().toString()), entry));
         }
         warnUnknownWhitelistedEnchantments(book, byId.keySet());
 

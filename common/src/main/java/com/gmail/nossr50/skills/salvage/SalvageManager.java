@@ -58,7 +58,7 @@ public class SalvageManager extends SkillManager {
      * @param baseAmount the salvageable's base (max) yield quantity
      * @return the salvage yield before the Scrap Collector limit is applied
      */
-    public static int calculateSalvageableAmount(int currentDurability, short maxDurability,
+    public static int calculateSalvageableAmount(int currentDurability, int maxDurability,
             int baseAmount) {
         double percentDamaged = (maxDurability <= 0) ? 1D
                 : (double) (maxDurability - currentDurability) / maxDurability;

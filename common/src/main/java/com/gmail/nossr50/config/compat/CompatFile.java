@@ -116,12 +116,6 @@ public final class CompatFile {
     }
 
     /**
-     * The highest durability Repair and Salvage can hold: both keep it as a {@code short}, so a larger {@code
-     * max_damage} would wrap negative. An item above it is refused, never clamped (a clamped value repairs wrongly).
-     */
-    public static final int MAX_DURABILITY = Short.MAX_VALUE;
-
-    /**
      * One {@code repair} / {@code salvage} entry. Every field but {@code material} is optional: {@code null} means
      * "unstated", and the automatic value for this item and material fills it ({@link GearDefaults}).
      *
@@ -490,8 +484,7 @@ public final class CompatFile {
         }
         info(at + "expands to " + expanded + " ids" + (vanilla > 0
                 ? " (" + vanilla + " minecraft: members skipped: a mod file never sets vanilla values)" : "")
-                + (undamageable > 0 ? " (" + undamageable + " members skipped: no durability, or more than "
-                        + MAX_DURABILITY + ")" : ""));
+                + (undamageable > 0 ? " (" + undamageable + " members skipped: no durability)" : ""));
     }
 
     /** Why Repair / Salvage cannot hold this item, or {@code null} when they can. */
@@ -499,10 +492,6 @@ public final class CompatFile {
         final int maxDamage = ids.maxDamage(itemId);
         if (maxDamage <= 0) {
             return "this item has no durability, so Repair and Salvage have nothing to act on";
-        }
-        if (maxDamage > MAX_DURABILITY) {
-            return "this item's durability " + maxDamage + " is above " + MAX_DURABILITY
-                    + ", the most Repair and Salvage can hold";
         }
         return null;
     }

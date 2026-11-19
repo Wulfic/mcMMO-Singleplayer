@@ -79,10 +79,10 @@ class RepairManagerTest {
 
     @Test
     void percentageRepairedIsTheDurabilityFractionOfMax() {
-        assertEquals(0.25f, repairManager.getPercentageRepaired((short) 1000, (short) 500,
-                (short) 2000), 1.0e-6f);
-        assertEquals(1.0f, repairManager.getPercentageRepaired((short) 2000, (short) 0,
-                (short) 2000), 1.0e-6f);
+        assertEquals(0.25f, repairManager.getPercentageRepaired(1000, 500,
+                2000), 1.0e-6f);
+        assertEquals(1.0f, repairManager.getPercentageRepaired(2000, 0,
+                2000), 1.0e-6f);
     }
 
     @Test
@@ -90,7 +90,7 @@ class RepairManagerTest {
         // Repair Mastery unlocked at level 1. At level 500 skillLevelBonusCalc =
         // (200/1000)*(500/100) = 1.0 (below the 2.0 cap) -> base 100 gains +100 -> 200 repaired.
         atRepairLevel(500);
-        assertEquals((short) 800, repairManager.repairCalculate((short) 1000, 100, false),
+        assertEquals(800, repairManager.repairCalculate(1000, 100, false),
                 "1000 damage - 200 repaired = 800");
     }
 
@@ -98,21 +98,31 @@ class RepairManagerTest {
     void repairMasteryBonusIsCappedAtMaxBonusPercentage() {
         // At level 1500 skillLevelBonusCalc = 3.0 but caps at 2.0 -> base 100 gains +200 -> 300.
         atRepairLevel(1500);
-        assertEquals((short) 700, repairManager.repairCalculate((short) 1000, 100, false),
+        assertEquals(700, repairManager.repairCalculate(1000, 100, false),
                 "capped bonus: 1000 - 300 = 700");
     }
 
     @Test
     void withoutRepairMasteryUnlockedTheBaseAmountIsUsed() {
         atRepairLevel(0); // Repair Mastery not yet unlocked (unlocks at 1)
-        assertEquals((short) 900, repairManager.repairCalculate((short) 1000, 100, false),
+        assertEquals(900, repairManager.repairCalculate(1000, 100, false),
                 "no mastery: 1000 - 100 = 900");
+    }
+
+    @Test
+    void durabilityAbove32767RepairsByTheRealAmountAndNeverWraps() {
+        // §94 M1: legacy clamped to Short.MAX_VALUE, so 40000 damage could never be fully repaired.
+        atRepairLevel(0);
+        assertEquals(30000, repairManager.repairCalculate(40000, 10000, false));
+        assertEquals(0, repairManager.repairCalculate(40000, 40000, false), "a full repair above 32767");
+        assertEquals(0, repairManager.repairCalculate(40000, 0, false), "a non-positive amount is a full repair");
+        assertEquals(0.25f, repairManager.getPercentageRepaired(40000, 30000, 40000), 1.0e-6f);
     }
 
     @Test
     void superRepairDoublesTheRepairAmount() {
         atRepairLevel(0); // isolate Super Repair from Repair Mastery
-        assertEquals((short) 800, repairManager.repairCalculate((short) 1000, 100, true),
+        assertEquals(800, repairManager.repairCalculate(1000, 100, true),
                 "Super Repair doubles 100 -> 200 repaired -> 1000 - 200 = 800");
     }
 
@@ -177,9 +187,9 @@ class RepairManagerTest {
         // Iron repairable: max durability 250, XP multiplier 1.0. experience.yml Repair.Base = 1000.0,
         // Repair.Iron = 2.5. Fully repaired (250 -> 0 damage): 1.0 * 1.0 * 1000 * 2.5 = 2500 XP.
         final Repairable ironPick = RepairableFactory.getRepairable("iron_pickaxe", "iron_ingot",
-                null, 0, (short) 250, ItemType.TOOL, MaterialType.IRON, 1.0, 2);
+                null, 0, 250, ItemType.TOOL, MaterialType.IRON, 1.0, 2);
 
-        repairManager.awardRepairXp((short) 250, (short) 0, ironPick);
+        repairManager.awardRepairXp(250, 0, ironPick);
 
         verify(mmoPlayer).beginXpGain(PrimarySkillType.REPAIR, 2500.0f, XPGainReason.PVE,
                 XPGainSource.SELF);

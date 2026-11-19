@@ -49,7 +49,7 @@ public interface Repairable {
     /**
      * @return the maximum durability of this item before it breaks
      */
-    short getMaximumDurability();
+    int getMaximumDurability();
 
     /**
      * The base repair durability on which bonuses are calculated: the maximum durability divided by
@@ -57,7 +57,7 @@ public interface Repairable {
      *
      * @return the base repair durability
      */
-    short getBaseRepairDurability();
+    int getBaseRepairDurability();
 
     /**
      * @return the minimum Repair level needed to repair this item, or 0 for no minimum

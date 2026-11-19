@@ -2,6 +2,7 @@ package com.gmail.nossr50.config.compat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -57,6 +58,9 @@ class GearDefaultsTest {
                     List.of(Set.of("spruce_planks"), Set.of("spruce_planks"), Set.of())),
             // odd_sword: made, but not from its repair material.
             new Recipe("examplemod:odd_sword", "examplemod:odd_sword", 1, List.of(Set.of("examplemod:ruby"))),
+            // mega_hammer: 4 ruby at 40000 durability, above legacy's short (§94 M1).
+            new Recipe("examplemod:mega_hammer", "examplemod:mega_hammer", 1, List.of(Set.of("examplemod:ruby"),
+                    Set.of("examplemod:ruby"), Set.of("examplemod:ruby"), Set.of("examplemod:ruby"))),
             // fancy_sword: 2 diamonds, a vanilla material with a vanilla Salvage lock.
             new Recipe("examplemod:fancy_sword", "examplemod:fancy_sword", 1,
                     List.of(Set.of("diamond"), Set.of("diamond"), Set.of())),
@@ -95,12 +99,12 @@ class GearDefaultsTest {
             key -> key.endsWith("_sword") ? ItemType.TOOL : ItemType.OTHER;
 
     private static Repairable repairable(String key, String material, MaterialType type, int quantity) {
-        return RepairableFactory.getRepairable(key, material, null, 0, (short) 250, ItemType.TOOL, type, 1.0,
+        return RepairableFactory.getRepairable(key, material, null, 0, 250, ItemType.TOOL, type, 1.0,
                 quantity);
     }
 
     private static Salvageable salvageable(String key, String material, int level) {
-        return SalvageableFactory.getSalvageable(key, material, level, 2, (short) 250, ItemType.TOOL,
+        return SalvageableFactory.getSalvageable(key, material, level, 2, 250, ItemType.TOOL,
                 MaterialType.OTHER, 1.0);
     }
 
@@ -185,7 +189,7 @@ class GearDefaultsTest {
         assertEquals(2, s.get("examplemod:wood_club").getMaximumQuantity());
         assertEquals(1.0, s.get("examplemod:ruby_sword").getXpMultiplier());
         assertEquals(ItemType.TOOL, s.get("examplemod:ruby_sword").getSalvageItemType());
-        assertEquals((short) 500, s.get("examplemod:ruby_sword").getMaximumDurability());
+        assertEquals(500, s.get("examplemod:ruby_sword").getMaximumDurability());
     }
 
     @Test
@@ -253,13 +257,30 @@ class GearDefaultsTest {
     // --- what is never resolved -------------------------------------------------
 
     @Test
-    void vanillaTooDurableAndSetlessItemsGetNothingAutomatic() {
+    void vanillaAndSetlessItemsGetNothingAutomatic() {
         final Resolution r = automatic();
-        for (String key : List.of("iron_sword", "examplemod:mega_hammer", "examplemod:no_set_sword")) {
+        for (String key : List.of("iron_sword", "examplemod:no_set_sword")) {
             assertFalse(repairs(r).containsKey(key), key);
             assertFalse(salvages(r).containsKey(key), key);
         }
-        assertTrue(r.summary().endsWith("1 refused (durability above 32767)"), r.summary());
+        assertFalse(r.summary().contains("refused"), r.summary());
+    }
+
+    @Test
+    void anItemAbove32767DurabilityGetsBothEntriesAtItsWholeDurability() {
+        // Legacy held durability as a short: 40000 wrapped to -25536, so C.4 refused the item (§94 M1 widened it).
+        final Resolution r = automatic();
+        final Repairable repair = repairs(r).get("examplemod:mega_hammer");
+        final Salvageable salvage = salvages(r).get("examplemod:mega_hammer");
+        assertNotNull(repair, r.summary());
+        assertNotNull(salvage, r.summary());
+        assertEquals(40000, repair.getMaximumDurability());
+        assertEquals(40000, salvage.getMaximumDurability());
+        assertEquals(40000 / repair.getMinimumQuantity(), repair.getBaseRepairDurability());
+        assertEquals(40000 / salvage.getMaximumQuantity(), salvage.getBaseSalvageDurability());
+        assertEquals(4, repair.getMinimumQuantity(), "counted from its recipe");
+        assertEquals(10000, repair.getBaseRepairDurability());
+        assertEquals(10000, salvage.getBaseSalvageDurability());
     }
 
     @Test

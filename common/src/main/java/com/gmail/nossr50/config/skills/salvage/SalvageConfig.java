@@ -99,7 +99,7 @@ public class SalvageConfig extends ConfigLoader {
             }
             final String salvageMaterialPath = Materials.itemKey(resolvedName).orElseThrow();
 
-            final short maximumDurability = (short) Materials.maxDamage(key);
+            final int maximumDurability = Materials.maxDamage(key);
 
             // Item type: explicit override, else auto-classify the probe.
             ItemType salvageItemType = ItemType.OTHER;

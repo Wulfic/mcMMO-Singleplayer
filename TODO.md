@@ -107,8 +107,8 @@ section or open row it names. Update this list in the commit that changes a stat
 2. ✅ **§88, the owner's feature requests.** 88.A, 88.B, 88.D and 88.E are done (sessions 106 – 113). **88.C** (modded
    items and blocks) is done (sessions 114 – 123; C.7, the mod-author docs + JSON Schema, session 123). Owner accepted
    C.7 (session 124).
-3. **Open rows I can close** (*Open rows* below): ✅ gate 15's whole-registry timeout and its order-dependence
-   (§92 M1, session 125); the YAML Repair / Salvage `short` durability wrap; enchantment ids keyed by path; the
+3. **Open rows I can close** (*Open rows* below; the rest are **§94**, session 128): ✅ gate 15's whole-registry timeout and its order-dependence
+   (§92 M1, session 125); ✅ the YAML Repair / Salvage `short` durability wrap and ✅ enchantment ids keyed by path (§94 M1); the
    comment pass; re-check the pre-release pins; decide gates 4 / 12 (re-plumb per node, or retire with a reason);
    ✅ re-check the Forge mooshroom-shears patch (§92 M2: 64.1.6 still dupes); the stated coverage gaps, each closed or given a written disposition
    (respawn on NeoForge / Forge gets a gate 15 death scenario); the `Backport-of:` trailer row (to be closed as not
@@ -987,6 +987,64 @@ needs it); changing any message's English text beyond the 18 literals moved into
 
 ---
 
+## §94 — the remaining open rows I can close (session 128, Tier 1 per stop) — ⬜ IN PROGRESS (M1 done)
+
+**Owner, session 128 (2026-11-18):** *"continue with the project, ask any questions early, you make the major
+technical decisions"*. Taken as the yes on §92 M2 and on the §93 plan. No owner-only call is in this section: every
+row is technical, and the push hold stands. **Restore point** `b9439e4e1`. Never stage `.gitignore` or the 6 plaque
+json files (line-ending noise, not ours).
+
+**Milestones — each a stop for the owner's review:**
+- **M1 — the two code rows.** (a) Repair / Salvage durability widened from `short` to `int` end to end
+  (`Repairable`, `Salvageable`, their factories and simple types, `RepairConfig`, `SalvageConfig`, `RepairManager`,
+  `SalvageManager`, `RepairSalvageListener`, `GearDefaults`), and C.4's *"durability above 32767"* refusal deleted
+  with it: Minecraft's own `max_damage` and damage value are `int`. (b) Enchantment ids keyed by `RegistryKeys.key`
+  (path for `minecraft:`, whole id for any other namespace) in the fished-book pool and its whitelist / blacklist, so
+  `othermod:fortune` neither matches the `Fortune` row nor **overwrites** vanilla Fortune in the pool (today's map is
+  keyed by path, so the later of the two silently replaces the other). `RegistryKeyRatchetTest` loses its
+  `FishingListener` row.
+- **M2 — pins, comments, two closures.** Re-check every pre-release pin against its source today; move Forge 26.3 to
+  the `-recommended` build with that node's proof (gate 1, gate 3, gate 14, gate 15 `--only` a sample + control) on
+  Forge; the comment pass (`nossr50.fabric` names, Building-from-Source line 62); close the `Backport-of:` row as not
+  applicable (frozen history is never rewritten); decide gates 4 / 12.
+- **M3 — the coverage gaps.** A gate 15 death + respawn scenario on all four loaders (mcMMO's profile and the
+  respawn grace survive the respawn); a written disposition for each other stated gap.
+
+**Decisions (mine), M1:**
+- **Widen, not refuse.** *Rejected:* a WARN-and-refuse in the two YAML loaders (C.4's shape). It keeps a limit that
+  exists only because legacy Bukkit held durability as a `short`; a modded item with 40000 durability would stay
+  unrepairable for no reason Minecraft has. Widening removes the limit at its source, and with it the C.4 refusal
+  and its count in the `mcMMO/ModGear` line.
+- **Enchantments use the same key rule as items, blocks and entities** (`RegistryKeys.key`), not a fourth one.
+
+**NOT doing:** changing any repair or salvage formula; Magic Hunter's own enchantment resolution (it already parses a
+full `Identifier`); the 85.M docs row (after 85.J); the `Latest` badge row (verified at 85.J).
+
+### M1 — RESULT (session 128, 2026-11-18) — ✅ DONE, not pushed
+
+- **Durability:** `short` -> `int` in every type and call named above, plus clientSmoke `Anvils.damaged`. C.4's refusal
+  deleted (`CompatFile.MAX_DURABILITY`, `Resolution.tooDurable`, the summary's *"N refused"* tail). `RepairManager`'s
+  clamp is now `repairAmount <= 0 -> Integer.MAX_VALUE` (a full repair, as before for every vanilla item). Wiki
+  `Mod-Compatibility.md` no longer states the 32767 cap.
+- **Enchantments:** worse than the row said. The pool map was keyed by path, so `othermod:fortune` **replaced**
+  vanilla Fortune in the pool, not just matched its row. Now `RegistryKeys.key` in the pool and in the whitelist /
+  blacklist; `fishing_treasures.yml` says how to name a mod's enchantment.
+- **Tests (+6 per node):** `CompatFileTest` (40000 accepted; the bad-gear case removed), `GearDefaultsTest` (a 40000
+  item gets both entries at 40000 / 4 = 10000, from a 4-ruby recipe fixture), `RepairManagerTest`,
+  `RepairSalvageDatatypeTest`, `SalvageManagerTest`, `FishingTreasureBookTest` (3: bare / `minecraft:` / namespaced
+  rows each name one enchantment). `RegistryKeyRatchetTest` lost its `FishingListener` row, so a revert to `getPath`
+  fails it.
+- **Mutations:** 6 / 6 killed, each with a *"N tests completed, 1 failed"* line, after an unmutated control passed.
+  ⚠️ The first two runs were **vacuous** (`cmd /c gradlew.bat` never resolved, every run exit 1 = "KILLED"), and m3 was
+  first mis-scoped (widened the condition, kept the new body); both caught and re-run (gotchas.md).
+- **Proof:** gate 2 PASS fabric 26.3 / 26.2 / 26.1.2. Gate 1 common **2427 / 2423 / 2423** (26.3 / 26.2 / 26.1.2, each
+  +6), loaders 26.3 fabric 54, neoforge 18, forge 29, 0 failures. `probeJar releaseJars` exit 0. Gate 15 `--only
+  repair.,salvage.,fishing.,compat.repair,compat.salvage` (25 scenarios) × 26.3: fabric 0.19.5 25 / 25, quilt 0.30.2
+  25 / 25, neoforge 26.3.0.99 25 / 25, forge 66.1.0 24 PASS + 1 INCONCLUSIVE (`fishing.ice_fishing`: *"no cast settled
+  in 3 rounds"*, a precondition, not a verdict), re-run alone 1 / 1 PASS. `--control` fabric: 25 / 25 FAILED, as it must.
+
+---
+
 ## Open rows — everything not done, in one place
 
 *Collected by §86 from the closed sections they were raised in. Each was checked against the code before it was
@@ -1017,12 +1075,14 @@ stayed in the archive).*
       (88.C C.6b, session 122, 228 scenarios, 62 min under `CLIENT_CHECK_TIMEOUT=5400`):** 225 PASS, the same three
       FAIL (`combat.xp.every_entity` now on skeleton_horse: 80 XP for 15 → 8, formula 69 – 70; both brood scenarios
       "hatched 0 chicks"), `fishing.ice_fishing` PASS. So the victim in `every_entity` moves; the brood pair is stable.
-- [ ] **A YAML Repair / Salvage row for an item above 32767 durability wraps negative** (found planning 88.C C.4,
+- [x] ✅ **Closed by §94 M1 (session 128):** durability is an `int` end to end, and C.4's 32767 refusal is gone with it.
+      **A YAML Repair / Salvage row for an item above 32767 durability wraps negative** (found planning 88.C C.4,
       session 118). `Repairable` / `Salvageable` hold durability as a `short`, and `RepairConfig` / `SalvageConfig`
       cast `max_damage` straight in, so a player's row for a modded item with `max_damage` 40000 repairs by a negative
       amount. C.4 refuses such items for mod files and automatic entries (counted in the `mcMMO/ModGear` line); the
       YAML path is pre-existing and unchanged. Fix: refuse (WARN) in both loaders, or widen the type.
-- [ ] **Enchantment ids are still keyed by path** (found planning 88.C C.1, session 115). `FishingListener`'s
+- [x] ✅ **Closed by §94 M1 (session 128):** the book pool and its filters use `RegistryKeys.key`; the ratchet row is gone.
+      **Enchantment ids are still keyed by path** (found planning 88.C C.1, session 115). `FishingListener`'s
       enchanted-treasure whitelist maps each enchantment by `identifier().getPath()`, so another mod's
       `othermod:mending` matches the `Mending` row the way `othermod:diamond_ore` matched `Diamond_Ore` before C.1.
       Another registry, outside C.1's items / blocks / entities; on `RegistryKeyRatchetTest`'s allowlist until fixed

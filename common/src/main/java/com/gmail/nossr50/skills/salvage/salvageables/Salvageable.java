@@ -40,12 +40,12 @@ public interface Salvageable {
     /**
      * @return the maximum durability of this item before it breaks
      */
-    short getMaximumDurability();
+    int getMaximumDurability();
 
     /**
      * @return the base salvage durability: the maximum durability divided by the maximum quantity
      */
-    short getBaseSalvageDurability();
+    int getBaseSalvageDurability();
 
     /**
      * @return the minimum Salvage level needed to salvage this item, or 0 for no minimum

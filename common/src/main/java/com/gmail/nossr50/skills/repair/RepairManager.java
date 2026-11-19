@@ -68,15 +68,15 @@ public class RepairManager extends SkillManager {
      * @param totalDurability the item's maximum durability
      * @return the fraction repaired
      */
-    public float getPercentageRepaired(short startDurability, short newDurability,
-            short totalDurability) {
+    public float getPercentageRepaired(int startDurability, int newDurability,
+            int totalDurability) {
         return ((startDurability - newDurability) / (float) totalDurability);
     }
 
     /**
      * Computes the item's new durability (damage value) after a repair, applying the Repair Mastery
      * skill-scaled bonus and, when it procced in-game, the Super Repair doubling — then clamping to
-     * a valid {@code short}. Faithful to legacy {@code repairCalculate}, but with the Super Repair
+     * zero. Faithful to legacy {@code repairCalculate}, but with the Super Repair
      * RNG lifted out into {@code superRepairActivated} so the math is deterministic and testable.
      *
      * @param durability the item's current durability (damage) value
@@ -84,7 +84,7 @@ public class RepairManager extends SkillManager {
      * @param superRepairActivated whether Super Repair procced this repair (rolled in-game)
      * @return the item's new durability (damage) value, never below 0
      */
-    public short repairCalculate(short durability, int repairAmount, boolean superRepairActivated) {
+    public int repairCalculate(int durability, int repairAmount, boolean superRepairActivated) {
         if (RankUtils.hasUnlockedSubskill(mmoPlayer, SubSkillType.REPAIR_REPAIR_MASTERY)
                 && Permissions.isSubSkillEnabled(getPlayer(),
                 SubSkillType.REPAIR_REPAIR_MASTERY)) {
@@ -105,11 +105,13 @@ public class RepairManager extends SkillManager {
             repairAmount *= 2.0D;
         }
 
-        if (repairAmount <= 0 || repairAmount > Short.MAX_VALUE) {
-            repairAmount = Short.MAX_VALUE;
+        // Legacy clamped to Short.MAX_VALUE because Bukkit held durability as a short; Minecraft's is an int, so an
+        // overflowed (non-positive) amount now means a full repair at any durability, modded gear above 32767 included.
+        if (repairAmount <= 0) {
+            repairAmount = Integer.MAX_VALUE;
         }
 
-        return (short) Math.max(durability - repairAmount, 0);
+        return Math.max(durability - repairAmount, 0);
     }
 
     /**
@@ -124,7 +126,7 @@ public class RepairManager extends SkillManager {
      * @param newDurability the item's durability (damage) after the repair
      * @param repairable the definition of the item being repaired
      */
-    public void awardRepairXp(short startDurability, short newDurability,
+    public void awardRepairXp(int startDurability, int newDurability,
             @NotNull Repairable repairable) {
         final ExperienceConfig experienceConfig = McMMOMod.getExperienceConfig();
         applyXpGain((float) (getPercentageRepaired(startDurability, newDurability,

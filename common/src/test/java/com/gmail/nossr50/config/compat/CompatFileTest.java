@@ -257,12 +257,20 @@ class CompatFileTest {
                         "\"maximum_quantity\": \"2\" is not a whole number 1 or more"},
                 new String[] {"salvage", "{ \"examplemod:ruby_ring\": { \"material\": \"examplemod:ruby\" }",
                         "has no durability"},
-                new String[] {"salvage", "{ \"examplemod:mega_hammer\": { \"material\": \"examplemod:ruby\" }",
-                        "durability 40000 is above 32767"},
                 new String[] {"salvage", "{ \"minecraft:iron_sword\": { \"material\": \"examplemod:ruby\" }",
                         "cannot set a minecraft: value"},
                 new String[] {"salvage", "{ \"absentmod:sword\": { \"material\": \"examplemod:ruby\" }",
                         "no item with this id"});
+    }
+
+    @Test
+    void anItemAbove32767DurabilityIsAcceptedNotRefused() {
+        // Repair / Salvage hold durability as an int (§94 M1); legacy's short refused this 40000 item.
+        final Result r = parse("{ \"format\": 1, \"salvage\": { \"examplemod:mega_hammer\": "
+                + "{ \"material\": \"examplemod:ruby\" } } }");
+        assertFalse(r.refused());
+        assertEquals(1, r.accepted(), at(r, Level.WARN).toString());
+        assertEquals(0, r.rejected(), at(r, Level.WARN).toString());
     }
 
     @ParameterizedTest

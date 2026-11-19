@@ -298,7 +298,7 @@ class InspectionTest {
     void aVanillaSwordIsBuiltInAndItsRepairRowIsTheYaml() {
         final SimpleRepairableManager repairs = new SimpleRepairableManager();
         repairs.registerRepairable(RepairableFactory.getRepairable("iron_sword", "iron_ingot", null, 0,
-                (short) 250, ItemType.TOOL, MaterialType.IRON, 1.0, 2));
+                250, ItemType.TOOL, MaterialType.IRON, 1.0, 2));
         final Report r = Inspection.item("minecraft:iron_sword", "iron_sword", store, repairs,
                 new SimpleSalvageableManager());
         assertEquals("sword", row(r, Inspection.ITEM_CLASS).value());

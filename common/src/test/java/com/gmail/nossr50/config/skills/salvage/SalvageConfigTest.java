@@ -58,12 +58,12 @@ class SalvageConfigTest {
         assertEquals("diamond", sword.getSalvageMaterial());
         assertEquals(MaterialType.DIAMOND, sword.getSalvageMaterialType());
         assertEquals(ItemType.TOOL, sword.getSalvageItemType());
-        assertEquals((short) new ItemStack(Items.DIAMOND_SWORD).getMaxDamage(),
+        assertEquals(new ItemStack(Items.DIAMOND_SWORD).getMaxDamage(),
                 sword.getMaximumDurability());
         assertEquals(50, sword.getMinimumLevel());
         // MaximumQuantity: 2 is set explicitly in the yml.
         assertEquals(2, sword.getMaximumQuantity());
-        assertEquals((short) (sword.getMaximumDurability() / 2), sword.getBaseSalvageDurability());
+        assertEquals((sword.getMaximumDurability() / 2), sword.getBaseSalvageDurability());
     }
 
     @Test

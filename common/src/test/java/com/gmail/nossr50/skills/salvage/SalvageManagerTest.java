@@ -73,11 +73,13 @@ class SalvageManagerTest {
     @Test
     void salvageableAmountScalesWithDamage() {
         // pristine (0 damage) -> full base yield
-        assertEquals(5, SalvageManager.calculateSalvageableAmount(0, (short) 100, 5));
+        assertEquals(5, SalvageManager.calculateSalvageableAmount(0, 100, 5));
         // half-damaged -> floor(5 * 0.5) = 2
-        assertEquals(2, SalvageManager.calculateSalvageableAmount(50, (short) 100, 5));
+        assertEquals(2, SalvageManager.calculateSalvageableAmount(50, 100, 5));
         // fully damaged -> nothing
-        assertEquals(0, SalvageManager.calculateSalvageableAmount(100, (short) 100, 5));
+        assertEquals(0, SalvageManager.calculateSalvageableAmount(100, 100, 5));
+        // above 32767 (§94 M1): a quarter-damaged 40000 item -> floor(4 * 0.75) = 3
+        assertEquals(3, SalvageManager.calculateSalvageableAmount(10000, 40000, 4));
     }
 
     @Test

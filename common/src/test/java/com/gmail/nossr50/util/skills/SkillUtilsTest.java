@@ -109,7 +109,7 @@ class SkillUtilsTest {
         assertTrue(item.getMaxDurability() > 100, "vanilla diamond pickaxe outlasts the override");
 
         Repairable repairable = mock(Repairable.class);
-        when(repairable.getMaximumDurability()).thenReturn((short) 100);
+        when(repairable.getMaximumDurability()).thenReturn(100);
         RepairableManager repairableManager = mock(RepairableManager.class);
         when(repairableManager.getRepairable("diamond_pickaxe")).thenReturn(repairable);
         McMMOMod.setRepairableManager(repairableManager);
@@ -148,7 +148,7 @@ class SkillUtilsTest {
         PlatformItem item = new PlatformItem(chest);
 
         Repairable repairable = mock(Repairable.class);
-        when(repairable.getMaximumDurability()).thenReturn((short) 40);
+        when(repairable.getMaximumDurability()).thenReturn(40);
         RepairableManager repairableManager = mock(RepairableManager.class);
         when(repairableManager.getRepairable("diamond_chestplate")).thenReturn(repairable);
         McMMOMod.setRepairableManager(repairableManager);

@@ -312,7 +312,7 @@ public final class RepairSalvageListener {
         }
 
         // Do not repair an item that is already at full durability.
-        final short startDurability = (short) item.getDamageValue();
+        final int startDurability = item.getDamageValue();
         if (startDurability <= 0) {
             NotificationManager.sendPlayerInformation(mmoPlayer,
                     NotificationType.SUBSKILL_MESSAGE_FAILED, "Repair.Skills.FullDurability");
@@ -368,7 +368,7 @@ public final class RepairSalvageListener {
 
         final int baseRepairAmount = repairable.getBaseRepairDurability();
         final boolean superRepair = rollSuperRepair(mmoPlayer, repairManager);
-        final short newDurability =
+        final int newDurability =
                 repairManager.repairCalculate(startDurability, baseRepairAmount, superRepair);
 
         // Consume one repair material.

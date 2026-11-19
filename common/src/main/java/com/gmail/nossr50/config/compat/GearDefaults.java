@@ -170,7 +170,7 @@ public final class GearDefaults {
 
         /** Nothing resolved: installed before and after a session and when the scan failed. */
         public static final Resolution EMPTY = new Resolution(List.of(), List.of(), Map.of(), Map.of(), Map.of(),
-                List.of(), 0);
+                List.of());
 
         private static volatile @NotNull Resolution current = EMPTY;
 
@@ -180,18 +180,16 @@ public final class GearDefaults {
         private final Map<String, Origin> salvageOrigins;
         private final Map<String, String> notSalvageable;
         private final List<Diagnostic> diagnostics;
-        private final int tooDurable;
 
         private Resolution(List<Repairable> repairables, List<Salvageable> salvageables,
                 Map<String, Origin> repairOrigins, Map<String, Origin> salvageOrigins,
-                Map<String, String> notSalvageable, List<Diagnostic> diagnostics, int tooDurable) {
+                Map<String, String> notSalvageable, List<Diagnostic> diagnostics) {
             this.repairables = List.copyOf(repairables);
             this.salvageables = List.copyOf(salvageables);
             this.repairOrigins = Map.copyOf(repairOrigins);
             this.salvageOrigins = Map.copyOf(salvageOrigins);
             this.notSalvageable = Map.copyOf(notSalvageable);
             this.diagnostics = List.copyOf(diagnostics);
-            this.tooDurable = tooDurable;
         }
 
         public static @NotNull Resolution current() {
@@ -238,7 +236,7 @@ public final class GearDefaults {
                     + count(repairOrigins, Origin.AUTOMATIC) + " automatic; salvage " + count(salvageOrigins,
                     Origin.FILE) + " from mod files + " + count(salvageOrigins, Origin.AUTOMATIC) + " automatic, "
                     + notSalvageable.size() + " not salvageable (no crafting or smithing recipe uses their repair "
-                    + "material); " + tooDurable + " refused (durability above " + CompatFile.MAX_DURABILITY + ")";
+                    + "material)";
         }
 
         private static long count(Map<String, Origin> origins, Origin origin) {
@@ -264,7 +262,6 @@ public final class GearDefaults {
         final Map<String, Origin> salvageOrigins = new LinkedHashMap<>();
         final Map<String, String> notSalvageable = new LinkedHashMap<>();
         final List<Diagnostic> diagnostics = new ArrayList<>();
-        int tooDurable = 0;
 
         final List<ModItem> sorted = new ArrayList<>(items);
         sorted.sort(Comparator.comparing(ModItem::key));
@@ -273,11 +270,7 @@ public final class GearDefaults {
             if (RegistryKeys.isVanilla(key) || item.maxDamage() <= 0) {
                 continue; // C-D3: vanilla is the YAML's; an undamageable item has nothing to repair
             }
-            if (item.maxDamage() > CompatFile.MAX_DURABILITY) {
-                tooDurable++; // the mod file reader already refused its entries, naming them
-                continue;
-            }
-            final short durability = (short) item.maxDamage();
+            final int durability = item.maxDamage();
             final ItemType type = itemType.apply(key);
 
             if (!yamlRepairs.test(key)) {
@@ -331,8 +324,7 @@ public final class GearDefaults {
                 }
             }
         }
-        return new Resolution(repairables, salvageables, repairOrigins, salvageOrigins, notSalvageable, diagnostics,
-                tooDurable);
+        return new Resolution(repairables, salvageables, repairOrigins, salvageOrigins, notSalvageable, diagnostics);
     }
 
     /** Repair's minimum quantity: the recipe count, else the name's shape (a {@code _sword} is 2), else 1. */
