@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Proves the MC-free Green Terra / Shroom Thumb block-conversion lookup tables, which drive the
  * Green Terra super-ability effect wired in
- * {@link com.gmail.nossr50.fabric.listeners.SuperAbilityListener}. Pure lookups — no registry, no
+ * {@link com.gmail.nossr50.mc.listeners.SuperAbilityListener}. Pure lookups — no registry, no
  * config, no player.
  */
 class HerbalismTest {

@@ -488,8 +488,7 @@ final class LandPassiveScenarios {
             Rolls.set(Rolls.Mode.OFF);
             player.setHealth(player.getMaxHealth());
         }));
-        steps.add(Step.untilServer("the player out of their hurt frames", ctx -> ctx.player().hurtTime == 0, 40,
-                Verdict.Kind.INCONCLUSIVE));
+        steps.add(Step.outOfHurtFrames(40));
         return Step.sequence("fall " + fall.name(), steps);
     }
 
@@ -535,8 +534,7 @@ final class LandPassiveScenarios {
     private static Step strike(String what, Function<ScenarioContext, Mob> attacker, String key,
             Consumer<ScenarioContext> before) {
         return Step.sequence(what, List.of(
-                Step.untilServer("the player out of their hurt frames", ctx -> ctx.player().hurtTime == 0, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.outOfHurtFrames(100),
                 Step.server("the strike", ctx -> {
                     final ServerPlayer player = ctx.player();
                     player.setHealth(player.getMaxHealth());

@@ -62,7 +62,7 @@ import org.jetbrains.annotations.VisibleForTesting;
  * Replaces the XP slice of the legacy {@code PlayerListener} {@code CAUGHT_FISH} handler (which read
  * the Bukkit {@code PlayerFishEvent}).
  *
- * <p>Vanilla fires no fishing event, so this is driven by {@code fabric/mixin/FishingBobberUseMixin},
+ * <p>Vanilla fires no fishing event, so this is driven by {@code mc/mixin/FishingBobberUseMixin},
  * which injects at the {@code Criteria.FISHING_ROD_HOOKED.trigger} call inside
  * {@code FishingBobberEntity#use} and hands us the caught-loot {@code Collection<ItemStack>} plus the
  * bobber. That criterion also fires for the reel-in-a-hooked-entity branch, but there vanilla passes an
@@ -85,7 +85,7 @@ import org.jetbrains.annotations.VisibleForTesting;
  * treasure <i>replaces</i> the fish, with it on both are kept; the base catch XP is awarded either way.
  *
  * <p><b>Master Angler is also wired here</b> ({@link #resolveWaitCountdown}), driven by
- * {@code fabric/mixin/FishingWaitTimeMixin} — see that class for the seam. It replaces legacy's
+ * {@code mc/mixin/FishingWaitTimeMixin} — see that class for the seam. It replaces legacy's
  * {@code MasterAnglerTask}, which needed a scheduled task only because a Bukkit event handler could
  * not sit where the wait is actually drawn.
  *

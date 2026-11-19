@@ -104,7 +104,7 @@ public class MiningManager extends SkillManager {
     /**
      * Whether Blast Mining is off cooldown, notifying the player if it is not. Ports legacy
      * {@code blastMiningCooldownOver()}; the detonation glue
-     * ({@code fabric.listeners.BlastMiningListener}) calls this first so the "too tired" message is
+     * ({@code mc.listeners.BlastMiningListener}) calls this first so the "too tired" message is
      * sent even when the player is not aiming at TNT, exactly as upstream ordered it.
      *
      * @return whether the ability may be used now

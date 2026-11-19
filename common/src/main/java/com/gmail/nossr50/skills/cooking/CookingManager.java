@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Cooking skill manager (Pass 2). Holds the MC-free half of every food-processing behaviour; the
  * MC-typed half (reading furnace slots, the crafting result slot, and the eaten stack) lives on the
- * existing {@code fabric.listeners.SmeltingListener} / {@code CookingListener} / {@code FoodListener}
+ * existing {@code mc.listeners.SmeltingListener} / {@code CookingListener} / {@code FoodListener}
  * seams.
  *
  * <p>Each behaviour lands with the seam that drives it:

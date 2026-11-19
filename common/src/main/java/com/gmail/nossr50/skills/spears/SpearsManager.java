@@ -18,7 +18,7 @@ import com.gmail.nossr50.util.skills.RankUtils;
 /**
  * Spears skill manager. Carries the Spear Mastery bonus-damage math (composed into the melee hit
  * total by {@link com.gmail.nossr50.skills.MeleeDamageBonus}) and the Momentum on-hit Speed effect
- * (driven from {@code fabric.listeners.EntityDamageListener} once the hit is settled) — the same
+ * (driven from {@code mc.listeners.EntityDamageListener} once the hit is settled) — the same
  * two-part split Maces uses for Crush and Cripple.
  *
  * <p>Legacy's {@code mockSpigotMatch} / {@code swiftnessEffectType} registry-lookup plumbing is

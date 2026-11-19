@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link com.gmail.nossr50.skills.woodcutting.WoodcuttingManager}).
  *
  * <p><b>Farmer's Diet is wired</b> ({@link #farmersDiet(int)} + {@link #isFarmersDietFood(String)},
- * driven from {@code fabric.listeners.FoodListener}).
+ * driven from {@code mc.listeners.FoodListener}).
  *
  * <p><b>Deferred until the block-break / held-item / inventory / item-spawn / scheduler adapters
  * (PORT Phase 10/11):</b>
@@ -40,12 +40,12 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code processHerbalismBlockBreakEvent} / {@code processHerbalismOnBlocksBroken} /
  *       {@code getBrokenHerbalismBlocks} / the chorus-tree and cactus multi-block traversal —
  *       <b>now wired</b>: the search itself is the MC-free {@link MultiBlockPlantTraversal}, driven
- *       from {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener}, which snapshots the plant
+ *       from {@link com.gmail.nossr50.mc.listeners.BlockBreakListener}, which snapshots the plant
  *       on the pre-break seam (vanilla starts removing the rest of it before the post-break seam
  *       fires) and rewards every block. {@link #isOneBlockPlant(String)} is the divert;</li>
  *   <li>{@code checkDoubleDropsOnBrokenPlants} / {@code markForBonusDrops} — <b>wired</b> via
  *       {@link #isBonusDropsEligible(String)} + {@link #rollBonusDropCount()} (spawned by
- *       {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener}, same re-roll model as Mining),
+ *       {@link com.gmail.nossr50.mc.listeners.BlockBreakListener}, same re-roll model as Mining),
  *       for single blocks and for every block of a multi-block plant;</li>
  *   <li>{@code awardXPForPlantBlocks} — <b>wired</b>; the tall-plant XP cap math is
  *       {@link #applyTallPlantXpCap(int, int, String)};</li>
@@ -57,11 +57,11 @@ import org.jetbrains.annotations.Nullable;
  *       draws are caller-supplied, so it is unit-tested, exactly like the Fishing treasure roll); the
  *       rank/permission gate is {@link #canUseHylianLuck()}; the sword-break trigger, the live block
  *       group classification ({@code BlockUtils.getHylianTreasureGroup}) and the drop-replacing item
- *       spawn live on {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener} (the
+ *       spawn live on {@link com.gmail.nossr50.mc.listeners.BlockBreakListener} (the
  *       {@code PlayerBlockBreakEvents.BEFORE} seam, since Hylian replaces the block's normal drop);</li>
  *   <li>{@code processGreenThumbPlants} / {@code startReplantTask} — <b>now wired</b>: the held-item
  *       (hoe/axe) check, the seed inventory read/consume and the delayed block re-set live on
- *       {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener}, driven by the pure age-decision
+ *       {@link com.gmail.nossr50.mc.listeners.BlockBreakListener}, driven by the pure age-decision
  *       {@link #resolveGreenThumbReplant(String, boolean, boolean)} + the RNG/Green-Terra gate
  *       {@link #rollGreenThumbReplant()}. The one dropped bit is immature-crop drop suppression
  *       (legacy's {@code setDropItems(false)}): the {@code PlayerBlockBreakEvents.AFTER} seam has
@@ -160,7 +160,7 @@ public class HerbalismManager extends SkillManager {
      * <p>Walks the candidate treasures in config order and returns the first whose {@code Drop_Level}
      * the player has reached <em>and</em> whose static chance rolls (legacy iterates most-specific
      * first and returns on the first hit). The block classification, the item spawn and the
-     * block-removal live on {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener}.
+     * block-removal live on {@link com.gmail.nossr50.mc.listeners.BlockBreakListener}.
      *
      * @param candidates the treasures for the broken block's Hylian group, in config order
      * @param mainRollWon whether the {@code HERBALISM_HYLIAN_LUCK} sub-skill roll succeeded
@@ -213,7 +213,7 @@ public class HerbalismManager extends SkillManager {
      *
      * <p>Legacy additionally requires an ageable crop to be <i>mature</i> (or a bizarre ageable)
      * before it double-drops. That check is the caller's, since it needs the block's live age: both
-     * Herbalism handlers in {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener} (the
+     * Herbalism handlers in {@link com.gmail.nossr50.mc.listeners.BlockBreakListener} (the
      * maturity-gated crop path and the multi-block plant path) apply it via
      * {@link #isAgeableMature(String, int, int)} / {@link #isBizarreAgeable(String)} before calling
      * this. An ageable that reaches the generic single-block gathering path is not maturity-checked,
@@ -270,7 +270,7 @@ public class HerbalismManager extends SkillManager {
      * The rank+enable half of legacy {@code canGreenThumbBlock} — whether the player has unlocked
      * Green Thumb and has the sub-skill enabled. The MC-typed half (a {@code wheat_seeds} main hand
      * on a {@link com.gmail.nossr50.platform.BlockUtils#canMakeMossy mossify-able} block) lives on
-     * {@link com.gmail.nossr50.fabric.listeners.SuperAbilityListener}, as the MC-free/MC-typed split
+     * {@link com.gmail.nossr50.mc.listeners.SuperAbilityListener}, as the MC-free/MC-typed split
      * requires; the {@link #rollGreenThumbBlockSuccess()} RNG then decides whether the block converts.
      * The crop replant ({@link #rollGreenThumbReplant()}) checks it too (ruling 36).
      */
@@ -283,7 +283,7 @@ public class HerbalismManager extends SkillManager {
      * The rank+enable half of legacy {@code canUseShroomThumb}. The MC-typed half (a mushroom in the
      * main hand, one brown + one red mushroom in the pack, and a
      * {@link com.gmail.nossr50.platform.BlockUtils#canMakeShroomy shroomy-able} block) lives on
-     * {@link com.gmail.nossr50.fabric.listeners.SuperAbilityListener}. Like Hylian Luck,
+     * {@link com.gmail.nossr50.mc.listeners.SuperAbilityListener}. Like Hylian Luck,
      * {@code HERBALISM_SHROOM_THUMB} declares no ranks, so the unlock is always satisfied and the
      * scaling {@link #rollShroomThumbSuccess()} RNG is the real gate.
      */
@@ -355,7 +355,7 @@ public class HerbalismManager extends SkillManager {
      * </ul>
      *
      * <p>Every one of those exclusions is a multi-block plant, so in
-     * {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener} they are already claimed by the
+     * {@link com.gmail.nossr50.mc.listeners.BlockBreakListener} they are already claimed by the
      * multi-block handler before this divert is consulted; anything left over falls through to the
      * ordinary placed-flag gathering path.
      *

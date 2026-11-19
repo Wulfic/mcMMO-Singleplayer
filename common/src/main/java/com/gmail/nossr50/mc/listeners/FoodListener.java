@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The eat seam — everything mcMMO does when a player finishes a food. Replaces legacy
- * {@code EntityListener#onFoodLevelChange}; driven by {@link com.gmail.nossr50.fabric.mixin.FoodComponentMixin}
+ * {@code EntityListener#onFoodLevelChange}; driven by {@link com.gmail.nossr50.mc.mixin.FoodComponentMixin}
  * on {@code FoodComponent#onConsume}, which fires after vanilla has already applied the food.
  *
  * <p>Two skills share it, and they share it in a very specific way:

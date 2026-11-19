@@ -63,7 +63,7 @@ import org.junit.jupiter.api.Test;
  * <p>{@code TntExplodeMixin}'s target ({@code TntEntity}) does load during boot, so it is covered by
  * the smoke-test; the classes whose mixins are proven only here are the ones worth listing.
  *
- * <p>Note this test deliberately does <b>not</b> live in {@code com.gmail.nossr50.fabric.mixin}:
+ * <p>Note this test deliberately does <b>not</b> live in {@code com.gmail.nossr50.mc.mixin}:
  * that package is {@code mcmmo.mixins.json}'s declared mixin package, so Mixin would try to treat
  * the test class itself as a mixin and fail to transform it.
  */

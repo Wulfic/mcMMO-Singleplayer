@@ -41,7 +41,7 @@ import net.minecraft.world.level.Level;
  *   <li><b>Owner tracking</b> — {@link UseBlockCallback} records the last player to right-click each
  *       brewing stand (keyed by {@link BlockPos#asLong()}), mirroring the furnace-owner map. Without
  *       an owner a brew still completes (custom potions are not left stuck) but earns no one XP.</li>
- *   <li><b>Brew detection + craft</b> — {@code fabric/mixin/BrewingStandBlockEntityMixin} injects into
+ *   <li><b>Brew detection + craft</b> — {@code mc/mixin/BrewingStandBlockEntityMixin} injects into
  *       the block entity's private {@code canCraft}/{@code craft} statics and calls
  *       {@link #isValidBrewAt} (or {@link #isValidBrewOfTickingStand}) / {@link #onBrewCraft}. The
  *       brew resolution + inventory mutation live in {@link AlchemyPotionBrewer}; this listener

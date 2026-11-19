@@ -687,7 +687,7 @@ public class GeneralConfig extends ConfigLoader {
 
     /**
      * How far from the departure point a pet may be and still be brought along, in blocks. See
-     * {@code fabric.listeners.PetFollowTeleport} for why this is a radius rather than "every pet you
+     * {@code mc.listeners.PetFollowTeleport} for why this is a radius rather than "every pet you
      * own".
      *
      * <p>⚠️ Changing the shipped default reaches only a new {@code config.yml}: the loader back-fills

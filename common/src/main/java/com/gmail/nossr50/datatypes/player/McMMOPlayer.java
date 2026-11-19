@@ -1332,7 +1332,7 @@ public class McMMOPlayer {
      * The interaction-driven half of the super-ability subsystem, ported from legacy
      * checkAbilityActivation / processAbilityActivation / processAxeToolMessages (git 811b50325
      * McMMOPlayer.java L907-1126). The Fabric interaction listener
-     * ({@code fabric.listeners.SuperAbilityListener}) does the MC-typed block/tool gating and calls
+     * ({@code mc.listeners.SuperAbilityListener}) does the MC-typed block/tool gating and calls
      * these; the flow here stays MC-free by routing held-item and target-block reads through the
      * {@link PlatformPlayer} ({@link PlatformPlayer#isHoldingTool}/{@link PlatformPlayer#isLookingAtTree}).
      *

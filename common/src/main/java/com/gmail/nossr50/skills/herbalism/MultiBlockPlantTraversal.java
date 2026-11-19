@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  * lifted out of the Bukkit {@code Block}/{@code BlockFace} world into integer space so the three
  * search shapes can be unit-tested without a live world. The MC-typed half — capturing block states,
  * awarding XP, spawning bonus drops — lives in
- * {@link com.gmail.nossr50.fabric.listeners.BlockBreakListener}, which supplies the {@link PlantLookup}
+ * {@link com.gmail.nossr50.mc.listeners.BlockBreakListener}, which supplies the {@link PlantLookup}
  * over a real world.
  *
  * <p>There are three search shapes, picked off the broken block's type exactly as legacy does:

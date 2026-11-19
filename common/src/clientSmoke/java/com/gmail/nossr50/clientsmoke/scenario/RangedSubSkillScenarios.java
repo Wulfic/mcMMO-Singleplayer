@@ -145,13 +145,16 @@ final class RangedSubSkillScenarios {
     }
 
     /**
-     * Server thread: the seam's last record for {@code target}: {@code key.in} and {@code key.out}. No record, or no
-     * {@code out} (the seam returned early, as under the control), is INCONCLUSIVE: nothing was measured.
+     * Server thread: the seam's last record for {@code target}: {@code key.in} and {@code key.out}. Every caller has
+     * already seen the hit land through the loader's damage forward, so no record, or no {@code out} (the seam
+     * returned early, as under the control), is a FAIL: mcMMO did not process a hit that landed. Until TODO.md §94 M2
+     * it was INCONCLUSIVE, so no seam scenario could fail under {@code --control}, and the control passes only when
+     * every scenario fails.
      */
     private static void readSeam(ScenarioContext ctx, String key, LivingEntity target) {
         final float[] last = DamageProbe.last(target);
-        require(last != null, key + ": mcMMO's damage seam never saw the hit");
-        require(!Float.isNaN(last[1]), key + ": mcMMO's damage seam saw the hit (" + last[0] + ") and returned no "
+        check(last != null, key + ": mcMMO's damage seam never saw a hit that landed");
+        check(!Float.isNaN(last[1]), key + ": mcMMO's damage seam saw the hit (" + last[0] + ") and returned no "
                 + "figure");
         ctx.remember(key + ".in", last[0]);
         ctx.remember(key + ".out", last[1]);

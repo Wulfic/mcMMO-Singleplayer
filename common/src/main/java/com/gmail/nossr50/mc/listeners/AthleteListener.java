@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Agility → <b>Athlete</b>: sprinting costs less hunger.
  *
- * <p>Driven by {@link com.gmail.nossr50.fabric.mixin.HungerManagerExhaustionMixin} on
+ * <p>Driven by {@link com.gmail.nossr50.mc.mixin.HungerManagerExhaustionMixin} on
  * {@code HungerManager#addExhaustion}, which is the single funnel every exhaustion source in the
  * game passes through. That makes it the right place to hook and the wrong place to be careless:
  * mining, jumping, swimming, taking damage and natural regeneration all arrive here too, so the

@@ -22,7 +22,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Maces skill manager. Carries the Crush damage math (composed into the melee hit total by
  * {@link com.gmail.nossr50.skills.MeleeDamageBonus}) and the Cripple on-hit Slowness effect (driven
- * from {@code fabric.listeners.EntityDamageListener} after the hit is settled, alongside Rupture).
+ * from {@code mc.listeners.EntityDamageListener} after the hit is settled, alongside Rupture).
  *
  * <p>Legacy's {@code mockSpigotMatch} / {@code slowEffectType} registry-lookup plumbing is dropped:
  * it existed to resolve the Slowness {@code PotionEffectType} across Bukkit versions, whereas the

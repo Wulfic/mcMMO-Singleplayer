@@ -663,8 +663,7 @@ final class CombatScenarios {
      */
     private static Step struckBy(String what, Function<ScenarioContext, LivingEntity> attacker, String key) {
         return Step.sequence(what, List.of(
-                Step.untilServer("the player out of their hurt frames", ctx -> ctx.player().hurtTime == 0, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.outOfHurtFrames(100),
                 Step.server("the strike", ctx -> {
                     ctx.player().setHealth(ctx.player().getMaxHealth());
                     final Mob mob = (Mob) attacker.apply(ctx);
@@ -715,8 +714,7 @@ final class CombatScenarios {
                     check(ctx.movedSince(before).isEmpty(), "a strike on armour moved " + ctx.movedSince(before));
                     ctx.player().setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
                 }),
-                Step.untilServer("the player out of their hurt frames", ctx -> ctx.player().hurtTime == 0, 100,
-                        Verdict.Kind.INCONCLUSIVE),
+                Step.outOfHurtFrames(100),
                 Step.server("cactus damage pays nothing", ctx -> {
                     ctx.player().setHealth(ctx.player().getMaxHealth());
                     final float health = ctx.player().getHealth();

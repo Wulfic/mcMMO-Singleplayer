@@ -124,6 +124,28 @@ public interface Step {
                         timeoutTicks, Verdict.Kind.INCONCLUSIVE)));
     }
 
+    /**
+     * The player's next hit lands whole, within {@code timeoutTicks}, else INCONCLUSIVE: no hurt frames AND the damage
+     * cooldown at or below 10, the bound vanilla's hurt path tests (above it a hit deals only {@code damage - lastHurt}).
+     * {@code hurtTime == 0} alone is not enough (TODO.md §94 M2): a ServerPlayer counts {@code hurtTime} down in the
+     * entity tick its client's movement drives and the cooldown in {@code ServerPlayer.tick}, so the two drift apart,
+     * and a 3-damage zombie strike on Forge 66.1.9 landed as 2 with {@code hurtTime} already 0.
+     */
+    static Step outOfHurtFrames(int timeoutTicks) {
+        return untilServer("the player out of their hurt frames",
+                ctx -> ctx.player().hurtTime == 0 && damageCooldown(ctx.player()) <= 10, timeoutTicks,
+                Verdict.Kind.INCONCLUSIVE);
+    }
+
+    /** The field vanilla's hurt path compares with 10: {@code invulnerableTime} until 26.3 renamed it. */
+    private static int damageCooldown(net.minecraft.world.entity.LivingEntity living) {
+        //? if >=26.3 {
+        return living.damageCooldownTime;
+        //?} else {
+        /*return living.invulnerableTime;
+        *///?}
+    }
+
     /** The steps in order, as one. */
     static Step sequence(String what, List<Step> steps) {
         return new Step() {

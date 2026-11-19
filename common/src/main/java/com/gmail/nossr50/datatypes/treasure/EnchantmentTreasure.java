@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * One entry of the Fishing <b>Magic Hunter</b> enchantment table: an enchantment and the level Magic
  * Hunter grants it at. Consumed by {@code FishingManager#selectMagicHunterEnchants} and written onto a
- * caught treasure by {@code fabric.listeners.FishingListener}.
+ * caught treasure by {@code mc.listeners.FishingListener}.
  *
  * <p><b>Port note:</b> the legacy field was a live {@code org.bukkit.enchantments.Enchantment},
  * resolved at config-load time through {@code EnchantmentUtils.getByName}. In 1.21 enchantments live in

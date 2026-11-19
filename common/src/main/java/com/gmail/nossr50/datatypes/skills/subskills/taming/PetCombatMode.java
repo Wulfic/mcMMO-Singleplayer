@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * How a player's pets choose their fights — the player-wide combat stance toggled by sneak-clicking
- * one of them with the configured item (see {@code fabric.listeners.PetCombatModeListener}).
+ * one of them with the configured item (see {@code mc.listeners.PetCombatModeListener}).
  *
  * <h2>Player-wide, despite a per-pet gesture</h2>
  * The gesture is aimed at one animal but the stance it flips belongs to the <em>player</em>: the
@@ -34,7 +34,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>Minecraft-free on purpose: no wolf, no entity and no world reaches this file. The MC-typed half
  * (who is a valid target, and how far a pet will chase one) lives on
- * {@code skills.taming.PetTargeting} and {@code fabric.listeners.CallOfTheWildHandler}.
+ * {@code skills.taming.PetTargeting} and {@code mc.listeners.CallOfTheWildHandler}.
  */
 public enum PetCombatMode {
 

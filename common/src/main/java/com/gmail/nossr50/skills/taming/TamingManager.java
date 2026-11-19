@@ -51,7 +51,7 @@ import org.jetbrains.annotations.NotNull;
  *       listener, since it mutates the wolf rather than computing anything.</li>
  * </ul>
  *
- * <p>The damage-modifier bodies are now driven by {@code fabric.listeners.EntityDamageListener} on
+ * <p>The damage-modifier bodies are now driven by {@code mc.listeners.EntityDamageListener} on
  * the K1 seam: Gore/Sharpened Claws/Fast Food Service/Pummel on the wolf-<em>attacker</em> arm (legacy
  * {@code CombatUtils#processTamingCombat}), and Thick Fur/Shock Proof/Holy Hound on the
  * wolf-<em>defender</em> arm (legacy {@code EntityListener#onEntityDamage}'s {@code Tameable} switch).
@@ -72,7 +72,7 @@ public class TamingManager extends SkillManager {
 
     /**
      * Award Taming XP for taming an animal (legacy {@code awardTamingXP(LivingEntity)}). The MC-typed
-     * caller ({@code fabric.listeners.TamingListener}) resolves the tamed entity's config-entity
+     * caller ({@code mc.listeners.TamingListener}) resolves the tamed entity's config-entity
      * string (e.g. {@code "Wolf"}); this looks up the per-entity XP and awards it, keeping the manager
      * MC-free.
      *

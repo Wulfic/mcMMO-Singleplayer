@@ -26,7 +26,7 @@ import com.gmail.nossr50.util.skills.RankUtils;
  *       {@code blockCrackerCheck} also mutated the block; that half is split out into the MC-free
  *       {@link Unarmed#blockCrackerConversionTarget} table plus the listener's live block swap;</li>
  *   <li>{@link #canDeflect()} / {@link #rollArrowDeflect()} — the Arrow Deflect gates. The cancel of
- *       the incoming hit and the notification live in {@code fabric.listeners.EntityDamageListener};</li>
+ *       the incoming hit and the notification live in {@code mc.listeners.EntityDamageListener};</li>
  *   <li>the activation/unlock gates.</li>
  * </ul>
  *
@@ -81,7 +81,7 @@ public class UnarmedManager extends SkillManager {
      * becomes {@link PlatformPlayer#isUnarmed()} so the whole gate stays MC-free.
      *
      * <p>Legacy's {@code projectile instanceof Arrow} half stays on the caller
-     * ({@code fabric.listeners.EntityDamageListener}), which is where the MC types are — the same
+     * ({@code mc.listeners.EntityDamageListener}), which is where the MC types are — the same
      * split Counter Attack's {@code instanceof LivingEntity} half uses.
      */
     public boolean canDeflect() {

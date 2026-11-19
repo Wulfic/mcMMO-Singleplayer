@@ -66,7 +66,7 @@ import org.junit.jupiter.api.Test;
  * {@code org.gradle.caching=true}, and an absolute path in the cache key would miss the cache on
  * every machine.
  *
- * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}</b> — same reason
+ * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.mc.mixin}</b> — same reason
  * as {@link CompilerErrorCapTest}: the Mixin transformer claims every class in the package
  * {@code mcmmo.mixins.json} declares, including a test.
  */

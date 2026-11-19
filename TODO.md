@@ -987,7 +987,7 @@ needs it); changing any message's English text beyond the 18 literals moved into
 
 ---
 
-## §94 — the remaining open rows I can close (session 128, Tier 1 per stop) — ⬜ IN PROGRESS (M1 done)
+## §94 — the remaining open rows I can close (session 128, Tier 1 per stop) — ⬜ IN PROGRESS (M1 done, M2 done)
 
 **Owner, session 128 (2026-11-18):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Taken as the yes on §92 M2 and on the §93 plan. No owner-only call is in this section: every
@@ -1008,7 +1008,11 @@ json files (line-ending noise, not ours).
   Forge; the comment pass (`nossr50.fabric` names, Building-from-Source line 62); close the `Backport-of:` row as not
   applicable (frozen history is never rewritten); decide gates 4 / 12.
 - **M3 — the coverage gaps.** A gate 15 death + respawn scenario on all four loaders (mcMMO's profile and the
-  respawn grace survive the respawn); a written disposition for each other stated gap.
+  respawn grace survive the respawn); a written disposition for each other stated gap. **Added by M2's gates 4 / 12
+  ruling:** a per-jar linkage check (every `net.minecraft` / `com.mojang` reference in each built jar resolves in every
+  Minecraft version its node declares, with a `--self-test` and a control), then `extract-mc-surface.py`,
+  `probe-bands.py` and `scripts/mc-surface.txt` deleted (restore point named in the commit) and
+  `MixinManifestDeclarationTest`'s floor moved off `mc-surface.txt`.
 
 **Decisions (mine), M1:**
 - **Widen, not refuse.** *Rejected:* a WARN-and-refuse in the two YAML loaders (C.4's shape). It keeps a limit that
@@ -1016,6 +1020,32 @@ json files (line-ending noise, not ours).
   unrepairable for no reason Minecraft has. Widening removes the limit at its source, and with it the C.4 refusal
   and its count in the `mcMMO/ModGear` line.
 - **Enchantments use the same key rule as items, blocks and entities** (`RegistryKeys.key`), not a fourth one.
+
+**Decisions (mine), M2 (session 129, 2026-11-19):**
+- **Pins, re-checked against each source today** (promotions_slim.json, maven.neoforged.net metadata,
+  meta.quiltmc.org): only Forge 26.3 moved. `26.3-recommended` = `66.1.9`; NeoForge 26.1 / 26.1.1 still 0 releases
+  (33 / 14 betas); Forge 26.1 / 26.1.1 still `-latest` only (62.0.9 / 63.0.2); Forge 26.1.2 / 26.2 pins equal
+  `-recommended` (64.1.5 / 65.1.5); Quilt's newest release is still 0.30.2 (newest beta 0.31.0-beta.6), so the dev
+  beta stays. NeoForge has newer **releases** on every line (26.3.0.113 etc.): not moved, a release pin already meets
+  the rule and a bump is its own change with its own proof.
+- **The Forge 26.3 floor moves with the pin** (`[66.1.9,67)`): the floor is the build proven on the line, as on every
+  other node. No `mc/26.x` jar has shipped, so no player is on 66.1.0 – 66.1.8 with it.
+  *Rejected:* keeping 66.1.0 as the floor; it would need its own proof re-run on every later change.
+- **Gate 15 on the moved cell is the whole registry, not a sample**: a pin move is release-relevant and the release
+  proof needs it anyway. `--control` with a sample (`combat.,archery.,mining.,taming.pet.,husbandry.xp.shear`).
+- **Gates 4 / 12: retired in their current form, replaced in M3.** Both were built to plan ports across yarn bands
+  from one manifest per branch; on `mc/26.x` gate 1 compiles every node against its own Minecraft and gate 2 checks
+  every mixin site per node. The one risk still uncovered is a node jar running on a version it was not compiled
+  against (26.1.2's jar on 26.1 / 26.1.1): a call into code no scenario reaches would fail there at run time. A
+  per-jar linkage check against each declared version (26.x is unobfuscated, so names match without mappings) covers
+  exactly that. *Rejected:* re-plumbing both scripts per node; a two-step manifest pipeline to answer a one-step
+  question. Their two carried defects (exit 1 on an exception, the 42 / 41 warning) go with them.
+- **`Backport-of:` row closed, not applicable.** Nothing in `scripts/` or `.github/` reads `%(trailers)` or
+  `Backport-of`; fixing the old trailers means rewriting frozen shared history (a force-push, an absolute stop). The
+  remedy line stays for new back-ports. (Measured today: 25 such commits on `--all`; the row's 16 was a lower bound.)
+- **Comment pass:** 62 stale names in 41 files (`com.gmail.nossr50.fabric.*`, `fabric/mixin/`, `fabric/listeners/`)
+  -> `mc`, comment lines only, every target class checked to exist. `wiki/Building-from-Source.md` line 62 now names
+  the manifest without a path (true on every band); its layout table (line 34) waits for 85.M as planned.
 
 **NOT doing:** changing any repair or salvage formula; Magic Hunter's own enchantment resolution (it already parses a
 full `Identifier`); the 85.M docs row (after 85.J); the `Latest` badge row (verified at 85.J).
@@ -1042,6 +1072,41 @@ full `Identifier`); the 85.M docs row (after 85.J); the `Latest` badge row (veri
   repair.,salvage.,fishing.,compat.repair,compat.salvage` (25 scenarios) × 26.3: fabric 0.19.5 25 / 25, quilt 0.30.2
   25 / 25, neoforge 26.3.0.99 25 / 25, forge 66.1.0 24 PASS + 1 INCONCLUSIVE (`fishing.ice_fishing`: *"no cast settled
   in 3 rounds"*, a precondition, not a verdict), re-run alone 1 / 1 PASS. `--control` fabric: 25 / 25 FAILED, as it must.
+
+
+### M2 — RESULT (session 129, 2026-11-19) — ✅ DONE, not pushed
+
+- **Pins:** Forge 26.3 pin and floor `66.1.0` -> `66.1.9`; every other pre-release pin re-checked and unchanged (the
+  decisions above). Forge's patched Minecraft sources differ in one file between the two builds
+  (`TeleportRandomlyConsumeEffect`, which mcMMO does not touch).
+- **Comment pass, `Backport-of:` row, gates 4 / 12:** as the decisions above; the gates 4 / 12 replacement is M3's.
+- **Two gate 15 harness defects found by the proof, both fixed (mcMMO was right both times):**
+  1. **The player's hurt frames.** The first whole-registry run on Forge ever: `unarmored.xp.attacker_cap` strike 1 paid
+     200 where 300 was expected. A ServerPlayer counts `hurtTime` down in the entity tick its client's movement drives
+     and the damage cooldown in `ServerPlayer.tick`; `hurtTime == 0` with the cooldown still above 10 makes vanilla deal
+     `damage - lastHurt`. `Step.outOfHurtFrames` waits on vanilla's own bound (`damageCooldownTime` on 26.3,
+     `invulnerableTime` on 26.1 – 26.2, a Stonecutter switch); the 4 player-side waits use it. ⚠️ A race: reverting the
+     fix fails only when the clocks drift, so no single run proves it; the whole registry passing on Forge, and the
+     five scenarios on every other loader, is the evidence.
+  2. **The seam scenarios could never fail under `--control`.** `readSeam` graded "no seam record" INCONCLUSIVE, and the
+     control cuts the seam, so the 8 seam scenarios ended INCONCLUSIVE there; the script fails a control on any
+     INCONCLUSIVE (since 87.B). 87.T recorded that red control as "0 passes (45 FAIL + 6 INCONCLUSIVE each)". Now a
+     FAIL: each caller has already seen the hit land through the loader's damage forward. The test that fails on a
+     revert is the whole-registry control below. 🔑 **A control's verdict is its exit code, never a pass count.**
+- **Proof, all on `mc/26.x` 26.3 with the uncommitted M2 tree:**
+  - gate 2 Forge (`recompiled.jar`): 66.1.0 control PASS 77, 66.1.9 PASS 77, per-injector rows identical.
+  - gate 1 (run 3, the committed tree): common **2427 / 2423 / 2423**, loaders fabric 54, neoforge 18, forge 29,
+    0 failures, 0 stale XML. `probeJar releaseJars` exit 0; the 26.3 merged jar declares `[66.1.9,67)`.
+  - gate 3 Forge 66.1.9: self-test 143 / 0; PASS 44 + persistence PASS 13 (runs 1, 2, 3).
+  - gate 14 Forge 66.1.9: self-test 107 / 0; PASS (runs 1, 2, 3).
+  - gate 15 Forge 66.1.9, **whole registry: 232 / 232** (run 2; run 1 was 230 + defect 1 + `fishing.ice_fishing`
+    INCONCLUSIVE). `--only parkour.,unarmored.` 16 / 16 on fabric 0.19.5, quilt 0.30.2, neoforge 26.3.0.99 (run 2;
+    fabric's first try was exit 2, a DNS failure on maven.fabricmc.net, re-run). `--only archery.,crossbows.,tridents.,hunter.`
+    19 / 19 (run 3, after defect 2's fix).
+  - **gate 15 `--control` Forge 66.1.9, whole registry: 232 / 232 FAILED, exit 0** (run 3): the first whole-registry
+    control to hold.
+  - Not re-run after defect 2's fix: the whole-registry run (defect 2's change touches only the no-record path, and the
+    seam grid re-proved the pass path on Forge).
 
 ---
 
@@ -1107,7 +1172,8 @@ stayed in the archive).*
   - NeoForge `26.1.0.19-beta` / `26.1.1.15-beta`, the 26.1.2 node's floors for 26.1 / 26.1.1 (2026-10-28): NeoForge
     has no release on those lines. Move each to a release if one ships (`maven.neoforged.net` metadata).
   - Forge `62.0.9` / `63.0.2`, the 26.1.2 node's floors: `-latest`, not `-recommended`. Move if Forge promotes a build.
-  - Forge 26.3: pinned `66.1.0`, and Forge now promotes **`66.1.8` as `-recommended`** (promotions, 2026-11-18, §92 M2).
+  - ✅ **Moved by §94 M2 (session 129):** Forge 26.3 pin and floor `66.1.0` -> **`66.1.9`** (`-recommended` and `-latest`,
+    2026-11-19), with that node's gates 1, 2, 3, 14 and 15 (whole registry) on Forge. Was: pinned `66.1.0`, and Forge now promotes **`66.1.8` as `-recommended`** (promotions, 2026-11-18, §92 M2).
     The rule takes `-recommended`: move the pin (and `forge_range.26.3`'s floor) with that node's full proof.
   - `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt **dev** run only (2026-10-29, 85.F ruling 7): Quilt
     0.30.1 / 0.30.2's dev mode never runs mcMMO's entrypoint. Move to a release that does, then drop its
@@ -1117,14 +1183,18 @@ stayed in the archive).*
       `mcmmo-<version>+<range>-Fabric-Quilt-Forge-NeoForge.jar`, one per Minecraft line, with per-loader install text.
       wiki/Building-from-Source.md:10-22 (bare `./gradlew runServer` starts EVERY node; output is per branch/node and
       `build/release/`, not `build/libs/`), :113 and :115 (per-band tags) are stale for `mc/26.x` too.
-- [ ] **Comment pass (85.E M9 ruling 2):** Java comments still naming `com.gmail.nossr50.fabric` / `fabric/mixin` /
+- [x] ✅ **Closed by §94 M2 (session 129):** 62 names in 41 files -> `mc`; Building-from-Source line 62 made band-neutral.
+      Line 34 (the layout table) is 85.M's, with the rest of that page.
+      **Comment pass (85.E M9 ruling 2):** Java comments still naming `com.gmail.nossr50.fabric` / `fabric/mixin` /
       `fabric/listeners` for classes now under `mc` (`grep -rn 'nossr50\.fabric' common/src`), and
       `wiki/Building-from-Source.md:34`, which waits for 85.M (one wiki serves the frozen bands too). Same page, line
       62: `src/main/resources/mcmmo.mixins.json` is under `common/` on `mc/26.x` (found by M29 A's caveat grep).
 - [ ] 🔴 **The `Latest` release badge race** (§80, §81): won by the wrong band twice. 85.J replaces the per-line
       `release.yml` with one band release, which takes away the race's subject. Verify that at 85.J rather than
       fixing the old workflow.
-- [ ] ⏸ **Gates 4 and 12 suspended on `mc/26.x`** (`extract-mc-surface.py`, `probe-bands.py`): one project, one
+- [x] ✅ **Ruled by §94 M2 (session 129): retired, replaced by a per-jar linkage check in §94 M3** (which also deletes the
+      scripts and moves `MixinManifestDeclarationTest`'s floor off `mc-surface.txt`). Reasoning: §94 *Decisions, M2*.
+      ⏸ **Gates 4 and 12 suspended on `mc/26.x`** (`extract-mc-surface.py`, `probe-bands.py`): one project, one
       manifest. 85.J decides whether they are re-plumbed per node. If they are, fix two carried defects with them:
       `probe-bands.py` exits **1** on an uncaught exception (should be 2, environment), and `extract-mc-surface.py`'s
       *"expected 42 mixin files, found 41"* warning, never investigated.
@@ -1137,7 +1207,9 @@ stayed in the archive).*
     shows the red text. Still never exercised: window resize, and the pause-menu route to Forge's Mods list;
   - `dev-server-smoke.sh`'s leaked-JVM stop branch ran on synthetic process lists only;
   - `brew-smoke.sh` launches whatever launcher `boot-check.sh` last staged for that Minecraft.
-- [ ] ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
+- [x] ✅ **Closed by §94 M2 (session 129), not applicable:** no tooling reads `%(trailers)` or `Backport-of`, and fixing
+      it means rewriting frozen shared history. 25 such commits on `--all` today (16 was a lower bound).
+      ⚠️ **Sixteen frozen-band commits of 2026-08-31 carry a `Backport-of:` trailer git's parser cannot see** (no
       blank line before it). Matters only to new tooling built on `%(trailers)`, and only for a named back-port.
       Remedy for new work: `printf '%s\n\nBackport-of: %s\n' "$(git log -1 --format=%B)" "$SRC"`.
 - [x] **§88 — owner feature requests (session 77)**: 88.A – 88.E all done (88.C's last stop, C.7, session 123).
@@ -1157,7 +1229,7 @@ results recorded here.
 | # | gate | on `mc/26.x` |
 |---|---|---|
 | 1 | build + suites | `./gradlew :<branch>:<node>:build --no-parallel`, one invocation per branch (`common fabric neoforge forge`) × node. ⚠️ `BUILD SUCCESSFUL` is not "the tests ran": read the JUnit XML totals. Compare against the same node's last figure, never across nodes or dates |
-| 2 | `mixin-allow-audit.py --check` | Fabric per node (`MCMMO_NODE=<node>`); NeoForge / Forge against the patched jar (`--jar … --root … --drop …`, AGENTS.md). Run **before** gate 1. `--check` fails on `MISSING` and `MANUAL` |
+| 2 | `mixin-allow-audit.py --check` | Fabric per node (`MCMMO_NODE=<node>`); NeoForge / Forge against the patched jar (`--jar … --root … --drop …`, AGENTS.md; Forge's is the mavenizer's `official/<mc>/recompiled.jar`). Run **before** gate 1. `--check` fails on `MISSING` and `MANUAL` |
 | 3 | `boot-check.sh` | the **built jar** on a real server, per loader × version: `MCMMO_NODE=<node> scripts/boot-check.sh [--loader neoforge\|forge\|quilt --loader-version <build>] --probe <probe jar> <jar> <mc>`. With `--probe` it boots twice (persistence). Build Forge with `assemble` (`:jar` writes only `-slim`). `BOOT_CHECK_PORT=<n>` if 25565 is busy |
 | 4 | `extract-mc-surface.py` / `config-id-audit.py` | ⏸ the manifest half is suspended (Open rows). `config-id-audit.py --self-test` then `--check` (the committed `scripts/mc-ids.txt`): both exit 0 on `mc/26.x`, measured 2026-11-04 (§86) |
 | 5 | `brew-smoke.sh` | Fabric only; passes **with** its vanilla control failing. `BREW_SMOKE_PORT=<n>` |

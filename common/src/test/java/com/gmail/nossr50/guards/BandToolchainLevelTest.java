@@ -45,7 +45,7 @@ import com.gmail.nossr50.util.NodePaths;
  * against the wrong release <em>builds</em> clean, <em>tests</em> clean, and dies at the player's
  * launcher with {@code UnsupportedClassVersionError}. No gate in this repository would see it.
  *
- * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}</b> — same
+ * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.mc.mixin}</b> — same
  * reason as {@link BandVersionLabelTest}: the Mixin transformer claims every class in the package
  * {@code mcmmo.mixins.json} declares, including a test.
  */

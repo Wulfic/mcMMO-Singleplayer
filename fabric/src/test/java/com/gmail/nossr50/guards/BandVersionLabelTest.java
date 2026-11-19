@@ -69,7 +69,7 @@ import com.gmail.nossr50.util.NodePaths;
  * {@link #theLoaderRefusesEveryNonReleaseIdAroundTheBand()} probes the ids the loader would really
  * see.
  *
- * <p>⚠️ <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}.</b> That package is the
+ * <p>⚠️ <b>This class must not live in {@code com.gmail.nossr50.mc.mixin}.</b> That package is the
  * one declared by {@code mcmmo.mixins.json}, and the suite runs under {@code fabric-loader-junit}'s
  * Knot classloader, so the Mixin transformer claims every class in it — including a test. The result
  * is a load failure before any assertion runs. Same reason {@link MixinAllowCoverageTest} lives here.

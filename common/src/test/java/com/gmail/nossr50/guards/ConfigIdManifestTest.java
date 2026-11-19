@@ -59,7 +59,7 @@ import com.gmail.nossr50.util.NodePaths;
  * do not carry the rule you learned there over to here. What differs per band is only <em>which
  * section of it this test reads</em>, chosen by {@code gradle.properties}' {@code minecraft_version}.
  *
- * <p><b>⚠️ This class must not live in {@code com.gmail.nossr50.fabric.mixin}</b> — that package is
+ * <p><b>⚠️ This class must not live in {@code com.gmail.nossr50.mc.mixin}</b> — that package is
  * claimed by the Mixin transformer under Knot and a test there fails to <em>load</em> rather than to
  * assert. Same reason {@link MixinAllowCoverageTest} and {@link BandVersionLabelTest} live here.
  */

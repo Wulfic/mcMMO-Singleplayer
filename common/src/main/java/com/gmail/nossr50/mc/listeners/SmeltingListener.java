@@ -47,7 +47,7 @@ import net.minecraft.world.level.Level;
  *   <li><b>Owner tracking</b> — {@link UseBlockCallback} records the last player to right-click each
  *       furnace (keyed by {@link BlockPos#asLong()}), mirroring legacy's furnace-owner map. Without an
  *       owner a furnace earns no one XP.</li>
- *   <li><b>Smelt detection</b> — {@code fabric/mixin/AbstractFurnaceSmeltMixin} injects at the
+ *   <li><b>Smelt detection</b> — {@code mc/mixin/AbstractFurnaceSmeltMixin} injects at the
  *       {@code craftRecipe} call inside {@code AbstractFurnaceBlockEntity#tick} (only reached when a
  *       smelt completes) and calls {@link #onFurnaceSmelt}.</li>
  * </ul>

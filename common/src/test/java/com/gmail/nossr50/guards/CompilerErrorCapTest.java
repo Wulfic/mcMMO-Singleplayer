@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
  * 2026-08-18, where three genuine mutations of {@code release.yml} all scored <em>"not caught"</em>
  * for exactly that reason.
  *
- * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}</b> — same
+ * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.mc.mixin}</b> — same
  * reason as {@link BandToolchainLevelTest}: the Mixin transformer claims every class in the package
  * {@code mcmmo.mixins.json} declares, including a test.
  */

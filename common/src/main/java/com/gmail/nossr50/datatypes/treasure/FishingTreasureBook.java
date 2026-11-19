@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
  * enchantment, and takes it from every enchantment the world knows about. Legacy encodes that by
  * branching on {@code treasure instanceof FishingTreasureBook} in {@code processFishing} and skipping
  * its {@code processMagicHunter} call; this port keeps the same branch in
- * {@code fabric.listeners.FishingListener}.
+ * {@code mc.listeners.FishingListener}.
  *
  * <p><b>Port note — the legal-enchantment list is resolved at drop time, not here.</b> Legacy built a
  * flat {@code List<EnchantmentWrapper> legalEnchantments} in its constructor by walking

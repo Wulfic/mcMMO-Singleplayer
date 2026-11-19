@@ -35,7 +35,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>The brewing-stand machinery has since landed: {@link AlchemyPotionBrewer} owns brew resolution
  * and the XP award over the vanilla brewing stand, and {@link #calculateBrewSpeed} now has its
- * consumer in {@code fabric/listeners/AlchemyListener#applyCatalysis} (via the MC-free
+ * consumer in {@code mc/listeners/AlchemyListener#applyCatalysis} (via the MC-free
  * {@link CatalysisTimer}). Legacy's {@code Alchemy.brewingStandMap} / {@code AlchemyBrewTask} have no
  * analogue here — vanilla already runs the brew loop this port hooks into.
  */

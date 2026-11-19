@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Smelting skill manager (Phase 10.3 port). Holds the MC-free half of every furnace behaviour; the
  * MC-typed half (reading and mutating the furnace's slots and burn timer) lives on
- * {@code fabric.listeners.SmeltingListener}, driven by {@code fabric/mixin/AbstractFurnaceSmeltMixin}.
+ * {@code mc.listeners.SmeltingListener}, driven by {@code mc/mixin/AbstractFurnaceSmeltMixin}.
  *
  * <p>Live behaviours:
  * <ul>
@@ -38,7 +38,7 @@ public class SmeltingManager extends SkillManager {
     /**
      * Award Smelting XP for smelting an item (the XP slice of legacy {@code smeltProcessing}, which
      * called {@code Smelting.getResourceXp(ItemStack)}). The MC-typed caller
-     * ({@code fabric.listeners.SmeltingListener}) resolves the smelted <em>input</em> material's
+     * ({@code mc.listeners.SmeltingListener}) resolves the smelted <em>input</em> material's
      * config string (e.g. {@code "Iron_Ore"}); this looks up the per-material XP and awards it,
      * keeping the manager MC-free.
      *

@@ -49,7 +49,7 @@ import com.gmail.nossr50.util.NodePaths;
  * <b>nothing may route a reader to upstream's issue tracker</b>, and the jar's own contact block must
  * describe this fork. See {@link #noDocumentSendsAReaderToUpstreamsIssueTracker()}.
  *
- * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}.</b> That package
+ * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.mc.mixin}.</b> That package
  * is the one declared by {@code mcmmo.mixins.json}, and the suite runs under
  * {@code fabric-loader-junit}'s Knot classloader, so the Mixin transformer claims every class in it
  * &mdash; including a test, which then fails to load before a single assertion runs. Same reason

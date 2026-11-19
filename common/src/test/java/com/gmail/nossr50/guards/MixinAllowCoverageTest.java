@@ -52,7 +52,7 @@ import com.gmail.nossr50.util.NodePaths;
  * {@code grep -c 'allow *=' AbstractFurnaceSmeltMixin.java} really does report 5 for 4 injectors.
  * Comments are therefore stripped before anything is matched, and a test pins that behaviour.
  *
- * <p>⚠️ <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}</b>, next to the files
+ * <p>⚠️ <b>This class must not live in {@code com.gmail.nossr50.mc.mixin}</b>, next to the files
  * it polices, however natural that placement looks. That package is the {@code "package"} declared by
  * {@code mcmmo.mixins.json}, and the suite runs under {@code fabric-loader-junit}'s Knot classloader,
  * so the Mixin transformer claims <em>every</em> class in it — including a test. The result is not a

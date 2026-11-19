@@ -292,7 +292,7 @@ public class McMMOMod {
         //   InventoryListener -> Mixin on the screen-handler slot-click path (no Fabric event)
         //   WorldListener/ChunkListener -> ServerChunkEvents; entity metadata cleanup on unload
         //   SelfListener    -> subscribes to this EventBus (mcMMO's own events), not a MC hook
-        // The Mixin classes land under fabric/mixin and get added to mcmmo.mixins.json then.
+        // The Mixin classes live under mc/mixin and are listed in mcmmo.mixins.json.
     }
 
     /** Equivalent of {@code onEnable}: per-session init when a world's server starts. */
@@ -732,7 +732,7 @@ public class McMMOMod {
     /**
      * The Call-of-the-Wild lookup tables (item → summon), built from {@link GeneralConfig} at server
      * start. Never {@code null} on an in-game code path (a summon can only be attempted inside a world
-     * session, after {@link com.gmail.nossr50.fabric.ConfigBootstrap#loadAll} has wired it).
+     * session, after {@link com.gmail.nossr50.mc.ConfigBootstrap#loadAll} has wired it).
      */
     public static @NotNull CallOfTheWild getCallOfTheWild() {
         return callOfTheWild;

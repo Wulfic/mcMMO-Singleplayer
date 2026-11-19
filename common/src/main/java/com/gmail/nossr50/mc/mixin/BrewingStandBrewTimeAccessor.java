@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
  * place a brew's timer is touched — is {@code static}, so a {@code @Shadow} on the sibling
  * {@link BrewingStandBlockEntityMixin} would not be reachable from its static injection handlers.
  * An accessor mixin sidesteps both problems: Mixin generates the two methods onto the target class,
- * so {@code fabric/listeners/AlchemyListener} can cast the block entity it is handed and adjust the
+ * so {@code mc/listeners/AlchemyListener} can cast the block entity it is handed and adjust the
  * timer without any of this leaking into the mixin's injection handlers.
  */
 @Mixin(BrewingStandBlockEntity.class)

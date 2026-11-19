@@ -20,10 +20,10 @@ import org.jetbrains.annotations.Nullable;
  * {@code BrewerInventory} from a cancelled {@code BrewEvent} + a scheduler-driven
  * {@code AlchemyBrewTask}) onto the vanilla brewing-stand machinery. mcMMO's brewing tree includes
  * recipes vanilla does not know, so it must take over recipe recognition and the actual craft: the
- * {@code fabric/mixin/BrewingStandBlockEntityMixin} injects into the block entity's private
+ * {@code mc/mixin/BrewingStandBlockEntityMixin} injects into the block entity's private
  * {@code canCraft}/{@code craft} statics, forcing {@code canCraft} true for a recognised mcMMO brew
  * (so vanilla still runs the fuel/timer/particles/GUI) and replacing {@code craft} with
- * {@link #finishBrewing}. {@code fabric/listeners/AlchemyListener} supplies the brewing player (owner)
+ * {@link #finishBrewing}. {@code mc/listeners/AlchemyListener} supplies the brewing player (owner)
  * for the XP award, and shortens the timer vanilla runs by the owner's Catalysis brew speed
  * ({@link CatalysisTimer}) — between them, that is the whole of the legacy {@code AlchemyBrewTask}.
  *

@@ -54,7 +54,7 @@ import org.mockito.Mockito;
  * thing under test <em>is</em> this JVM, so the stronger reading is available and the weaker one
  * would not be excusable.
  *
- * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.fabric.mixin}</b> — same reason
+ * <p>&#9888; <b>This class must not live in {@code com.gmail.nossr50.mc.mixin}</b> — same reason
  * as {@link BandToolchainLevelTest}: the Mixin transformer claims every class in the package
  * {@code mcmmo.mixins.json} declares, including a test.
  */

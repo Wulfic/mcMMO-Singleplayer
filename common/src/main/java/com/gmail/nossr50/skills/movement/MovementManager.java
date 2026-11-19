@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Agility skill manager. Both the <b>Roll / Graceful Roll</b> fall-damage path (K2) and the
  * <b>Dodge</b> combat path (K1) are live, driven by the {@code modifyAppliedDamage} damage mixin via
- * {@link com.gmail.nossr50.fabric.listeners.EntityDamageListener}. The Dodge XP anti-farm cap
+ * {@link com.gmail.nossr50.mc.listeners.EntityDamageListener}. The Dodge XP anti-farm cap
  * (per-mob dodge tracker) and the lightning-dodge exclusion live in the listener (the MC-typed layer,
  * which has the attacker entity); this manager takes the attacker's XP-eligibility as a boolean so its
  * damage-reduction + XP math stays deterministic and unit-testable.

@@ -36,7 +36,7 @@ import org.jetbrains.annotations.NotNull;
  * and {@link com.gmail.nossr50.skills.herbalism.HerbalismManager}.
  *
  * <p><b>Treasure Hunter item roll is now wired</b> ({@link #rollFishingTreasure} +
- * {@link #awardFishingTreasureXP}, driven from {@code fabric.listeners.FishingListener} via
+ * {@link #awardFishingTreasureXP}, driven from {@code mc.listeners.FishingListener} via
  * {@code ItemSpecBuilder}), and so is <b>Shake</b> ({@link #rollShakeSuccess} +
  * {@link #rollShakeTreasure} + {@link #shakeDamage} + {@link #awardShakeXP}, driven from the same
  * listener when a hooked mob is reeled in), and so is <b>Magic Hunter</b>
@@ -51,7 +51,7 @@ import org.jetbrains.annotations.NotNull;
  * into the listener's {@code getVehicle() instanceof AbstractBoatEntity} check.</p>
  *
  * <p><b>Fisherman's Diet is wired</b> ({@link #handleFishermanDiet(int)} +
- * {@link #isFishermansDietFood(String)}, driven from {@code fabric.listeners.FoodListener}).
+ * {@link #isFishermansDietFood(String)}, driven from {@code mc.listeners.FoodListener}).
  */
 public class FishingManager extends SkillManager {
 
@@ -316,7 +316,7 @@ public class FishingManager extends SkillManager {
      * awarded {@code getXp(FISHING, fishingCatch.getType())}). The Treasure Hunter / Magic Hunter loot
      * and its bonus {@code treasureXp} are deferred until {@code FishingTreasureConfig} is ported —
      * that config is entirely additive on top of this base value, so wiring the base XP first stands
-     * alone. The MC-typed caller ({@code fabric.listeners.FishingListener}) resolves the caught item's
+     * alone. The MC-typed caller ({@code mc.listeners.FishingListener}) resolves the caught item's
      * material config string; this stays MC-free and unit-testable — same split as
      * {@link com.gmail.nossr50.skills.smelting.SmeltingManager#awardSmeltingXP(String)}.
      *
@@ -613,7 +613,7 @@ public class FishingManager extends SkillManager {
      * {@code FishHook} mutation: given the hook's current wait ticks and the player's situation, work
      * out the reduced wait ticks (and whether the caller must disable the hook's vanilla Lure
      * application to avoid the lure-level-above-3 Minecraft bug). Pure function — the
-     * hook-mutating caller ({@code fabric.listeners.FishingListener#resolveWaitCountdown}) is a thin
+     * hook-mutating caller ({@code mc.listeners.FishingListener#resolveWaitCountdown}) is a thin
      * wrapper around this.
      *
      * <p>Legacy took the Lure <i>enchantment level</i> and converted it to ticks itself; a caller that

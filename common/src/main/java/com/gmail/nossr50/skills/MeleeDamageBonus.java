@@ -15,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
  * K1 attacker branch, MC-free half: the melee on-hit damage-bonus composition pulled out of the
  * legacy {@code CombatUtils#processSwordCombat}/{@code processAxeCombat}/{@code processUnarmedCombat}/
  * {@code processMacesCombat}/{@code processTridentCombatMelee} so it's server-free and unit-testable.
- * The {@code fabric.listeners.EntityDamageListener} owns the
+ * The {@code mc.listeners.EntityDamageListener} owns the
  * MC-typed half — resolving the attacker, confirming a direct melee swing, and classifying the held
  * item into a {@link MeleeWeapon} — then defers the actual damage arithmetic here.
  *

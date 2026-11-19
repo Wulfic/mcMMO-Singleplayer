@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * Limit Break: the flat per-rank damage bonus every one of the eight combat skills carries
  * (legacy {@code CombatUtils#canUseLimitBreak} + {@code getLimitBreakDamage}). Server-free, so the
  * arithmetic is unit-testable; the call sites are {@link MeleeDamageBonus} for the six melee weapons
- * and {@code fabric.listeners.EntityDamageListener} for the three projectile arms.
+ * and {@code mc.listeners.EntityDamageListener} for the three projectile arms.
  *
  * <h2>Why the armour-quality table is gone</h2>
  * Legacy nerfs the bonus against a lightly-armoured <em>player</em> — 75% off at armour tier ≤4, 50%

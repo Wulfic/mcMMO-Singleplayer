@@ -167,7 +167,7 @@ public final class PlayerMovementTracker {
 
     /**
      * Register the sweep and its teardown. Called once at mod load from
-     * {@link com.gmail.nossr50.fabric.McMMOMod#init}.
+     * {@link com.gmail.nossr50.mc.McMMOMod#init}.
      */
     public static void register(LoaderEvents events) {
         events.onEndServerTick(PlayerMovementTracker::onServerTick);

@@ -37,7 +37,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>Legacy's damage-routing half of this class ({@code processCombatAttack} and its
  * {@code processSwordCombat}/{@code processAxeCombat}/… branches) is <em>not</em> ported here: that
- * dispatch is this port's {@code fabric.listeners.EntityDamageListener} sitting on the K1
+ * dispatch is this port's {@code mc.listeners.EntityDamageListener} sitting on the K1
  * {@code modifyAppliedDamage} mixin seam. This class holds only what those bodies call into.
  */
 public final class CombatUtils {
@@ -349,7 +349,7 @@ public final class CombatUtils {
      * arithmetic lives MC-free in {@link CombatXp}, and this owns the MC-typed reads — the victim's
      * registry id, its category, and the health it has left.
      *
-     * <p>Called from each attacker arm of {@code fabric.listeners.EntityDamageListener} exactly where
+     * <p>Called from each attacker arm of {@code mc.listeners.EntityDamageListener} exactly where
      * legacy called it: at the end of the corresponding {@code processXCombat}, once the boosted damage
      * is settled, with that boosted damage. This runs inside {@code modifyAppliedDamage}, before
      * vanilla writes the new health, so {@link LivingEntity#getHealth()} is the pre-hit health legacy's

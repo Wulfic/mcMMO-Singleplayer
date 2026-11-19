@@ -50,7 +50,7 @@ public class SwordsManager extends SkillManager {
      * {@code SwordsManager#canUseCounterAttack(Entity)}.
      *
      * <p>Legacy's {@code target instanceof LivingEntity} half stays on the caller
-     * ({@code fabric.listeners.EntityDamageListener}), which is where the MC types are — the same
+     * ({@code mc.listeners.EntityDamageListener}), which is where the MC types are — the same
      * split Block Cracker and Leaf Blower use for their {@code ItemUtils} half.
      */
     public boolean canUseCounterAttack() {

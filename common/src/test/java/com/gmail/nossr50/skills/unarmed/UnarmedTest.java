@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Proves the MC-free Block Cracker conversion lookup table, which drives the Berserk block-cracking
- * effect wired in {@link com.gmail.nossr50.fabric.listeners.SuperAbilityListener}. Pure lookups —
+ * effect wired in {@link com.gmail.nossr50.mc.listeners.SuperAbilityListener}. Pure lookups —
  * no registry, no config, no player.
  */
 class UnarmedTest {
