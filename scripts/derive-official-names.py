@@ -1147,7 +1147,10 @@ def main() -> int:
 
     if args.surface:
         if not SURFACE.is_file():
-            raise SystemExit(f"FATAL: {SURFACE} missing")
+            # Deleted on mc/26.x with extract-mc-surface.py (TODO.md §94 M3a; gate 16 replaced gates 4 / 12).
+            raise SystemExit(f"FATAL: {SURFACE} missing. It was retired on mc/26.x (TODO.md §94 M3a); to use "
+                             f"--surface, restore it and its generator: git checkout 027a50bdb -- "
+                             f"scripts/mc-surface.txt scripts/extract-mc-surface.py")
         recs = surface_records(SURFACE)
         print(f"  surface:  {len(recs):,} records from {SURFACE.name}", file=sys.stderr)
         descmap = None

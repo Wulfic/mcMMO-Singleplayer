@@ -1108,6 +1108,75 @@ full `Identifier`); the 85.M docs row (after 85.J); the `Latest` badge row (veri
   - Not re-run after defect 2's fix: the whole-registry run (defect 2's change touches only the no-record path, and the
     seam grid re-proved the pass path on Forge).
 
+### M3 — plan (session 130, 2026-11-19)
+
+**Owner, session 130:** *"continue with the project, ask any questions early, you make the major technical
+decisions"*. Taken as the yes on M2. No owner-only question in M3: every row is technical, and the push hold stands.
+**Restore point** `027a50bdb`. Three commits, one per part, each with its own proof; one stop at the end.
+
+**M3a — `scripts/jar-linkage-check.py`, the per-jar linkage check (replaces gates 4 / 12).**
+- **Question it answers:** does every `net/minecraft/**` and `com/mojang/**` reference in a built release jar resolve on
+  every Minecraft version that jar's node declares? It covers the 26.1.2 node's jar running on 26.1 / 26.1.1, the one
+  risk M2 named as uncovered: a call into code no scenario reaches would fail only at run time there.
+- **How:** a class-file constant-pool parser (stdlib Python, no `javap` per class). The universe per version is the
+  official client jar Loom caches (`~/.gradle/caches/fabric-loom/<v>/minecraft-client.jar`: client + common classes,
+  unobfuscated on 26.x) plus every library its version JSON (`mojang_minecraft_info.json`) names, from the Gradle
+  module cache. A missing jar or library is exit 2 (environment), never a skip.
+- **What is checked:** every `CONSTANT_Class`; every field / method / interface-method ref (name + descriptor),
+  resolved the JVM's way through superclasses and superinterfaces; the class names inside every descriptor; each
+  class's own super / interfaces and its declared members' descriptors. A ref owned by a jar class is checked only
+  when its supertypes reach Minecraft (a mixin extending `Entity`). A member the walk does not find in Minecraft but
+  whose supertypes reach the JDK (`Enum.ordinal()` called on a Minecraft enum) is looked up with one batched `javap`.
+- **Loader jars:** the merged jar also holds `neoforge/` and `forge/` classes, which may call methods the loaders
+  patch into Minecraft. Measured first; if any such refs exist they are checked against that loader's patched jar for
+  the version, or listed by name as out of scope with the reason. Decided on the measurement, recorded in the RESULT.
+- **Guards:** `--self-test` on synthesized class files (resolved / missing class / missing method / inherited through
+  a superclass and through an interface / a jar-owned ref reaching Minecraft / the JDK fallback / a wrong descriptor),
+  two-sided: a real run refuses until it passes. A real run refuses a jar with zero classes, a universe with zero
+  `net/minecraft` classes, or fewer than 1000 refs checked. `--control`: the **26.3** jar against **26.1** must find
+  unresolved refs (a cross-line jar cannot link), so a resolver that resolves everything fails its control.
+- **Then:** `extract-mc-surface.py`, `probe-bands.py`, `scripts/mc-surface.txt` deleted (restore:
+  `git checkout 027a50bdb -- <path>`). `MixinManifestDeclarationTest`'s floor moves off `mc-surface.txt` onto the
+  processed manifest (source walk >= declared names; declared >= 30 against a double-empty parse), with a mutation
+  run (the walk matching nothing must fail it). Stale mentions in live files (AGENTS.md tooling rows, test comments,
+  `derive-official-names.py --surface`) updated. The archive under `plans/` is history and is not edited.
+- **Ship gate:** a new row (gate 16) in *The ship gate* and AGENTS.md's tooling table; gates 4 / 12 rows say retired.
+
+**M3b — gate 15 `respawn.*`, death and respawn on all four loaders.**
+- A survival player with known XP is killed; the client presses Respawn (`LocalPlayer.respawn()`, the death screen's
+  own `PERFORM_RESPAWN` packet). Asserted: a new `ServerPlayer`, alive at full health (the world's effect); mcMMO's
+  handle rebound to it (`PlatformPlayer.unwrap() == ` the server's player); the same profile with every skill's
+  level and XP unchanged; `respawnATS` stamped at the respawn, not at login. Then the respawn grace, end to end: a
+  forced Dodge inside `PLAYER_RESPAWN_COOLDOWN_SECONDS` halves the hit and pays nothing, and the same Dodge after the
+  grace pays. The control cuts the respawn forward, so the rebind and stamp assertions fail there, as they must.
+- Proof: the `respawn.` grid on fabric, quilt, neoforge, forge (26.3) + `--control` on each; `EXPECTED_COUNT` moves.
+
+**M3c — written dispositions for the other stated gaps** (each kept, covered, or closed with its reason in the open
+rows). Then the M3 proof: gate 1 (all nodes), gate 2, gate 3, gate 14, the new gate 16 on every node, and gate 15's
+new scenarios ×4 + control.
+
+**M3a — RESULT (session 130, 2026-11-19):**
+- `scripts/jar-linkage-check.py` (gate 16): self-test 22 / 22 (two-sided: 9 cases must report UNRESOLVED). Real run,
+  the release jars built 2026-11-19 05:01 (s129 run 3): **3 jars × 5 version cells PASS, 0 unresolved**: 26.3 5175
+  refs, 26.2 5151, 26.1.2's jar 5141 on each of 26.1 / 26.1.1 / 26.1.2. About 6 s, offline.
+- **`--control` (26.3 jar on 26.1): PASS, 7 member + 5 class refs unresolved**, every one a real 26.3-only API
+  (`LivingEntity.knockback(DDD DamageSource F)`, `BlockTransformer`, `EntitySpawnRequest`, `EntityTypes`,
+  `ResourceManager.listResourceStacks`, `Gui.setScreen`, `BlockStateProvider.getOptionalState`).
+- **Mutation:** the member resolver forced to accept everything: self-test 16 / 22, the real run refused (exit 1).
+- **Loader jars, measured:** 8 refs per jar are `LOADER-PATCHED`, all the entity-data seam: NeoForge `Entity.getData`
+  / `setData` / `hasData` / `removeData`, Forge `Entity.getPersistentData`, and Fabric API's injected
+  `Entity.getAttached` / `setAttached` / `removeAttached` (AttachmentTarget). None is in common. Ruled out of scope
+  and named in the output: gate 3's persistence step drives exactly these on every loader × declared version.
+- Deleted `extract-mc-surface.py`, `probe-bands.py`, `mc-surface.txt` (restore `git checkout 027a50bdb -- <path>`);
+  nothing live read them. `derive-official-names.py --surface` names the restore command.
+- `MixinManifestDeclarationTest`: floor now source walk >= declared (51 on 26.3) and declared >= 30. 3 / 3 on 26.3,
+  26.2, 26.1.2. **Mutations 2 / 2 killed**: the walk matching nothing ("found only 0 @Mixin files against 51"), and
+  the walk plus an empty manifest parse ("declares only 0 mixins (floor 30)"). ⚠️ The first walk mutation was
+  **vacuous** (`sed -i` never matched and rewrote the CRLFs; gotchas.md 2026-11-19).
+
+**NOT doing in M3:** re-plumbing gates 4 / 12; checking Fabric API / NeoForge / Forge API refs (each loader's own
+pin is proven by gates 3 / 14 / 15 on that build); a dodge or respawn rule change; pushing.
+
 ---
 
 ## Open rows — everything not done, in one place
@@ -1231,14 +1300,15 @@ results recorded here.
 | 1 | build + suites | `./gradlew :<branch>:<node>:build --no-parallel`, one invocation per branch (`common fabric neoforge forge`) × node. ⚠️ `BUILD SUCCESSFUL` is not "the tests ran": read the JUnit XML totals. Compare against the same node's last figure, never across nodes or dates |
 | 2 | `mixin-allow-audit.py --check` | Fabric per node (`MCMMO_NODE=<node>`); NeoForge / Forge against the patched jar (`--jar … --root … --drop …`, AGENTS.md; Forge's is the mavenizer's `official/<mc>/recompiled.jar`). Run **before** gate 1. `--check` fails on `MISSING` and `MANUAL` |
 | 3 | `boot-check.sh` | the **built jar** on a real server, per loader × version: `MCMMO_NODE=<node> scripts/boot-check.sh [--loader neoforge\|forge\|quilt --loader-version <build>] --probe <probe jar> <jar> <mc>`. With `--probe` it boots twice (persistence). Build Forge with `assemble` (`:jar` writes only `-slim`). `BOOT_CHECK_PORT=<n>` if 25565 is busy |
-| 4 | `extract-mc-surface.py` / `config-id-audit.py` | ⏸ the manifest half is suspended (Open rows). `config-id-audit.py --self-test` then `--check` (the committed `scripts/mc-ids.txt`): both exit 0 on `mc/26.x`, measured 2026-11-04 (§86) |
+| 4 | `config-id-audit.py` | the manifest half (`extract-mc-surface.py`) is retired (§94 M3a, gate 16 replaces it; restore from `027a50bdb`). `config-id-audit.py --self-test` then `--check` (the committed `scripts/mc-ids.txt`): both exit 0 on `mc/26.x`, measured 2026-11-04 (§86) |
 | 5 | `brew-smoke.sh` | Fabric only; passes **with** its vanilla control failing. `BREW_SMOKE_PORT=<n>` |
 | 6 | 🪦 retired (§87.F, ruling 38) | `gameplay-smoke.sh`, Fabric only (carpet). Its 13 phases are gate 15's scenarios. Restore from `d9ba29fa2` |
 | 7, 9, 10, 11, 13 | 🪦 retired (R-al) | they kept several live branches in step. Restore from `dee3c01d8` if a second live development branch returns |
 | 8 | `ci-watch.sh` | after a push; meaningful again once 85.J's workflow exists |
-| 12 | `probe-bands.py --check` | ⏸ suspended (Open rows) |
+| 12 | 🪦 retired (§94 M3a) | `probe-bands.py`. Gate 16 answers its question per jar. Restore from `027a50bdb` |
 | 14 | `client-world-check.sh` | the **real game client** creates and joins a **new** world, per loader × version: `--loader fabric\|quilt\|neoforge\|forge --loader-version <build> --probe <probe jar> <jar> [<mc>]`. A game window opens; that is the point. ⚠️ Gradle's exit code is not the verdict: no PASS marker = FAIL |
 | 15 | `client-world-check.sh --scenarios` | the in-game feature tests (§87), same flags as 14. **Release:** the **whole** registry (no `--only`) exit 0 on every loader × version the jar claims, and `--control` exit 0 (every scenario failed, as it must) on one cell per loader. `--only` is a stop's own grid, never a release |
+| 16 | `jar-linkage-check.py` | every `net/minecraft` / `com/mojang` ref in each node's **release jar** (`build/release/`, `./gradlew releaseJars`) links on **every** Minecraft version that node declares, offline, against Mojang's own client jar + libraries (SHA-1 checked). Self-test runs first and a failure refuses the run; then the plain run (exit 0) and `--control` (the 26.3 jar on 26.1 must not link, exit 0). **Release:** both exit 0 on the jars being released (6 s, offline). Loader packages' patched-in calls are listed as `LOADER-PATCHED`, out of scope (gate 3's persistence step drives them) |
 | — | `dev-server-smoke.sh` | rung 3 for any gameplay, data, mixin, config or command change: the **source tree** on the dev server, `--loader <l> --node <node> <checks file>`. Never proves the artifact |
 
 The gate-by-gate history (every way each one was once vacuous, and the reasoning for each caveat) is in the

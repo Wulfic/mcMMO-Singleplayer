@@ -145,9 +145,11 @@ class MixinApplicationTest {
         // 36, not 41: target classes are shared by more than one mixin file (four
         // LivingEntity*Mixin files alone target LivingEntity, and BrewingStandBrewTimeAccessor
         // shares BrewingStandBlockEntity with its mixin). That is the same 36 that Phase 1's
-        // independently-written scripts/extract-mc-surface.py records as `MIXINCLASS 36` in
-        // scripts/mc-surface.txt -- two parsers written months apart agreeing on the population is
-        // the cross-check that makes this floor meaningful rather than a number chosen to pass.
+        // independently-written scripts/extract-mc-surface.py recorded as `MIXINCLASS 36` in
+        // scripts/mc-surface.txt -- two parsers written months apart agreeing on the population was
+        // the cross-check that made this floor meaningful rather than a number chosen to pass. Both
+        // were retired on mc/26.x (§94 M3a); scripts/mixin-allow-audit.py --check, which reads every
+        // injector's target from bytecode per node, is the independent count now.
         //
         // ⚠️ WAS 37 until Minecraft 26.3. 26.3 deleted HoeItem, so HoeTillingActionsAccessor --
         // the mixin that read its TILLABLES table -- lost its target and was removed;

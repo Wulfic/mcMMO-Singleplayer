@@ -54,9 +54,9 @@ import com.gmail.nossr50.util.NodePaths;
  * (R8) collapse to zero legs because two of them lived in one working tree.
  *
  * <p><b>⚠️⚠️ The manifest is a fact about MINECRAFT, not about this branch.</b> It is byte-identical
- * on every band and must be cherry-picked, never regenerated per band. That is the exact inverse of
- * {@code scripts/mc-surface.txt}, which describes this branch's own source and must be regenerated —
- * do not carry the rule you learned there over to here. What differs per band is only <em>which
+ * on every band and must be cherry-picked, never regenerated per band. That was the exact inverse of
+ * {@code scripts/mc-surface.txt} (retired on mc/26.x, §94 M3a), which described a branch's own source
+ * and had to be regenerated — do not carry that rule over to here. What differs per band is only <em>which
  * section of it this test reads</em>, chosen by {@code gradle.properties}' {@code minecraft_version}.
  *
  * <p><b>⚠️ This class must not live in {@code com.gmail.nossr50.mc.mixin}</b> — that package is
