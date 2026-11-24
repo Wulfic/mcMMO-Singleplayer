@@ -7,7 +7,8 @@ English and reworded or added the rest, so a translation is taken only where it 
   taken     upstream's English for the key == ours, the translation is non-empty, differs from upstream's English,
             keeps the {n} placeholders (as a multiset: reordering is fine), has no other brace MessageFormat would
             read as an argument, writes only colour codes mcMMO renders, and has no doubled apostrophe (both
-            loaders double ' before MessageFormat, so '' renders as two).
+            loaders double ' before MessageFormat, so '' renders as two); a skill or sub-skill name holds no colour
+            code English's lacks (upstream once put an ability's activation message in a name key).
   rejected  everything else, by reason, printed. A rejected key reads English in game until a human or the
             machine-translated section (L4) fills it.
 
@@ -52,6 +53,8 @@ LOCALE_DIR = os.path.join(REPO, 'common', 'src', 'main', 'resources', 'com', 'gm
 PLACEHOLDER = re.compile(r'\{\d+[^}]*\}')
 TOKEN = re.compile(r'\[\[([A-Za-z_]+)\]\]')
 HEX = re.compile(r'&#(\S{0,6})')
+NAME_KEY = re.compile(r'^Overhaul\.Name\.|\.SkillName$|\.Name$')
+ANY_COLOUR = re.compile(r'&[0-9a-fk-orA-FK-OR#]|§|\[\[[A-Z_]+\]\]')
 TOKENS = {'BLACK', 'DARK_BLUE', 'DARK_GREEN', 'DARK_AQUA', 'DARK_RED', 'DARK_PURPLE', 'GOLD', 'GRAY', 'DARK_GRAY',
           'BLUE', 'GREEN', 'AQUA', 'RED', 'LIGHT_PURPLE', 'YELLOW', 'WHITE', 'BOLD', 'UNDERLINE', 'ITALIC', 'STRIKE',
           'MAGIC', 'RESET'}
@@ -185,6 +188,8 @@ def select(port_en, up_en, up_lang):
             reject('colour code mcMMO does not render', key)
         elif "''" in up_lang[key]:
             reject("doubled apostrophe (renders as '')", key)
+        elif NAME_KEY.search(key) and ANY_COLOUR.search(up_lang[key]) and not ANY_COLOUR.search(ours):
+            reject('a name key holding a colour code (not a name)', key)
         else:
             taken[key] = up_lang[key]
     return taken, rejected
@@ -315,16 +320,19 @@ def self_test():
         pass
 
     port = {'P': 'only here', 'R': 'new words', 'M': 'hi', 'E': 'x', 'U': 'same', 'Ph': '{0} of {1}',
-            'Co': '&aok', 'Ap': 'it is', 'T': '&a{0} hit {1}', 'Br': '{0} of {1}', 'Bn': 'by {0}', 'Bc': '{0} ok'}
+            'Co': '&aok', 'Ap': 'it is', 'T': '&a{0} hit {1}', 'Br': '{0} of {1}', 'Bn': 'by {0}', 'Bc': '{0} ok',
+            'X.Name': 'Skull Splitter', 'Y.Name': '&aGreen'}
     up_en = {'R': 'old words', 'M': 'hi', 'E': 'x', 'U': 'same', 'Ph': '{0} of {1}', 'Co': '&aok', 'Ap': 'it is',
-             'T': '&a{0} hit {1}', 'Br': '{0} of {1}', 'Bn': 'by {0}', 'Bc': '{0} ok'}
+             'T': '&a{0} hit {1}', 'Br': '{0} of {1}', 'Bn': 'by {0}', 'Bc': '{0} ok', 'X.Name': 'Skull Splitter',
+             'Y.Name': '&aGreen'}
     up_de = {'R': 'alte', 'E': ' ', 'U': 'same', 'Ph': '{0} von', 'Co': '[[GOLDD]]ok', 'Ap': "es''s",
-             'T': '&a{1} traf {0}', 'Br': '{0} von {1} {', 'Bn': 'von {name} {0}', 'Bc': '{0} gut }'}
+             'T': '&a{1} traf {0}', 'Br': '{0} von {1} {', 'Bn': 'von {name} {0}', 'Bc': '{0} gut }',
+             'X.Name': '&a**Schaedelspalter AKTIV**', 'Y.Name': '&aGruen'}
     taken, rejected = select(port, up_en, up_de)
-    check(taken == {'T': '&a{1} traf {0}', 'Bc': '{0} gut }'}, 'select took {!r}'.format(taken))
+    check(taken == {'T': '&a{1} traf {0}', 'Bc': '{0} gut }', 'Y.Name': '&aGruen'}, 'select took {!r}'.format(taken))
     flat = {k: r for r, ks in rejected.items() for k in ks}
     expect = {'P': 'port-only', 'R': 'reworded', 'M': 'no translation', 'E': 'empty', 'U': 'is the English',
-              'Ph': 'placeholders', 'Co': 'colour', 'Ap': 'apostrophe', 'Br': 'brace', 'Bn': 'brace'}
+              'Ph': 'placeholders', 'Co': 'colour', 'Ap': 'apostrophe', 'Br': 'brace', 'Bn': 'brace', 'X.Name': 'name key'}
     for key, fragment in expect.items():
         check(fragment in flat.get(key, ''), 'select: {} rejected as {!r}, expected {!r}'.format(
             key, flat.get(key), fragment))
@@ -355,7 +363,7 @@ def self_test():
         for failure in failures:
             print('  - ' + failure)
         return 1
-    print('SELF-TEST PASS (parser, escaping round trip, 9 rejection reasons, machine section, write guard)')
+    print('SELF-TEST PASS (parser, escaping round trip, 10 rejection reasons, machine section, write guard)')
     return 0
 
 
