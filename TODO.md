@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — ⬜ PLANNED, not started; after the open rows, before 85.J
+## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131); L2 next; before 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -985,6 +985,113 @@ Technical design is mine (owner, standing). Decision record: `.agent/memory/deci
 
 **NOT doing:** translating the wiki; languages upstream does not ship; right-to-left layout (no upstream language
 needs it); changing any message's English text beyond the 18 literals moved into the locale; anything about XP.
+
+### L1 — plan (session 131, 2026-11-23)
+
+Owner, session 131: *"continue with the project, ask any questions early, you make the major technical decisions"*.
+Taken as the yes on §94 M3. No owner-only question in L1 (all technical; push hold stands). Stop after L1.
+
+**Decisions (mine), L1:**
+- **One API, no implicit English.** `LocaleLoader.getString(McLocale, key, args)`; the no-locale form is DELETED so the
+  compiler finds every one of the 138 sites. Console / log / tests pass `McLocale.ENGLISH` explicitly; a ratchet test
+  allowlists the main-source files that may name `McLocale.ENGLISH` (a player-facing file using it is the bug the
+  ratchet exists to catch). *Rejected:* keeping `getString(key)` as an English default (every missed site compiles).
+- **Resolver tiers** (`McLocale.resolve`, pure, no MC types): normalise (lower case; must match
+  `[a-z]{2,3}(_[a-z0-9]{2,8})?`, else English: the client sends this string, it is untrusted) → exact shipped file
+  (case-insensitive, `pt_br` → `pt_BR`) → explicit alias (`zh_hk` → `zh_TW`, the one ambiguous pair upstream ships)
+  → language-only file (`de_at` → `de`) → the ONLY file of that language (`pt_pt` → `pt_BR`) → English. Per key, the
+  chain is walked, then English, then `!key!` + a warn. Instances interned by resolved chain (bounded by the shipped
+  set, so a client cycling language codes cannot grow a map). The shipped table is a constant; a test proves it
+  equals the files on the classpath.
+- **Files read as strict UTF-8** (`PropertyResourceBundle(Reader)` over a REPORTing decoder): a mis-encoded
+  translation fails the guard test, never renders as mojibake. A shipped table entry whose file is missing logs an
+  error and falls back to English.
+- **`General.Locale`**: `auto` (shipped default) or a code (`de`, `de_de`, `pt_BR`: same resolver). Read on every
+  message, so `/mcreload` and gate 15's in-memory override take effect live. **The old shipped `en_US` is READ as
+  `auto`, logged once at load; the file is NOT rewritten** (it was never read, so no one relied on it; no write to the
+  owner's config for a cosmetic value). An invalid value warns at load and reads as `auto`.
+- **Recipient locale**: `PlatformPlayer.locale()` = `ServerPlayer.clientInformation().language()` (javap: identical
+  on 26.1.2 / 26.2 / 26.3) through the config; `PlatformPlayer.localeOf(@Nullable ServerPlayer)` for command sources
+  (console → English). Read per message: a client changing language is live, nothing cached per player.
+- **Numbers keep `Locale.US` in `MessageFormat`**: today's output unchanged, and consistent with the stats renderers'
+  pre-formatted decimals. Known limit, recorded; revisit only if a translator asks.
+- **The importer lands in L1** (`scripts/import-upstream-locales.py`, pinned `058279c14`, dry-run default, `--write`,
+  `--lang`), run for `de` only; L2 runs it for the other 19. Takes a key only when upstream's English equals ours, the
+  translation is non-empty and differs from upstream's English, and `{n}` placeholders match; prints every rejection.
+
+**Files:**
+1. `common/.../locale/McLocale.java` (new), `LocaleLoader.java` (rewritten core; colour pipeline untouched).
+2. `platform/PlatformPlayer.java` `locale()` / `localeOf`; `McMMOPlayer.locale()`.
+3. `config/GeneralConfig.java` `getLocaleSetting()` + load-time log; `config.yml` `Locale: auto` + comment.
+4. The 25 caller files + `SubSkillType` / `SuperAbilityType` / `SkillTools` helpers take `McLocale`; helpers with no
+   caller are deleted rather than converted.
+5. `McMMOCommands`: the 18 literals → `Commands.mcMMO.*` keys in `locale_en_US.properties` (same rendered text).
+6. `scripts/import-upstream-locales.py` + its `--self-test`; `locale_de.properties` (provenance header; an empty
+   `# Machine-translated for 2.0.0 - corrections welcome` section).
+7. Tests: `McLocaleTest` (tiers, garbage, interning, round-trip per shipped file), `LocaleFilesTest` (keys ⊆ English,
+   placeholders equal, colour tokens well formed, strict UTF-8, shipped table == classpath; each with a negative twin
+   on a synthetic file), `LocaleLoaderTest` (per-key fallback, `!key!`), `LocaleCallSiteRatchetTest` (ENGLISH
+   allowlist; no `Component.literal("<letters>` in `McMMOCommands`), `GeneralConfig` `en_US` → auto.
+8. Gate 15 `LocaleScenarios` (registered before `RespawnScenarios`, which stays last): `locale.client_language`
+   (real client `options.languageCode = de_de` + `broadcastOptions()`, server sees it, a Call of the Wild summon's chat
+   line is the German text and differs from the English), `locale.region_fallback` (`de_at` → German),
+   `locale.unknown` (`is_is`, which upstream does not ship → English), `locale.forced` (client `en_us`,
+   `General.Locale = de` → German). `ScenarioContext.reset` restores the starting language on client and server.
+   Under `--control` the summon is unhooked, no line arrives: FAIL.
+
+**Proof:** gate 1 (common × 3 nodes + loaders; baseline 2427/2423/2423 + 54/18/29, new tests added); gate 15
+`--only locale.,taming.summon,compat.inspect` × fabric / quilt / neoforge / forge on 26.3 + `--control` × 4; the
+WHOLE registry on fabric 26.3 once (every message site changed); `vacuity-census.py` over the new tests.
+**Rollback:** code only, three commits on `mc/26.x`; `git revert` each. Nothing destructive; no user file written.
+**NOT doing in L1:** the other 19 languages (L2), advancements / screens / `en_us.json` (L3), AI strings (L4+),
+wiki (L8), number formatting per locale.
+
+### L1 — RESULT (session 131, 2026-11-23) — ✅ DONE (local commits on `mc/26.x`), NOT PUSHED
+
+**What landed, beyond the plan:**
+- **Scope widened on purpose:** the code held about 40 more player-facing English fragments than the 18 literals the
+  plan counted (`SkillListRenderer` is the whole `/mcstats` screen; the sub-skill line's *Locked / Rank / Unlocked*;
+  the unit words *blocks*, *per*, *tier*; the Call of the Wild animal names; the world-inactive notice). All moved to
+  **36 port-only keys** in `locale_en_US.properties` (`Commands.mcMMO.*`, `Stats.List.*`, `Stats.SubSkill.*`,
+  `Stats.Unit.*`, `Taming.Summon.Type.*`); their English renders byte-identical (tests pin it).
+- **The locale-less `getString(key)` is deleted**, not kept as an English default (the plan's design 1 had kept it):
+  javac found every site. The console, the log and tests pass `McLocale.ENGLISH`; `LocaleCallSiteRatchetTest` allowlists
+  the two main files that may (`PlatformPlayer`, `GeneralConfig`) and requires zero hard-coded chat literals.
+- **No `MessageFormat` pass without arguments**: a stray brace in a translation can no longer throw.
+- **German:** `locale_de.properties`, 915 keys from upstream `058279c14` by `scripts/import-upstream-locales.py`
+  (self-test, three mutations of it killed); the machine-translated section is present and empty.
+- **Known limits, stated:** the unit symbols *s* and *%* stay in code; `/mcmmo inspect`'s provenance details (quoted
+  config file names) stay English; vanilla creature names in Quarry Sense and Beast Lore come from the server's
+  English; numbers are US-formatted in every language.
+- **Harness fix found by the whole-registry run:** `respawn.session` (§94 M3b) was proven only alone. Its first
+  whole-registry run went INCONCLUSIVE at *"the zombie's strike did not land"*: on 26.x vanilla refuses every hit on a
+  respawned player until the client reports its world loaded (`ServerPlayer.isInvulnerableTo` reads
+  `connection.hasClientLoaded()` and `isChangingDimension()`; javap, identical on 26.1.2 / 26.2 / 26.3), and the
+  arena teleport's confirmation can arrive first. The strike now waits on that exact predicate, and its failure
+  message prints every input to it. Diagnosis from the bytecode and the 2 s timing, not observed directly; the
+  message is there so a recurrence carries data.
+
+**Proof** (the L1 tree on `573bd5012`; chain logs in scratchpad s131 `chain-l1*.txt`):
+- Gate 1: common **2449 / 2445 / 2445** (26.3 / 26.2 / 26.1.2; baseline 2427 / 2423 / 2423, +22 each), loaders 26.3
+  fabric **54**, neoforge **18**, forge **29**; 0 failures, 0 stale XML, every run exit 0. After the respawn fix:
+  common 26.3 **2449**, 0 failures.
+- `probeJar releaseJars` exit 0, `locale_de.properties` in the release jar. Gate 16: self-test 22 / 0, **PASS 3 jars
+  × 5 cells**.
+- Gate 14: self-test 107 / 0; **PASS** fabric 0.19.5, quilt 0.30.2, neoforge 26.3.0.99, forge 66.1.9.
+- Gate 15 `--only locale.,taming.,compat.inspect,hunter.quarry_sense` (24 scenarios): **24 / 24** on fabric 0.19.5,
+  quilt 0.30.2, neoforge 26.3.0.99 and forge 66.1.9; `--control --only locale.` on each: **4 / 4 FAILED** (at the
+  summon), exit 0.
+- **Mutations of `PlatformPlayer.localeOf` (fabric, `--only locale.`), both killed where predicted:** A (client
+  language ignored) failed exactly `locale.client_language` + `locale.region_fallback`; B (`General.Locale` ignored)
+  failed exactly `locale.forced`. The file was restored and cmp-checked.
+- Gate 15 **whole registry, fabric 0.19.5:** run 1 (before the respawn fix) 235 PASS + 2 INCONCLUSIVE
+  (`respawn.session`, above; `fishing.ice_fishing`, open row below), exit 1. **Run 2 (final tree): 237 / 237, exit 0**
+  (63 min). After the fix, `--only respawn.` **PASS** on all four loaders; `--control` fabric **FAILED** at the rebind
+  check, exit 0.
+- `vacuity-census.py`: none of the new tests is a candidate. Caveat pass: no README or wiki page claims English only.
+
+**Not run, with the reason:** gates 2 and 3 (no mixin and no loader source changed; gate 14 booted the built jar on all
+four loaders); the whole registry on Quilt / NeoForge / Forge (85.J's release proof; a stop's grid is its own skills).
 
 ---
 
@@ -1256,6 +1363,15 @@ stayed in the archive).*
       with a wolf at your heels in **passive** mode and watch it close; then sneak-right-click it with a bone.
       **Skills tab:** neither the tab, nor a locked row, nor the greyed state has ever been seen rendered. Next suspect
       if a boosted wolf still will not close: `FollowOwnerGoal` outranking `MeleeAttackGoal`. **Budget: 3 attempts.**
+- [ ] 🔴 **Gate 15 `fishing.ice_fishing` goes INCONCLUSIVE intermittently: *"no cast settled in 3 rounds"*** on the
+      *"Fishing 50, ice over stone"* cast. Seen three times, each time passing on a re-run: 88.C C.4 (forge 66.1.0
+      grid), §94 M2 (forge 66.1.9 whole registry, run 1), §93 L1 (fabric 0.19.5 whole registry, run 1). It blocks
+      85.J, whose release proof is the whole registry on every cell with no INCONCLUSIVE. **Data so far:** a PASS line
+      keeps the scenario's `ctx.note`s, the INCONCLUSIVE line did not, so no failing occurrence has them. L1's run 2
+      PASSED with one retried cast: *"the hook never settled ((2388.5, -60.0, 6.5)); cast again"*, a hook at rest at
+      y −60.0 that is neither `isInWater()` nor `onGround()`. So the likely cause is a hook stuck on the ice (or the
+      ice / water boundary) three casts in a row. **First step:** make an INCONCLUSIVE keep its notes, then read where
+      the hooks stopped; do not raise `CASTS` blind.
 - [ ] **Pre-release pins, each dated at its pin (AGENTS.md *Build matrix*).** Re-check each at every band change:
   - NeoForge `26.1.0.19-beta` / `26.1.1.15-beta`, the 26.1.2 node's floors for 26.1 / 26.1.1 (2026-10-28): NeoForge
     has no release on those lines. Move each to a release if one ships (`maven.neoforged.net` metadata).

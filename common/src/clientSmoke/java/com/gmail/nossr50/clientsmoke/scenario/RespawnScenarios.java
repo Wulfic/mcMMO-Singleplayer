@@ -221,6 +221,12 @@ final class RespawnScenarios {
             Consumer<ScenarioContext> before) {
         return Step.sequence(what, List.of(
                 Step.outOfHurtFrames(100),
+                // After a respawn vanilla refuses every hit until the client reports its world loaded (or a 60-tick
+                // timeout runs out): ServerPlayer.isInvulnerableTo reads connection.hasClientLoaded() and
+                // isChangingDimension(). The arena teleport's confirmation can arrive first, so wait on vanilla's own
+                // predicate; late in a whole-registry run the strike raced it (TODO.md §93 L1).
+                Step.untilServer("vanilla lets the player be hurt again", ctx -> !ctx.player().isInvulnerableTo(
+                        ctx.level(), ctx.level().damageSources().generic()), 100, Verdict.Kind.INCONCLUSIVE),
                 Step.server("the strike", ctx -> {
                     final ServerPlayer player = ctx.player();
                     player.setHealth(player.getMaxHealth());
@@ -231,7 +237,11 @@ final class RespawnScenarios {
                     ctx.remember(key + ".xp", ctx.xp(PrimarySkillType.PARKOUR));
                     ctx.remember(key + ".level", ctx.skillLevel(PrimarySkillType.PARKOUR));
                     final float health = player.getHealth();
-                    require(mob.doHurtTarget(ctx.level(), player), "the zombie's strike did not land");
+                    require(mob.doHurtTarget(ctx.level(), player), "the zombie's strike did not land (clientLoaded="
+                            + player.connection.hasClientLoaded() + ", changingDimension="
+                            + player.isChangingDimension() + ", invulnerableToIt=" + player.isInvulnerableTo(
+                            ctx.level(), ctx.level().damageSources().mobAttack(mob)) + ", hurtTime=" + player.hurtTime
+                            + ", alive=" + player.isAlive() + ")");
                     ctx.remember(key + ".lost", health - player.getHealth());
                     Rolls.set(Rolls.Mode.OFF);
                 })));
