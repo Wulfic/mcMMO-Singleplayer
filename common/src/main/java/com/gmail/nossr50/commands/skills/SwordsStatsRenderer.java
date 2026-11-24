@@ -75,13 +75,13 @@ public final class SwordsStatsRenderer extends SkillStatsRenderer {
             messages.add(getStatMessage(true, true, SubSkillType.SWORDS_RUPTURE,
                     ruptureLengthMobs));
             messages.add(new StatLine(SubSkillType.SWORDS_RUPTURE,
-                    LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.TickDamage",
+                    LocaleLoader.getString(locale, "Swords.SubSkill.Rupture.Stat.TickDamage",
                     ruptureTickDamageMobs)));
             messages.add(new StatLine(SubSkillType.SWORDS_RUPTURE,
-                    LocaleLoader.getString("Swords.SubSkill.Rupture.Stat.ExplosionDamage",
+                    LocaleLoader.getString(locale, "Swords.SubSkill.Rupture.Stat.ExplosionDamage",
                     ruptureExplosionDamageMobs)));
             messages.add(new StatLine(SubSkillType.SWORDS_RUPTURE,
-                    LocaleLoader.getString("Swords.Combat.Rupture.Note.Update.One")));
+                    LocaleLoader.getString(locale, "Swords.Combat.Rupture.Note.Update.One")));
         }
         if (canSerratedStrike) {
             messages.add(getStatMessage(SubSkillType.SWORDS_SERRATED_STRIKES, serratedStrikesLength));

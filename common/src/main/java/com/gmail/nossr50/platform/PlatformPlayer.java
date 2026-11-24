@@ -1,6 +1,8 @@
 package com.gmail.nossr50.platform;
 
+import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.datatypes.skills.ToolType;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.text.TextUtils;
 import com.gmail.nossr50.platform.ItemUtils;
@@ -22,6 +24,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Holder;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -34,6 +38,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.GameType;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
 /**
@@ -185,6 +190,30 @@ public final class PlatformPlayer {
     }
 
     // --- Messaging (Text = locked target type) ------------------------------
+
+    /**
+     * The language this player reads mcMMO in (TODO.md §93): the language their client reports, live (the client
+     * re-sends it whenever the player changes it), unless {@code config.yml}'s {@code General.Locale} forces one.
+     */
+    public @NotNull McLocale locale() {
+        return localeOf(handle);
+    }
+
+    /** The language a command's replies are in: its player's, or the console's ({@link #localeOf(ServerPlayer)}). */
+    public static @NotNull McLocale localeOf(@NotNull CommandSourceStack source) {
+        return localeOf(source.getPlayer());
+    }
+
+    /** {@link #locale()} for a command source's player; English for the console ({@code null}). */
+    public static @NotNull McLocale localeOf(@Nullable ServerPlayer player) {
+        final GeneralConfig config = McMMOMod.getGeneralConfig();
+        final String setting = config == null ? McLocale.AUTO : config.getLocaleSetting();
+        if (player == null) {
+            return McLocale.AUTO.equals(setting) ? McLocale.ENGLISH : McLocale.of(setting);
+        }
+        final ClientInformation information = player.clientInformation();
+        return McLocale.resolve(information == null ? null : information.language(), setting);
+    }
 
     /**
      * Chat message (Bukkit {@code sendMessage}).

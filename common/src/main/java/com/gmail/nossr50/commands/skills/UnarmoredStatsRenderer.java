@@ -3,6 +3,7 @@ package com.gmail.nossr50.commands.skills;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.skills.unarmored.UnarmoredManager;
+import com.gmail.nossr50.locale.LocaleLoader;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,8 +53,9 @@ public final class UnarmoredStatsRenderer extends SkillStatsRenderer {
 
         if (canIronSkin) {
             messages.add(getStatMessage(SubSkillType.UNARMORED_IRON_SKIN,
-                    decimal.format(unarmored.getSkinArmorPoints(AS_IF_UNARMORED))
-                            + " (tier " + unarmored.getIronSkinTier() + ")"));
+                    LocaleLoader.getString(locale, "Stats.Unit.Tier",
+                            decimal.format(unarmored.getSkinArmorPoints(AS_IF_UNARMORED)),
+                            String.valueOf(unarmored.getIronSkinTier()))));
         }
         if (canThornySkin) {
             messages.add(getStatMessage(SubSkillType.UNARMORED_THORNY_SKIN,

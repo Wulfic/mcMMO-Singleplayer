@@ -2,6 +2,8 @@ package com.gmail.nossr50.datatypes.skills;
 
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
+import org.jetbrains.annotations.NotNull;
 import com.gmail.nossr50.util.text.StringUtils;
 import java.util.Locale;
 
@@ -418,16 +420,6 @@ public enum SubSkillType {
     }
 
     /**
-     * Returns the name of the parent skill from the Locale file
-     *
-     * @return The parent skill as defined in the locale
-     */
-    public String getParentNiceNameLocale() {
-        return LocaleLoader.getString(
-                StringUtils.getCapitalized(getParentSkill().toString()) + ".SkillName");
-    }
-
-    /**
      * Gets the "nice" name of the subskill without spaces
      *
      * @param subSkillType target subskill
@@ -463,40 +455,28 @@ public enum SubSkillType {
                 + getConfigName(toString());
     }
 
-    public String getLocaleName() {
-        return getFromLocaleSubAddress(".Name");
+    public String getLocaleName(@NotNull McLocale locale) {
+        return getFromLocaleSubAddress(locale, ".Name");
     }
 
-    public String getLocaleDescription() {
-        return getFromLocaleSubAddress(".Description");
+    public String getLocaleDescription(@NotNull McLocale locale) {
+        return getFromLocaleSubAddress(locale, ".Description");
     }
 
-    public String getLocaleStatDescription() {
-        return getFromLocaleSubAddress(".Stat");
+    public String getLocaleStatDescription(@NotNull McLocale locale) {
+        return getFromLocaleSubAddress(locale, ".Stat");
     }
 
     public String getLocaleKeyStatDescription() {
         return getLocaleKeyFromSubAddress(".Stat");
     }
 
-    public String getLocaleStatExtraDescription() {
-        return getFromLocaleSubAddress(".Stat.Extra");
-    }
-
     public String getLocaleKeyStatExtraDescription() {
         return getLocaleKeyFromSubAddress(".Stat.Extra");
     }
 
-    public String getLocaleStat(String... vars) {
-        return LocaleLoader.getString("Ability.Generic.Template", (Object[]) vars);
-    }
-
-    public String getCustomLocaleStat(String... vars) {
-        return LocaleLoader.getString("Ability.Generic.Template.Custom", (Object[]) vars);
-    }
-
-    private String getFromLocaleSubAddress(String s) {
-        return LocaleLoader.getString(getLocaleKeyRoot() + s);
+    private String getFromLocaleSubAddress(@NotNull McLocale locale, String s) {
+        return LocaleLoader.getString(locale, getLocaleKeyRoot() + s);
     }
 
     private String getLocaleKeyFromSubAddress(String s) {

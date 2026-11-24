@@ -61,15 +61,15 @@ public final class WoodcuttingStatsRenderer extends SkillStatsRenderer {
         if (canTreeFell && hasUnlocked(SubSkillType.WOODCUTTING_KNOCK_ON_WOOD)) {
             final String lootNote = RankUtils.hasReachedRank(2, mmoPlayer,
                     SubSkillType.WOODCUTTING_KNOCK_ON_WOOD)
-                    ? LocaleLoader.getString("Woodcutting.SubSkill.KnockOnWood.Loot.Rank2")
-                    : LocaleLoader.getString("Woodcutting.SubSkill.KnockOnWood.Loot.Normal");
+                    ? LocaleLoader.getString(locale, "Woodcutting.SubSkill.KnockOnWood.Loot.Rank2")
+                    : LocaleLoader.getString(locale, "Woodcutting.SubSkill.KnockOnWood.Loot.Normal");
             messages.add(getStatMessage(SubSkillType.WOODCUTTING_KNOCK_ON_WOOD, lootNote));
         }
         if (hasUnlocked(SubSkillType.WOODCUTTING_LEAF_BLOWER)) {
             messages.add(new StatLine(SubSkillType.WOODCUTTING_LEAF_BLOWER,
-                    LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Woodcutting.Ability.0"),
-                    LocaleLoader.getString("Woodcutting.Ability.1"))));
+                    LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Woodcutting.Ability.0"),
+                    LocaleLoader.getString(locale, "Woodcutting.Ability.1"))));
         }
         if (canTreeFell) {
             messages.add(getStatMessage(SubSkillType.WOODCUTTING_TREE_FELLER, treeFellerLength));

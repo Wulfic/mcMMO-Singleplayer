@@ -5,6 +5,7 @@ import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
 import com.gmail.nossr50.skills.movement.MovementManager;
 import com.gmail.nossr50.skills.movement.Medium;
+import com.gmail.nossr50.locale.LocaleLoader;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,8 +58,9 @@ public final class FlyingStatsRenderer extends SkillStatsRenderer {
 
         if (hasUnlocked(SubSkillType.FLYING_SOLAR_WINGS)) {
             messages.add(getStatMessage(SubSkillType.FLYING_SOLAR_WINGS,
-                    agility.getSolarWingsRepairAmount(false) + " per "
-                            + Math.max(1, agility.getSolarWingsIntervalTicks() / 20) + "s"));
+                    LocaleLoader.getString(locale, "Stats.Unit.Per",
+                            String.valueOf(agility.getSolarWingsRepairAmount(false)),
+                            Math.max(1, agility.getSolarWingsIntervalTicks() / 20) + "s")));
         }
 
         // Fleet Footed and Second Wind arrived here on 2026-08-17 with the retirement of Agility.

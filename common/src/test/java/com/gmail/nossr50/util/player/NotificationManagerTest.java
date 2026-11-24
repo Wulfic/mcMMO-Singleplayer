@@ -1,5 +1,6 @@
 package com.gmail.nossr50.util.player;
 
+import static org.mockito.Mockito.lenient;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -7,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
@@ -65,7 +67,9 @@ class NotificationManagerTest {
         RankCacheTestSupport.resetRankCache();
 
         platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
         when(mmoPlayer.useChatNotifications()).thenReturn(true);
     }
@@ -79,7 +83,7 @@ class NotificationManagerTest {
 
     @Test
     void actionBarTypeWithoutCopyGoesToActionBarOnly() {
-        String expected = LocaleLoader.getString("Skills.TooTired", "5");
+        String expected = LocaleLoader.getString(McLocale.ENGLISH, "Skills.TooTired", "5");
 
         NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.ABILITY_COOLDOWN,
                 "Skills.TooTired", "5");
@@ -90,7 +94,7 @@ class NotificationManagerTest {
 
     @Test
     void actionBarTypeWithCopyAlsoGoesToChat() {
-        String expected = LocaleLoader.getString("Skills.TooTired", "3");
+        String expected = LocaleLoader.getString(McLocale.ENGLISH, "Skills.TooTired", "3");
 
         NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.SUBSKILL_UNLOCKED,
                 "Skills.TooTired", "3");
@@ -101,7 +105,7 @@ class NotificationManagerTest {
 
     @Test
     void systemTypeGoesToChatOnly() {
-        String expected = LocaleLoader.getString("Skills.TooTired", "9");
+        String expected = LocaleLoader.getString(McLocale.ENGLISH, "Skills.TooTired", "9");
 
         NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.SUBSKILL_MESSAGE_FAILED,
                 "Skills.TooTired", "9");
@@ -138,7 +142,7 @@ class NotificationManagerTest {
 
     @Test
     void chatOnlyBypassesActionBarRouting() {
-        String expected = LocaleLoader.getString("Skills.TooTired", "2");
+        String expected = LocaleLoader.getString(McLocale.ENGLISH, "Skills.TooTired", "2");
 
         NotificationManager.sendPlayerInformationChatOnly(mmoPlayer, "Skills.TooTired", "2");
 
@@ -151,8 +155,8 @@ class NotificationManagerTest {
         SubSkillType subSkillType = SubSkillType.PARKOUR_DODGE;
         // Build the expectation from the same inputs the manager uses, so the assertion is robust to
         // the concrete rank the (unstubbed) player resolves to.
-        String expected = LocaleLoader.getString("JSON.SkillUnlockMessage",
-                subSkillType.getLocaleName(), RankUtils.getRank(mmoPlayer, subSkillType));
+        String expected = LocaleLoader.getString(McLocale.ENGLISH, "JSON.SkillUnlockMessage",
+                subSkillType.getLocaleName(McLocale.ENGLISH), RankUtils.getRank(mmoPlayer, subSkillType));
 
         NotificationManager.sendPlayerUnlockNotification(mmoPlayer, subSkillType);
 
@@ -197,8 +201,8 @@ class NotificationManagerTest {
         // advanced.yml LevelUps: Enabled=true (action bar), SendCopyOfMessageToChat=true.
         PrimarySkillType skill = PrimarySkillType.MINING;
         String skillName =
-                LocaleLoader.getString("Overhaul.Name." + StringUtils.getCapitalized(skill.toString()));
-        String expected = LocaleLoader.getString("Overhaul.Levelup", skillName, 1, 2);
+                LocaleLoader.getString(McLocale.ENGLISH, "Overhaul.Name." + StringUtils.getCapitalized(skill.toString()));
+        String expected = LocaleLoader.getString(McLocale.ENGLISH, "Overhaul.Levelup", skillName, 1, 2);
 
         NotificationManager.sendPlayerLevelUpNotification(mmoPlayer, skill, 1, 2);
 

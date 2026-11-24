@@ -4,6 +4,7 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.skills.husbandry.HusbandryManager;
 import com.gmail.nossr50.util.random.ProbabilityUtil;
+import com.gmail.nossr50.locale.LocaleLoader;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -80,11 +81,13 @@ public final class HusbandryStatsRenderer extends SkillStatsRenderer {
         // --- Breeding --------------------------------------------------------------------------
         if (canMultiBreed) {
             messages.add(getStatMessage(SubSkillType.HUSBANDRY_MULTI_BREED,
-                    decimal.format(husbandry.getMultiBreedRadius()) + " blocks"));
+                    LocaleLoader.getString(locale, "Stats.Unit.Blocks",
+                            decimal.format(husbandry.getMultiBreedRadius()))));
             if (husbandry.isBreedXpAwardCapped()) {
                 messages.add(getStatMessage(true, false, SubSkillType.HUSBANDRY_MULTI_BREED,
-                        husbandry.getBreedXpAwardsPerWindow() + " per "
-                                + husbandry.getBreedXpAwardWindowSeconds() + "s"));
+                        LocaleLoader.getString(locale, "Stats.Unit.Per",
+                                String.valueOf(husbandry.getBreedXpAwardsPerWindow()),
+                                husbandry.getBreedXpAwardWindowSeconds() + "s")));
             }
         }
         if (canTwins) {
@@ -142,7 +145,8 @@ public final class HusbandryStatsRenderer extends SkillStatsRenderer {
             messages.add(getStatMessage(SubSkillType.HUSBANDRY_HERDSMANS_CALL,
                     decimal.format(husbandry.getHerdsmansCallDurationTicks() / 20.0D) + "s"));
             messages.add(getStatMessage(true, false, SubSkillType.HUSBANDRY_HERDSMANS_CALL,
-                    decimal.format(husbandry.getMaxHerdRadius()) + " blocks"));
+                    LocaleLoader.getString(locale, "Stats.Unit.Blocks",
+                            decimal.format(husbandry.getMaxHerdRadius()))));
         }
 
         if (canHiddenBounty) {

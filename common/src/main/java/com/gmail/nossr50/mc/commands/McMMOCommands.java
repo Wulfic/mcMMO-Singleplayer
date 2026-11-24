@@ -17,6 +17,8 @@ import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.mc.client.settings.McMMOSettings;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
+import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.platform.text.TextUtils;
 import com.gmail.nossr50.util.player.UserManager;
 import com.gmail.nossr50.util.skills.SkillAvailability;
@@ -42,8 +44,6 @@ import java.util.stream.Collectors;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -273,16 +273,8 @@ public final class McMMOCommands {
     // --- /mcmmo -------------------------------------------------------------
 
     private static int info(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("mcMMO")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                .append(Component.literal(" (singleplayer port)").withStyle(ChatFormatting.GRAY)),
-                false);
-        source.sendSuccess(() -> Component.literal("Use ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal("/mcstats").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal(" to view your skills, or ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("/<skill>").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal(" (such as /mining) for one of them.").withStyle(ChatFormatting.GRAY)),
-                false);
+        reply(source, "Commands.mcMMO.Info.Title");
+        reply(source, "Commands.mcMMO.Info.Usage");
         return 1;
     }
 
@@ -292,7 +284,7 @@ public final class McMMOCommands {
         final ServerPlayer vanilla = source.getPlayerOrException();
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(vanilla.getUUID());
         if (mmoPlayer == null) {
-            source.sendFailure(Component.literal("Your mcMMO data has not loaded yet."));
+            fail(source, "Commands.mcMMO.NotLoaded");
             return 0;
         }
 
@@ -315,27 +307,25 @@ public final class McMMOCommands {
             throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
         if (mmoPlayer == null) {
-            source.sendFailure(Component.literal("Your mcMMO data has not loaded yet."));
+            fail(source, "Commands.mcMMO.NotLoaded");
             return 0;
         }
 
         final PrimarySkillType skill = McMMOMod.getSkillTools().matchSkill(token);
         if (skill == null) {
-            source.sendFailure(Component.literal("Unknown skill: " + token));
+            fail(source, "Commands.mcMMO.UnknownSkill", token);
             return 0;
         }
 
-        final String name = McMMOMod.getSkillTools().getLocalizedSkillName(skill);
+        final String name = McMMOMod.getSkillTools().getLocalizedSkillName(mmoPlayer.locale(), skill);
         if (!SkillGating.isSkillEnabled(skill)) {
             // An echo on a skill that cannot gain XP would look broken rather than off.
-            source.sendFailure(Component.literal(
-                    name + " is switched off, so it has no XP gains to print."));
+            fail(source, "Commands.mcMMO.Keep.SwitchedOff", name);
             return 0;
         }
 
         final boolean on = mmoPlayer.toggleXpChat(skill);
-        source.sendSuccess(() -> TextUtils.toText(LocaleLoader.getString(
-                on ? "Commands.XPGain.Keep.On" : "Commands.XPGain.Keep.Off", name)), false);
+        reply(source, on ? "Commands.XPGain.Keep.On" : "Commands.XPGain.Keep.Off", name);
         return 1;
     }
 
@@ -345,25 +335,27 @@ public final class McMMOCommands {
      * player to a key that is ignored (ruling 22). The key comes from the settings catalogue, never spelled here.
      */
     @VisibleForTesting
-    static String reEnableHint(PrimarySkillType skill, int level) {
-        final String where = settingLocation(McMMOSettings.CORESKILLS_YML, CoreSkillsConfig.enabledPath(skill));
-        return " Your level (" + level + ") is saved and will come back untouched — re-enable it with " + where + ".";
+    static String reEnableHint(McLocale locale, PrimarySkillType skill, int level) {
+        final String where =
+                settingLocation(locale, McMMOSettings.CORESKILLS_YML, CoreSkillsConfig.enabledPath(skill));
+        return LocaleLoader.getString(locale, "Commands.mcMMO.Disabled.ReEnable", String.valueOf(level), where);
     }
 
     /** Where Limit Break is switched on, for its sub-skill pages (TODO.md 88.D). */
     @VisibleForTesting
-    static String limitBreakSwitch() {
-        return settingLocation(McMMOSettings.ADVANCED_YML, "Skills.General.LimitBreak.AllowPVE");
+    static String limitBreakSwitch(McLocale locale) {
+        return settingLocation(locale, McMMOSettings.ADVANCED_YML, "Skills.General.LimitBreak.AllowPVE");
     }
 
     /**
      * Where a player changes one YAML setting: its {@code settings.toml} key when the settings catalogue overrides it
      * (ruling 22: naming the overridden YAML key would send the player to a key that is ignored), else the YAML key.
      */
-    private static String settingLocation(String yamlFile, String yamlPath) {
+    private static String settingLocation(McLocale locale, String yamlFile, String yamlPath) {
         return McMMOSettings.tomlKey(yamlFile, yamlPath)
-                .map(key -> "'" + key + "' in config/" + McMMOSettingsSpec.FILE_NAME)
-                .orElse("'" + yamlPath + "' in " + yamlFile);
+                .map(key -> LocaleLoader.getString(locale, "Commands.mcMMO.Setting", key,
+                        "config/" + McMMOSettingsSpec.FILE_NAME))
+                .orElse(LocaleLoader.getString(locale, "Commands.mcMMO.Setting", yamlPath, yamlFile));
     }
 
     /**
@@ -393,11 +385,11 @@ public final class McMMOCommands {
             if (subSkill == null) {
                 final String known = SubSkillTokens.subSkillsOf(skill).stream()
                         .map(SubSkillTokens::token).collect(Collectors.joining(", "));
-                source.sendFailure(TextUtils.toText(LocaleLoader.getString("Commands.SubSkill.Unknown", subToken,
-                        McMMOMod.getSkillTools().getLocalizedSkillName(skill), known)));
+                fail(source, "Commands.SubSkill.Unknown", subToken,
+                        McMMOMod.getSkillTools().getLocalizedSkillName(mmoPlayer.locale(), skill), known);
                 return 0;
             }
-            SubSkillPageRenderer.render(mmoPlayer, subSkill, limitBreakSwitch(),
+            SubSkillPageRenderer.render(mmoPlayer, subSkill, limitBreakSwitch(mmoPlayer.locale()),
                     line -> source.sendSuccess(() -> TextUtils.toText(line), false));
             return 1;
         });
@@ -417,20 +409,20 @@ public final class McMMOCommands {
             throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
         if (mmoPlayer == null) {
-            source.sendFailure(Component.literal("Your mcMMO data has not loaded yet."));
+            fail(source, "Commands.mcMMO.NotLoaded");
             return 0;
         }
 
         // A-5. Ahead of matchSkill, which would both answer null and log the name as invalid.
         final String retired = RETIRED_SKILLS.get(token.toLowerCase(Locale.ROOT));
         if (retired != null) {
-            source.sendSuccess(() -> TextUtils.toText(LocaleLoader.getString(retired)), false);
+            reply(source, retired);
             return 1;
         }
 
         final PrimarySkillType skill = McMMOMod.getSkillTools().matchSkill(token);
         if (skill == null) {
-            source.sendFailure(Component.literal("Unknown skill: " + token));
+            fail(source, "Commands.mcMMO.UnknownSkill", token);
             return 0;
         }
 
@@ -439,18 +431,17 @@ public final class McMMOCommands {
         // switch it back on. Rendering the normal screen would list ranks and proc chances that are
         // all, right now, zero in practice.
         if (!SkillGating.isSkillEnabled(skill)) {
-            final String name = McMMOMod.getSkillTools().getLocalizedSkillName(skill);
+            final McLocale locale = mmoPlayer.locale();
+            final String name = McMMOMod.getSkillTools().getLocalizedSkillName(locale, skill);
             final int level = mmoPlayer.getSkillLevel(skill);
             // Two different reasons, and pointing at coreskills.yml for the wrong one sends the
             // player to edit a key that will not help: a skill this Minecraft version cannot furnish
             // (no spear items, or no mace, exists here) stays off however that file is set. The set
             // of gated skills lives in SkillAvailability.GATED -- do not re-list it here.
             final String why = SkillAvailability.isSkillSupported(skill)
-                    ? reEnableHint(skill, level)
-                    : " This version of Minecraft does not have the items this skill works on, so it "
-                            + "cannot be switched on here. Your level (" + level + ") is saved.";
-            source.sendSuccess(() -> Component.literal(name + " is disabled.").withStyle(ChatFormatting.RED)
-                    .append(Component.literal(why).withStyle(ChatFormatting.GRAY)), false);
+                    ? reEnableHint(locale, skill, level)
+                    : LocaleLoader.getString(locale, "Commands.mcMMO.Disabled.Unsupported", String.valueOf(level));
+            reply(source, "Commands.mcMMO.Disabled", name, why);
             return 1;
         }
 
@@ -463,17 +454,14 @@ public final class McMMOCommands {
     private static int ability(CommandSourceStack source) throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
         if (mmoPlayer == null) {
-            source.sendFailure(Component.literal("Your mcMMO data has not loaded yet."));
+            fail(source, "Commands.mcMMO.NotLoaded");
             return 0;
         }
 
         mmoPlayer.toggleAbilityUse();
         final boolean on = mmoPlayer.getAbilityUse();
-        source.sendSuccess(() -> Component.literal("Super abilities ")
-                .withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(on ? "enabled" : "disabled")
-                        .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED))
-                .append(Component.literal(".").withStyle(ChatFormatting.GRAY)), false);
+        reply(source, "Commands.mcMMO.Ability", LocaleLoader.getString(mmoPlayer.locale(),
+                on ? "Commands.mcMMO.Ability.On" : "Commands.mcMMO.Ability.Off"));
         return 1;
     }
 
@@ -483,14 +471,13 @@ public final class McMMOCommands {
     private static int refresh(CommandSourceStack source) throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
         if (mmoPlayer == null) {
-            source.sendFailure(Component.literal("Your mcMMO data has not loaded yet."));
+            fail(source, "Commands.mcMMO.NotLoaded");
             return 0;
         }
 
         mmoPlayer.resetCooldowns();
         mmoPlayer.resetAbilityMode();
-        source.sendSuccess(() -> Component.literal("Your super-ability cooldowns have been refreshed.")
-                .withStyle(ChatFormatting.GREEN), false);
+        reply(source, "Commands.mcMMO.Refresh");
         return 1;
     }
 
@@ -514,9 +501,7 @@ public final class McMMOCommands {
         for (PrimarySkillType skill : skills) {
             mmoPlayer.addLevels(skill, amount);
         }
-        source.sendSuccess(() -> Component.literal(
-                "Added " + amount + " level(s) to " + skillLabel(skills) + ".")
-                .withStyle(ChatFormatting.GREEN), false);
+        reply(source, "Commands.mcMMO.AddLevels", String.valueOf(amount), skillLabel(mmoPlayer.locale(), skills));
         return 1;
     }
 
@@ -538,9 +523,7 @@ public final class McMMOCommands {
         for (PrimarySkillType skill : skills) {
             mmoPlayer.beginXpGain(skill, amount, XPGainReason.COMMAND, XPGainSource.COMMAND);
         }
-        source.sendSuccess(() -> Component.literal(
-                "Added " + amount + " XP to " + skillLabel(skills) + ".")
-                .withStyle(ChatFormatting.GREEN), false);
+        reply(source, "Commands.mcMMO.AddXp", String.valueOf(amount), skillLabel(mmoPlayer.locale(), skills));
         return 1;
     }
 
@@ -550,7 +533,7 @@ public final class McMMOCommands {
             throws CommandSyntaxException {
         final McMMOPlayer mmoPlayer = UserManager.getPlayer(source.getPlayerOrException().getUUID());
         if (mmoPlayer == null) {
-            source.sendFailure(Component.literal("Target's mcMMO data has not loaded yet."));
+            fail(source, "Commands.mcMMO.TargetNotLoaded");
         }
         return mmoPlayer;
     }
@@ -565,17 +548,28 @@ public final class McMMOCommands {
         }
         final PrimarySkillType skill = McMMOMod.getSkillTools().matchSkill(token);
         if (skill == null) {
-            source.sendFailure(Component.literal("Unknown skill: " + token));
+            fail(source, "Commands.mcMMO.UnknownSkill", token);
             return null;
         }
         return List.of(skill);
     }
 
-    private static String skillLabel(List<PrimarySkillType> skills) {
+    private static String skillLabel(McLocale locale, List<PrimarySkillType> skills) {
         if (skills.size() == 1) {
-            return McMMOMod.getSkillTools().getLocalizedSkillName(skills.get(0));
+            return McMMOMod.getSkillTools().getLocalizedSkillName(locale, skills.get(0));
         }
-        return "all skills";
+        return LocaleLoader.getString(locale, "Commands.mcMMO.AllSkills");
+    }
+
+    /** A reply in the source's language (TODO.md §93): its player's, or English for the console. */
+    private static void reply(CommandSourceStack source, String key, Object... args) {
+        final String line = LocaleLoader.getString(PlatformPlayer.localeOf(source), key, args);
+        source.sendSuccess(() -> TextUtils.toText(line), false);
+    }
+
+    /** A refusal in the source's language; vanilla paints a failure red. */
+    private static void fail(CommandSourceStack source, String key, Object... args) {
+        source.sendFailure(TextUtils.toText(LocaleLoader.getString(PlatformPlayer.localeOf(source), key, args)));
     }
 
     /** Suggests every non-child skill name (lowercased enum) plus {@value #ALL_TOKEN}. */

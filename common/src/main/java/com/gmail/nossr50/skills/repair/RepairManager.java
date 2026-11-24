@@ -341,7 +341,7 @@ public class RepairManager extends SkillManager {
 
         actualizeLastAnvilUse();
         NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.SUBSKILL_MESSAGE,
-                "Skills.ConfirmOrCancel", LocaleLoader.getString("Repair.Pretty.Name"));
+                "Skills.ConfirmOrCancel", LocaleLoader.getString(mmoPlayer.locale(), "Repair.Pretty.Name"));
 
         return false;
     }

@@ -1,5 +1,6 @@
 package com.gmail.nossr50.skills.salvage;
 
+import static org.mockito.Mockito.lenient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
@@ -48,10 +50,12 @@ class SalvageManagerTest {
         McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
 
         platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(platformPlayer.getUniqueId())
                 .thenReturn(UUID.fromString("00000000-0000-0000-0000-0000000000c1"));
 
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
         UserManager.track(mmoPlayer);
 
@@ -201,10 +205,10 @@ class SalvageManagerTest {
      */
     @Test
     void salvageUsesItsOwnLocaleKeyNotRepairs() {
-        assertNotNull(LocaleLoader.getString("Salvage.Listener.Anvil"),
+        assertNotNull(LocaleLoader.getString(McLocale.ENGLISH, "Salvage.Listener.Anvil"),
                 "Salvage.Listener.Anvil must exist — it is the key placedAnvilCheck sends");
-        assertNotEquals(LocaleLoader.getString("Salvage.Listener.Anvil"),
-                LocaleLoader.getString("Repair.Listener.Anvil"),
+        assertNotEquals(LocaleLoader.getString(McLocale.ENGLISH, "Salvage.Listener.Anvil"),
+                LocaleLoader.getString(McLocale.ENGLISH, "Repair.Listener.Anvil"),
                 "the two anvil hints describe different blocks and must not share a message");
     }
 

@@ -7,9 +7,11 @@ import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.compat.Inspection;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.CombatUtils;
 import com.gmail.nossr50.platform.McKeys;
+import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.platform.text.TextUtils;
 import com.gmail.nossr50.skills.CombatXp;
 import com.gmail.nossr50.util.text.ConfigStringUtils;
@@ -115,7 +117,8 @@ final class InspectCommand {
                     CombatUtils.categoryOf(mob), false));
         }
         if (reports.isEmpty()) {
-            source.sendFailure(TextUtils.toText(LocaleLoader.getString("Commands.Inspect.Nothing")));
+            source.sendFailure(TextUtils.toText(
+                    LocaleLoader.getString(PlatformPlayer.localeOf(source), "Commands.Inspect.Nothing")));
             return 0;
         }
         reports.forEach(r -> send(source, r));
@@ -133,8 +136,9 @@ final class InspectCommand {
         };
         // containsKey, never getValue: the block and item registries answer an unknown id with air.
         if (!registry.containsKey(id)) {
-            source.sendFailure(TextUtils.toText(LocaleLoader.getString("Commands.Inspect.Unknown",
-                    LocaleLoader.getString("Commands.Inspect.Subject." + capital(subject)), id.toString())));
+            final McLocale locale = PlatformPlayer.localeOf(source);
+            source.sendFailure(TextUtils.toText(LocaleLoader.getString(locale, "Commands.Inspect.Unknown",
+                    LocaleLoader.getString(locale, "Commands.Inspect.Subject." + capital(subject)), id.toString())));
             return 0;
         }
         final Inspection.Report report = switch (subject) {
@@ -200,14 +204,15 @@ final class InspectCommand {
     // --- output -------------------------------------------------------------------
 
     private static void send(CommandSourceStack source, Inspection.Report report) {
-        for (String line : report.lines()) {
+        for (String line : report.lines(PlatformPlayer.localeOf(source))) {
             source.sendSuccess(() -> TextUtils.toText(line), false);
         }
     }
 
     private static boolean sessionLoaded(CommandSourceStack source) {
         if (experience() == null || general() == null) {
-            source.sendFailure(TextUtils.toText(LocaleLoader.getString("Commands.Inspect.NoSession")));
+            source.sendFailure(TextUtils.toText(
+                    LocaleLoader.getString(PlatformPlayer.localeOf(source), "Commands.Inspect.NoSession")));
             return false;
         }
         return true;

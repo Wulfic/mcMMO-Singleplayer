@@ -4,6 +4,7 @@ import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.database.ProfileStore;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.player.PlayerProfile;
+import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.util.player.UserManager;
@@ -51,7 +52,8 @@ public final class PlayerSessionListener {
                 // TODO.md §90.A: a refused world says so where the player looks, not only in the log.
                 final String refusal = McMMOMod.getWorldRefusal();
                 if (refusal != null) {
-                    player.sendMessage("[mcMMO] mcMMO is inactive in this world: " + refusal);
+                    // The reason stays English: it quotes the data files and the log carries the same text.
+                    player.sendMessage(LocaleLoader.getString(player.locale(), "Commands.mcMMO.Inactive", refusal));
                 }
                 return;
             }

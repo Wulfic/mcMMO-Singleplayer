@@ -499,7 +499,7 @@ public final class ClientSmoke implements ClientDriver {
         final List<PrimarySkillType> children = McMMOMod.getSkillTools().getChildSkills();
         check(!children.isEmpty(), "there are no child skills, so /" + LIST_COMMAND + " proves nothing about them");
         for (PrimarySkillType child : children) {
-            final String name = McMMOMod.getSkillTools().getLocalizedSkillName(child);
+            final String name = McMMOMod.getSkillTools().getLocalizedSkillName(ExpectedLocale.current(), child);
             check(lines.stream().anyMatch(line -> line.startsWith(name + ": Lv.") && line.contains("(child of ")
                             && !line.contains(" XP)")),
                     "/" + LIST_COMMAND + " does not list the child skill " + name + " (TODO.md 88.B): " + lines);
@@ -512,10 +512,10 @@ public final class ClientSmoke implements ClientDriver {
      */
     private void checkSubSkillPage(String miningName) {
         final SubSkillType doubleDrops = SubSkillType.MINING_DOUBLE_DROPS;
-        check(!subSkillOutput.isEmpty() && subSkillOutput.get(0).contains(doubleDrops.getLocaleName())
+        check(!subSkillOutput.isEmpty() && subSkillOutput.get(0).contains(doubleDrops.getLocaleName(ExpectedLocale.current()))
                         && subSkillOutput.get(0).contains("(" + miningName + ")"),
                 "/" + SUB_SKILL_COMMAND + " did not render Double Drops' page (TODO.md 88.D): " + subSkillOutput);
-        final String value = doubleDrops.getLocaleStatDescription();
+        final String value = doubleDrops.getLocaleStatDescription(ExpectedLocale.current());
         check(subSkillOutput.stream().anyMatch(line -> line.contains(value)),
                 "/" + SUB_SKILL_COMMAND + " has no '" + value + "' line, so the page lost its current value: "
                         + subSkillOutput);
@@ -532,7 +532,7 @@ public final class ClientSmoke implements ClientDriver {
         // TODO.md 88.D: the sub-skill page in its two spellings, from one builder, in both worlds.
         check(subSkillOutput.equals(subSkillStatsOutput), "/" + SUB_SKILL_COMMAND + " did not answer what /"
                 + SUB_SKILL_STATS_COMMAND + " did (TODO.md 88.D): " + subSkillOutput + " vs " + subSkillStatsOutput);
-        final String name = McMMOMod.getSkillTools().getLocalizedSkillName(PrimarySkillType.MINING);
+        final String name = McMMOMod.getSkillTools().getLocalizedSkillName(ExpectedLocale.current(), PrimarySkillType.MINING);
         final String disabledLine = name + DISABLED_SUFFIX;
         final boolean disabled = lines.stream().anyMatch(line -> line.startsWith(disabledLine));
         if (round == 1) {

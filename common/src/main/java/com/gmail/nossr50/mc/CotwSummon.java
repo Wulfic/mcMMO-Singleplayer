@@ -85,7 +85,7 @@ public final class CotwSummon implements TrackedSummon {
         if (owner != null) {
             NotificationManager.sendPlayerInformationChatOnly(owner,
                     timeExpired ? "Taming.Summon.COTW.TimeExpired" : "Taming.Summon.COTW.Removed",
-                    type.getDisplayName());
+                    type.getDisplayName(owner.locale()));
         }
 
         tracker.removeSummon(playerId, this);

@@ -1,5 +1,6 @@
 package com.gmail.nossr50.commands.skills;
 
+import static org.mockito.Mockito.lenient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
@@ -90,9 +92,11 @@ class SkillStatsRendererTest {
         McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
 
         final PlatformPlayer platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(platformPlayer.getUniqueId()).thenReturn(PLAYER_ID);
 
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
 
         profile = mock(PlayerProfile.class);
@@ -258,7 +262,7 @@ class SkillStatsRendererTest {
         assertNotNull(superBreaker, "the Super Breaker sub-skill line must render; lines=" + lines);
         // The locale's own text for MINING_SUPER_BREAKER, so the assertion tracks the file rather
         // than a copy of it that could drift.
-        assertTrue(superBreaker.contains(SubSkillType.MINING_SUPER_BREAKER.getLocaleDescription()),
+        assertTrue(superBreaker.contains(SubSkillType.MINING_SUPER_BREAKER.getLocaleDescription(McLocale.ENGLISH)),
                 "GitHub #17.3: the line must carry the description — got: " + superBreaker);
     }
 
@@ -272,7 +276,7 @@ class SkillStatsRendererTest {
         final String locked = lines.stream().filter(l -> l.contains("Super Breaker"))
                 .filter(l -> l.contains("Locked")).findFirst().orElse(null);
         assertNotNull(locked, "a level-0 miner must see Super Breaker as Locked; lines=" + lines);
-        assertTrue(locked.contains(SubSkillType.MINING_SUPER_BREAKER.getLocaleDescription()),
+        assertTrue(locked.contains(SubSkillType.MINING_SUPER_BREAKER.getLocaleDescription(McLocale.ENGLISH)),
                 "GitHub #17.3: a locked sub-skill still describes itself — got: " + locked);
     }
 

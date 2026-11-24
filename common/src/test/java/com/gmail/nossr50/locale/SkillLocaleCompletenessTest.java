@@ -46,7 +46,7 @@ class SkillLocaleCompletenessTest {
 
     /** A locale miss is {@code !key!} — see {@link LocaleLoader#getRawString}. */
     private static boolean isMissing(String key) {
-        return LocaleLoader.getString(key).equals('!' + key + '!');
+        return LocaleLoader.getString(McLocale.ENGLISH, key).equals('!' + key + '!');
     }
 
     private static String capitalized(String enumName) {
@@ -88,7 +88,7 @@ class SkillLocaleCompletenessTest {
         final List<String> broken = new ArrayList<>();
         for (PrimarySkillType skill : PrimarySkillType.values()) {
             final String key = "XPBar." + capitalized(skill.name());
-            if (!isMissing(key) && !LocaleLoader.getString(key).contains("{0}")) {
+            if (!isMissing(key) && !LocaleLoader.getString(McLocale.ENGLISH, key).contains("{0}")) {
                 broken.add(key);
             }
         }

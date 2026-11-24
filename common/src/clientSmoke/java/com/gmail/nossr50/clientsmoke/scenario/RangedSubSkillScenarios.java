@@ -8,6 +8,7 @@ import com.gmail.nossr50.clientsmoke.scenario.mixin.PlayerProfileProbeAccessor;
 import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.clientsmoke.ExpectedLocale;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.platform.text.TextUtils;
@@ -665,9 +666,9 @@ final class RangedSubSkillScenarios {
 
     // --- Hunter: Quarry Sense -------------------------------------------------------------------------------------
 
-    /** The locale's message, as the client shows it: colour codes gone. */
+    /** The locale's message, as the client shows it: colour codes gone, in the player's language. */
     private static String plain(String key, Object... args) {
-        return TextUtils.toText(LocaleLoader.getString(key, args)).getString();
+        return TextUtils.toText(LocaleLoader.getString(ExpectedLocale.current(), key, args)).getString();
     }
 
     private static LivingEntity quarry(ScenarioContext ctx) {

@@ -6,7 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * MC-free coverage of the English-only {@link LocaleLoader} string + colour pipeline.
+ * MC-free coverage of the {@link LocaleLoader} string + colour pipeline, and its per-key language fallback
+ * (TODO.md §93 L1).
  *
  * <p>{@link LocaleLoader} is Minecraft-free by design (Phase 2): it produces legacy section-coded
  * ({@code §}) strings and stops there. Rendering those to a vanilla {@code Text} belongs to
@@ -17,13 +18,41 @@ class LocaleLoaderTest {
     @Test
     void resolvesKnownKeyFromBundle() {
         // "JSON.Rank=Rank" is a stable, colour-free entry in locale_en_US.properties.
-        assertEquals("Rank", LocaleLoader.getString("JSON.Rank"));
+        assertEquals("Rank", LocaleLoader.getString(McLocale.ENGLISH, "JSON.Rank"));
     }
 
     @Test
     void missingKeyIsReturnedBangWrapped() {
         assertEquals("!This.Key.Does.Not.Exist!",
-                LocaleLoader.getString("This.Key.Does.Not.Exist"));
+                LocaleLoader.getString(McLocale.ENGLISH, "This.Key.Does.Not.Exist"));
+    }
+
+    @Test
+    void aGermanReaderGetsGermanWhereItExistsAndEnglishWhereItDoesNot() {
+        final McLocale german = McLocale.of("de_de");
+        // Imported from upstream at the pinned commit (locale_de.properties).
+        assertEquals("Hinweise", LocaleLoader.getString(german, "JSON.Hover.Tips"));
+        assertEquals("Tips", LocaleLoader.getString(McLocale.ENGLISH, "JSON.Hover.Tips"));
+        // Port-only: no German string, so English, never "!key!".
+        assertEquals("Rank", LocaleLoader.getString(german, "JSON.Rank"));
+        assertEquals("!This.Key.Does.Not.Exist!", LocaleLoader.getString(german, "This.Key.Does.Not.Exist"));
+    }
+
+    @Test
+    void aRegionWithoutItsOwnFileReadsItsLanguage() {
+        assertEquals(LocaleLoader.getString(McLocale.of("de_de"), "JSON.Hover.Tips"),
+                LocaleLoader.getString(McLocale.of("de_at"), "JSON.Hover.Tips"));
+    }
+
+    @Test
+    void aLookupWithNoArgumentsIsNotAMessageFormatPattern() {
+        // No MessageFormat pass without arguments: a stray brace reads as written (MessageFormat would throw).
+        assertEquals("a { b", LocaleLoader.formatString("a { b"));
+        assertEquals("Target's mcMMO data has not loaded yet.",
+                LocaleLoader.getString(McLocale.ENGLISH, "Commands.mcMMO.TargetNotLoaded"));
+        // With arguments, a single quote in the text still reads as one (LocaleLoader doubles it for MessageFormat).
+        assertEquals("'skills.mining_enabled' in config/mcmmo/settings.toml", LocaleLoader.getString(
+                McLocale.ENGLISH, "Commands.mcMMO.Setting", "skills.mining_enabled", "config/mcmmo/settings.toml"));
     }
 
     @Test

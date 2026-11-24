@@ -1,5 +1,6 @@
 package com.gmail.nossr50.commands.skills;
 
+import static org.mockito.Mockito.lenient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
@@ -87,8 +89,10 @@ class SubSkillPageRendererTest {
         McMMOMod.setAdvancedConfig(new AdvancedConfig(dataFolder));
 
         final PlatformPlayer platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(platformPlayer.getUniqueId()).thenReturn(PLAYER_ID);
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
         when(mmoPlayer.getProfile()).thenReturn(mock(PlayerProfile.class));
         when(mmoPlayer.getSkillLevel(any(PrimarySkillType.class))).thenAnswer(call -> level);
@@ -145,13 +149,13 @@ class SubSkillPageRendererTest {
     void everySubSkillRendersItsHeaderDescriptionAndStateAtZeroAndAtMax() {
         int pages = 0;
         for (SubSkillType subSkill : SubSkillType.values()) {
-            final String skillName = McMMOMod.getSkillTools().getLocalizedSkillName(subSkill.getParentSkill());
+            final String skillName = McMMOMod.getSkillTools().getLocalizedSkillName(McLocale.ENGLISH, subSkill.getParentSkill());
             for (int at : new int[] {0, MAX}) {
                 final List<String> lines = page(subSkill, at);
                 final String where = subSkill + " at Lv." + at + ": " + lines;
                 assertTrue(lines.size() >= 3, where);
-                assertTrue(lines.get(0).contains(subSkill.getLocaleName()) && lines.get(0).contains(skillName), where);
-                assertEquals(subSkill.getLocaleDescription(), lines.get(1), where);
+                assertTrue(lines.get(0).contains(subSkill.getLocaleName(McLocale.ENGLISH)) && lines.get(0).contains(skillName), where);
+                assertEquals(subSkill.getLocaleDescription(McLocale.ENGLISH), lines.get(1), where);
                 assertTrue(has(lines, "Available at every level") || has(lines, "Unlocked at Lv.")
                         || has(lines, "Locked: unlocks at Lv.") || has(lines, "Rank "), "no state line; " + where);
                 for (String line : lines) {

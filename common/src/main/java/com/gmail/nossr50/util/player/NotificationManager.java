@@ -6,6 +6,7 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.sounds.SoundManager;
@@ -67,7 +68,7 @@ public final class NotificationManager {
                 McMMOMod.getAdvancedConfig().doesNotificationUseActionBar(notificationType)
                         ? McMMOMessageType.ACTION_BAR : McMMOMessageType.SYSTEM;
 
-        String message = LocaleLoader.getString(key, (Object[]) values);
+        String message = LocaleLoader.getString(mmoPlayer.locale(), key, (Object[]) values);
 
         PlatformPlayer player = mmoPlayer.getPlayer();
         if (destination == McMMOMessageType.ACTION_BAR) {
@@ -99,7 +100,7 @@ public final class NotificationManager {
             return;
         }
 
-        mmoPlayer.getPlayer().sendMessage(LocaleLoader.getString(key, (Object[]) values));
+        mmoPlayer.getPlayer().sendMessage(LocaleLoader.getString(mmoPlayer.locale(), key, (Object[]) values));
     }
 
     /**
@@ -112,8 +113,9 @@ public final class NotificationManager {
             return;
         }
 
-        String preColored = LocaleLoader.getString(key, (Object[]) values);
-        mmoPlayer.getPlayer().sendMessage(LocaleLoader.getString("mcMMO.Template.Prefix", preColored));
+        final McLocale locale = mmoPlayer.locale();
+        String preColored = LocaleLoader.getString(locale, key, (Object[]) values);
+        mmoPlayer.getPlayer().sendMessage(LocaleLoader.getString(locale, "mcMMO.Template.Prefix", preColored));
     }
 
     /**
@@ -144,9 +146,10 @@ public final class NotificationManager {
                         NotificationType.LEVEL_UP_MESSAGE)
                         ? McMMOMessageType.ACTION_BAR : McMMOMessageType.SYSTEM;
 
+        final McLocale locale = mmoPlayer.locale();
         String skillName =
-                LocaleLoader.getString("Overhaul.Name." + StringUtils.getCapitalized(skill.toString()));
-        String message = LocaleLoader.getString("Overhaul.Levelup", skillName, levelsGained, newLevel);
+                LocaleLoader.getString(locale, "Overhaul.Name." + StringUtils.getCapitalized(skill.toString()));
+        String message = LocaleLoader.getString(locale, "Overhaul.Levelup", skillName, levelsGained, newLevel);
 
         PlatformPlayer player = mmoPlayer.getPlayer();
         if (destination == McMMOMessageType.ACTION_BAR) {
@@ -182,8 +185,9 @@ public final class NotificationManager {
             return;
         }
 
-        String message = LocaleLoader.getString("JSON.SkillUnlockMessage",
-                subSkillType.getLocaleName(), RankUtils.getRank(mmoPlayer, subSkillType));
+        final McLocale locale = mmoPlayer.locale();
+        String message = LocaleLoader.getString(locale, "JSON.SkillUnlockMessage",
+                subSkillType.getLocaleName(locale), RankUtils.getRank(mmoPlayer, subSkillType));
         mmoPlayer.getPlayer().sendMessage(message);
 
         SoundManager.sendCategorizedSound(mmoPlayer.getPlayer(), SoundType.SKILL_UNLOCKED,

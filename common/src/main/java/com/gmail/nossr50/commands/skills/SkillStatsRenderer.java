@@ -6,6 +6,7 @@ import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.skills.LimitBreak;
 import com.gmail.nossr50.util.skills.RankUtils;
 import com.gmail.nossr50.util.skills.SkillTools;
@@ -48,6 +49,10 @@ public abstract class SkillStatsRenderer {
 
     /** Set for the duration of a {@link #render} call so the subclass hooks can read it. */
     protected McMMOPlayer mmoPlayer;
+
+    /** {@link #mmoPlayer}'s language, set with it: every line of the screen is in it (TODO.md §93). Unset before the
+     * first {@link #statLines}, deliberately: a hook reading it early fails loudly instead of rendering English. */
+    protected McLocale locale;
 
     protected SkillStatsRenderer(@NotNull PrimarySkillType skill) {
         this.skill = skill;
@@ -114,6 +119,7 @@ public abstract class SkillStatsRenderer {
      */
     public final @NotNull List<StatLine> statLines(@NotNull McMMOPlayer mmoPlayer) {
         this.mmoPlayer = mmoPlayer;
+        this.locale = mmoPlayer.locale();
         final float skillValue = mmoPlayer.getSkillLevel(skill);
         dataCalculations(skillValue);
         return List.copyOf(statsDisplay(skillValue));
@@ -122,13 +128,13 @@ public abstract class SkillStatsRenderer {
     // --- shared header ------------------------------------------------------
 
     private void sendHeader(Consumer<String> out, float skillValue) {
-        final String skillName = McMMOMod.getSkillTools().getLocalizedSkillName(skill);
-        out.accept(LocaleLoader.getString("Skills.Overhaul.Header", skillName));
+        final String skillName = McMMOMod.getSkillTools().getLocalizedSkillName(locale, skill);
+        out.accept(LocaleLoader.getString(locale, "Skills.Overhaul.Header", skillName));
 
         if (!SkillTools.isChildSkill(skill)) {
-            out.accept(LocaleLoader.getString("Commands.XPGain.Overhaul", LocaleLoader.getString(
+            out.accept(LocaleLoader.getString(locale, "Commands.XPGain.Overhaul", LocaleLoader.getString(locale,
                     "Commands.XPGain." + StringUtils.getCapitalized(skill.toString()))));
-            out.accept(LocaleLoader.getString("Effects.Level.Overhaul", (int) skillValue,
+            out.accept(LocaleLoader.getString(locale, "Effects.Level.Overhaul", (int) skillValue,
                     mmoPlayer.getProfile().getSkillXpLevel(skill),
                     mmoPlayer.getProfile().getXpToLevel(skill)));
             return;
@@ -140,16 +146,16 @@ public abstract class SkillStatsRenderer {
         final List<PrimarySkillType> parentList =
                 new ArrayList<>(McMMOMod.getSkillTools().getChildSkillParents(skill));
         for (int i = 0; i < parentList.size(); i++) {
-            parents.append(LocaleLoader.getString("Effects.Child.ParentList",
-                    McMMOMod.getSkillTools().getLocalizedSkillName(parentList.get(i)),
+            parents.append(LocaleLoader.getString(locale, "Effects.Child.ParentList",
+                    McMMOMod.getSkillTools().getLocalizedSkillName(locale, parentList.get(i)),
                     mmoPlayer.getSkillLevel(parentList.get(i))));
             if (i + 1 < parentList.size()) {
                 parents.append("&7, ");
             }
         }
-        out.accept(LocaleLoader.getString("Commands.XPGain.Overhaul",
-                LocaleLoader.getString("Commands.XPGain.Child")));
-        out.accept(LocaleLoader.getString("Effects.Child.Overhaul", (int) skillValue,
+        out.accept(LocaleLoader.getString(locale, "Commands.XPGain.Overhaul",
+                LocaleLoader.getString(locale, "Commands.XPGain.Child")));
+        out.accept(LocaleLoader.getString(locale, "Effects.Child.Overhaul", (int) skillValue,
                 parents.toString()));
     }
 
@@ -174,10 +180,11 @@ public abstract class SkillStatsRenderer {
         if (subSkills.isEmpty()) {
             return;
         }
-        subSkills.sort(Comparator.comparing(SubSkillType::getLocaleName, String.CASE_INSENSITIVE_ORDER));
+        subSkills.sort(Comparator.comparing(subSkill -> subSkill.getLocaleName(locale),
+                String.CASE_INSENSITIVE_ORDER));
 
-        out.accept(LocaleLoader.getString("Skills.Overhaul.Header",
-                LocaleLoader.getString("Effects.SubSkills.Overhaul")));
+        out.accept(LocaleLoader.getString(locale, "Skills.Overhaul.Header",
+                LocaleLoader.getString(locale, "Effects.SubSkills.Overhaul")));
 
         for (SubSkillType subSkill : subSkills) {
             out.accept(toLine(subSkillLine(subSkill)));
@@ -212,23 +219,24 @@ public abstract class SkillStatsRenderer {
      * that tells you what the level you are working toward actually buys.
      */
     private String subSkillLine(SubSkillType subSkill) {
-        final String name = subSkill.getLocaleName();
-        final String description = subSkill.getLocaleDescription();
+        final String name = subSkill.getLocaleName(locale);
+        final String description = subSkill.getLocaleDescription(locale);
         // Descriptions are authored without trailing punctuation in most rows but not all, so the
         // separator carries the structure rather than relying on the sentence to end cleanly.
-        final String suffix = description == null || description.isBlank()
-                ? ""
-                : " &8- &7" + description;
+        final String state;
         if (!RankUtils.hasUnlockedSubskill(mmoPlayer, subSkill)) {
-            final int unlockLevel = RankUtils.getRankUnlockLevel(subSkill, 1);
-            return "&8" + name + " &7- Locked (unlocks at Lv." + unlockLevel + ")" + suffix;
+            state = LocaleLoader.getString(locale, "Stats.SubSkill.Locked", name,
+                    String.valueOf(RankUtils.getRankUnlockLevel(subSkill, 1)));
+        } else if (RankUtils.getHighestRank(subSkill) > 1) {
+            state = LocaleLoader.getString(locale, "Stats.SubSkill.Rank", name,
+                    String.valueOf(RankUtils.getRank(mmoPlayer, subSkill)),
+                    String.valueOf(RankUtils.getHighestRank(subSkill)));
+        } else {
+            state = LocaleLoader.getString(locale, "Stats.SubSkill.Unlocked", name);
         }
-        final int highest = RankUtils.getHighestRank(subSkill);
-        if (highest > 1) {
-            return "&a" + name + " &7- Rank " + RankUtils.getRank(mmoPlayer, subSkill) + "/" + highest
-                    + suffix;
-        }
-        return "&a" + name + " &7- Unlocked" + suffix;
+        return description == null || description.isBlank()
+                ? state
+                : LocaleLoader.getString(locale, "Stats.SubSkill.Description", state, description);
     }
 
     // --- shared stats section -----------------------------------------------
@@ -237,8 +245,8 @@ public abstract class SkillStatsRenderer {
         if (statsMessages.isEmpty()) {
             return;
         }
-        out.accept(LocaleLoader.getString("Skills.Overhaul.Header",
-                LocaleLoader.getString("Commands.Stats.Self.Overhaul")));
+        out.accept(LocaleLoader.getString(locale, "Skills.Overhaul.Header",
+                LocaleLoader.getString(locale, "Commands.Stats.Self.Overhaul")));
         for (StatLine message : statsMessages) {
             out.accept(toLine(message.text()));
         }
@@ -262,7 +270,7 @@ public abstract class SkillStatsRenderer {
         return new StatLine(subSkillType, statText(isExtra, isCustom, subSkillType, vars));
     }
 
-    private static String statText(boolean isExtra, boolean isCustom,
+    private String statText(boolean isExtra, boolean isCustom,
             @NotNull SubSkillType subSkillType, String... vars) {
         final String templateKey =
                 isCustom ? "Ability.Generic.Template.Custom" : "Ability.Generic.Template";
@@ -271,14 +279,14 @@ public abstract class SkillStatsRenderer {
                 : subSkillType.getLocaleKeyStatExtraDescription();
 
         if (isCustom) {
-            return LocaleLoader.getString(templateKey,
-                    LocaleLoader.getString(statDescriptionKey, (Object[]) vars));
+            return LocaleLoader.getString(locale, templateKey,
+                    LocaleLoader.getString(locale, statDescriptionKey, (Object[]) vars));
         }
         // {0} = the stat label, {1..} = vars (legacy prepended the label to the vars array).
         final Object[] merged = new Object[vars.length + 1];
-        merged[0] = LocaleLoader.getString(statDescriptionKey);
+        merged[0] = LocaleLoader.getString(locale, statDescriptionKey);
         System.arraycopy(vars, 0, merged, 1, vars.length);
-        return LocaleLoader.getString(templateKey, merged);
+        return LocaleLoader.getString(locale, templateKey, merged);
     }
 
     /** {@code min(level, maxLevel) / rankChangeLevel} — legacy {@code SkillCommand#calculateRank}. */
@@ -328,7 +336,7 @@ public abstract class SkillStatsRenderer {
         // GitHub #17.6: this used to return a bare number, so the screen read "Duration: 5" and left
         // the player to guess the unit. Every one of the ten callers is a super-ability length in
         // seconds, so the unit is applied here rather than in ten call sites and ten locale strings.
-        return LocaleLoader.getString("Ability.Generic.Template.Seconds", String.valueOf(length));
+        return LocaleLoader.getString(locale, "Ability.Generic.Template.Seconds", String.valueOf(length));
     }
 
     // --- per-skill hooks ----------------------------------------------------

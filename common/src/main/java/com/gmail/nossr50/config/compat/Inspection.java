@@ -5,6 +5,7 @@ import com.gmail.nossr50.config.compat.Sourced.Origin;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.skills.CombatXp;
 import com.gmail.nossr50.skills.repair.repairables.Repairable;
 import com.gmail.nossr50.skills.repair.repairables.RepairableManager;
@@ -69,22 +70,22 @@ public final class Inspection {
 
         /**
          * The chat lines, in {@code &}-colour form: a header, one line per set row, and one {@code none} line when
-         * any table answered nothing.
+         * any table answered nothing, in {@code locale}.
          */
-        public @NotNull List<String> lines() {
+        public @NotNull List<String> lines(@NotNull McLocale locale) {
             final List<String> lines = new ArrayList<>();
-            lines.add(LocaleLoader.getString("Commands.Inspect.Header",
-                    LocaleLoader.getString("Commands.Inspect.Subject." + capital(subject.name())), id));
+            lines.add(LocaleLoader.getString(locale, "Commands.Inspect.Header",
+                    LocaleLoader.getString(locale, "Commands.Inspect.Subject." + capital(subject.name())), id));
             for (Row r : set()) {
-                lines.add(LocaleLoader.getString("Commands.Inspect.Row", tableName(r.table()), r.value(),
+                lines.add(LocaleLoader.getString(locale, "Commands.Inspect.Row", tableName(locale, r.table()), r.value(),
                         r.source().label()));
             }
             final List<Row> unset = unset();
             if (!unset.isEmpty()) {
-                final List<String> names = unset.stream().map(r -> tableName(r.table())).toList();
+                final List<String> names = unset.stream().map(r -> tableName(locale, r.table())).toList();
                 final Set<String> reasons = new LinkedHashSet<>();
                 unset.forEach(r -> reasons.add(r.source().detail()));
-                lines.add(LocaleLoader.getString("Commands.Inspect.None", String.join(", ", names),
+                lines.add(LocaleLoader.getString(locale, "Commands.Inspect.None", String.join(", ", names),
                         String.join("; ", reasons)));
             }
             return lines;
@@ -302,8 +303,8 @@ public final class Inspection {
                 : Sourced.of(value, Origin.MOD_DEFAULT, "tags " + String.join(", ", tags)));
     }
 
-    private static String tableName(String table) {
-        return LocaleLoader.getString("Commands.Inspect.Table." + table);
+    private static String tableName(McLocale locale, String table) {
+        return LocaleLoader.getString(locale, "Commands.Inspect.Table." + table);
     }
 
     private static String capital(String name) {

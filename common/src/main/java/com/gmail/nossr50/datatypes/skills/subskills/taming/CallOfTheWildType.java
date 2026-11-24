@@ -1,5 +1,9 @@
 package com.gmail.nossr50.datatypes.skills.subskills.taming;
 
+import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
+import org.jetbrains.annotations.NotNull;
+
 /**
  * The three animals Call of the Wild can summon. Ported MC-free from legacy
  * {@code datatypes.skills.subskills.taming.CallOfTheWildType}.
@@ -12,21 +16,22 @@ package com.gmail.nossr50.datatypes.skills.subskills.taming;
  *       is {@code "Ocelot"}: the config predates the 1.14 cat/ocelot split and mcMMO never renamed the
  *       section (legacy's own comment: "Even though cats will be summoned in 1.14, we specify Ocelot
  *       here"). This port summons a real {@code CatEntity}, but still reads the {@code Ocelot} config.</li>
- *   <li>{@link #getDisplayName()} — the capitalised animal name shown to the player, legacy's
- *       {@code StringUtils.getCapitalized(type.toString())} (so {@code CAT} shows as {@code "Cat"}).</li>
+ *   <li>{@link #getDisplayName(McLocale)} — the animal name shown to the player, from the locale
+ *       ({@code Taming.Summon.Type.*}); legacy's {@code StringUtils.getCapitalized(type.toString())} was
+ *       English in every language.</li>
  * </ul>
  */
 public enum CallOfTheWildType {
-    WOLF("Wolf", "Wolf"),
-    CAT("Ocelot", "Cat"),
-    HORSE("Horse", "Horse");
+    WOLF("Wolf", "Taming.Summon.Type.Wolf"),
+    CAT("Ocelot", "Taming.Summon.Type.Cat"),
+    HORSE("Horse", "Taming.Summon.Type.Horse");
 
     private final String configEntityTypeEntry;
-    private final String displayName;
+    private final String displayNameKey;
 
-    CallOfTheWildType(String configEntityTypeEntry, String displayName) {
+    CallOfTheWildType(String configEntityTypeEntry, String displayNameKey) {
         this.configEntityTypeEntry = configEntityTypeEntry;
-        this.displayName = displayName;
+        this.displayNameKey = displayNameKey;
     }
 
     /** The {@code Skills.Taming.Call_Of_The_Wild.<entry>} config section key for this summon. */
@@ -34,8 +39,11 @@ public enum CallOfTheWildType {
         return configEntityTypeEntry;
     }
 
-    /** The capitalised animal name shown to the player (legacy {@code getCapitalized(name())}). */
-    public String getDisplayName() {
-        return displayName;
+    /**
+     * The animal's name as {@code locale} reads it (TODO.md §93; legacy printed {@code getCapitalized(name())}, English
+     * in every language).
+     */
+    public String getDisplayName(@NotNull McLocale locale) {
+        return LocaleLoader.getString(locale, displayNameKey);
     }
 }

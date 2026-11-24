@@ -2,6 +2,8 @@ package com.gmail.nossr50.commands.skills;
 
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
+import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.skills.SkillGating;
 import com.gmail.nossr50.util.skills.SkillTools;
@@ -31,15 +33,14 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class SkillListRenderer {
 
-    static final String HEADER = "§6--- mcMMO Stats ---";
-
     private SkillListRenderer() {
     }
 
     /** Render the whole list for {@code mmoPlayer} into {@code out}, one message per line. */
     public static void render(@NotNull McMMOPlayer mmoPlayer, @NotNull Consumer<String> out) {
         final SkillTools skillTools = McMMOMod.getSkillTools();
-        out.accept(HEADER);
+        final McLocale locale = mmoPlayer.locale();
+        out.accept(LocaleLoader.getString(locale, "Stats.List.Header"));
 
         for (PrimarySkillType skill : PrimarySkillType.values()) {
             // GitHub #10: a skill the player switched off is not listed at all. Their level is still
@@ -50,23 +51,25 @@ public final class SkillListRenderer {
             if (!SkillGating.isSkillEnabled(skill)) {
                 continue;
             }
-            out.accept(skillLine(mmoPlayer, skillTools, skill));
+            out.accept(skillLine(mmoPlayer, locale, skillTools, skill));
         }
 
-        out.accept("§6Power Level: §a" + mmoPlayer.getPowerLevel());
-        out.accept("§7Use §e/mcstats <skill>§7 for a skill's full details.");
+        out.accept(LocaleLoader.getString(locale, "Stats.List.PowerLevel", String.valueOf(mmoPlayer.getPowerLevel())));
+        out.accept(LocaleLoader.getString(locale, "Stats.List.Hint"));
     }
 
-    private static String skillLine(McMMOPlayer mmoPlayer, SkillTools skillTools, PrimarySkillType skill) {
-        final String start = "§e" + skillTools.getLocalizedSkillName(skill) + ": §aLv."
-                + mmoPlayer.getSkillLevel(skill);
+    private static String skillLine(McMMOPlayer mmoPlayer, McLocale locale, SkillTools skillTools,
+            PrimarySkillType skill) {
+        final String start = LocaleLoader.getString(locale, "Stats.List.Skill",
+                skillTools.getLocalizedSkillName(locale, skill), String.valueOf(mmoPlayer.getSkillLevel(skill)));
         if (SkillTools.isChildSkill(skill)) {
             final List<PrimarySkillType> parents = skillTools.getChildSkillParents(skill);
-            return start + " §7(child of " + parents.stream()
-                    .map(skillTools::getLocalizedSkillName)
-                    .collect(Collectors.joining(" + ")) + ")";
+            return LocaleLoader.getString(locale, "Stats.List.Skill.Child", start, parents.stream()
+                    .map(parent -> skillTools.getLocalizedSkillName(locale, parent))
+                    .collect(Collectors.joining(" + ")));
         }
-        return start + " §7(" + mmoPlayer.getProfile().getSkillXpLevel(skill) + "/"
-                + mmoPlayer.getProfile().getXpToLevel(skill) + " XP)";
+        return LocaleLoader.getString(locale, "Stats.List.Skill.Xp", start,
+                String.valueOf(mmoPlayer.getProfile().getSkillXpLevel(skill)),
+                String.valueOf(mmoPlayer.getProfile().getXpToLevel(skill)));
     }
 }

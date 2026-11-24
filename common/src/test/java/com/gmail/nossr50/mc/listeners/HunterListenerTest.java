@@ -1,5 +1,6 @@
 package com.gmail.nossr50.mc.listeners;
 
+import com.gmail.nossr50.locale.McLocale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -120,8 +121,10 @@ class HunterListenerTest {
 
         profile = new PlayerProfile("Steve", playerId, 0);
         platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         lenient().when(platformPlayer.getUniqueId()).thenReturn(playerId);
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         lenient().when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
         lenient().when(mmoPlayer.getProfile()).thenReturn(profile);
         lenient().when(mmoPlayer.useChatNotifications()).thenReturn(true);

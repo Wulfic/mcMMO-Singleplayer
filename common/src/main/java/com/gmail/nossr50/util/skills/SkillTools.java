@@ -6,12 +6,12 @@ import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
 import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.util.text.StringUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -23,7 +23,6 @@ import org.jetbrains.annotations.VisibleForTesting;
 public class SkillTools {
     // TODO: Java has immutable types now, switch to those
     // TODO: Figure out which ones we don't need, this was copy pasted from a diff branch
-    public final @NotNull ImmutableList<String> LOCALIZED_SKILL_NAMES;
     public final @NotNull ImmutableList<String> FORMATTED_SUBSKILL_NAMES;
     public final @NotNull ImmutableSet<String> EXACT_SUBSKILL_NAMES;
     public final @NotNull ImmutableList<PrimarySkillType> CHILD_SKILLS;
@@ -136,7 +135,6 @@ public class SkillTools {
         /*
          * Build formatted/localized/etc string lists
          */
-        this.LOCALIZED_SKILL_NAMES = ImmutableList.copyOf(buildLocalizedPrimarySkillNames());
         this.FORMATTED_SUBSKILL_NAMES = ImmutableList.copyOf(buildFormattedSubSkillNameList());
         this.EXACT_SUBSKILL_NAMES = ImmutableSet.copyOf(buildExactSubSkillNameList());
     }
@@ -357,30 +355,12 @@ public class SkillTools {
     }
 
     /**
-     * Builds a list of localized {@link PrimarySkillType} names
-     *
-     * @return list of localized {@link PrimarySkillType} names
-     */
-    @VisibleForTesting
-    private @NotNull ArrayList<String> buildLocalizedPrimarySkillNames() {
-        ArrayList<String> localizedSkillNameList = new ArrayList<>();
-
-        for (PrimarySkillType primarySkillType : PrimarySkillType.values()) {
-            localizedSkillNameList.add(getLocalizedSkillName(primarySkillType));
-        }
-
-        Collections.sort(localizedSkillNameList);
-
-        return localizedSkillNameList;
-    }
-
-    /**
      * Matches a string of a skill to a skill.
      * This is NOT case-sensitive.
      * <p>
-     * Matches against the hard coded English "name" of the skill. The legacy localized-name
-     * branch is dropped: the port is English-only (see the English-only LocaleLoader), so it
-     * was dead for the {@code en_US} case anyway.
+     * Matches against the hard coded English "name" of the skill, in every language: commands are
+     * registered under the English skill names, so the legacy localized-name branch stays dropped
+     * (TODO.md §93 translates messages, not command names).
      *
      * @param skillName target skill name
      * @return the matching PrimarySkillType if one is found, otherwise null
@@ -495,8 +475,8 @@ public class SkillTools {
      * @param primarySkillType target {@link PrimarySkillType}
      * @return the localized name for a {@link PrimarySkillType}
      */
-    public String getLocalizedSkillName(PrimarySkillType primarySkillType) {
-        return LocaleLoader.getString(
+    public String getLocalizedSkillName(@NotNull McLocale locale, PrimarySkillType primarySkillType) {
+        return LocaleLoader.getString(locale,
                 StringUtils.getCapitalized(primarySkillType.toString()) + ".SkillName");
     }
 

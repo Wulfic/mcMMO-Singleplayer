@@ -3,6 +3,7 @@ package com.gmail.nossr50.mc.listeners;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.datatypes.skills.subskills.taming.PetCombatMode;
 import com.gmail.nossr50.mc.McMMOMod;
@@ -107,7 +108,7 @@ class PetCombatModeConfigTest {
      */
     @Test
     void theToggleMessageIsPluralAndPlayerScoped() {
-        final String message = LocaleLoader.getString("Taming.PetMode.Toggled", "Aggressive")
+        final String message = LocaleLoader.getString(McLocale.ENGLISH, "Taming.PetMode.Toggled", "Aggressive")
                 .toLowerCase(Locale.ROOT);
 
         assertTrue(message.contains("your pets"),
@@ -124,11 +125,11 @@ class PetCombatModeConfigTest {
         // Walks values(), so a third mode added later cannot ship with a missing string. A raw
         // LocaleLoader miss renders the key itself to the player rather than throwing.
         for (PetCombatMode mode : PetCombatMode.values()) {
-            final String name = LocaleLoader.getString(mode.localeKey());
+            final String name = LocaleLoader.getString(McLocale.ENGLISH, mode.localeKey());
             assertTrue(!name.contains(mode.localeKey()),
                     "missing locale string for " + mode + ": " + name);
 
-            final String detail = LocaleLoader.getString(mode.localeKey() + ".Detail");
+            final String detail = LocaleLoader.getString(McLocale.ENGLISH, mode.localeKey() + ".Detail");
             assertTrue(!detail.contains(mode.localeKey()),
                     "missing detail locale string for " + mode + ": " + detail);
         }
@@ -141,8 +142,8 @@ class PetCombatModeConfigTest {
      */
     @Test
     void theTwoModesDescribeThemselvesDifferently() {
-        assertTrue(!LocaleLoader.getString("Taming.PetMode.Passive.Detail")
-                        .equals(LocaleLoader.getString("Taming.PetMode.Aggressive.Detail")),
+        assertTrue(!LocaleLoader.getString(McLocale.ENGLISH, "Taming.PetMode.Passive.Detail")
+                        .equals(LocaleLoader.getString(McLocale.ENGLISH, "Taming.PetMode.Aggressive.Detail")),
                 "passive and aggressive ship the same description");
     }
 }

@@ -6,11 +6,13 @@ import com.gmail.nossr50.datatypes.skills.subskills.taming.TamingSummon;
 import com.gmail.nossr50.mc.CotwSummon;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.platform.McKeys;
 import com.gmail.nossr50.skills.taming.TamingManager;
 import com.gmail.nossr50.util.TransientEntityTracker;
 import com.gmail.nossr50.util.player.NotificationManager;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
+import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.platform.ParticleEffectUtils;
 import com.gmail.nossr50.util.sounds.SoundManager;
 import com.gmail.nossr50.util.sounds.SoundType;
@@ -98,7 +100,7 @@ public final class CallOfTheWildHandler {
             if (tracker.countActiveOfType(player.getUUID(), type) >= summon.getSummonCap()) {
                 NotificationManager.sendPlayerInformationChatOnly(mmoPlayer,
                         "Taming.Summon.COTW.Limit", String.valueOf(summon.getSummonCap()),
-                        type.getDisplayName());
+                        type.getDisplayName(mmoPlayer.locale()));
                 break;
             }
 
@@ -107,11 +109,11 @@ public final class CallOfTheWildHandler {
 
             if (summon.getSummonLifespan() > 0) {
                 NotificationManager.sendPlayerInformationChatOnly(mmoPlayer,
-                        "Taming.Summon.COTW.Success.WithLifespan", type.getDisplayName(),
+                        "Taming.Summon.COTW.Success.WithLifespan", type.getDisplayName(mmoPlayer.locale()),
                         String.valueOf(summon.getSummonLifespan()));
             } else {
                 NotificationManager.sendPlayerInformationChatOnly(mmoPlayer,
-                        "Taming.Summon.COTW.Success.WithoutLifespan", type.getDisplayName());
+                        "Taming.Summon.COTW.Success.WithoutLifespan", type.getDisplayName(mmoPlayer.locale()));
             }
             SoundManager.sendSound(mmoPlayer.getPlayer(), SoundType.ABILITY_ACTIVATED_GENERIC);
             amountSummoned++;
@@ -137,8 +139,10 @@ public final class CallOfTheWildHandler {
         applyOwnership(entity, player);
         applyTypeStats(entity, type);
         entity.setPersistenceRequired(); // legacy setRemoveWhenFarAway(false)
-        entity.setCustomName(TextUtils.toText(LocaleLoader.getString("Taming.Summon.Name.Format",
-                player.getName().getString(), type.getDisplayName())));
+        // The summoner's language: the name is the entity's, and the summoner is the one player sure to read it.
+        final McLocale locale = PlatformPlayer.localeOf(player);
+        entity.setCustomName(TextUtils.toText(LocaleLoader.getString(locale, "Taming.Summon.Name.Format",
+                player.getName().getString(), type.getDisplayName(locale))));
 
         world.addFreshEntity(entity);
         ParticleEffectUtils.playCallOfTheWildEffect(new PlatformLivingEntity(entity));

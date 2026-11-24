@@ -59,9 +59,9 @@ public final class UnarmedStatsRenderer extends SkillStatsRenderer {
         }
         if (canIronArm) {
             messages.add(new StatLine(SubSkillType.UNARMED_STEEL_ARM_STYLE,
-                    LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Unarmed.Ability.Bonus.0"),
-                    LocaleLoader.getString("Unarmed.Ability.Bonus.1", ironArmBonus))));
+                    LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Unarmed.Ability.Bonus.0"),
+                    LocaleLoader.getString(locale, "Unarmed.Ability.Bonus.1", ironArmBonus))));
         }
 
         return messages;

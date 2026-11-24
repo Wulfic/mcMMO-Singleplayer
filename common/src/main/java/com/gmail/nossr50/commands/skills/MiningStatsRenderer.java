@@ -73,7 +73,7 @@ public final class MiningStatsRenderer extends SkillStatsRenderer {
             messages.add(getStatMessage(false, true, SubSkillType.MINING_BLAST_MINING,
                     String.valueOf(blastMiningRank),
                     String.valueOf(RankUtils.getHighestRank(SubSkillType.MINING_BLAST_MINING)),
-                    LocaleLoader.getString("Mining.Blast.Effect", oreBonus, bonusTntDrops)));
+                    LocaleLoader.getString(locale, "Mining.Blast.Effect", oreBonus, bonusTntDrops)));
         }
         if (hasUnlocked(SubSkillType.MINING_DEMOLITIONS_EXPERTISE)) {
             messages.add(getStatMessage(SubSkillType.MINING_DEMOLITIONS_EXPERTISE,

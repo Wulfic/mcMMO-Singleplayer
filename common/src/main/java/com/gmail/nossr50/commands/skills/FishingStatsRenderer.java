@@ -106,7 +106,7 @@ public final class FishingStatsRenderer extends SkillStatsRenderer {
         }
         if (canIceFish) {
             messages.add(getStatMessage(SubSkillType.FISHING_ICE_FISHING,
-                    SubSkillType.FISHING_ICE_FISHING.getLocaleStatDescription()));
+                    SubSkillType.FISHING_ICE_FISHING.getLocaleStatDescription(locale)));
         }
         if (canMagicHunt) {
             messages.add(getStatMessage(SubSkillType.FISHING_MAGIC_HUNTER, magicChance));

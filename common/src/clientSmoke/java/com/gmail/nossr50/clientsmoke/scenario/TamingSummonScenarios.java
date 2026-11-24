@@ -8,6 +8,7 @@ import com.gmail.nossr50.clientsmoke.scenario.mixin.TickSchedulerEntryProbeAcces
 import com.gmail.nossr50.clientsmoke.scenario.mixin.TickSchedulerProbeAccessor;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
+import com.gmail.nossr50.clientsmoke.ExpectedLocale;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.mc.CotwSummon;
 import com.gmail.nossr50.mc.McMMOMod;
@@ -76,11 +77,11 @@ final class TamingSummonScenarios {
 
     // --- config, restated -------------------------------------------------------------------------------------------
 
-    private static int unlock(SubSkillType subSkill) {
+    static int unlock(SubSkillType subSkill) {
         return Anvils.unlockLevel(subSkill, 1);
     }
 
-    private static int cost(String section) {
+    static int cost(String section) {
         return McMMOMod.getGeneralConfig().getTamingCOTWCost(section);
     }
 
@@ -92,9 +93,9 @@ final class TamingSummonScenarios {
         return McMMOMod.getGeneralConfig().getTamingCOTWLength(section);
     }
 
-    /** The locale's message, as the client shows it: colour codes gone. */
+    /** The locale's message, as the client shows it: colour codes gone, in the player's language. */
     private static String plain(String key, Object... args) {
-        return TextUtils.toText(LocaleLoader.getString(key, args)).getString();
+        return TextUtils.toText(LocaleLoader.getString(ExpectedLocale.current(), key, args)).getString();
     }
 
     // --- chat, read on the client -----------------------------------------------------------------------------------
@@ -133,7 +134,7 @@ final class TamingSummonScenarios {
     }
 
     /** Client: a line equal to {@code expectedKey}'s remembered text arrives after {@code mark}, else FAIL. */
-    private static Step chatArrives(String what, String mark, String expectedKey) {
+    static Step chatArrives(String what, String mark, String expectedKey) {
         return Step.untilClient(what, ctx -> chatSince(ctx, mark).contains(ctx.recall(expectedKey, String.class)),
                 CHAT_TICKS, Verdict.Kind.FAIL);
     }
@@ -155,7 +156,7 @@ final class TamingSummonScenarios {
         return ctx.at(2, 0, 0);
     }
 
-    private static void arena(ScenarioContext ctx) {
+    static void arena(ScenarioContext ctx) {
         ctx.remember("cotw.lastStrike", 0L);
         Mobs.clear(ctx);
         McMMOMod.getTransientEntityTracker().cleanupPlayer(ctx.player().getUUID());
@@ -168,7 +169,7 @@ final class TamingSummonScenarios {
     }
 
     /** Server: {@code count} of {@code item} in the main hand, and the client shown to hold them (INCONCLUSIVE if not). */
-    private static Step hold(String what, Item item, Function<ScenarioContext, Integer> count) {
+    static Step hold(String what, Item item, Function<ScenarioContext, Integer> count) {
         return Step.sequence(what, List.of(
                 Step.server(what, ctx -> ctx.holdInMainHand(new ItemStack(item, count.apply(ctx)))),
                 Step.untilClient(what + ": the client holds them", ctx -> ctx.minecraft().player != null
@@ -195,7 +196,7 @@ final class TamingSummonScenarios {
      * One sneaking left-click on {@link #target} with what is in hand, after the debounce: the world is remembered
      * under {@code key} first, and the chat marked under {@code key + ".chat"}.
      */
-    private static Step summon(String what, String key, Class<? extends Mob> type) {
+    static Step summon(String what, String key, Class<? extends Mob> type) {
         return Step.sequence(what, List.of(
                 Step.untilServer(what + ": the summon debounce has passed", ctx -> System.currentTimeMillis()
                         - ctx.recall("cotw.lastStrike", Long.class) >= DEBOUNCE_WAIT_MS, 40, Verdict.Kind.INCONCLUSIVE),
@@ -223,7 +224,7 @@ final class TamingSummonScenarios {
     }
 
     /** Server: exactly one new {@code type} appeared after {@code key}'s strike (FAIL when none does in time). */
-    private static <T extends Mob> Step oneAppears(String what, String key, Class<T> type) {
+    static <T extends Mob> Step oneAppears(String what, String key, Class<T> type) {
         return Step.untilServer(what, ctx -> {
             final List<T> fresh = appeared(ctx, key, type);
             if (fresh.isEmpty()) {

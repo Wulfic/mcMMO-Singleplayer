@@ -1,5 +1,6 @@
 package com.gmail.nossr50.skills.cooking;
 
+import com.gmail.nossr50.locale.McLocale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -131,6 +132,7 @@ class CookingManagerTest {
         McMMOMod.setRankConfig(new RankConfig(dataFolder));
 
         final PlatformPlayer player = mock(PlatformPlayer.class);
+        lenient().when(player.locale()).thenReturn(McLocale.ENGLISH);
         lenient().when(player.getName()).thenReturn("Cook");
         lenient().when(player.getUniqueId()).thenReturn(UID);
         lenient().when(player.isCreative()).thenReturn(false);

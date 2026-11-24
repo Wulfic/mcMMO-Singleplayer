@@ -1,25 +1,36 @@
 package com.gmail.nossr50.locale;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
+import java.util.PropertyResourceBundle;
 import java.util.ResourceBundle;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Loads mcMMO's user-facing strings.
+ * Loads mcMMO's user-facing strings, in the language of the player who reads them (TODO.md §93).
  *
- * <p><b>Singleplayer port:</b> the multi-language machinery of the Bukkit plugin is gone
- * (CONVERSION_TODO Phase 8). This is <b>English only</b>: a single {@code locale_en_US}
- * {@link ResourceBundle} is the one source of strings — no per-server locale selection, no
- * filesystem {@code locale_override.properties}, no Folia concurrency hooks, and no
- * {@code /mcreloadlocale} rewrite-on-disk behaviour.
+ * <p><b>Every lookup names its {@link McLocale}.</b> There is no locale-less form: a message for a player passes that
+ * player's locale ({@code PlatformPlayer#locale}), and console / log output passes {@link McLocale#ENGLISH}, which a
+ * ratchet test allowlists per file. A key missing from the player's language reads English; a key missing from English
+ * reads {@code !key!} and logs.
+ *
+ * <p>Files are {@code locale_<suffix>.properties} beside this class, read as <b>strict UTF-8</b>: a mis-encoded file
+ * logs and reads English instead of rendering mojibake. Never through {@link ResourceBundle#getBundle}, whose fallback
+ * consults the JVM's default locale. No filesystem overrides and no {@code /mcreloadlocale} (singleplayer port).
  *
  * <p><b>Colour pipeline:</b> raw strings still carry legacy colour markup — simplified codes
  * ({@code &a}), mcMMO's own {@code [[COLOR]]} tokens, and {@code &#RRGGBB} hex. {@link #addColors}
@@ -35,63 +46,105 @@ import org.slf4j.LoggerFactory;
 public final class LocaleLoader {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("mcMMO/Locale");
-    private static final String BUNDLE_ROOT = "com.gmail.nossr50.locale.locale";
+    private static final String RESOURCE_DIR = "/com/gmail/nossr50/locale/";
+    static final String ENGLISH_SUFFIX = "en_US";
 
     /** Matches the {@code &#RRGGBB} hex colour form. */
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
 
-    private static final Map<String, String> rawCache = new ConcurrentHashMap<>();
-    private static ResourceBundle bundle;
+    /** Loaded files by suffix; a file that failed to load is cached as an empty bundle (logged once). */
+    private static final Map<String, ResourceBundle> bundles = new ConcurrentHashMap<>();
 
     private LocaleLoader() {
     }
 
-    public static @NotNull String getString(@NotNull String key) {
-        return getString(key, (Object[]) null);
-    }
-
     /**
-     * Gets a formatted, colour-translated string from the locale bundle.
+     * Gets a formatted, colour-translated string in {@code locale}.
      *
+     * @param locale the reader's language; {@link McLocale#ENGLISH} for the console and the log
      * @param key the locale key
      * @param messageArguments {@link MessageFormat} arguments, or {@code null} for none
      * @return the formatted string with legacy {@code §} colour codes applied
      */
-    public static @NotNull String getString(@NotNull String key, Object... messageArguments) {
-        if (bundle == null) {
-            initialize();
-        }
-        final String rawMessage = rawCache.computeIfAbsent(key, LocaleLoader::getRawString);
-        return formatString(rawMessage, messageArguments);
+    public static @NotNull String getString(@NotNull McLocale locale, @NotNull String key,
+            Object... messageArguments) {
+        return formatString(getRawString(locale, key), messageArguments);
     }
 
-    /** Drops the cached, parsed strings; the bundle itself is immutable so it is kept. */
+    /** Drops every loaded file, so the next lookup re-reads them. */
     public static void reload() {
-        rawCache.clear();
-        bundle = null;
+        bundles.clear();
     }
 
-    private static void initialize() {
-        // English only: always the en_US bundle, regardless of the JVM default locale.
-        bundle = ResourceBundle.getBundle(BUNDLE_ROOT, Locale.US);
+    /** The unformatted text of {@code key} in {@code locale}: its chain, then English, then {@code !key!}. */
+    static @NotNull String getRawString(@NotNull McLocale locale, @NotNull String key) {
+        for (String suffix : locale.chain()) {
+            final String text = lookup(bundle(suffix), key);
+            if (text != null) {
+                return text;
+            }
+        }
+        final String english = lookup(bundle(ENGLISH_SUFFIX), key);
+        if (english != null) {
+            return english;
+        }
+        if (!key.contains("Guides")) {
+            LOGGER.warn("Could not find locale string: {}", key);
+        }
+        return '!' + key + '!';
     }
 
-    private static @NotNull String getRawString(@NotNull String key) {
+    private static @Nullable String lookup(@NotNull ResourceBundle bundle, @NotNull String key) {
         try {
             return bundle.getString(key);
         } catch (MissingResourceException e) {
-            if (!key.contains("Guides")) {
-                LOGGER.warn("Could not find locale string: {}", key);
-            }
-            return '!' + key + '!';
+            return null;
+        }
+    }
+
+    private static @NotNull ResourceBundle bundle(@NotNull String suffix) {
+        return bundles.computeIfAbsent(suffix, LocaleLoader::load);
+    }
+
+    private static @NotNull ResourceBundle load(@NotNull String suffix) {
+        final String path = RESOURCE_DIR + "locale_" + suffix + ".properties";
+        final InputStream in = LocaleLoader.class.getResourceAsStream(path);
+        if (in == null) {
+            LOGGER.error("Locale file {} is missing from the jar; its language reads English.", path);
+            return empty();
+        }
+        try (Reader reader = strictUtf8(in)) {
+            return new PropertyResourceBundle(reader);
+        } catch (IOException | IllegalArgumentException e) {
+            LOGGER.error("Locale file {} could not be read as UTF-8 properties; its language reads English.", path, e);
+            return empty();
+        }
+    }
+
+    /** A reader that throws on a malformed byte sequence instead of substituting U+FFFD. */
+    static @NotNull Reader strictUtf8(@NotNull InputStream in) {
+        return new InputStreamReader(in, StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT));
+    }
+
+    private static @NotNull ResourceBundle empty() {
+        try {
+            return new PropertyResourceBundle(Reader.nullReader());
+        } catch (IOException e) {
+            throw new IllegalStateException("an empty reader failed to read", e);
         }
     }
 
     /**
-     * Applies {@link MessageFormat} substitution (if arguments are given) then colour translation.
+     * Applies {@link MessageFormat} substitution (only when there are arguments) then colour translation. With none,
+     * the text is not a pattern: {@code getString(locale, key)} passes an empty array, and a translation with a stray
+     * brace must read as written, not throw.
      */
     public static @NotNull String formatString(@NotNull String string, Object... messageArguments) {
-        if (messageArguments != null) {
+        if (messageArguments != null && messageArguments.length > 0) {
+            // Locale.US in every language, deliberately (TODO.md §93 L1): numbers format as they always have, and
+            // agree with the stats renderers' own pre-formatted decimals.
             final MessageFormat formatter = new MessageFormat("", Locale.US);
             formatter.applyPattern(string.replace("'", "''"));
             string = formatter.format(messageArguments);

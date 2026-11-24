@@ -1,5 +1,7 @@
 package com.gmail.nossr50.datatypes.player;
 
+import static org.mockito.Mockito.lenient;
+import com.gmail.nossr50.locale.McLocale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -73,6 +75,7 @@ class McMMOPlayerTest {
         McMMOMod.setRankConfig(new RankConfig(dataFolder));
 
         player = mock(PlatformPlayer.class);
+        lenient().when(player.locale()).thenReturn(McLocale.ENGLISH);
         when(player.getName()).thenReturn("TestPlayer");
         when(player.getUniqueId()).thenReturn(UID);
         when(player.isCreative()).thenReturn(false);
@@ -92,6 +95,7 @@ class McMMOPlayerTest {
     @Test
     void constructorBackfillsProfileUuidWhenMissing() {
         final PlatformPlayer freshPlayer = mock(PlatformPlayer.class);
+        lenient().when(freshPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(freshPlayer.getName()).thenReturn("NoId");
         when(freshPlayer.getUniqueId()).thenReturn(UID);
 

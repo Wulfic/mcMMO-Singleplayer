@@ -4,6 +4,7 @@ import com.gmail.nossr50.datatypes.player.McMMOPlayer;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SubSkillType;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.skills.LimitBreak;
 import com.gmail.nossr50.util.skills.RankUtils;
@@ -49,26 +50,27 @@ public final class SubSkillPageRenderer {
     public static void render(@NotNull McMMOPlayer mmoPlayer, @NotNull SubSkillType subSkill,
             @NotNull String limitBreakSwitch, @NotNull Consumer<String> out) {
         final PrimarySkillType skill = subSkill.getParentSkill();
-        final String skillName = McMMOMod.getSkillTools().getLocalizedSkillName(skill);
+        final McLocale locale = mmoPlayer.locale();
+        final String skillName = McMMOMod.getSkillTools().getLocalizedSkillName(locale, skill);
         // The level RankUtils reads for this sub-skill: a child skill's is derived from its parents.
         final int level = mmoPlayer.getSkillLevel(skill);
 
-        out.accept(LocaleLoader.getString("Skills.Overhaul.Header",
-                LocaleLoader.getString("Commands.SubSkill.Title", subSkill.getLocaleName(), skillName)));
-        final String description = subSkill.getLocaleDescription();
+        out.accept(LocaleLoader.getString(locale, "Skills.Overhaul.Header",
+                LocaleLoader.getString(locale, "Commands.SubSkill.Title", subSkill.getLocaleName(locale), skillName)));
+        final String description = subSkill.getLocaleDescription(locale);
         if (description != null && !description.isBlank()) {
-            out.accept(LocaleLoader.getString("Commands.SubSkill.Description", description));
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.Description", description));
         }
 
         final String neverFires = NEVER_FIRES.get(subSkill);
         if (neverFires != null) {
-            out.accept(LocaleLoader.getString(neverFires));
+            out.accept(LocaleLoader.getString(locale, neverFires));
         }
         if (LimitBreak.isLimitBreak(subSkill) && !LimitBreak.isEnabled()) {
-            out.accept(LocaleLoader.getString("Commands.SubSkill.Off.LimitBreak", limitBreakSwitch));
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.Off.LimitBreak", limitBreakSwitch));
         }
 
-        sendRanks(mmoPlayer, subSkill, level, out);
+        sendRanks(mmoPlayer, locale, subSkill, level, out);
 
         if (!RankUtils.hasUnlockedSubskill(mmoPlayer, subSkill)) {
             return;
@@ -82,30 +84,30 @@ public final class SubSkillPageRenderer {
         if (values.isEmpty()) {
             return;
         }
-        out.accept(LocaleLoader.getString("Skills.Overhaul.Header",
-                LocaleLoader.getString("Commands.Stats.Self.Overhaul")));
+        out.accept(LocaleLoader.getString(locale, "Skills.Overhaul.Header",
+                LocaleLoader.getString(locale, "Commands.Stats.Self.Overhaul")));
         for (String value : values) {
             out.accept(SkillStatsRenderer.toLine(value));
         }
     }
 
     /** The player's state, then (for a sub-skill with more than one rank) the ladder and what unlocks next. */
-    private static void sendRanks(McMMOPlayer mmoPlayer, SubSkillType subSkill, int level, Consumer<String> out) {
+    private static void sendRanks(McMMOPlayer mmoPlayer, McLocale locale, SubSkillType subSkill, int level, Consumer<String> out) {
         final int highest = RankUtils.getHighestRank(subSkill);
         if (highest == 0) {
             // numRanks = 0: RankUtils reads -1, "always unlocked" (Roll, Second Smelt, Hylian Luck, ...).
-            out.accept(LocaleLoader.getString("Commands.SubSkill.State.Always"));
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.State.Always"));
             return;
         }
         final int rank = RankUtils.getRank(mmoPlayer, subSkill);
         if (rank < 1) {
-            out.accept(LocaleLoader.getString("Commands.SubSkill.State.Locked",
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.State.Locked",
                     String.valueOf(RankUtils.getRankUnlockLevel(subSkill, 1)), String.valueOf(level)));
         } else if (highest == 1) {
-            out.accept(LocaleLoader.getString("Commands.SubSkill.State.Unlocked",
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.State.Unlocked",
                     String.valueOf(RankUtils.getRankUnlockLevel(subSkill, 1))));
         } else {
-            out.accept(LocaleLoader.getString("Commands.SubSkill.State.Rank",
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.State.Rank",
                     String.valueOf(rank), String.valueOf(highest)));
         }
         if (highest == 1) {
@@ -117,16 +119,16 @@ public final class SubSkillPageRenderer {
             if (r > 1) {
                 ladder.append("&7, ");
             }
-            ladder.append(r <= rank ? "&a" : "&8").append(LocaleLoader.getString("Commands.SubSkill.Ranks.Entry",
+            ladder.append(r <= rank ? "&a" : "&8").append(LocaleLoader.getString(locale, "Commands.SubSkill.Ranks.Entry",
                     String.valueOf(r), String.valueOf(RankUtils.getRankUnlockLevel(subSkill, r))));
         }
-        out.accept(SkillStatsRenderer.toLine(LocaleLoader.getString("Commands.SubSkill.Ranks", ladder.toString())));
+        out.accept(SkillStatsRenderer.toLine(LocaleLoader.getString(locale, "Commands.SubSkill.Ranks", ladder.toString())));
 
         if (rank >= highest) {
-            out.accept(LocaleLoader.getString("Commands.SubSkill.Max"));
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.Max"));
         } else if (rank >= 1) {
             // A locked sub-skill's next rank is rank 1, which the state line already names.
-            out.accept(LocaleLoader.getString("Commands.SubSkill.Next", String.valueOf(rank + 1),
+            out.accept(LocaleLoader.getString(locale, "Commands.SubSkill.Next", String.valueOf(rank + 1),
                     String.valueOf(RankUtils.getRankUnlockLevel(subSkill, rank + 1)), String.valueOf(level)));
         }
     }

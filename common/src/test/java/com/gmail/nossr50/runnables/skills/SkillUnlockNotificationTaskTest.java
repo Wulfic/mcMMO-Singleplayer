@@ -1,10 +1,12 @@
 package com.gmail.nossr50.runnables.skills;
 
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.RankConfig;
 import com.gmail.nossr50.datatypes.player.McMMOPlayer;
@@ -39,7 +41,9 @@ class SkillUnlockNotificationTaskTest {
         McMMOMod.setRankConfig(new RankConfig(dataFolder));
 
         platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
     }
 
@@ -53,8 +57,8 @@ class SkillUnlockNotificationTaskTest {
     void runSendsUnlockMessageWhenNotificationsEnabled() {
         when(mmoPlayer.useChatNotifications()).thenReturn(true);
         SubSkillType subSkillType = SubSkillType.PARKOUR_DODGE;
-        String expected = LocaleLoader.getString("JSON.SkillUnlockMessage",
-                subSkillType.getLocaleName(), RankUtils.getRank(mmoPlayer, subSkillType));
+        String expected = LocaleLoader.getString(McLocale.ENGLISH, "JSON.SkillUnlockMessage",
+                subSkillType.getLocaleName(McLocale.ENGLISH), RankUtils.getRank(mmoPlayer, subSkillType));
 
         new SkillUnlockNotificationTask(mmoPlayer, subSkillType, 1).run();
 

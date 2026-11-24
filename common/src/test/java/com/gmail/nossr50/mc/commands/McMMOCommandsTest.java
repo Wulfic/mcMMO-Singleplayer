@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.skills.CombatXp;
@@ -111,9 +112,9 @@ class McMMOCommandsTest {
         }
         for (String key : List.of("Commands.Inspect.Nothing", "Commands.Inspect.NoSession",
                 "Commands.Inspect.Subject.Block", "Commands.Inspect.Subject.Item", "Commands.Inspect.Subject.Entity")) {
-            assertFalse(LocaleLoader.getString(key).startsWith("!"), key + " has no locale string");
+            assertFalse(LocaleLoader.getString(McLocale.ENGLISH, key).startsWith("!"), key + " has no locale string");
         }
-        assertFalse(LocaleLoader.getString("Commands.Inspect.Unknown", "block", "x:y").contains("!"));
+        assertFalse(LocaleLoader.getString(McLocale.ENGLISH, "Commands.Inspect.Unknown", "block", "x:y").contains("!"));
     }
 
     @Test
@@ -160,7 +161,7 @@ class McMMOCommandsTest {
                                 + "render its screen -- the retired branch runs before matchSkill");
             }
 
-            final String message = LocaleLoader.getString(entry.getValue());
+            final String message = LocaleLoader.getString(McLocale.ENGLISH, entry.getValue());
             assertFalse(message.startsWith("!") && message.endsWith("!"),
                     entry.getValue() + " does not resolve; LocaleLoader returned " + message);
             for (String parent : List.of("Parkour", "Swimming", "Flying")) {
@@ -248,7 +249,7 @@ class McMMOCommandsTest {
         for (PrimarySkillType skill : PrimarySkillType.values()) {
             final String key = "skills." + skill.name().toLowerCase(Locale.ROOT) + "_enabled";
             assertTrue(shipped.contains(key), key + " is not a settings.toml key that has shipped");
-            final String hint = McMMOCommands.reEnableHint(skill, 12);
+            final String hint = McMMOCommands.reEnableHint(McLocale.ENGLISH, skill, 12);
             assertTrue(hint.contains("'" + key + "' in config/mcmmo/settings.toml"),
                     skill + "'s hint does not name " + key + " in settings.toml: " + hint);
             assertFalse(hint.contains(".yml"), skill + "'s hint names a YAML file the TOML overrides: " + hint);
@@ -282,7 +283,7 @@ class McMMOCommandsTest {
     /** TODO.md 88.D, ruling 22's rule for Limit Break's page: name the settings.toml key, never the overridden YAML. */
     @Test
     void limitBreaksSwitchNamesItsSettingsTomlKey() {
-        final String where = McMMOCommands.limitBreakSwitch();
+        final String where = McMMOCommands.limitBreakSwitch(McLocale.ENGLISH);
         assertEquals("'abilities.skills_general_limit_break_allow_pve' in config/mcmmo/settings.toml", where);
     }
 }

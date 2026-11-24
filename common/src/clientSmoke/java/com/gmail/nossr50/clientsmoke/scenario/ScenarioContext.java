@@ -275,6 +275,8 @@ public final class ScenarioContext {
         Brews.emptyPlaced(this);
         // An ability scenario's in-memory config.yml change (§87.D1), and its /mcability.
         ConfigOverrides.restoreAll();
+        // A locale scenario's client language (§93 L1): every later scenario expects the run's own.
+        ClientLanguage.restore(this);
         // A glide or swim scenario froze travel XP to hold its level still (§87.E5a).
         TravelXp.freeze(false);
         // A Call of the Wild scenario's summons, and their despawn tasks, which would fire into a later scenario (§87.E6b).

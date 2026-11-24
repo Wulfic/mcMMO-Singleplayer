@@ -87,7 +87,7 @@ public final class HunterStatsRenderer extends SkillStatsRenderer {
         }
         if (hunter.canQuarrySense()) {
             messages.add(getStatMessage(SubSkillType.HUNTER_QUARRY_SENSE,
-                    LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Stat.Extra")));
+                    LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Stat.Extra")));
         }
 
         return messages;
@@ -107,24 +107,24 @@ public final class HunterStatsRenderer extends SkillStatsRenderer {
         if (allKills.isEmpty()) {
             // Worth a line of its own: an empty stats block reads as a broken screen, and a first-time
             // Hunter looking here is exactly the player who most needs telling the counters are live.
-            messages.add(StatLine.skillWide(LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Nothing")));
+            messages.add(StatLine.skillWide(LocaleLoader.getString(locale, "Hunter.SubSkill.MobMastery.Stat.Nothing")));
             return;
         }
 
-        messages.add(StatLine.skillWide(LocaleLoader.getString("Ability.Generic.Template",
-                LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat"), allKills.size())));
-        messages.add(StatLine.skillWide(LocaleLoader.getString("Ability.Generic.Template",
-                LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Extra"),
+        messages.add(StatLine.skillWide(LocaleLoader.getString(locale, "Ability.Generic.Template",
+                LocaleLoader.getString(locale, "Hunter.SubSkill.MobMastery.Stat"), allKills.size())));
+        messages.add(StatLine.skillWide(LocaleLoader.getString(locale, "Ability.Generic.Template",
+                LocaleLoader.getString(locale, "Hunter.SubSkill.MobMastery.Stat.Extra"),
                 hunter.masteredCreatureCount())));
 
         for (Map.Entry<String, Integer> entry : hunter.topKills(TOP_CREATURES)) {
             final int kills = entry.getValue();
             final int tier = hunter.masteryTier(kills);
-            messages.add(StatLine.skillWide(LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Entry",
+            messages.add(StatLine.skillWide(LocaleLoader.getString(locale, "Hunter.SubSkill.MobMastery.Stat.Entry",
                     creatureName(entry.getKey()), kills,
                     tier <= 0
-                            ? LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Unmastered")
-                            : LocaleLoader.getString("Hunter.SubSkill.MobMastery.Stat.Mastered",
+                            ? LocaleLoader.getString(locale, "Hunter.SubSkill.MobMastery.Stat.Unmastered")
+                            : LocaleLoader.getString(locale, "Hunter.SubSkill.MobMastery.Stat.Mastered",
                                     tier, String.valueOf(hunter.masteryDamageBonus(kills))))));
         }
     }

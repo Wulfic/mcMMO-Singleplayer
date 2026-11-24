@@ -1,5 +1,7 @@
 package com.gmail.nossr50.skills.repair;
 
+import static org.mockito.Mockito.lenient;
+import com.gmail.nossr50.locale.McLocale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -54,10 +56,12 @@ class RepairManagerTest {
         McMMOMod.setExperienceConfig(new ExperienceConfig(dataFolder));
 
         PlatformPlayer platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(platformPlayer.getUniqueId())
                 .thenReturn(UUID.fromString("00000000-0000-0000-0000-0000000000b1"));
 
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
         UserManager.track(mmoPlayer);
 

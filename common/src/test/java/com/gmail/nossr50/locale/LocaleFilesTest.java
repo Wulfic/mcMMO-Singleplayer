@@ -1,0 +1,225 @@
+package com.gmail.nossr50.locale;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.gmail.nossr50.util.NodePaths;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.Reader;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.PropertyResourceBundle;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The shipped locale files themselves (TODO.md §93 L1): each is reachable, strict UTF-8, a subset of English's keys,
+ * keeps English's {@code {n}} placeholders, writes only colour codes mcMMO renders, and says where its strings came
+ * from. Every check has a negative twin on a synthetic file, because a check that reports nothing passes any tree.
+ */
+class LocaleFilesTest {
+
+    private static final Pattern FILE = Pattern.compile("locale_(.+)\\.properties");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\d+[^}]*}");
+    private static final Pattern TOKEN = Pattern.compile("\\[\\[([A-Za-z_]+)]]");
+    private static final Pattern HEX = Pattern.compile("&#(\\S{0,6})");
+    /** Every [[TOKEN]] LocaleLoader.addColors renders. */
+    private static final Set<String> TOKENS = Set.of("BLACK", "DARK_BLUE", "DARK_GREEN", "DARK_AQUA", "DARK_RED",
+            "DARK_PURPLE", "GOLD", "GRAY", "DARK_GRAY", "BLUE", "GREEN", "AQUA", "RED", "LIGHT_PURPLE", "YELLOW", "WHITE",
+            "BOLD", "UNDERLINE", "ITALIC", "STRIKE", "MAGIC", "RESET");
+    /** Opens each file's section of AI-made strings (TODO.md §93 design 5); empty until L4. */
+    static final String MACHINE_MARKER = "# Machine-translated for 2.0.0 - corrections welcome";
+    private static final Pattern PROVENANCE =
+            Pattern.compile("(?m)^# Human translations: mcMMO-Dev/mcMMO [0-9a-f]{40} \\(GPL-3\\.0\\)");
+
+    private static Path dir() {
+        return NodePaths.mainResources().resolve("com/gmail/nossr50/locale");
+    }
+
+    private static Set<String> suffixesOnDisk() throws IOException {
+        final Set<String> suffixes = new TreeSet<>();
+        try (Stream<Path> files = Files.list(dir())) {
+            files.forEach(f -> {
+                final Matcher m = FILE.matcher(f.getFileName().toString());
+                if (m.matches()) {
+                    suffixes.add(m.group(1));
+                }
+            });
+        }
+        return suffixes;
+    }
+
+    private static Map<String, String> load(byte[] bytes) throws IOException {
+        try (Reader reader = LocaleLoader.strictUtf8(new ByteArrayInputStream(bytes))) {
+            final PropertyResourceBundle bundle = new PropertyResourceBundle(reader);
+            final Map<String, String> map = new TreeMap<>();
+            for (String key : Collections.list(bundle.getKeys())) {
+                map.put(key, bundle.getString(key));
+            }
+            return map;
+        }
+    }
+
+    /** The shipped table, never empty: every loop below would pass over an empty one without checking a file. */
+    private static List<String> shipped() {
+        assertFalse(McLocale.SHIPPED.isEmpty(), "McLocale.SHIPPED is empty: the per-file checks would check nothing");
+        return McLocale.SHIPPED;
+    }
+
+    private static Map<String, String> load(String suffix) throws IOException {
+        return load(Files.readAllBytes(dir().resolve("locale_" + suffix + ".properties")));
+    }
+
+    // --- the files on disk ------------------------------------------------------------------------------------------
+
+    @Test
+    void theShippedTableIsExactlyTheFilesOnDisk() throws IOException {
+        final Set<String> onDisk = suffixesOnDisk();
+        assertTrue(onDisk.contains(LocaleLoader.ENGLISH_SUFFIX), "no English file under " + dir() + ": wrong root?");
+        onDisk.remove(LocaleLoader.ENGLISH_SUFFIX);
+        assertEquals(onDisk, new TreeSet<>(McLocale.SHIPPED),
+                "McLocale.SHIPPED and the locale files disagree: a file not listed is unreachable, an entry with no "
+                        + "file is a language that silently reads English");
+    }
+
+    @Test
+    void theJarLoaderFindsEveryShippedFile() throws IOException {
+        for (String suffix : shipped()) {
+            try (InputStream in = LocaleLoader.class.getResourceAsStream(
+                    "/com/gmail/nossr50/locale/locale_" + suffix + ".properties")) {
+                assertTrue(in != null, suffix + " is not on the classpath where LocaleLoader looks");
+            }
+        }
+    }
+
+    @Test
+    void everyFileIsStrictUtf8AndEveryKeyIsEnglishs() throws IOException {
+        final Map<String, String> english = load(LocaleLoader.ENGLISH_SUFFIX);
+        assertTrue(english.size() > 1000, "English has " + english.size() + " keys: wrong file?");
+        for (String suffix : shipped()) {
+            final Map<String, String> file = load(suffix);
+            assertFalse(file.isEmpty(), suffix + " has no strings");
+            assertEquals(List.of(), keysNotInEnglish(english, file), suffix + " has keys English lacks (dead text)");
+            assertEquals(List.of(), placeholderMismatches(english, file), suffix + " changed a {n} placeholder");
+            assertEquals(List.of(), badColourCodes(file), suffix + " writes a colour code mcMMO does not render");
+            assertEquals(List.of(), emptyValues(file), suffix + " has empty strings (they would hide English)");
+        }
+    }
+
+    @Test
+    void englishWritesOnlyColourCodesItRenders() throws IOException {
+        assertEquals(List.of(), badColourCodes(load(LocaleLoader.ENGLISH_SUFFIX)));
+    }
+
+    @Test
+    void everyTranslationSaysWhereItsStringsCameFrom() throws IOException {
+        for (String suffix : shipped()) {
+            final String text = Files.readString(dir().resolve("locale_" + suffix + ".properties"),
+                    StandardCharsets.UTF_8);
+            assertTrue(PROVENANCE.matcher(text).find(), suffix + " has no '# Human translations: <commit>' header");
+            assertEquals(1, text.split(Pattern.quote(MACHINE_MARKER), -1).length - 1,
+                    suffix + " must carry the machine-translated section marker exactly once");
+        }
+    }
+
+    // --- the checks, each with its negative twin --------------------------------------------------------------------
+
+    @Test
+    void theStrictReaderRefusesAMisEncodedFile() {
+        // "Stra\u00dfe" in ISO-8859-1: a lone 0xDF byte is malformed UTF-8. A lenient reader would render U+FFFD.
+        final byte[] latin1 = "A=Stra\u00dfe\n".getBytes(StandardCharsets.ISO_8859_1);
+        assertThrows(CharacterCodingException.class, () -> load(latin1));
+    }
+
+    @Test
+    void theChecksSeeEveryDefect() throws IOException {
+        final Map<String, String> english = Map.of("A", "&a{0} hit {1}", "B", "plain");
+        assertEquals(List.of("Z"), keysNotInEnglish(english, Map.of("A", "x", "Z", "y")));
+        assertEquals(List.of("A"), placeholderMismatches(english, Map.of("A", "{0} traf")));
+        assertEquals(List.of("A"), placeholderMismatches(english, Map.of("A", "{0} traf {2}")));
+        assertEquals(List.of(), placeholderMismatches(english, Map.of("A", "{1} von {0}")),
+                "reordering placeholders is a translator's right");
+        assertEquals(List.of("A: [[GOLDD]]"), badColourCodes(Map.of("A", "[[GOLDD]]x")));
+        assertEquals(List.of("A: &#12G456"), badColourCodes(Map.of("A", "&#12G456x")));
+        assertEquals(List.of(), badColourCodes(Map.of("A", "[[GOLD]]&#A0B1C2&aok [[mcMMO]]")));
+        assertEquals(List.of("A"), emptyValues(Map.of("A", " ")));
+        assertEquals(Map.of("A", "\u00fc"), load("A=\\u00fc\n".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    static List<String> keysNotInEnglish(Map<String, String> english, Map<String, String> file) {
+        final List<String> extra = new ArrayList<>(new TreeSet<>(file.keySet()));
+        extra.removeAll(english.keySet());
+        return extra;
+    }
+
+    static List<String> placeholderMismatches(Map<String, String> english, Map<String, String> file) {
+        final List<String> bad = new ArrayList<>();
+        for (String key : new TreeSet<>(file.keySet())) {
+            final String en = english.get(key);
+            if (en != null && !placeholders(en).equals(placeholders(file.get(key)))) {
+                bad.add(key);
+            }
+        }
+        return bad;
+    }
+
+    private static List<String> placeholders(String text) {
+        final List<String> found = new ArrayList<>();
+        final Matcher m = PLACEHOLDER.matcher(text);
+        while (m.find()) {
+            found.add(m.group());
+        }
+        Collections.sort(found);
+        return found;
+    }
+
+    /**
+     * {@code [[X]]} whose X is an upper-case colour name mcMMO does not render, and {@code &#} not followed by six hex
+     * digits. A mixed-case {@code [[mcMMO]]} is text (English writes it), not a colour attempt.
+     */
+    static List<String> badColourCodes(Map<String, String> file) {
+        final List<String> bad = new ArrayList<>();
+        for (String key : new TreeSet<>(file.keySet())) {
+            final String value = file.get(key);
+            final Matcher token = TOKEN.matcher(value);
+            while (token.find()) {
+                final String name = token.group(1);
+                if (name.equals(name.toUpperCase(java.util.Locale.ROOT)) && !TOKENS.contains(name)) {
+                    bad.add(key + ": " + token.group());
+                }
+            }
+            final Matcher hex = HEX.matcher(value);
+            while (hex.find()) {
+                if (!hex.group(1).matches("[0-9A-Fa-f]{6}")) {
+                    bad.add(key + ": " + hex.group());
+                }
+            }
+        }
+        return bad;
+    }
+
+    static List<String> emptyValues(Map<String, String> file) {
+        final List<String> bad = new ArrayList<>();
+        for (String key : new TreeSet<>(file.keySet())) {
+            if (file.get(key).isBlank()) {
+                bad.add(key);
+            }
+        }
+        return bad;
+    }
+}

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.locale.McLocale;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -92,6 +93,27 @@ class GeneralConfigTest {
         config.config.set("Skills.Taming.Pets_Follow_Teleport_Radius", 8.0D);
         assertFalse(config.arePetsFollowingTeleports());
         assertEquals(8.0D, config.getPetFollowTeleportRadius());
+    }
+
+    @Test
+    void localeShipsAutoAndTheOldUnreadEnUsMeansAuto(@TempDir Path dataFolder) throws Exception {
+        // TODO.md §93 L1. Every config written before the key was read holds en_US without anyone having chosen it;
+        // reading it as a forced English would silently undo per-player languages for every existing world.
+        final GeneralConfig config = new GeneralConfig(dataFolder);
+        assertEquals(McLocale.AUTO, config.getLocaleSetting(), "the shipped config.yml must say auto");
+        assertTrue(Files.readString(dataFolder.resolve("config.yml")).contains("    Locale: auto"),
+                "config.yml's General.Locale is not the documented 'auto'");
+
+        config.config.set("General.Locale", "en_US");
+        assertEquals(McLocale.AUTO, config.getLocaleSetting());
+        config.config.set("General.Locale", " de ");
+        assertEquals("de", config.getLocaleSetting(), "a code forces that language, trimmed");
+        config.config.set("General.Locale", "en");
+        assertEquals("en", config.getLocaleSetting(), "'en' is how English is forced, and must not read as auto");
+        config.config.set("General.Locale", "");
+        assertEquals(McLocale.AUTO, config.getLocaleSetting());
+        config.config.set("General.Locale", " AUTO ");
+        assertEquals(McLocale.AUTO, config.getLocaleSetting(), "auto in any case is auto, never a language code");
     }
 
     @Test

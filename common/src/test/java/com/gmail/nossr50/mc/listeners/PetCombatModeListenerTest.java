@@ -1,5 +1,6 @@
 package com.gmail.nossr50.mc.listeners;
 
+import com.gmail.nossr50.locale.McLocale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.lenient;
@@ -311,8 +312,10 @@ class PetCombatModeListenerTest {
 
         tamingManager = mock(TamingManager.class);
         final PlatformPlayer platformPlayer = mock(PlatformPlayer.class);
+        lenient().when(platformPlayer.locale()).thenReturn(McLocale.ENGLISH);
         lenient().when(platformPlayer.getUniqueId()).thenReturn(uuid);
         mmoPlayer = mock(McMMOPlayer.class);
+        lenient().when(mmoPlayer.locale()).thenReturn(McLocale.ENGLISH);
         lenient().when(mmoPlayer.getPlayer()).thenReturn(platformPlayer);
         lenient().when(mmoPlayer.getTamingManager()).thenReturn(tamingManager);
         UserManager.track(mmoPlayer);

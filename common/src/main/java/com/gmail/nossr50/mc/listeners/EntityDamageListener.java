@@ -9,6 +9,7 @@ import com.gmail.nossr50.datatypes.skills.subskills.movement.DodgeResult;
 import com.gmail.nossr50.datatypes.skills.subskills.movement.RollResult;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.platform.MetadataStore;
 import com.gmail.nossr50.platform.PlatformLivingEntity;
 import com.gmail.nossr50.skills.LimitBreak;
@@ -293,13 +294,13 @@ public final class EntityDamageListener {
 
         final StringBuilder message = new StringBuilder();
         if (beastLore) {
-            message.append(beastLore(entity));
+            message.append(beastLore(mmoPlayer.locale(), entity));
         }
         if (quarrySense) {
             if (!message.isEmpty()) {
                 message.append('\n');
             }
-            message.append(quarrySenseLore(hunter, entity.getType().getDescription().getString(),
+            message.append(quarrySenseLore(mmoPlayer.locale(), hunter, entity.getType().getDescription().getString(),
                     HunterListener.masteryKeyOf(entity), MobTiers.tierOf(entity)));
         }
         attacker.sendSystemMessage(TextUtils.toText(message.toString()));
@@ -319,17 +320,17 @@ public final class EntityDamageListener {
      * excluded from the horse block just as legacy excluded them (they carry no rideable jump/speed
      * stats worth showing).
      */
-    private static String beastLore(LivingEntity target) {
+    private static String beastLore(McLocale locale, LivingEntity target) {
         final OwnableEntity beast = (OwnableEntity) target;
-        String message = LocaleLoader.getString("Combat.BeastLore") + " ";
+        String message = LocaleLoader.getString(locale, "Combat.BeastLore") + " ";
 
         final LivingEntity owner = beast.getOwner();
         if (owner != null) {
-            message += LocaleLoader.getString("Combat.BeastLoreOwner", owner.getName().getString())
+            message += LocaleLoader.getString(locale, "Combat.BeastLoreOwner", owner.getName().getString())
                     + " ";
         }
 
-        message += LocaleLoader.getString("Combat.BeastLoreHealth", target.getHealth(),
+        message += LocaleLoader.getString(locale, "Combat.BeastLoreHealth", target.getHealth(),
                 target.getMaxHealth());
 
         // Mules & donkeys share the horse's jump/speed stats; llamas do not.
@@ -338,8 +339,8 @@ public final class EntityDamageListener {
             final double jumpStrength = TamingManager.beastLoreHorseJumpStrength(
                     horse.getAttributeValue(Attributes.JUMP_STRENGTH));
             final double speed = horse.getAttributeValue(Attributes.MOVEMENT_SPEED) * 43;
-            message += "\n" + LocaleLoader.getString("Combat.BeastLoreHorseSpeed", speed)
-                    + "\n" + LocaleLoader.getString("Combat.BeastLoreHorseJumpStrength", jumpStrength);
+            message += "\n" + LocaleLoader.getString(locale, "Combat.BeastLoreHorseSpeed", speed)
+                    + "\n" + LocaleLoader.getString(locale, "Combat.BeastLoreHorseJumpStrength", jumpStrength);
         }
 
         return message;
@@ -362,37 +363,38 @@ public final class EntityDamageListener {
      * Trophy Hunter rank even reach this creature. The last is the reason the tier is shown at all —
      * a tier number with nothing hanging off it would be trivia.
      *
+     * @param locale       the viewing player's language
      * @param hunter       the viewing player's Hunter manager
      * @param creatureName the creature's display name, e.g. {@code Zombie}
      * @param mobId        the creature's full registry id, the key its counter is filed under
      * @param mobTier      the creature's Hunter tier, 1-4
      */
-    static String quarrySenseLore(HunterManager hunter, String creatureName, String mobId,
+    static String quarrySenseLore(McLocale locale, HunterManager hunter, String creatureName, String mobId,
             int mobTier) {
         final int kills = hunter.getKills(mobId);
         final int tier = hunter.masteryTier(kills);
 
         final StringBuilder lore = new StringBuilder()
-                .append(LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Lore", creatureName))
+                .append(LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Lore", creatureName))
                 .append('\n')
-                .append(LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Lore.Slain", kills))
+                .append(LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Lore.Slain", kills))
                 .append(' ');
 
         lore.append(tier <= 0
-                ? LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Lore.Unmastered")
-                : LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Lore.Mastery", tier,
+                ? LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Lore.Unmastered")
+                : LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Lore.Mastery", tier,
                         String.valueOf(hunter.masteryDamageBonus(kills))));
 
         final int toNext = hunter.killsToNextMasteryTier(kills);
         lore.append('\n').append(toNext <= 0
-                ? LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Lore.Capped")
-                : LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Lore.Next", toNext, tier + 1));
+                ? LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Lore.Capped")
+                : LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Lore.Next", toNext, tier + 1));
 
         // The tier line carries the trophy state because on its own the tier is trivia: what a player
         // wants to know standing in front of a creature is whether their rank reaches it.
-        lore.append('\n').append(LocaleLoader.getString("Hunter.SubSkill.QuarrySense.Lore.Tier",
+        lore.append('\n').append(LocaleLoader.getString(locale, "Hunter.SubSkill.QuarrySense.Lore.Tier",
                 mobTier,
-                LocaleLoader.getString(hunter.canTrophyHunt(mobTier)
+                LocaleLoader.getString(locale, hunter.canTrophyHunt(mobTier)
                         ? "Hunter.SubSkill.QuarrySense.Lore.Trophy.Unlocked"
                         : "Hunter.SubSkill.QuarrySense.Lore.Trophy.Locked")));
 

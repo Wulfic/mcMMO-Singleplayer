@@ -41,12 +41,12 @@ public final class SalvageStatsRenderer extends SkillStatsRenderer {
 
             if (McMMOMod.getAdvancedConfig().getArcaneSalvageEnchantLossEnabled()) {
                 messages.add(new StatLine(SubSkillType.SALVAGE_ARCANE_SALVAGE,
-                        LocaleLoader.getString("Ability.Generic.Template",
-                        LocaleLoader.getString("Salvage.Arcane.ExtractFull"),
+                        LocaleLoader.getString(locale, "Ability.Generic.Template",
+                        LocaleLoader.getString(locale, "Salvage.Arcane.ExtractFull"),
                         percent.format(salvageManager.getExtractFullEnchantChance() / 100))));
                 messages.add(new StatLine(SubSkillType.SALVAGE_ARCANE_SALVAGE,
-                        LocaleLoader.getString("Ability.Generic.Template",
-                        LocaleLoader.getString("Salvage.Arcane.ExtractPartial"),
+                        LocaleLoader.getString(locale, "Ability.Generic.Template",
+                        LocaleLoader.getString(locale, "Salvage.Arcane.ExtractPartial"),
                         percent.format(salvageManager.getExtractPartialEnchantChance() / 100))));
             }
         }

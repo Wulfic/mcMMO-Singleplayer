@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.GeneralConfig;
 import com.gmail.nossr50.config.compat.GearDefaults.Counts;
 import com.gmail.nossr50.config.compat.GearDefaults.ModItem;
@@ -248,7 +249,7 @@ class InspectionTest {
     @Test
     void everyEmptyTableGoesOnOneNoneLineWithEachReasonOnce() {
         final Report r = block("minecraft:diamond_ore");
-        final List<String> lines = r.lines();
+        final List<String> lines = r.lines(McLocale.ENGLISH);
         assertEquals(1 + r.set().size() + 1, lines.size(), "header + one per set row + one none line: " + lines);
         assertTrue(lines.get(0).contains("block") && lines.get(0).contains("minecraft:diamond_ore"), lines.get(0));
         final String none = lines.get(lines.size() - 1);
@@ -269,7 +270,7 @@ class InspectionTest {
                 Inspection.entity("minecraft:zombie", MobCategory.MONSTER, false));
         int lines = 0;
         for (Report r : reports) {
-            for (String line : r.lines()) {
+            for (String line : r.lines(McLocale.ENGLISH)) {
                 assertFalse(line.contains("!Commands"), "a missing locale key prints as !key!: " + line);
                 lines++;
             }
@@ -281,7 +282,7 @@ class InspectionTest {
     void aReportWithEveryTableSetHasNoNoneLine() {
         final Report r = Inspection.entity("minecraft:zombie", MobCategory.MONSTER, false);
         assertTrue(r.unset().isEmpty());
-        assertEquals(1 + r.rows().size(), r.lines().size());
+        assertEquals(1 + r.rows().size(), r.lines(McLocale.ENGLISH).size());
     }
 
     private static int count(String text, String needle) {

@@ -2,6 +2,8 @@ package com.gmail.nossr50.datatypes.skills;
 
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
+import org.jetbrains.annotations.NotNull;
 import com.gmail.nossr50.util.text.StringUtils;
 
 public enum SuperAbilityType {
@@ -278,8 +280,8 @@ public enum SuperAbilityType {
         return StringUtils.getPrettyString(name());
     }
 
-    public String getLocalizedName() {
-        return LocaleLoader.getString(localizedName);
+    public String getLocalizedName(@NotNull McLocale locale) {
+        return LocaleLoader.getString(locale, localizedName);
     }
 
     @Override

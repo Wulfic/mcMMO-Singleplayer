@@ -1,5 +1,6 @@
 package com.gmail.nossr50.commands.skills;
 
+import static org.mockito.Mockito.lenient;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -7,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.config.AdvancedConfig;
 import com.gmail.nossr50.config.CoreSkillsConfig;
 import com.gmail.nossr50.config.GeneralConfig;
@@ -62,6 +65,7 @@ class SkillListRendererTest {
         McMMOMod.setCoreSkillsConfig(null);
 
         final PlatformPlayer player = mock(PlatformPlayer.class);
+        lenient().when(player.locale()).thenReturn(McLocale.ENGLISH);
         when(player.getName()).thenReturn("TestPlayer");
         when(player.getUniqueId()).thenReturn(UID);
 
@@ -92,7 +96,7 @@ class SkillListRendererTest {
     }
 
     private static String name(PrimarySkillType skill) {
-        return McMMOMod.getSkillTools().getLocalizedSkillName(skill);
+        return McMMOMod.getSkillTools().getLocalizedSkillName(McLocale.ENGLISH, skill);
     }
 
     /** The skill lines only: every line that starts with some skill's name and a colon. */
@@ -123,7 +127,7 @@ class SkillListRendererTest {
 
         assertEquals(Arrays.asList(PrimarySkillType.values()), listedSkills(lines),
                 "with every skill on, /mcstats must list each one once, in declaration order: " + lines);
-        assertEquals(SkillListRenderer.HEADER.replaceAll("§.", ""), lines.get(0));
+        assertEquals(LocaleLoader.getString(McLocale.ENGLISH, "Stats.List.Header").replaceAll("§.", ""), lines.get(0));
     }
 
     @Test

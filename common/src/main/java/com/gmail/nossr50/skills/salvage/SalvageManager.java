@@ -275,7 +275,7 @@ public class SalvageManager extends SkillManager {
 
         actualizeLastAnvilUse();
         NotificationManager.sendPlayerInformation(mmoPlayer, NotificationType.SUBSKILL_MESSAGE,
-                "Skills.ConfirmOrCancel", LocaleLoader.getString("Salvage.Pretty.Name"));
+                "Skills.ConfirmOrCancel", LocaleLoader.getString(mmoPlayer.locale(), "Salvage.Pretty.Name"));
 
         return false;
     }

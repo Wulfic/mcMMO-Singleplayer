@@ -7,6 +7,7 @@ import com.gmail.nossr50.config.compat.Sourced.Origin;
 import com.gmail.nossr50.config.compat.TagDefaults;
 import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.util.text.RegistryKeys;
 import com.gmail.nossr50.util.text.StringUtils;
 import java.nio.file.Path;
@@ -74,6 +75,16 @@ public class GeneralConfig extends ConfigLoader {
             reason.add("Abilities.Fishing.Lure_Modifier should be at least 0!");
         }
 
+        final String locale = config.getString("General.Locale", McLocale.AUTO);
+        if (locale != null && LEGACY_LOCALE_DEFAULT.equals(locale.trim())) {
+            LOGGER.info("General.Locale: en_US is the value configs shipped while the key was unread; it now means "
+                    + "'auto' (each player's own client language). Write 'en' to force English.");
+        } else if (!getLocaleSetting().equals(McLocale.AUTO) && McLocale.of(getLocaleSetting()) == McLocale.ENGLISH
+                && !getLocaleSetting().toLowerCase(java.util.Locale.ROOT).startsWith("en")) {
+            reason.add("General.Locale: '" + getLocaleSetting() + "' is no language mcMMO ships; messages read English. "
+                    + "Use 'auto' or a code such as 'de' or 'de_de'.");
+        }
+
         for (String issue : reason) {
             LOGGER.warn(issue);
         }
@@ -109,6 +120,26 @@ public class GeneralConfig extends ConfigLoader {
     public boolean useVerboseLogging() {
         return config.getBoolean("General.Verbose_Logging", false);
     }
+
+    /**
+     * {@code General.Locale}: {@link McLocale#AUTO} (each player reads mcMMO in their own client language) or a language
+     * code that forces one language for everyone (TODO.md §93). Read on every message, so a reload takes effect live.
+     *
+     * <p>⚠️ <b>{@code en_US} reads as {@code auto}.</b> It was the shipped value while nothing read this key (the port was
+     * English only), so every existing config holds it without anyone having chosen it. The file is not rewritten; the
+     * load logs it once. To force English, write {@code en} or {@code en_us}.
+     */
+    public @NotNull String getLocaleSetting() {
+        final String raw = config.getString("General.Locale", McLocale.AUTO);
+        if (raw == null || raw.isBlank() || LEGACY_LOCALE_DEFAULT.equals(raw.trim())
+                || McLocale.AUTO.equalsIgnoreCase(raw.trim())) {
+            return McLocale.AUTO;
+        }
+        return raw.trim();
+    }
+
+    /** The value every config shipped before §93, when {@code General.Locale} was never read. */
+    static final String LEGACY_LOCALE_DEFAULT = "en_US";
 
     public boolean getLevelUpSoundsEnabled() {
         return config.getBoolean("General.LevelUp_Sounds", true);

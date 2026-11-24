@@ -11,6 +11,7 @@ import com.gmail.nossr50.datatypes.skills.SuperAbilityType;
 import com.gmail.nossr50.datatypes.skills.ToolType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.runnables.skills.AbilityDisableTask;
 import com.gmail.nossr50.runnables.skills.ToolLowerTask;
@@ -401,8 +402,8 @@ public class McMMOPlayer {
      * {@code /mcstats} rather than leading or lagging it.
      */
     private void sendXpChatUpdate(@NotNull PrimarySkillType skill, float gained) {
-        player.sendMessage(LocaleLoader.getString("Commands.XPGain.Keep",
-                McMMOMod.getSkillTools().getLocalizedSkillName(skill),
+        player.sendMessage(LocaleLoader.getString(locale(), "Commands.XPGain.Keep",
+                McMMOMod.getSkillTools().getLocalizedSkillName(locale(), skill),
                 String.format(Locale.ROOT, "%.1f", gained),
                 String.valueOf(profile.getSkillXpLevel(skill)),
                 String.valueOf(profile.getXpToLevel(skill)),
@@ -1165,6 +1166,11 @@ public class McMMOPlayer {
      * Players & Profiles
      */
 
+    /** The language this player reads mcMMO in; see {@link PlatformPlayer#locale()}. */
+    public @NotNull McLocale locale() {
+        return getPlayer().locale();
+    }
+
     public @NotNull PlatformPlayer getPlayer() {
         return player;
     }
@@ -1377,7 +1383,7 @@ public class McMMOPlayer {
             // Inform the player they are not yet skilled enough.
             NotificationManager.sendPlayerInformation(this, NotificationType.ABILITY_COOLDOWN,
                     "Skills.AbilityGateRequirementFail", String.valueOf(diff),
-                    McMMOMod.getSkillTools().getLocalizedSkillName(primarySkillType));
+                    McMMOMod.getSkillTools().getLocalizedSkillName(locale(), primarySkillType));
             return;
         }
 
@@ -1517,17 +1523,17 @@ public class McMMOPlayer {
     private void tooTiredMultiple(PrimarySkillType primarySkillType, SubSkillType aSubSkill,
             SuperAbilityType aSuperAbility, SubSkillType bSubSkill,
             SuperAbilityType bSuperAbility) {
-        String aSuperAbilityCD = LocaleLoader.getString("Skills.TooTired.Named",
-                aSubSkill.getLocaleName(),
+        String aSuperAbilityCD = LocaleLoader.getString(locale(), "Skills.TooTired.Named",
+                aSubSkill.getLocaleName(locale()),
                 String.valueOf(calculateTimeRemaining(aSuperAbility)));
-        String bSuperAbilityCD = LocaleLoader.getString("Skills.TooTired.Named",
-                bSubSkill.getLocaleName(),
+        String bSuperAbilityCD = LocaleLoader.getString(locale(), "Skills.TooTired.Named",
+                bSubSkill.getLocaleName(locale()),
                 String.valueOf(calculateTimeRemaining(bSuperAbility)));
         String allCDStr = aSuperAbilityCD + ", " + bSuperAbilityCD;
 
         NotificationManager.sendPlayerInformation(this, NotificationType.TOOL,
                 "Skills.TooTired.Extra",
-                McMMOMod.getSkillTools().getLocalizedSkillName(primarySkillType),
+                McMMOMod.getSkillTools().getLocalizedSkillName(locale(), primarySkillType),
                 allCDStr);
     }
 
@@ -1535,7 +1541,7 @@ public class McMMOPlayer {
             SuperAbilityType superAbilityType) {
         NotificationManager.sendPlayerInformation(this, NotificationType.TOOL,
                 "Axes.Ability.Ready.Extra",
-                subSkillType.getLocaleName(),
+                subSkillType.getLocaleName(locale()),
                 String.valueOf(calculateTimeRemaining(superAbilityType)));
     }
 

@@ -5,6 +5,7 @@ import com.gmail.nossr50.datatypes.skills.subskills.taming.PetCombatMode;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.locale.LocaleLoader;
 import com.gmail.nossr50.platform.Materials;
+import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.platform.text.TextUtils;
 import com.gmail.nossr50.skills.taming.TamingManager;
 import com.gmail.nossr50.util.player.NotificationManager;
@@ -115,7 +116,8 @@ public final class PetCombatModeListener {
             McMMOMod.LOGGER.debug("Pet combat-mode toggle by {} arrived before their profile loaded;"
                             + " consuming the click and asking them to retry.",
                     serverPlayer.getName().getString());
-            serverPlayer.sendSystemMessage(TextUtils.toText(LocaleLoader.getString("Profile.PendingLoad")));
+            serverPlayer.sendSystemMessage(TextUtils.toText(
+                    LocaleLoader.getString(PlatformPlayer.localeOf(serverPlayer), "Profile.PendingLoad")));
             return InteractionResult.CONSUME;
         }
 
@@ -171,7 +173,7 @@ public final class PetCombatModeListener {
      */
     private static void announce(@NotNull McMMOPlayer mmoPlayer, @NotNull PetCombatMode mode) {
         NotificationManager.sendPlayerInformationChatOnly(mmoPlayer, "Taming.PetMode.Toggled",
-                LocaleLoader.getString(mode.localeKey()));
+                LocaleLoader.getString(mmoPlayer.locale(), mode.localeKey()));
         NotificationManager.sendPlayerInformationChatOnly(mmoPlayer, mode.localeKey() + ".Detail");
     }
 

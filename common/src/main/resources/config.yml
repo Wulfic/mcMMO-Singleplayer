@@ -30,7 +30,11 @@ General:
         # plaques at 100, 200, 300...). Rank unlocks, power-level tiers and maxing a skill always fire
         # their own plaques regardless of this value.
         Level_Interval: 100
-    Locale: en_US
+    # The language mcMMO's messages are in. 'auto' (the default): each player reads them in the language their own
+    # Minecraft client is set to, and changing it in the client's Language menu takes effect at once. A language code
+    # ('de', 'de_de', 'pt_br') sends that language to everyone. A string the language lacks reads in English.
+    # 'en_US', the value configs carried before mcMMO had translations, means 'auto'; write 'en' to force English.
+    Locale: auto
     PowerLevel:
         Skill_Mastery:
             Enabled: true

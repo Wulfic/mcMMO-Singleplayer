@@ -6,6 +6,7 @@ import com.gmail.nossr50.datatypes.skills.PrimarySkillType;
 import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.util.experience.ExperienceBar;
 import com.gmail.nossr50.locale.LocaleLoader;
+import com.gmail.nossr50.locale.McLocale;
 import com.gmail.nossr50.platform.text.TextUtils;
 import com.gmail.nossr50.util.player.PlayerLevelUtils;
 import com.gmail.nossr50.util.text.StringUtils;
@@ -90,6 +91,8 @@ public final class ExperienceBarWrapper implements ExperienceBar {
         // The bar title carries the level; refresh it only when the level actually changed (or when
         // the always-update knob is on), matching legacy's title-update throttle.
         final int level = mmoPlayer.getSkillLevel(primarySkillType);
+        // Rendered each time the bar is shown, so a player who changes language sees it on the next update.
+        final McLocale locale = mmoPlayer.locale();
         if (level != lastLevelRendered
                 || McMMOMod.getExperienceConfig().getDoExperienceBarsAlwaysUpdateTitle()) {
             this.bossBar.setName(renderTitle());
@@ -130,20 +133,22 @@ public final class ExperienceBarWrapper implements ExperienceBar {
     private String renderTitleText() {
         final ExperienceConfig config = McMMOMod.getExperienceConfig();
         final int level = mmoPlayer.getSkillLevel(primarySkillType);
+        // Rendered each time the bar is shown, so a player who changes language sees it on the next update.
+        final McLocale locale = mmoPlayer.locale();
 
         // Legacy's first branch, and it outranks the extra-details template: while the boost is
         // running the bar says so instead of showing numbers. The XPBar.Template.EarlyGameBoost
         // string has shipped in the locale file since the port began and nothing rendered it.
         if (isEarlyGameBoosted()) {
-            return LocaleLoader.getString("XPBar.Template.EarlyGameBoost");
+            return LocaleLoader.getString(locale, "XPBar.Template.EarlyGameBoost");
         }
 
         if (config.getAddExtraDetails()) {
             // {0} = the plain skill+level string, {1}=current XP, {2}=XP to level, {3}=power level,
             // {4}=percent. Legacy nested one locale lookup inside the other; getString returns the
             // raw §-coded string so it drops straight into the {0} slot of the complex template.
-            final String skillTitle = LocaleLoader.getString("XPBar." + niceSkillName, level);
-            return LocaleLoader.getString("XPBar.Complex.Template",
+            final String skillTitle = LocaleLoader.getString(locale, "XPBar." + niceSkillName, level);
+            return LocaleLoader.getString(locale, "XPBar.Complex.Template",
                     skillTitle,
                     mmoPlayer.getProfile().getSkillXpLevel(primarySkillType),
                     mmoPlayer.getProfile().getXpToLevel(primarySkillType),
@@ -151,7 +156,7 @@ public final class ExperienceBarWrapper implements ExperienceBar {
                     percentOfLevel());
         }
 
-        return LocaleLoader.getString("XPBar." + niceSkillName, level);
+        return LocaleLoader.getString(locale, "XPBar." + niceSkillName, level);
     }
 
     private int percentOfLevel() {

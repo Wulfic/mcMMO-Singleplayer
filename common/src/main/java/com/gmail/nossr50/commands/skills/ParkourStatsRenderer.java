@@ -107,7 +107,7 @@ public final class ParkourStatsRenderer extends SkillStatsRenderer {
 
         if (hasUnlocked(SubSkillType.PARKOUR_SNOW_WALKER)) {
             messages.add(getStatMessage(SubSkillType.PARKOUR_SNOW_WALKER,
-                    SubSkillType.PARKOUR_SNOW_WALKER.getLocaleDescription()));
+                    SubSkillType.PARKOUR_SNOW_WALKER.getLocaleDescription(locale)));
         }
 
         // Fleet Footed and Second Wind arrived here on 2026-08-17 with the retirement of Agility.

@@ -36,44 +36,44 @@ public final class TamingStatsRenderer extends SkillStatsRenderer {
 
         if (hasUnlocked(SubSkillType.TAMING_ENVIRONMENTALLY_AWARE)) {
             messages.add(new StatLine(SubSkillType.TAMING_ENVIRONMENTALLY_AWARE,
-                    LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Ability.Bonus.0"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.1"))));
+                    LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.0"),
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.1"))));
         }
         if (hasUnlocked(SubSkillType.TAMING_FAST_FOOD_SERVICE)) {
             messages.add(new StatLine(SubSkillType.TAMING_FAST_FOOD_SERVICE,
-                    LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Ability.Bonus.8"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.9",
+                    LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.8"),
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.9",
                             percent.format(McMMOMod.getAdvancedConfig().getFastFoodChance() / 100D)))));
         }
         if (canGore) {
-            messages.add(new StatLine(SubSkillType.TAMING_GORE, LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Combat.Chance.Gore"), goreChance)));
+            messages.add(new StatLine(SubSkillType.TAMING_GORE, LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Taming.Combat.Chance.Gore"), goreChance)));
         }
         if (hasUnlocked(SubSkillType.TAMING_HOLY_HOUND)) {
-            messages.add(new StatLine(SubSkillType.TAMING_HOLY_HOUND, LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Ability.Bonus.10"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.11"))));
+            messages.add(new StatLine(SubSkillType.TAMING_HOLY_HOUND, LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.10"),
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.11"))));
         }
         if (hasUnlocked(SubSkillType.TAMING_SHARPENED_CLAWS)) {
             messages.add(new StatLine(SubSkillType.TAMING_SHARPENED_CLAWS,
-                    LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Ability.Bonus.6"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.7",
+                    LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.6"),
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.7",
                             McMMOMod.getAdvancedConfig().getSharpenedClawsBonus()))));
         }
         if (hasUnlocked(SubSkillType.TAMING_SHOCK_PROOF)) {
             messages.add(new StatLine(SubSkillType.TAMING_SHOCK_PROOF,
-                    LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Ability.Bonus.4"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.5",
+                    LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.4"),
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.5",
                             McMMOMod.getAdvancedConfig().getShockProofModifier()))));
         }
         if (hasUnlocked(SubSkillType.TAMING_THICK_FUR)) {
-            messages.add(new StatLine(SubSkillType.TAMING_THICK_FUR, LocaleLoader.getString("Ability.Generic.Template",
-                    LocaleLoader.getString("Taming.Ability.Bonus.2"),
-                    LocaleLoader.getString("Taming.Ability.Bonus.3",
+            messages.add(new StatLine(SubSkillType.TAMING_THICK_FUR, LocaleLoader.getString(locale, "Ability.Generic.Template",
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.2"),
+                    LocaleLoader.getString(locale, "Taming.Ability.Bonus.3",
                             McMMOMod.getAdvancedConfig().getThickFurModifier()))));
         }
 
