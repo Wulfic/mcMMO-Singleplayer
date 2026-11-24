@@ -28,9 +28,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * The shipped locale files themselves (TODO.md §93 L1): each is reachable, strict UTF-8, a subset of English's keys,
- * keeps English's {@code {n}} placeholders, writes only colour codes mcMMO renders, and says where its strings came
- * from. Every check has a negative twin on a synthetic file, because a check that reports nothing passes any tree.
+ * The shipped locale files themselves (TODO.md §93 L1, L2): each is reachable, strict UTF-8, a subset of English's
+ * keys, keeps English's {@code {n}} placeholders, formats as a MessageFormat pattern, writes only colour codes mcMMO
+ * renders, and says where its strings came from. Every check has a negative twin on a synthetic file, because a check that reports nothing passes any tree.
  */
 class LocaleFilesTest {
 
@@ -122,6 +122,17 @@ class LocaleFilesTest {
     }
 
     @Test
+    void everyValueFormatsAndRendersEveryArgument() throws IOException {
+        // A value is a MessageFormat pattern whenever its caller passes arguments: a stray '{' or a '{name}' throws in
+        // the player's chat path. Every value is formatted, so a key whose English takes none is checked too.
+        final Map<String, String> english = load(LocaleLoader.ENGLISH_SUFFIX);
+        assertEquals(List.of(), formatFailures(english, english), "English");
+        for (String suffix : shipped()) {
+            assertEquals(List.of(), formatFailures(english, load(suffix)), suffix);
+        }
+    }
+
+    @Test
     void englishWritesOnlyColourCodesItRenders() throws IOException {
         assertEquals(List.of(), badColourCodes(load(LocaleLoader.ENGLISH_SUFFIX)));
     }
@@ -158,6 +169,13 @@ class LocaleFilesTest {
         assertEquals(List.of("A: &#12G456"), badColourCodes(Map.of("A", "&#12G456x")));
         assertEquals(List.of(), badColourCodes(Map.of("A", "[[GOLD]]&#A0B1C2&aok [[mcMMO]]")));
         assertEquals(List.of("A"), emptyValues(Map.of("A", " ")));
+        final List<String> unformattable = formatFailures(english,
+                Map.of("A", "{0} traf {", "B", "von {name}"));
+        assertEquals(2, unformattable.size(), "a stray brace and a named argument: " + unformattable);
+        assertTrue(unformattable.get(0).startsWith("A: "), unformattable.toString());
+        assertEquals(List.of("A: renders no {1}"), formatFailures(english, Map.of("A", "&a{0} traf")));
+        assertEquals(List.of(), formatFailures(english, Map.of("A", "{1}'s {0} }", "B", "it's")),
+                "an apostrophe and a lone '}' are text");
         assertEquals(Map.of("A", "\u00fc"), load("A=\\u00fc\n".getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -207,6 +225,38 @@ class LocaleFilesTest {
             while (hex.find()) {
                 if (!hex.group(1).matches("[0-9A-Fa-f]{6}")) {
                     bad.add(key + ": " + hex.group());
+                }
+            }
+        }
+        return bad;
+    }
+
+    /**
+     * Keys of {@code file} that {@link LocaleLoader#formatString} cannot format with an argument per English {@code {n}}
+     * (at least one, so every value goes through MessageFormat), or whose output lacks one of English's arguments.
+     */
+    static List<String> formatFailures(Map<String, String> english, Map<String, String> file) {
+        final List<String> bad = new ArrayList<>();
+        for (String key : new TreeSet<>(file.keySet())) {
+            final List<Integer> indices = new ArrayList<>();
+            final Matcher m = Pattern.compile("\\{(\\d+)").matcher(english.getOrDefault(key, ""));
+            while (m.find()) {
+                indices.add(Integer.parseInt(m.group(1)));
+            }
+            final Object[] args = new Object[indices.isEmpty() ? 1 : Collections.max(indices) + 1];
+            for (int i = 0; i < args.length; i++) {
+                args[i] = "@@" + i + "@@";
+            }
+            final String out;
+            try {
+                out = LocaleLoader.formatString(file.get(key), args);
+            } catch (IllegalArgumentException e) {
+                bad.add(key + ": " + e.getMessage());
+                continue;
+            }
+            for (int index : new TreeSet<>(indices)) {
+                if (!out.contains("@@" + index + "@@")) {
+                    bad.add(key + ": renders no {" + index + "}");
                 }
             }
         }

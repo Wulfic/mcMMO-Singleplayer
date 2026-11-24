@@ -19,8 +19,9 @@ import net.minecraft.world.item.Items;
  * way its Language screen sends it, the server is seen to receive it, and a Call of the Wild summon (a real sneaking
  * left-click, {@link TamingSummonScenarios}) must put its success line in the chat, read on the client, in the language
  * the server should have chosen: German for {@code de_de}, German for {@code de_at} (no Austrian file: the language's
- * own), English for a language mcMMO does not ship, and German for an English client while {@code General.Locale}
- * forces {@code de}.
+ * own), English for a language mcMMO does not ship, German for an English client while {@code General.Locale}
+ * forces {@code de} (L1), Traditional Chinese for {@code zh_hk} (the alias: two Chinese files, so the region alone
+ * cannot choose) and Brazilian Portuguese for {@code pt_pt} (the only Portuguese file) (L2).
  *
  * <p>Every expected line is built from an EXPLICIT locale, never from the player's resolved one: built from the
  * player's, a server that ignored the client would expect English and see English, and pass. Each German line is also
@@ -41,7 +42,10 @@ final class LocaleScenarios {
                 speaks("locale.client_language", "de_de", null, McLocale.of("de_de"), true),
                 speaks("locale.region_fallback", "de_at", null, McLocale.of("de"), true),
                 speaks("locale.unknown", UNSHIPPED, null, McLocale.ENGLISH, false),
-                speaks("locale.forced", "en_us", "de", McLocale.of("de"), true));
+                speaks("locale.forced", "en_us", "de", McLocale.of("de"), true),
+                // L2: the two tiers no German code reaches, each against a real shipped file.
+                speaks("locale.alias", "zh_hk", null, McLocale.of("zh_TW"), true),
+                speaks("locale.only_file", "pt_pt", null, McLocale.of("pt_BR"), true));
     }
 
     /** The success line for one summoned wolf, as the client shows it, in {@code locale}. */

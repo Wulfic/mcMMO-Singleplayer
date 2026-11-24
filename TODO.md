@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131); L2 next; before 85.J
+## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132); L3 next; before 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -1092,6 +1092,75 @@ wiki (L8), number formatting per locale.
 
 **Not run, with the reason:** gates 2 and 3 (no mixin and no loader source changed; gate 14 booted the built jar on all
 four loaders); the whole registry on Quilt / NeoForge / Forge (85.J's release proof; a stop's grid is its own skills).
+
+### L2 — plan (session 132, 2026-11-23)
+
+Owner, session 132: *"continue with the project, ask any questions early, you make the major technical decisions"*.
+Taken as the yes on L1. No owner-only question in L2 (all technical; the push hold stands). **One milestone: L2. Stop
+after it.**
+
+**Measured (dry run `--all`, upstream `058279c14`, port English 1442 keys):** keys taken per language: zh_CN 1028,
+es 998, pt_BR 992, zh_TW 988, ja_JP 987, it 978, ru 941, ko 928, de 915 (unchanged: the dry run would rewrite it
+915 → 915), hu_HU 910, lt_LT 890, pl 888, fr 878, cs_CZ 508, th_TH 424, da 352, nl 351, fi 153, cy 131, sv 125.
+Minecraft 26.1 / 26.2 / 26.3 clients offer the same **142** language codes (asset indexes 30 / 32 / 34); two of
+them, `esan` and `enws`, are four letters with no region, and L1's normaliser (`[a-z]{2,3}`) calls them *"not a
+language code"*: wrong words for a real Minecraft language (they read English either way, logged once each).
+
+**Decisions (mine), L2:**
+- **Ship all 20, the thin ones too** (sv 8 %, cy 9 %, fi 10 %). The owner asked for every language upstream ships; a
+  key a file lacks reads English per key, and L4 – L7 fill the gaps. *Rejected:* a coverage floor below which a
+  language is held back (the player gets English for that key either way; holding the file back only hides the
+  human strings it has).
+- **The language part of a code may be 2 – 8 letters** (BCP 47's bound), so every Minecraft code is well formed.
+- **A committed list of Minecraft's 142 client codes** (test resource, its source and the one-liner that regenerates
+  it in its header) and a test: every code is well formed; each code whose language upstream ships reads the file
+  the table says (`es_mx` → `es`, `ko_kr` → `ko`, `pt_pt` → `pt_BR`, `zh_hk` → `zh_TW`, `nl_be` → `nl`...); every
+  other code reads English; **every shipped file is read by at least one real client code** (L1's reachability test
+  used each file's own suffix, which only `General.Locale` sends). Negative twin on a synthetic file.
+- **Every value of every file parses as the pattern `formatString` builds** (quotes doubled, `MessageFormat`), and a
+  key whose English has `{n}` renders every argument. L1 compared placeholders as a multiset, so a stray `{` or a
+  `{name}` in a community string passed and would throw in that player's chat path. Negative twin. A value that
+  fails is dropped by the importer (a ninth rejection reason, self-tested), never hand-edited, so `--write` stays
+  the one source of the human section.
+- **Gate 15 proves the two tiers no German scenario reaches:** `locale.alias` (client `zh_hk` → Traditional Chinese)
+  and `locale.only_file` (client `pt_pt` → Brazilian Portuguese). `EXPECTED_COUNT` 237 → 239; `RespawnScenarios`
+  stays last.
+
+**Files:** `locale_*.properties` × 19 new (importer `--write --all`; `de` must come out byte-identical);
+`McLocale.java` (`SHIPPED`, `CODE`); `scripts/import-upstream-locales.py` (pattern check + self-test case);
+`McLocaleTest`, `LocaleFilesTest`, `common/src/test/resources/minecraft-language-codes.txt`; `LocaleScenarios`,
+`ScenarioRegistry.EXPECTED_COUNT`.
+
+**Proof:** gate 1 (common × 3 nodes + loaders 26.3; baseline 2449 / 2445 / 2445 + 54 / 18 / 29); `probeJar
+releaseJars` and 21 locale files in each release jar; gate 15 `--only locale.` (6) on fabric / quilt / neoforge /
+forge 26.3 + `--control --only locale.` on fabric; mutations (alias removed; a stray brace in one file) each killed
+by the named test. **Rollback:** code and data only, commits on `mc/26.x`, `git revert`. Nothing destructive.
+**NOT doing in L2:** advancements / screens (L3); AI strings (L4+); wiki (L8); any change to a translation's text
+(a bad string is rejected, not repaired); the `fishing.ice_fishing` open row (blocks 85.J, not L2).
+
+### L2 — RESULT (session 132, 2026-11-23) — ✅ DONE (local commits on `mc/26.x`), NOT PUSHED
+
+- **20 languages ship** (19 new files + German, which the import rewrote byte-identical): the per-language counts
+  above, unchanged by the new rule (no upstream string at `058279c14` has a stray brace; the rule guards the next
+  import). `McLocale.SHIPPED` lists all 20; the code pattern takes a 2 – 8 letter language.
+- **Guards added (+3 tests per common node):** `McLocaleTest.everyRealClientCodeReadsTheFileItShould` (142 client
+  codes, a hand-written table of the 33 that read a file, every shipped file read by a real code) and its twin;
+  `LocaleFilesTest.everyValueFormatsAndRendersEveryArgument` (English + 20 files), twin in `theChecksSeeEveryDefect`.
+  Importer: 9th rejection reason, self-test cases.
+- **Mutations, each killed by the predicted test only:** `zh_hk` alias removed → `everyRealClientCodeReadsTheFileItShould`
+  (`zh_hk=[]`) + `everyTierResolvesAgainstARicherShippedSet`; a stray `{` in `locale_fr` `Commands.Party.Status` →
+  `everyValueFormatsAndRendersEveryArgument` alone (*"Unmatched braces"*; L1's placeholder check stayed green, so the
+  gap was real); code pattern back to `{2,3}` → both client-code tests (`esan`, `enws`); importer `stray_brace` →
+  `False` → self-test 4 failures. Every file restored, cmp-checked.
+- **Proof** (scratchpad s132 `chain-l2.txt`): gate 1 common **2452 / 2448 / 2448** (26.3 / 26.2 / 26.1.2; +3 each),
+  loaders 26.3 fabric **54**, neoforge **18**, forge **29**; 0 failures, 0 stale XML, every run exit 0. `probeJar
+  releaseJars` exit 0; **21** locale files in each of the 3 release jars. Gate 15 `--only locale.` (6 of 239):
+  **6 / 6** on fabric 0.19.5, quilt 0.30.2, neoforge 26.3.0.99, forge 66.1.9 (`locale.alias` and `locale.only_file`
+  PASS on each); `--control --only locale.` fabric **6 / 6 FAILED** at the summon, exit 0.
+- **Not run, with the reason:** gates 2, 3, 14, 16 (no mixin, loader or Minecraft-facing code changed; the jars differ
+  by data files and the resolver's table); the whole registry (85.J's release proof).
+- **Known limit, stated:** `esan` (Andalusian) and other dialect codes read English, not Spanish: no guess (Minecraft's
+  own fallback is en_us too).
 
 ---
 

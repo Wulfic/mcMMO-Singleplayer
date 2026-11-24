@@ -35,7 +35,8 @@ public final class McLocale {
      * this equals the files on the classpath, both ways: a file missing here is unreachable, an entry with no file is a
      * language that silently reads English.
      */
-    static final List<String> SHIPPED = List.of("de");
+    static final List<String> SHIPPED = List.of("cs_CZ", "cy", "da", "de", "es", "fi", "fr", "hu_HU", "it", "ja_JP",
+            "ko", "lt_LT", "nl", "pl", "pt_BR", "ru", "sv", "th_TH", "zh_CN", "zh_TW");
 
     /** Regions whose language ships more than one file, so tier 4 cannot choose: the file each one reads. */
     static final Map<String, String> ALIASES = Map.of("zh_hk", "zh_TW", "zh_mo", "zh_TW");
@@ -43,8 +44,11 @@ public final class McLocale {
     /** {@code General.Locale}'s value for "each player's own client language". */
     public static final String AUTO = "auto";
 
-    /** Language, then an optional region / variant: what Minecraft sends ({@code en_us}, {@code lol_us}). */
-    private static final Pattern CODE = Pattern.compile("[a-z]{2,3}(_[a-z0-9]{2,8})?");
+    /**
+     * Language (2 to 8 letters, BCP 47's bound), then an optional region / variant: what Minecraft sends ({@code en_us},
+     * {@code lol_us}, and the region-less {@code esan} and {@code enws}).
+     */
+    private static final Pattern CODE = Pattern.compile("[a-z]{2,8}(_[a-z0-9]{2,8})?");
 
     /** At most this many distinct rejected codes are logged, so a client cannot flood the log. */
     private static final int MAX_LOGGED_REJECTIONS = 32;
@@ -96,7 +100,7 @@ public final class McLocale {
             return List.of();
         }
         final String normalised = code.trim().toLowerCase(Locale.ROOT);
-        if (!CODE.matcher(normalised).matches()) {
+        if (!wellFormed(normalised)) {
             if (LOGGED_REJECTIONS.size() < MAX_LOGGED_REJECTIONS && LOGGED_REJECTIONS.add(normalised)) {
                 LOGGER.warn("Language code \"{}\" is not a language code; messages for it read in English.",
                         code.length() > 32 ? code.substring(0, 32) + "..." : code);
@@ -110,6 +114,11 @@ public final class McLocale {
         // A region file falls back to its language-only file before English: pt_BR misses a key, pt has it.
         final String languageFile = shipped(language(file.toLowerCase(Locale.ROOT)), shipped);
         return languageFile == null || languageFile.equals(file) ? List.of(file) : List.of(file, languageFile);
+    }
+
+    /** Whether {@code normalised} has the shape of a language code; anything else reads English, logged once. */
+    static boolean wellFormed(@NotNull String normalised) {
+        return CODE.matcher(normalised).matches();
     }
 
     /** The shipped file a normalised code reads first, or {@code null} for English. */
