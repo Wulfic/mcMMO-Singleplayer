@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132); L3 next; before 85.J
+## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133); L4 next; before 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -1161,6 +1161,120 @@ by the named test. **Rollback:** code and data only, commits on `mc/26.x`, `git 
   by data files and the resolver's table); the whole registry (85.J's release proof).
 - **Known limit, stated:** `esan` (Andalusian) and other dialect codes read English, not Spanish: no guess (Minecraft's
   own fallback is en_us too).
+
+### L3 — plan (session 133, 2026-11-23)
+
+Owner, session 133: *"continue with the project, ask any questions early, you make the major technical decisions"*.
+Taken as the yes on L2. No owner-only question in L3 (all technical; the push hold stands). **One milestone: L3. Stop
+after it.**
+
+**Measured (read-only, session 133):**
+- The 341 advancement files are written by `scripts/gen-milestone-advancements.sh` from parts: skill name (`${skill^}`,
+  equal to `Overhaul.Name.<Skill>` for all 26), a role table (26), tier names (5), power names (6), and sub-skill names
+  read from `<Parent>.SubSkill.<Camel>.Name`. Every title / description is a literal `"text"`.
+- Upstream already translates the parts: `Overhaul.Name.*` in 14 – 18 of 26 for 13 languages, sub-skill names in 7 – 91
+  per language (de 72, zh_CN 91, sv 11). The templates ("%s Unlocked"), roles and tiers are port-only.
+- The screens already render through `Component.translatable`; their English has one source, the settings catalogue
+  (`McMMOSettings` + `SettingsScreenText`), which `SettingsTranslationsTest` holds `en_us.json` to (339 keys, exactly).
+- The root's description says *"the twenty-seven skills"*; there are 26 (Agility retired 2026-08-17). Stale.
+- Minecraft's client loads `en_us.json` and then the **exact** selected code's file, per key; there is no `de_at` →
+  `de_de` step. A Super Breaker rank-1 unlock is level 5 (standard) and fires a rank plaque from the real XP path.
+
+**Decisions (mine), L3:**
+1. **The locale `.properties` file is the one source per language for client strings too.** A key starting `mcmmo.` is
+   a client string, in Minecraft's own format (`%s`, `%1$s`, `%%`; never `{n}`): the server never reads it, and the L1 /
+   L2 machinery (provenance header, the machine-translated section, the guards) covers it with no second mechanism.
+   `assets/mcmmo/lang/*.json` become **generated, committed** files. *Rejected:* hand-kept per-language JSON (JSON has no
+   comments, so no provenance or marked section; and Minecraft needs one file per client code, 33 of them).
+2. **English client text keeps its existing sources:** the settings catalogue (Java) for the screens, and new
+   `mcmmo.advancement.*` keys in `locale_en_US.properties` for the plaques (the role / tier / power tables move out of
+   the bash script into them, comments with them). `en_us.json` = catalogue + those keys + derived names.
+3. **Derived name keys, no copies:** `mcmmo.skill.<skill>` ← `Overhaul.Name.<Skill>`, `mcmmo.subskill.<enum>` ←
+   `<Parent>.SubSkill.<Camel>.Name` (ranked sub-skills only), in every language that has them. Upstream's human names
+   reach the plaques now; a name that is not a clean Minecraft string (colour token, `{`, bad `%`) is left out for that
+   language (reads English) and printed.
+4. **Composed plaques, `translate` + `fallback` at every level:** a title is a template key with its parts as
+   `with` arguments, each itself `translate` + `fallback`; numbers are plain text arguments. Power titles and
+   descriptions are flat keys per tier (the number is written in the translation, so `10,000` can become `10.000`).
+   A client without mcMMO's assets renders the fallbacks: exactly today's English. *Rejected:* flat strings per
+   advancement (156 level / maxed titles x 20 languages for the AI stops, and the sub-skill name would be translated
+   twice, differently).
+5. **One file per real client code:** `<code>.json` for each of the 33 Minecraft codes that L2's table resolves to a
+   non-English file (`de_de`, `de_at`, `de_ch`...), its content the resolved chain's `mcmmo.` keys + derived names.
+   None for `en_*` (Minecraft reads `en_us.json` for a missing key anyway).
+6. **The generator is Java** (`ClientLangFiles` in common's test sources: it reuses `McLocale`, `Properties`' own parser
+   and the real enums), run by `./gradlew :common:26.3:clientLang` (JavaExec): **dry run by default**, `--write` writes
+   each file through a temp file + replace, and it **never deletes**: a committed file it would not produce is printed
+   and fails the golden test, for a person to `git rm`.
+7. **The root description is corrected** to not count the skills (*"Every milestone you have earned, in every
+   skill."*). The one English change in L3, on purpose.
+
+**Files:** `ClientLangFiles.java` (new, test sources); `common/build.gradle` (`clientLang` task);
+`assets/mcmmo/lang/en_us.json` (regenerated; the 339 screen entries unchanged) + 33 new `<code>.json`;
+`locale_en_US.properties` (`mcmmo.advancement.*`); `scripts/gen-milestone-advancements.sh` (components, reads the
+keys); 341 advancement files (regenerated); `SettingsTranslationsTest` (catalogue ⊆ `en_us.json`, value for value);
+tests: `ClientLangFilesTest` (committed == derived; negative twins: a `{0}` in an `mcmmo.` key, a colour token, a bad
+`%`, a key English lacks), `MilestoneAdvancementTranslationTest` (every advancement text decoded by Minecraft's codec
+is `translate` with a fallback at every level; rendered through Minecraft's `Language` with `en_us.json` and with no
+lang file the text is identical; every key it names is in `en_us.json`); `LocaleFilesTest` (an `mcmmo.` key is
+checked against `en_us.json`, not the server English); gate 15 `locale.advancement` (`EXPECTED_COUNT` 239 → 240,
+`RespawnScenarios` stays last).
+
+**Gate 15 `locale.advancement`:** Mining at level 4, XP one short of 5, a real stone block broken by the real client:
+the Super Breaker rank plaque reaches the client. Its title, rendered against a language built from the **client's
+own resource manager** for `en_us` + `de_de` (the jar's packed files on that loader), reads the upstream German
+sub-skill name and differs from English; rendered for `en_us` alone it reads exactly *"Super Breaker Unlocked"*.
+Under `--control` no XP, no plaque: FAIL. (The language is injected for the render and restored, not switched through
+the Language screen: that is vanilla's menu, and a resource reload per scenario costs seconds for nothing mcMMO owns.)
+
+**Proof:** gate 1 (common × 3 nodes + loaders 26.3; baseline 2452 / 2448 / 2448 + 54 / 18 / 29); a one-off check that
+all 341 advancements render the same English before and after (bar the root description); `probeJar releaseJars` and
+the 34 lang files in each release jar; **gate 14 on fabric / quilt / neoforge / forge 26.3 and fabric 26.1.2 + 26.2**
+(advancement data changed: the #20 class, and gate 14 counts every mcMMO advancement loaded); gate 15 `--only
+locale.` (7) × 4 loaders + `--control --only locale.` fabric; mutations: a fallback dropped from one file, a German
+lang file removed from the jar, a `{0}` in an `mcmmo.` key, each killed by the named check.
+**Rollback:** code and data only, commits on `mc/26.x`, `git revert`. Nothing destructive; the generator never deletes.
+**NOT doing in L3:** any translated template, role or screen string (L4 – L7); a resource reload in gate 15; wiki
+(L8); translating `/mcmmo` chat (done in L1); the `fishing.ice_fishing` open row.
+
+### L3 — RESULT (session 133, 2026-11-24) — ✅ DONE (local commits on `mc/26.x`), NOT PUSHED
+
+- **Client strings have one source per language.** `ClientLangFiles` (common test sources) + `./gradlew
+  :common:26.3:clientLang [--args=--write]` writes **34** lang files: `en_us` (476 keys: 339 screen, 137 derived names;
+  plus the 54 `mcmmo.advancement.*` keys = 530) and one per real client code L2's table resolves (33: `de_de`, `de_at`,
+  `de_ch`, `es_*` ×7, `fr_*` ×3, `zh_hk` = `zh_tw`, `pt_pt` = `pt_br`, ...). German plaques now name upstream's human
+  sub-skill and skill names (de 72 keys, zh_CN 93, sv / th 8).
+- **The 341 plaques are `translate` + `fallback` at every level.** Rendered English is identical to before for 340
+  (one-off check, scratchpad `adv_english.py`); the root's description no longer counts the skills (*"twenty-seven"*,
+  26 exist): *"Every milestone you have earned, in every skill."* The role / tier / power tables moved from the bash
+  script into `locale_en_US.properties`, reasons with them.
+- **Upstream defects found, not repaired:** `locale_cs_CZ` `Axes.SubSkill.SkullSplitter.Name` and `locale_da`
+  `Taming.SubSkill.BeastLore.Name` hold an ability's activation message (`&a**...**`), not a name. The generator leaves
+  both out (those players read English on the plaque) and prints why; their chat still shows the upstream text. L4's
+  gap-fill can correct them in the machine-translated section.
+- **Guards:** `ClientLangFilesTest` (6: committed == generated, no translator-written client string left out, the
+  per-code copies, the rule twins, broken English stops the run), `MilestoneAdvancementTranslationTest` (3: every text
+  `translate` + fallback through Minecraft's codec; Minecraft's `Language` renders the same with `en_us.json` and with
+  none; a German positive; twins), `SettingsTranslationsTest` (catalogue ⊆ `en_us.json`), `LocaleFilesTest` (a
+  translation may write screen keys), `MilestoneAdvancementResourcesTest` (reads the fallbacks).
+- **Mutations, each killed by the predicted check only:** a fallback dropped from one plaque → Translation test +
+  Resources test (2); `en_us.json` drifted (`Miner` → `Digger`) → golden + render-equality; `{0}` in an English
+  `mcmmo.` key → every `ClientLangFilesTest` that derives (English stops the run); **`de_de.json` deleted from a
+  scratch copy of the 26.3 jar → gate 15 `locale.advancement` FAIL** (*"in German the plaque reads 'Super Breaker
+  Unlocked'"*). Files restored and cmp-checked; the real jar untouched (SHA-1 `d943b5590`).
+- **Proof** (scratchpad s133 `chain-l3.txt` + `chain-l3-run1.txt`): gate 1 common **2461 / 2457 / 2457** (26.3 / 26.2 /
+  26.1.2; +9 each), loaders 26.3 fabric **54**, neoforge **18**, forge **29**; 0 failures, 0 stale XML, every run exit
+  0. `probeJar releaseJars` exit 0; each of the 3 release jars holds **21** locale + **34** lang files. **Gate 14**
+  (advancement data changed: the #20 class; it counts every mcMMO advancement loaded): self-test 107 / 0; **PASS** on
+  fabric 0.19.5, quilt 0.30.2, neoforge 26.3.0.99, forge 66.1.9 at 26.3, and fabric 0.19.5 at **26.2** and
+  **26.1.2**. **Gate 15** `--only locale.` (7 of 240): **7 / 7** on all four loaders; `--control` fabric **7 / 7
+  FAILED** (`locale.advancement` at *"the plaque reaches the client"*), exit 0. `vacuity-census.py`: no new
+  candidate. Caveat pass: no README / wiki claim touched.
+- **Not run, with the reason:** gates 2, 3, 16 (no mixin, loader or Minecraft-linking main code changed: the new
+  Java is test / clientSmoke code; gate 14 booted each built jar); the whole registry (85.J's release proof); gate 14
+  on Fabric 26.1 / 26.1.1 (gate 14's Fabric scope is each node's `minecraft_version`; 85.J's boot sweep covers them).
+- **Proof-harness slip, mine:** the chain's first gate 14 26.1.2 cell exited 2 in 0 s (it named the probe jar
+  `+mc26.1.2`; the node names it `+mc26.1-26.1.2`). Nothing launched, so nothing was proven; fixed and re-run: PASS.
 
 ---
 
