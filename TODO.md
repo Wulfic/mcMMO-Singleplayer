@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135); L6 in progress (session 136); before 85.J
+## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135), L6 DONE (session 136); L7 next; before 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -1446,6 +1446,40 @@ java process, port or game window is touched that this session did not start. St
 never removes a line.
 **NOT doing in L6:** L7 languages; any human translation's text (a defect seen is recorded, not fixed); number
 formatting; wiki (L8); the `fishing.ice_fishing` open row.
+
+### L6 — RESULT (session 136, 2026-11-24) — ✅ filled + proven (local commits on `mc/26.x`), NOT PUSHED
+
+- **Commits:** 39c1a3a43 plan; c7044e459 + 1ce78620a `--names` (and its fix: a colour code glued to a name defeated
+  the word boundary; one hit per string and name); 0d5be173b pl 946; 62b103774 hu_HU 924; 825878b84 lt_LT 944;
+  0ad2828d1 `--apply` refuses a word mixing Latin and Cyrillic letters; 9eff2659c cs_CZ 1327 (fills the Axes Skull
+  Splitter name the importer refused in L4); c50a11adb nl 1483; e8f1223df lt_LT standalone labels to the nominative
+  (58 lines). `TRANSLATED_IN_FULL` = 15 languages, each 1834 keys, 0 English keys missing; client lang files 530 keys.
+- **Tool:** `--names` is a report (exit 0 with a count), stem-matched for declined names; self-test x6, the stem and
+  nesting logic and both fixes each mutated → self-test fails; converse check on the pre-be690d6f5 ja/ko files reports
+  L5's lines, and none after. Hits per language, all read and dismissed (declension, a verb, a stat label, activity
+  nouns): pl 6, hu_HU 1, lt_LT 22, cs_CZ 6, nl 1. One real hit fixed before apply (cs particle label used a declined
+  form with diacritics where the file's name is `Vyssi ucinek`).
+- **Homoglyph:** a Cyrillic е typed into a Czech word passed every check; found by a one-off scan, fixed before apply,
+  and now refused by `--apply` (self-test x13; check off → fails; 0 hits in all 13 filled machine sections).
+- **Mutation, killed by its check only:** `JSON.Rank` removed from nl → `everyLanguageTranslatedInFullHasEveryEnglish
+  String` fails (11 tests, that 1); restored, identical.
+- **Spot check** (`--sample --n 12 --seed l6`, back-translated): pl, hu_HU, cs_CZ, nl 12 / 12 keep the meaning; lt_LT
+  11 / 12: `Husbandry.Listener` read "Gyvulininkystės įgūdžių:" (a genitive, "of husbandry skills:", left dangling).
+  Upstream lt keeps its genitive skill names only before a head noun and writes labels as nominatives ("Alchemija:"),
+  so all 58 standalone labels (20 `JSON.<Skill>`, 12 `Listener`, 26 settings toggles) were rewritten (e8f1223df), by a
+  scratch script that touched only those machine lines and asserted nothing else changed.
+- **Locale test classes:** 58 tests (LocaleFiles 11, LocaleLoader 12, McLocale 10, ClientLangFiles 6,
+  SkillLocaleCompleteness 6, SettingsTranslations 1, MilestoneAdvancementResources 9, MilestoneAdvancementTranslation 3).
+  No test was added since L5, so L5's "55" counted a different set; stated per class from now on.
+- **Upstream defects seen, not fixed (human text above the marker):** ru `Commands.PowerLevel.Leaderboard` "Tаблица" and
+  `Guides.Alchemy.Section.0` "ОПЫTА" (Latin T inside Cyrillic); pl names Unarmed "Niezręczność" (clumsiness); pl
+  `Excavation.SubSkill.GigaDrillBreaker.Name` "Giga Wiertłol" (its messages say "Giga Wiertło"); cs sub-skill names
+  without diacritics or in English (`Vyssi ucinek`, `Green Terra (SCHOPNOST)`, "Volání divociny"), used as spelled.
+- **Proof** (scratchpad s136 `chain-l6.txt`, HEAD e8f1223df, `CHAIN-DONE` 15:43:47): gate 1 common **2465 / 2461 /
+  2461**, fabric **54**, neoforge **18**, forge **29**, 0 failures, 0 stale XML, all exit 0; `probeJar releaseJars`, jars
+  × 3 each 21 locale + 34 lang files; gate 15 `--only locale.` (7 of 240), 26.3: fabric 0.19.5, quilt 0.30.2, neoforge
+  26.3.0.99, forge 66.1.9 each **7 / 7 PASS**, exit 0; `--control` fabric **7 / 7 FAILED** as it must, exit 0.
+- **Not run, by plan:** gate 14 / gate 3 / the whole gate 15 registry (release proof, 85.J); no push.
 
 ---
 
