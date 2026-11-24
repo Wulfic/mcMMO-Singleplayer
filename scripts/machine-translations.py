@@ -298,6 +298,9 @@ def main():
     parser.add_argument('--n', type=int, default=12, help='--sample: how many strings')
     parser.add_argument('--seed', default='l4', help='--sample: the seed')
     args = parser.parse_args()
+    # Windows consoles default to a legacy code page that cannot encode Cyrillic, CJK or a warning sign: --sample and
+    # --gaps print translations, so they died there with "charmap can't encode" (session 134).
+    sys.stdout.reconfigure(encoding='utf-8')
 
     if self_test() != 0:
         return 1
