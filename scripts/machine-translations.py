@@ -257,6 +257,8 @@ def stems(name):
 def named_in(english_value, english_names):
     """Name keys whose English name appears as whole words in english_value; a match inside a longer match (Hunter
     inside Trophy Hunter) is dropped."""
+    # A colour code glued to a name ('&aTrophy Hunter') would otherwise defeat the word boundary before it.
+    english_value = re.sub(r'[&§][0-9a-fk-orA-FK-OR]|\[\[[A-Z_]+\]\]', lambda m: ' ' * len(m.group(0)), english_value)
     spans = []
     for key, name in english_names.items():
         for m in re.finditer(r'(?<![\w])' + re.escape(name) + r'(?![\w])', english_value):
@@ -266,16 +268,18 @@ def named_in(english_value, english_names):
 
 
 def name_hits(pairs, english_map, own_names):
-    """[(key, name key, own name)] for each string that names something in English but not by the file's own name."""
+    """[(key, name key, own name)] for each string that names something in English but not by the file's own name.
+    One hit per (string, own name): three sub-skills sharing the English name Fleet Footed are one finding."""
     english_names = name_keys(english_map)
-    hits = []
+    hits, seen = [], set()
     for key, value in pairs:
         if key in english_names or key not in english_map:
             continue
         folded = value.casefold()
         for nk in named_in(english_map[key], english_names):
             own = bare_name(own_names.get(nk, ''))
-            if own and not all(stem in folded for stem in stems(own)):
+            if own and (key, own) not in seen and not all(stem in folded for stem in stems(own)):
+                seen.add((key, own))
                 hits.append((key, nk, own))
     return hits
 
@@ -354,9 +358,12 @@ def self_test():
 
     names_en = {'Overhaul.Name.Mining': 'Mining', 'Overhaul.Name.Hunter': 'Hunter',
                 'Fishing.SubSkill.TrophyHunter.Name': 'Trophy Hunter', 'M': 'Mining gives {0} XP',
-                'T': 'Trophy Hunter is ready', 'N': 'no name here'}
+                'T': '&aTrophy Hunter is ready', 'N': 'no name here', 'Parkour.SubSkill.Fleet.Name': 'Fleet',
+                'Swimming.SubSkill.Fleet.Name': 'Fleet', 'F': 'Fleet Bonus'}
     own = {'Overhaul.Name.Mining': 'Górnictwo', 'Overhaul.Name.Hunter': 'Łowiectwo',
-           'Fishing.SubSkill.TrophyHunter.Name': '&eŁowca Trofeów (pasywna)'}
+           'Fishing.SubSkill.TrophyHunter.Name': '&eŁowca Trofeów (pasywna)',
+           'Parkour.SubSkill.Fleet.Name': 'Chyże', 'Swimming.SubSkill.Fleet.Name': 'Chyże'}
+    check(len(name_hits([('F', 'Premia')], names_en, own)) == 1, 'one string, one own name: not one hit')
     check(name_hits([('M', 'Górnictwa daje {0} XP')], names_en, own) == [], 'a declined name was a hit')
     check([nk for _, nk, _ in name_hits([('M', 'Kopanie daje {0} XP')], names_en, own)] == ['Overhaul.Name.Mining'],
           'a name rendered afresh was not a hit')
@@ -372,7 +379,7 @@ def self_test():
         for failure in failures:
             print('  - ' + failure)
         return 1
-    print('SELF-TEST PASS (fragment refusals x4, value problems x10, merge order, marker required, name check x5)')
+    print('SELF-TEST PASS (fragment refusals x4, value problems x10, merge order, marker required, name check x6)')
     return 0
 
 
