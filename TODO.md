@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133); L4 next; before 85.J
+## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135); L6 next; before 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -1380,6 +1380,34 @@ fabric; the zh_TW mutation above.
 line.
 **NOT doing in L5:** L6 / L7 languages; any human translation's text (an upstream defect seen is recorded, not fixed);
 number formatting; wiki (L8); the `fishing.ice_fishing` open row.
+
+### L5 — RESULT (session 135, 2026-11-24) — ✅ filled + proven (local commits on `mc/26.x`), NOT PUSHED
+
+- **Commits:** 1785e7b76 plan; 5011dbb99 zh_CN 806; ea5c89ca4 zh_TW 846 (+ zh_hk.json, which zh_HK clients read);
+  8e911c536 ja_JP 847; 8d91150fb ko 906; be690d6f5 five ja / ko lines renamed to the file's own sub-skill names;
+  1594590d6 it 856. `TRANSLATED_IN_FULL` = ten languages, each 1834 keys, 0 English keys missing; every client lang
+  file 530 keys, 0 left out. ⚠️ 5011dbb99's message says the locale test classes are 57 tests: **wrong, they are 55**
+  (8 classes; a miscount, not a test change).
+- **L4's open item closed:** the full common 26.3 suite on HEAD be6f91ada: 2465 tests, 0 failures, 0 stale, exit 0.
+- **Name check (new, scratch `namecheck.py`):** every sub-skill / skill named in a machine string's English must appear
+  as the file's own name for it. Found 7 lines rendered afresh: ja Catalysis + Pummel, ko Catalysis + Greater Impact
+  (x2) + Pummel (fixed be690d6f5), it Greater Impact + Pummel (fixed before apply). zh_CN, zh_TW clean. Remaining hits
+  read and dismissed: a skill name inside a sub-skill name (Trophy *Hunter*), verbs (泳ぐ, *Plana*), a stat label
+  ("Fuel Efficiency"), and ko Excavation / Herbalism, where upstream has two names and the correct one (발굴, 약초학)
+  is used on purpose. **Recommended for L6:** make it a report mode of `scripts/machine-translations.py`.
+- **Mutation, killed by its check only:** `JSON.Rank` removed from zh_TW → `everyLanguageTranslatedInFullHasEveryEnglish
+  String` fails (11 tests, that 1 failed); file restored, byte-identical.
+- **Spot check** (`--sample --n 12 --seed l5`, back-translated): zh_CN, zh_TW, ja_JP, ko, it 12 / 12 keep the meaning
+  (3 of the 60 are word-free format strings copied as-is). No new defect class beyond the name check's.
+- **Upstream defects seen, not fixed (human text above the marker):** ja_JP `Guides.{Crossbows,Tridents,Maces}.*` hold
+  untranslated English plus a stale "WIP skill" line; zh_TW Limit Break descriptions stop after the first sentence and
+  its ability `Other.Off` lines read "進入冷卻" (enters cooldown); ja_JP ability `Off` lines read "を消耗した"
+  ("consumed"); ko names Excavation twice (파괴 / 발굴) and Herbalism twice (약초 채집 / 약초학).
+- **Proof** (scratchpad s135 `chain-l5.txt`, HEAD 1594590d6, `CHAIN-DONE` 07:03:35): gate 1 common **2465 / 2461 /
+  2461**, fabric **54**, neoforge **18**, forge **29**, 0 failures, 0 stale XML, all exit 0; `probeJar releaseJars`,
+  jars × 3 each 21 locale + 34 lang files; gate 15 `--only locale.` (7 of 240), 26.3: fabric 0.19.5, quilt 0.30.2,
+  neoforge 26.3.0.99, forge 66.1.9 each **7 / 7 PASS**, exit 0; `--control` fabric **7 / 7 FAILED** as it must, exit 0.
+- **Not run, by plan:** gate 14 / gate 3 / the whole gate 15 registry (release proof, 85.J); no push.
 
 ---
 
