@@ -3,6 +3,9 @@ package com.gmail.nossr50.locale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.StringReader;
+import java.util.PropertyResourceBundle;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,14 +31,27 @@ class LocaleLoaderTest {
     }
 
     @Test
-    void aGermanReaderGetsGermanWhereItExistsAndEnglishWhereItDoesNot() {
+    void aGermanReaderGetsGermanFromTheShippedFile() {
         final McLocale german = McLocale.of("de_de");
         // Imported from upstream at the pinned commit (locale_de.properties).
         assertEquals("Hinweise", LocaleLoader.getString(german, "JSON.Hover.Tips"));
         assertEquals("Tips", LocaleLoader.getString(McLocale.ENGLISH, "JSON.Hover.Tips"));
-        // Port-only: no German string, so English, never "!key!".
-        assertEquals("Rank", LocaleLoader.getString(german, "JSON.Rank"));
         assertEquals("!This.Key.Does.Not.Exist!", LocaleLoader.getString(german, "This.Key.Does.Not.Exist"));
+    }
+
+    @Test
+    void aKeyMissingFromTheReadersLanguageReadsEnglishNeverTheKey() throws IOException {
+        // A synthetic German file holding one key: the shipped one is translated in full (§93 L4), so it has no key
+        // left to fall back on.
+        LocaleLoader.bundles.put("de", new PropertyResourceBundle(new StringReader("JSON.Hover.Tips=Hinweise\n")));
+        try {
+            final McLocale german = McLocale.of("de_de");
+            assertEquals("Hinweise", LocaleLoader.getString(german, "JSON.Hover.Tips"));
+            assertEquals("Rank", LocaleLoader.getString(german, "JSON.Rank"));
+            assertEquals("!This.Key.Does.Not.Exist!", LocaleLoader.getString(german, "This.Key.Does.Not.Exist"));
+        } finally {
+            LocaleLoader.reload();
+        }
     }
 
     @Test

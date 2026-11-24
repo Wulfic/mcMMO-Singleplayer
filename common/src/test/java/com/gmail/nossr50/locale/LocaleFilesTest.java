@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.PropertyResourceBundle;
 import java.util.Set;
 import java.util.TreeMap;
@@ -31,6 +32,10 @@ import org.junit.jupiter.api.Test;
  * The shipped locale files themselves (TODO.md §93 L1, L2): each is reachable, strict UTF-8, a subset of English's
  * keys, keeps English's {@code {n}} placeholders, formats as a MessageFormat pattern, writes only colour codes mcMMO
  * renders, and says where its strings came from. Every check has a negative twin on a synthetic file, because a check that reports nothing passes any tree.
+ *
+ * <p>L4 - L7 (machine-translated strings): no file defines a key twice, and every language in
+ * {@link #TRANSLATED_IN_FULL} has every English string, so a new English string fails here until it is translated
+ * (owner's ruling, session 134). {@code scripts/machine-translations.py --gaps --lang <suffix>} lists what is missing.
  */
 class LocaleFilesTest {
 
@@ -42,8 +47,10 @@ class LocaleFilesTest {
     private static final Set<String> TOKENS = Set.of("BLACK", "DARK_BLUE", "DARK_GREEN", "DARK_AQUA", "DARK_RED",
             "DARK_PURPLE", "GOLD", "GRAY", "DARK_GRAY", "BLUE", "GREEN", "AQUA", "RED", "LIGHT_PURPLE", "YELLOW", "WHITE",
             "BOLD", "UNDERLINE", "ITALIC", "STRIKE", "MAGIC", "RESET");
-    /** Opens each file's section of AI-made strings (TODO.md §93 design 5); empty until L4. */
+    /** Opens each file's section of AI-made strings (TODO.md §93 design 5). */
     static final String MACHINE_MARKER = "# Machine-translated for 2.0.0 - corrections welcome";
+    /** Languages with every English server and screen string; grows by a stop's languages (§93 L4 - L7). */
+    static final Set<String> TRANSLATED_IN_FULL = Set.of("de");
     private static final Pattern PROVENANCE =
             Pattern.compile("(?m)^# Human translations: mcMMO-Dev/mcMMO [0-9a-f]{40} \\(GPL-3\\.0\\)");
 
@@ -152,6 +159,51 @@ class LocaleFilesTest {
         }
     }
 
+    @Test
+    void noFileDefinesAKeyTwice() throws IOException {
+        // Properties keeps the LAST of two lines silently: a machine string below the marker would shadow the human
+        // translation above it, and nothing else would notice.
+        final List<String> files = new ArrayList<>(shipped());
+        files.add(LocaleLoader.ENGLISH_SUFFIX);
+        for (String suffix : files) {
+            assertEquals(List.of(), duplicateKeys(Files.readAllBytes(dir().resolve("locale_" + suffix + ".properties"))),
+                    suffix + " defines a key twice");
+        }
+    }
+
+    @Test
+    void everyLanguageTranslatedInFullHasEveryEnglishString() throws IOException {
+        assertTrue(McLocale.SHIPPED.containsAll(TRANSLATED_IN_FULL), "TRANSLATED_IN_FULL names a file that is not "
+                + "shipped: " + TRANSLATED_IN_FULL);
+        final Map<String, String> englishKeys = new TreeMap<>(load(LocaleLoader.ENGLISH_SUFFIX));
+        englishKeys.putAll(ClientLangFiles.screenEnglish());
+        for (String suffix : TRANSLATED_IN_FULL) {
+            assertEquals(List.of(), missingKeys(englishKeys, load(suffix)), suffix + " is translated in full, so a new "
+                    + "English string needs its translation: scripts/machine-translations.py --gaps --lang " + suffix);
+        }
+    }
+
+    @Test
+    void aMachineTranslatedStringReachesAReaderOfItsLanguage() throws IOException {
+        // The real German file through the real loader: the section below the marker is read like the rest.
+        final String text = Files.readString(dir().resolve("locale_de.properties"), StandardCharsets.UTF_8);
+        final Map<String, String> machine = load(text.substring(text.indexOf(MACHINE_MARKER))
+                .getBytes(StandardCharsets.UTF_8));
+        assertFalse(machine.isEmpty(), "German has no machine-translated strings: nothing to prove");
+        final Map<String, String> english = load(LocaleLoader.ENGLISH_SUFFIX);
+        final Object[] args = {"@@0@@", "@@1@@", "@@2@@", "@@3@@", "@@4@@"};
+        int checked = 0;
+        for (Map.Entry<String, String> entry : machine.entrySet()) {
+            if (!english.containsKey(entry.getKey()) || entry.getValue().equals(english.get(entry.getKey()))) {
+                continue;
+            }
+            assertEquals(LocaleLoader.formatString(entry.getValue(), args),
+                    LocaleLoader.getString(McLocale.of("de_de"), entry.getKey(), args), entry.getKey());
+            checked++;
+        }
+        assertTrue(checked > 100, "only " + checked + " German machine strings checked");
+    }
+
     // --- the checks, each with its negative twin --------------------------------------------------------------------
 
     @Test
@@ -181,6 +233,40 @@ class LocaleFilesTest {
         assertEquals(List.of(), formatFailures(english, Map.of("A", "{1}'s {0} }", "B", "it's")),
                 "an apostrophe and a lone '}' are text");
         assertEquals(Map.of("A", "\u00fc"), load("A=\\u00fc\n".getBytes(StandardCharsets.UTF_8)));
+        assertEquals(List.of("A"), duplicateKeys("A=1\nB=2\n# x\nA=3\n".getBytes(StandardCharsets.UTF_8)));
+        assertEquals(List.of(), duplicateKeys("A=1\nB=2\n".getBytes(StandardCharsets.UTF_8)));
+        assertEquals(List.of("B"), missingKeys(english, Map.of("A", "x")));
+        assertEquals(List.of(), missingKeys(english, Map.of("A", "x", "B", "y")));
+        assertEquals(List.of(), missingKeys(Map.of("A", "x", "E", ""), Map.of("A", "y")), "a blank English key");
+    }
+
+    /** Keys a {@code .properties} file defines more than once, in file order. */
+    static List<String> duplicateKeys(byte[] bytes) throws IOException {
+        final List<String> twice = new ArrayList<>();
+        final Properties properties = new Properties() {
+            @Override
+            public synchronized Object put(Object key, Object value) {
+                if (containsKey(key)) {
+                    twice.add((String) key);
+                }
+                return super.put(key, value);
+            }
+        };
+        try (Reader reader = LocaleLoader.strictUtf8(new ByteArrayInputStream(bytes))) {
+            properties.load(reader);
+        }
+        return twice;
+    }
+
+    /** English keys {@code file} lacks; a key whose English is blank has nothing to translate (and a blank is refused). */
+    static List<String> missingKeys(Map<String, String> english, Map<String, String> file) {
+        final List<String> missing = new ArrayList<>();
+        for (String key : new TreeSet<>(english.keySet())) {
+            if (!english.get(key).isBlank() && !file.containsKey(key)) {
+                missing.add(key);
+            }
+        }
+        return missing;
     }
 
     static List<String> keysNotInEnglish(Map<String, String> english, Map<String, String> file) {

@@ -52,8 +52,12 @@ public final class LocaleLoader {
     /** Matches the {@code &#RRGGBB} hex colour form. */
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
 
-    /** Loaded files by suffix; a file that failed to load is cached as an empty bundle (logged once). */
-    private static final Map<String, ResourceBundle> bundles = new ConcurrentHashMap<>();
+    /**
+     * Loaded files by suffix; a file that failed to load is cached as an empty bundle (logged once). Package-private so
+     * a test can stand a synthetic file in for a language: once a language is translated in full (§93 L4 - L7), no
+     * real file is left with a key to fall back on.
+     */
+    static final Map<String, ResourceBundle> bundles = new ConcurrentHashMap<>();
 
     private LocaleLoader() {
     }
