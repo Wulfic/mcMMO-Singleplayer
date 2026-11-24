@@ -198,3 +198,18 @@ tasks.named('test') {
 tasks.named('check') {
     dependsOn 'tagBoundTest'
 }
+
+// The client's lang files, generated from the locale .properties (TODO.md §93 L3; ClientLangFiles' javadoc). A DRY RUN
+// unless given --args=--write; it never deletes. Always the real source tree, whichever node runs it:
+//     ./gradlew :common:26.3:clientLang [--args=--write]
+tasks.register('clientLang', JavaExec) {
+    description = 'Generates assets/mcmmo/lang/*.json from the locale .properties (dry run; --args=--write applies).'
+    group = 'mcmmo'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.gmail.nossr50.locale.ClientLangFiles'
+    def resources = rootProject.file('common/src/main/resources').absolutePath
+    // --args replaces the whole list, so the directory is appended rather than set as args.
+    doFirst {
+        args = (args ?: []) + [resources]
+    }
+}

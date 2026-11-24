@@ -111,10 +111,14 @@ class LocaleFilesTest {
     void everyFileIsStrictUtf8AndEveryKeyIsEnglishs() throws IOException {
         final Map<String, String> english = load(LocaleLoader.ENGLISH_SUFFIX);
         assertTrue(english.size() > 1000, "English has " + english.size() + " keys: wrong file?");
+        // A translation may also translate the settings screens, whose English is the catalogue's, not this file's
+        // (§93 L3). A derived name key (mcmmo.skill.*) is in neither: its value comes from the server name key.
+        final Map<String, String> englishKeys = new TreeMap<>(english);
+        englishKeys.putAll(ClientLangFiles.screenEnglish());
         for (String suffix : shipped()) {
             final Map<String, String> file = load(suffix);
             assertFalse(file.isEmpty(), suffix + " has no strings");
-            assertEquals(List.of(), keysNotInEnglish(english, file), suffix + " has keys English lacks (dead text)");
+            assertEquals(List.of(), keysNotInEnglish(englishKeys, file), suffix + " has keys English lacks (dead text)");
             assertEquals(List.of(), placeholderMismatches(english, file), suffix + " changed a {n} placeholder");
             assertEquals(List.of(), badColourCodes(file), suffix + " writes a colour code mcMMO does not render");
             assertEquals(List.of(), emptyValues(file), suffix + " has empty strings (they would hide English)");
