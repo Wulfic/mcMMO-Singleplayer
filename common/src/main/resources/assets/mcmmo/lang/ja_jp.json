@@ -132,7 +132,7 @@
   "mcmmo.configuration.particles_dodge": "回避パーティクル",
   "mcmmo.configuration.particles_dodge.tooltip": "パルクールが攻撃を回避したときに出る煙。",
   "mcmmo.configuration.particles_greater_impact": "グレーターインパクトのパーティクル",
-  "mcmmo.configuration.particles_greater_impact.tooltip": "斧のグレーターインパクトやオオカミの殴打がモブを吹き飛ばしたときの爆発の煙。",
+  "mcmmo.configuration.particles_greater_impact.tooltip": "斧のグレーターインパクトやオオカミのパンメルがモブを吹き飛ばしたときの爆発の煙。",
   "mcmmo.configuration.particles_call_of_the_wild": "コールオブザワイルドのパーティクル",
   "mcmmo.configuration.particles_call_of_the_wild.tooltip": "召喚したばかりの調教ペットの周りに出る炎。",
   "mcmmo.configuration.particles_ability_activation": "スーパーアビリティの花火",
