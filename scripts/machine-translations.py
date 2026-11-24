@@ -106,6 +106,13 @@ def mc_arguments(text, errors):
     return used
 
 
+def mixed_script_words(value):
+    """Words holding both Latin and Cyrillic letters, once colour codes and placeholders are gone: a Cyrillic e typed
+    into a Czech word (session 136) passes every other check and renders as a near-miss spelling."""
+    words = re.findall(r'[^\W\d_]+', re.sub(r'[&§][0-9a-fk-orA-FK-OR]|\[\[[A-Z_]+\]\]|\{\d+\}', ' ', value))
+    return [w for w in words if re.search(r'[A-Za-zÀ-ɏ]', w) and re.search(r'[Ѐ-ӿ]', w)]
+
+
 def problems(key, value, english_value):
     """Why value cannot stand in for english_value under key; [] when it can."""
     found = []
@@ -119,6 +126,9 @@ def problems(key, value, english_value):
         found.append('colour code mcMMO does not render: ' + ', '.join(up.bad_colours(value)))
     if "''" in value:
         found.append("doubled apostrophe (renders as '')")
+    mixed = mixed_script_words(value)
+    if mixed:
+        found.append('a word mixing Latin and Cyrillic letters (a homoglyph?): ' + ', '.join(mixed))
     if key.startswith(CLIENT_PREFIX):
         if CLIENT_COLOUR.search(value):
             found.append('a colour code in a client string')
@@ -345,6 +355,9 @@ def self_test():
     check(problems('B', '[[GOLDD]]x', 'x'), 'an unknown colour token was not refused')
     check(problems('B', ' ', 'x'), 'a blank was not refused')
     check(not problems('mcmmo.x', '100%% von %s bis %s', eng['mcmmo.x']), '%% was refused')
+    check(problems('B', 'zaháknеš', 'x'), 'a Cyrillic letter inside a Latin word was not refused')
+    check(problems('B', 'OПЫTA', 'x'), 'a Latin letter inside a Cyrillic word was not refused')
+    check(not problems('B', '&aВаше mcMMO {0}x', '{0}x'), 'a colour code before a Cyrillic word was refused')
 
     text = '# head\nH=human\n\n' + MARKER + '\nB=alt\n'
     out = merged_text(text, [('A', 'neu: {0} {1}')], ['A', 'B', 'H'])
@@ -379,7 +392,7 @@ def self_test():
         for failure in failures:
             print('  - ' + failure)
         return 1
-    print('SELF-TEST PASS (fragment refusals x4, value problems x10, merge order, marker required, name check x6)')
+    print('SELF-TEST PASS (fragment refusals x4, value problems x13, merge order, marker required, name check x6)')
     return 0
 
 
