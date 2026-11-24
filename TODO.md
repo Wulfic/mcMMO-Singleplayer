@@ -1341,9 +1341,9 @@ the `fishing.ice_fishing` open row.
 - **Proof** (scratchpad s134 `chain-l4.txt`): gate 1 common **2465 / 2461 / 2461**, fabric **54**, neoforge **18**, forge
   **29**, 0 failures, 0 stale XML, all exit 0; jars × 3 each 21 locale + 34 lang files; gate 15 `--only locale.` fabric
   0.19.5 26.3 **7 / 7 PASS**. ⚠️ Gate 1 may have read locale_de before b0923d784 landed (a server-only text change).
-- **NOT YET RECORDED (session ended while the chain ran):** gate 15 grid on quilt / neoforge / forge and `--control`
-  fabric. Read `chain-l4.txt` (it ends `CHAIN-DONE` or `CHAIN-STOPPED`) or re-run `SKIP="gate1 jars gate14"
-  chain-l4.sh`; then a locale-test re-run on HEAD.
+- **Gate 15 `--only locale.` (7 of 240), 26.3:** quilt 0.30.2, neoforge 26.3.0.99, forge 66.1.9 each **7 / 7 PASS**,
+  exit 0; `--control` fabric **7 / 7 FAILED** as it must, exit 0; chain `CHAIN-DONE` 03:08:58.
+- **Still open:** a locale-test re-run on HEAD (b0923d784 may postdate gate 1's read of locale_de); owner review.
 
 ---
 
