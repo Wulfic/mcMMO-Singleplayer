@@ -11,6 +11,9 @@ string gets below the marker: it says what is missing, and it checks a fragment 
   --apply FRAGMENT --lang de      check FRAGMENT (key=translation lines) and merge it into the marked section, in
                                   English key order. Dry run by default; --write applies (temp file + replace)
   --sample --lang de [--n 12]     the seeded back-translation spot check: N machine strings with their English
+  --names --lang de [--fragment F]  the name report: each machine (and fragment) string whose English names a skill,
+                                  sub-skill or item but whose translation lacks the file's own name for it (stem
+                                  match, so a declined form passes). A report for a reader: always exit 0
   --self-test
 
 A fragment key is refused (nothing is written) when it is not an English key, is a derived name key (mcmmo.skill.* /
@@ -43,6 +46,7 @@ MARKER = up.MACHINE_MARKER
 CLIENT_PREFIX = 'mcmmo.'
 DERIVED_PREFIXES = ('mcmmo.skill.', 'mcmmo.subskill.')
 GLOSSARY = re.compile(r'^Overhaul\.Name\.|\.SkillName$|\.Name$')
+NAME_KEY = re.compile(r'^Overhaul\.Name\.|\.SubSkill\.[A-Za-z]+\.Name$|^Item\.[A-Za-z]+\.Name$')
 
 # The client-side rules, as ClientLangFiles (common test sources) states them for Minecraft's own formatter.
 MC_FORMAT = re.compile(r'%(?:(\d+)\$)?([A-Za-z%]|$)')
@@ -223,6 +227,78 @@ def apply(lang, fragment_path, do_write):
     return 0
 
 
+def name_keys(english_map):
+    """{key: English name} for every name a sentence may mention: skills, sub-skills, items."""
+    return {k: v for k, v in english_map.items() if NAME_KEY.search(k) and v.strip()}
+
+
+def bare_name(value):
+    """A name as a sentence would carry it: colour codes and a trailing (annotation) / （annotation） stripped."""
+    value = re.sub(r'[&§][0-9a-fk-orA-FK-OR]|\[\[[A-Z_]+\]\]', '', value)
+    return re.sub(r'\s*[(（][^()（）]*[)）]\s*$', '', value).strip()
+
+
+def stems(name):
+    """The pieces of a translated name that must appear in a sentence naming it, case-folded. A Latin / Cyrillic /
+    Greek word of 6+ letters is cut to its first max(4, len-3) letters and one of 4 - 5 letters loses its last, so a
+    declined form still matches (Polish Gornictwo -> Gornictwa, Hungarian Banyaszat -> Banyaszatot, Russian Burya ->
+    Buri); a CJK run or a word of 3 letters or fewer must appear whole."""
+    out = []
+    for word in re.findall(r'[^\W_]+', name):
+        if re.fullmatch(r'[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]+', word):
+            if len(word) >= 6:
+                word = word[:max(4, len(word) - 3)]
+            elif len(word) >= 4:
+                word = word[:-1]
+        out.append(word.casefold())
+    return out
+
+
+def named_in(english_value, english_names):
+    """Name keys whose English name appears as whole words in english_value; a match inside a longer match (Hunter
+    inside Trophy Hunter) is dropped."""
+    spans = []
+    for key, name in english_names.items():
+        for m in re.finditer(r'(?<![\w])' + re.escape(name) + r'(?![\w])', english_value):
+            spans.append((m.start(), m.end(), key))
+    return sorted({key for s, e, key in spans
+                   if not any(s2 <= s and e <= e2 and (e2 - s2) > (e - s) for s2, e2, _ in spans)})
+
+
+def name_hits(pairs, english_map, own_names):
+    """[(key, name key, own name)] for each string that names something in English but not by the file's own name."""
+    english_names = name_keys(english_map)
+    hits = []
+    for key, value in pairs:
+        if key in english_names or key not in english_map:
+            continue
+        folded = value.casefold()
+        for nk in named_in(english_map[key], english_names):
+            own = bare_name(own_names.get(nk, ''))
+            if own and not all(stem in folded for stem in stems(own)):
+                hits.append((key, nk, own))
+    return hits
+
+
+def names(lang, fragment_path):
+    eng = english()
+    text = up.read(target_path(lang))
+    own = dict(up.parse(text))
+    _, machine = split_sections(text)
+    pairs = up.parse('\n'.join(machine))
+    if fragment_path:
+        fragment = up.parse(up.read(fragment_path))
+        own.update({k: v for k, v in fragment if k not in own})
+        pairs += fragment
+    hits = name_hits(pairs, eng, own)
+    for key, nk, name in hits:
+        print('{}\n  names {} ({}) but not as "{}"\n  EN: {}\n  {}: {}'.format(
+            key, nk, eng[nk], name, eng[key], lang, dict(pairs).get(key, '')))
+    print('{}: {} name hits in {} strings (a report: read each one; a declined form, a verb or a second upstream name '
+          'is not a defect)'.format(lang, len(hits), len(pairs)))
+    return 0
+
+
 def sample(lang, n, seed):
     eng = english()
     _, machine = split_sections(up.read(target_path(lang)))
@@ -276,12 +352,27 @@ def self_test():
     except ValueError:
         pass
 
+    names_en = {'Overhaul.Name.Mining': 'Mining', 'Overhaul.Name.Hunter': 'Hunter',
+                'Fishing.SubSkill.TrophyHunter.Name': 'Trophy Hunter', 'M': 'Mining gives {0} XP',
+                'T': 'Trophy Hunter is ready', 'N': 'no name here'}
+    own = {'Overhaul.Name.Mining': 'Górnictwo', 'Overhaul.Name.Hunter': 'Łowiectwo',
+           'Fishing.SubSkill.TrophyHunter.Name': '&eŁowca Trofeów (pasywna)'}
+    check(name_hits([('M', 'Górnictwa daje {0} XP')], names_en, own) == [], 'a declined name was a hit')
+    check([nk for _, nk, _ in name_hits([('M', 'Kopanie daje {0} XP')], names_en, own)] == ['Overhaul.Name.Mining'],
+          'a name rendered afresh was not a hit')
+    check(name_hits([('T', 'Łowca Trofeów gotowy'), ('N', 'nic')], names_en, own) == [],
+          'a nested name or a name-free string was a hit')
+    check([nk for _, nk, _ in name_hits([('T', 'Myśliwy gotowy')], names_en, own)]
+          == ['Fishing.SubSkill.TrophyHunter.Name'], 'a renamed sub-skill was not a hit (or Hunter was asked for)')
+    check(stems('採掘') == ['採掘'] and stems('Bányászat') == ['bányás'] and stems('Буря') == ['бур']
+          and stems('Axe') == ['axe'], 'stems: {!r} {!r}'.format(stems('Bányászat'), stems('Буря')))
+
     if failures:
         print('SELF-TEST FAILED ({}):'.format(len(failures)))
         for failure in failures:
             print('  - ' + failure)
         return 1
-    print('SELF-TEST PASS (fragment refusals x4, value problems x10, merge order, marker required)')
+    print('SELF-TEST PASS (fragment refusals x4, value problems x10, merge order, marker required, name check x5)')
     return 0
 
 
@@ -292,7 +383,9 @@ def main():
     mode.add_argument('--gaps', action='store_true')
     mode.add_argument('--apply', metavar='FRAGMENT')
     mode.add_argument('--sample', action='store_true')
+    mode.add_argument('--names', action='store_true')
     mode.add_argument('--self-test', action='store_true')
+    parser.add_argument('--fragment', help='--names: also check this fragment (before --apply)')
     parser.add_argument('--out', help='--gaps: write the work list here instead of stdout')
     parser.add_argument('--write', action='store_true', help='--apply: write the file (default: dry run)')
     parser.add_argument('--n', type=int, default=12, help='--sample: how many strings')
@@ -313,6 +406,8 @@ def main():
             return gaps(args.lang, args.out)
         if args.apply:
             return apply(args.lang, args.apply, args.write)
+        if args.names:
+            return names(args.lang, args.fragment)
         return sample(args.lang, args.n, args.seed)
     except (OSError, UnicodeDecodeError, ValueError) as e:
         print('{}: could not run: {}'.format(args.lang, e))
