@@ -5,8 +5,9 @@ Upstream mcMMO (GPL-3.0, like this repo) ships community translations of ITS Eng
 English and reworded or added the rest, so a translation is taken only where it still translates OUR text:
 
   taken     upstream's English for the key == ours, the translation is non-empty, differs from upstream's English,
-            keeps the {n} placeholders (as a multiset: reordering is fine), writes only colour codes mcMMO renders,
-            and has no doubled apostrophe (both loaders double ' before MessageFormat, so '' renders as two).
+            keeps the {n} placeholders (as a multiset: reordering is fine), has no other brace MessageFormat would
+            read as an argument, writes only colour codes mcMMO renders, and has no doubled apostrophe (both
+            loaders double ' before MessageFormat, so '' renders as two).
   rejected  everything else, by reason, printed. A rejected key reads English in game until a human or the
             machine-translated section (L4) fills it.
 
@@ -144,6 +145,13 @@ def placeholders(text):
     return sorted(PLACEHOLDER.findall(text))
 
 
+def stray_brace(text):
+    """A '{' outside a {n} placeholder. The loader doubles every ' before MessageFormat, so nothing is quoted and
+    MessageFormat reads such a brace as an argument: '{name}' and an unclosed '{' both throw in the player's chat path.
+    A stray '}' is literal text to MessageFormat, so it is not one."""
+    return '{' in PLACEHOLDER.sub('', text)
+
+
 def bad_colours(text):
     bad = [m.group(0) for m in TOKEN.finditer(text) if m.group(1) == m.group(1).upper() and m.group(1) not in TOKENS]
     bad += [m.group(0) for m in HEX.finditer(text) if not re.fullmatch(r'[0-9A-Fa-f]{6}', m.group(1))]
@@ -171,6 +179,8 @@ def select(port_en, up_en, up_lang):
             reject('upstream "translation" is the English text', key)
         elif placeholders(up_lang[key]) != placeholders(ours):
             reject('{n} placeholders differ from English', key)
+        elif stray_brace(up_lang[key]):
+            reject('a brace outside a {n} placeholder (MessageFormat would throw)', key)
         elif bad_colours(up_lang[key]):
             reject('colour code mcMMO does not render', key)
         elif "''" in up_lang[key]:
@@ -305,16 +315,16 @@ def self_test():
         pass
 
     port = {'P': 'only here', 'R': 'new words', 'M': 'hi', 'E': 'x', 'U': 'same', 'Ph': '{0} of {1}',
-            'Co': '&aok', 'Ap': 'it is', 'T': '&a{0} hit {1}'}
+            'Co': '&aok', 'Ap': 'it is', 'T': '&a{0} hit {1}', 'Br': '{0} of {1}', 'Bn': 'by {0}', 'Bc': '{0} ok'}
     up_en = {'R': 'old words', 'M': 'hi', 'E': 'x', 'U': 'same', 'Ph': '{0} of {1}', 'Co': '&aok', 'Ap': 'it is',
-             'T': '&a{0} hit {1}'}
+             'T': '&a{0} hit {1}', 'Br': '{0} of {1}', 'Bn': 'by {0}', 'Bc': '{0} ok'}
     up_de = {'R': 'alte', 'E': ' ', 'U': 'same', 'Ph': '{0} von', 'Co': '[[GOLDD]]ok', 'Ap': "es''s",
-             'T': '&a{1} traf {0}'}
+             'T': '&a{1} traf {0}', 'Br': '{0} von {1} {', 'Bn': 'von {name} {0}', 'Bc': '{0} gut }'}
     taken, rejected = select(port, up_en, up_de)
-    check(taken == {'T': '&a{1} traf {0}'}, 'select took {!r}'.format(taken))
+    check(taken == {'T': '&a{1} traf {0}', 'Bc': '{0} gut }'}, 'select took {!r}'.format(taken))
     flat = {k: r for r, ks in rejected.items() for k in ks}
     expect = {'P': 'port-only', 'R': 'reworded', 'M': 'no translation', 'E': 'empty', 'U': 'is the English',
-              'Ph': 'placeholders', 'Co': 'colour', 'Ap': 'apostrophe'}
+              'Ph': 'placeholders', 'Co': 'colour', 'Ap': 'apostrophe', 'Br': 'brace', 'Bn': 'brace'}
     for key, fragment in expect.items():
         check(fragment in flat.get(key, ''), 'select: {} rejected as {!r}, expected {!r}'.format(
             key, flat.get(key), fragment))
@@ -345,7 +355,7 @@ def self_test():
         for failure in failures:
             print('  - ' + failure)
         return 1
-    print('SELF-TEST PASS (parser, escaping round trip, 8 rejection reasons, machine section, write guard)')
+    print('SELF-TEST PASS (parser, escaping round trip, 9 rejection reasons, machine section, write guard)')
     return 0
 
 
