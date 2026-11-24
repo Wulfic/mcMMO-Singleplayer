@@ -5,12 +5,20 @@
       "id": "minecraft:anvil"
     },
     "title": {
-      "text": "Repair Mastery Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.repair_repair_mastery", "fallback": "Repair Mastery"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Repair Mastery.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.repair_repair_mastery", "fallback": "Repair Mastery"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

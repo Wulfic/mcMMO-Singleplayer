@@ -5,12 +5,21 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Grandmaster Lancer",
+      "translate": "mcmmo.advancement.level.grandmaster",
+      "fallback": "Grandmaster %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.spears", "fallback": "Lancer"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached Spears level 1000 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.spears", "fallback": "Spears"},
+        {"text": "1000"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

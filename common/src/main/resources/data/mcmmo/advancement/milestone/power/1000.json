@@ -5,12 +5,14 @@
       "id": "minecraft:gold_ingot"
     },
     "title": {
-      "text": "Proven (Power 1,000)",
+      "translate": "mcmmo.advancement.power.1000.title",
+      "fallback": "Proven (Power 1,000)",
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Your combined level across every skill reached 1,000.",
+      "translate": "mcmmo.advancement.power.1000.description",
+      "fallback": "Your combined level across every skill reached 1,000.",
       "color": "yellow"
     },
     "frame": "challenge",

@@ -5,12 +5,21 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Momentum Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_momentum", "fallback": "Momentum"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Momentum grew stronger (up to 10 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_momentum", "fallback": "Momentum"},
+        {"text": "10"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

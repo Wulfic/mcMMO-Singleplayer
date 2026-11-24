@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_sword"
     },
     "title": {
-      "text": "Swords Limit Break Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.swords_swords_limit_break", "fallback": "Swords Limit Break"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Swords Limit Break.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.swords_swords_limit_break", "fallback": "Swords Limit Break"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

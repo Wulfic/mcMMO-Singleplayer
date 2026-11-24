@@ -5,12 +5,20 @@
       "id": "minecraft:sculk_sensor"
     },
     "title": {
-      "text": "Padfoot Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.stealth_padfoot", "fallback": "Padfoot"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Padfoot.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.stealth_padfoot", "fallback": "Padfoot"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

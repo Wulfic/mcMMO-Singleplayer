@@ -5,12 +5,21 @@
       "id": "minecraft:diamond_axe"
     },
     "title": {
-      "text": "Armor Impact Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.axes_armor_impact", "fallback": "Armor Impact"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Armor Impact grew stronger (up to 20 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.axes_armor_impact", "fallback": "Armor Impact"},
+        {"text": "20"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

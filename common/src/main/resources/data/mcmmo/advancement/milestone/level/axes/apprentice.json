@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_axe"
     },
     "title": {
-      "text": "Apprentice Reaver",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.axes", "fallback": "Reaver"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Axes.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.axes", "fallback": "Axes"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

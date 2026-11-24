@@ -5,12 +5,17 @@
       "id": "minecraft:crossbow"
     },
     "title": {
-      "text": "Crossbows",
+      "translate": "mcmmo.skill.crossbows",
+      "fallback": "Crossbows",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Crossbows.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.crossbows", "fallback": "Crossbows"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

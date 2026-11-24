@@ -5,12 +5,17 @@
       "id": "minecraft:brewing_stand"
     },
     "title": {
-      "text": "Alchemy",
+      "translate": "mcmmo.skill.alchemy",
+      "fallback": "Alchemy",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Alchemy.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.alchemy", "fallback": "Alchemy"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

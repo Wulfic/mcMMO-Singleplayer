@@ -5,12 +5,20 @@
       "id": "minecraft:bone"
     },
     "title": {
-      "text": "Apprentice Beast Tamer",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.taming", "fallback": "Beast Tamer"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Taming.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.taming", "fallback": "Taming"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

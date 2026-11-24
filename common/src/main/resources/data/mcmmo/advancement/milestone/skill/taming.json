@@ -5,12 +5,17 @@
       "id": "minecraft:bone"
     },
     "title": {
-      "text": "Taming",
+      "translate": "mcmmo.skill.taming",
+      "fallback": "Taming",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Taming.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.taming", "fallback": "Taming"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

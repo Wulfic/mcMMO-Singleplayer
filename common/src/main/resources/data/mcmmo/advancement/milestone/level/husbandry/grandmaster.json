@@ -5,12 +5,21 @@
       "id": "minecraft:lead"
     },
     "title": {
-      "text": "Grandmaster Rancher",
+      "translate": "mcmmo.advancement.level.grandmaster",
+      "fallback": "Grandmaster %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.husbandry", "fallback": "Rancher"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached Husbandry level 1000 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.husbandry", "fallback": "Husbandry"},
+        {"text": "1000"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

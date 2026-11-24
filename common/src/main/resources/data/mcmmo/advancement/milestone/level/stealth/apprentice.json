@@ -5,12 +5,20 @@
       "id": "minecraft:sculk_sensor"
     },
     "title": {
-      "text": "Apprentice Prowler",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.stealth", "fallback": "Prowler"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Stealth.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.stealth", "fallback": "Stealth"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

@@ -5,12 +5,21 @@
       "id": "minecraft:diamond_sword"
     },
     "title": {
-      "text": "Stab Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.swords_stab", "fallback": "Stab"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Stab grew stronger (up to 2 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.swords_stab", "fallback": "Stab"},
+        {"text": "2"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

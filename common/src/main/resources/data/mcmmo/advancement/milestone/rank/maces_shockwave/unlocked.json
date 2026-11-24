@@ -5,12 +5,20 @@
       "id": "minecraft:mace"
     },
     "title": {
-      "text": "Shockwave Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.maces_shockwave", "fallback": "Shockwave"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Shockwave.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.maces_shockwave", "fallback": "Shockwave"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

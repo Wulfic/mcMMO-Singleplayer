@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_pickaxe"
     },
     "title": {
-      "text": "Apprentice Miner",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.mining", "fallback": "Miner"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Mining.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.mining", "fallback": "Mining"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

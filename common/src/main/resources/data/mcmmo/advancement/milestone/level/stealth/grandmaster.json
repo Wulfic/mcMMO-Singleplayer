@@ -5,12 +5,21 @@
       "id": "minecraft:sculk_sensor"
     },
     "title": {
-      "text": "Grandmaster Prowler",
+      "translate": "mcmmo.advancement.level.grandmaster",
+      "fallback": "Grandmaster %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.stealth", "fallback": "Prowler"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached Stealth level 1000 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.stealth", "fallback": "Stealth"},
+        {"text": "1000"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

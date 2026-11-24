@@ -5,12 +5,17 @@
       "id": "minecraft:diamond_axe"
     },
     "title": {
-      "text": "Axes",
+      "translate": "mcmmo.skill.axes",
+      "fallback": "Axes",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Axes.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.axes", "fallback": "Axes"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

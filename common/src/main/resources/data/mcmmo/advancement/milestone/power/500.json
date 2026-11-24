@@ -5,12 +5,14 @@
       "id": "minecraft:iron_ingot"
     },
     "title": {
-      "text": "Rising (Power 500)",
+      "translate": "mcmmo.advancement.power.500.title",
+      "fallback": "Rising (Power 500)",
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Your combined level across every skill reached 500.",
+      "translate": "mcmmo.advancement.power.500.description",
+      "fallback": "Your combined level across every skill reached 500.",
       "color": "yellow"
     },
     "frame": "challenge",

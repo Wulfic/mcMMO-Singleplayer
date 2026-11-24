@@ -5,12 +5,20 @@
       "id": "minecraft:leather_boots"
     },
     "title": {
-      "text": "Apprentice Freerunner",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.parkour", "fallback": "Freerunner"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Parkour.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.parkour", "fallback": "Parkour"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

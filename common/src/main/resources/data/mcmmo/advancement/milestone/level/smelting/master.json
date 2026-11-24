@@ -5,12 +5,21 @@
       "id": "minecraft:blast_furnace"
     },
     "title": {
-      "text": "Master Smelter",
+      "translate": "mcmmo.advancement.level.master",
+      "fallback": "Master %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.smelting", "fallback": "Smelter"}
+      ],
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Reached Smelting level 750 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.smelting", "fallback": "Smelting"},
+        {"text": "750"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

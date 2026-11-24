@@ -5,12 +5,21 @@
       "id": "minecraft:bow"
     },
     "title": {
-      "text": "Expert Archer",
+      "translate": "mcmmo.advancement.level.expert",
+      "fallback": "Expert %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.archery", "fallback": "Archer"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Reached Archery level 500 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.archery", "fallback": "Archery"},
+        {"text": "500"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

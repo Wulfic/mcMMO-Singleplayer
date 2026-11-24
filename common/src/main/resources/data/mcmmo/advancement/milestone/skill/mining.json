@@ -5,12 +5,17 @@
       "id": "minecraft:diamond_pickaxe"
     },
     "title": {
-      "text": "Mining",
+      "translate": "mcmmo.skill.mining",
+      "fallback": "Mining",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Mining.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.mining", "fallback": "Mining"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

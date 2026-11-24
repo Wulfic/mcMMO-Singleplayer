@@ -5,12 +5,20 @@
       "id": "minecraft:lead"
     },
     "title": {
-      "text": "Bountiful Harvest Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.husbandry_bountiful_harvest", "fallback": "Bountiful Harvest"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Bountiful Harvest.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.husbandry_bountiful_harvest", "fallback": "Bountiful Harvest"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

@@ -5,12 +5,20 @@
       "id": "minecraft:crossbow"
     },
     "title": {
-      "text": "Trick Shot Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.crossbows_trick_shot", "fallback": "Trick Shot"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Trick Shot.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.crossbows_trick_shot", "fallback": "Trick Shot"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

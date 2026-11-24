@@ -5,12 +5,20 @@
       "id": "minecraft:lead"
     },
     "title": {
-      "text": "Hidden Bounty Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.husbandry_hidden_bounty", "fallback": "Hidden Bounty"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Hidden Bounty.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.husbandry_hidden_bounty", "fallback": "Hidden Bounty"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

@@ -5,12 +5,17 @@
       "id": "minecraft:anvil"
     },
     "title": {
-      "text": "Repair",
+      "translate": "mcmmo.skill.repair",
+      "fallback": "Repair",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Repair.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.repair", "fallback": "Repair"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

@@ -5,12 +5,20 @@
       "id": "minecraft:turtle_scute"
     },
     "title": {
-      "text": "Peerless Ascetic",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.unarmored", "fallback": "Ascetic"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Unarmored. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmored", "fallback": "Unarmored"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

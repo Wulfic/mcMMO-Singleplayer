@@ -5,12 +5,20 @@
       "id": "minecraft:heart_of_the_sea"
     },
     "title": {
-      "text": "Fleet Footed Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.swimming_fleet_footed", "fallback": "Fleet Footed"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Fleet Footed.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.swimming_fleet_footed", "fallback": "Fleet Footed"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

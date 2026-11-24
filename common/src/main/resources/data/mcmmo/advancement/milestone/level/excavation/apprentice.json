@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_shovel"
     },
     "title": {
-      "text": "Apprentice Excavator",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.excavation", "fallback": "Excavator"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Excavation.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.excavation", "fallback": "Excavation"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

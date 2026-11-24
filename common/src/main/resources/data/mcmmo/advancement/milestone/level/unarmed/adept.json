@@ -5,12 +5,21 @@
       "id": "minecraft:iron_ingot"
     },
     "title": {
-      "text": "Adept Brawler",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.unarmed", "fallback": "Brawler"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Unarmed level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmed", "fallback": "Unarmed"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

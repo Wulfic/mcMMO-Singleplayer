@@ -5,12 +5,21 @@
       "id": "minecraft:heart_of_the_sea"
     },
     "title": {
-      "text": "Adept Swimmer",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.swimming", "fallback": "Swimmer"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Swimming level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.swimming", "fallback": "Swimming"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

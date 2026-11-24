@@ -5,12 +5,20 @@
       "id": "minecraft:mace"
     },
     "title": {
-      "text": "Peerless Crusher",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.maces", "fallback": "Crusher"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Maces. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.maces", "fallback": "Maces"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

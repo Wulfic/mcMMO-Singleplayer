@@ -5,12 +5,20 @@
       "id": "minecraft:oak_log"
     },
     "title": {
-      "text": "Peerless Lumberjack",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.woodcutting", "fallback": "Lumberjack"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Woodcutting. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.woodcutting", "fallback": "Woodcutting"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

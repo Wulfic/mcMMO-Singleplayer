@@ -5,12 +5,21 @@
       "id": "minecraft:iron_ingot"
     },
     "title": {
-      "text": "Steel Arm Style Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.unarmed_steel_arm_style", "fallback": "Steel Arm Style"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Steel Arm Style grew stronger (up to 20 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.unarmed_steel_arm_style", "fallback": "Steel Arm Style"},
+        {"text": "20"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

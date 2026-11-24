@@ -5,12 +5,20 @@
       "id": "minecraft:brewing_stand"
     },
     "title": {
-      "text": "Apprentice Alchemist",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.alchemy", "fallback": "Alchemist"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Alchemy.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.alchemy", "fallback": "Alchemy"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

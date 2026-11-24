@@ -5,12 +5,20 @@
       "id": "minecraft:skeleton_skull"
     },
     "title": {
-      "text": "Apprentice Slayer",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.hunter", "fallback": "Slayer"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Hunter.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.hunter", "fallback": "Hunter"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

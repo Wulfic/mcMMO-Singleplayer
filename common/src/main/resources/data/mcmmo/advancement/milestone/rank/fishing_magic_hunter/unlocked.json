@@ -5,12 +5,20 @@
       "id": "minecraft:fishing_rod"
     },
     "title": {
-      "text": "Magic Hunter Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_magic_hunter", "fallback": "Magic Hunter"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Magic Hunter.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_magic_hunter", "fallback": "Magic Hunter"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

@@ -5,12 +5,21 @@
       "id": "minecraft:mace"
     },
     "title": {
-      "text": "Grandmaster Crusher",
+      "translate": "mcmmo.advancement.level.grandmaster",
+      "fallback": "Grandmaster %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.maces", "fallback": "Crusher"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached Maces level 1000 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.maces", "fallback": "Maces"},
+        {"text": "1000"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

@@ -5,12 +5,20 @@
       "id": "minecraft:lead"
     },
     "title": {
-      "text": "Peerless Rancher",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.husbandry", "fallback": "Rancher"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Husbandry. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.husbandry", "fallback": "Husbandry"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

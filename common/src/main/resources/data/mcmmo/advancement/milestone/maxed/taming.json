@@ -5,12 +5,20 @@
       "id": "minecraft:bone"
     },
     "title": {
-      "text": "Peerless Beast Tamer",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.taming", "fallback": "Beast Tamer"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Taming. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.taming", "fallback": "Taming"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

@@ -5,12 +5,21 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Spear Mastery Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_spear_mastery", "fallback": "Spear Mastery"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Spear Mastery grew stronger (up to 8 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_spear_mastery", "fallback": "Spear Mastery"},
+        {"text": "8"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

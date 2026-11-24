@@ -5,12 +5,20 @@
       "id": "minecraft:bow"
     },
     "title": {
-      "text": "Apprentice Archer",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.archery", "fallback": "Archer"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Archery.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.archery", "fallback": "Archery"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

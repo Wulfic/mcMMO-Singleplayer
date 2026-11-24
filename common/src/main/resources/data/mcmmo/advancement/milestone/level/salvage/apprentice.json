@@ -5,12 +5,20 @@
       "id": "minecraft:grindstone"
     },
     "title": {
-      "text": "Apprentice Salvager",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.salvage", "fallback": "Salvager"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Salvage.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.salvage", "fallback": "Salvage"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

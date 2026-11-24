@@ -5,12 +5,20 @@
       "id": "minecraft:blast_furnace"
     },
     "title": {
-      "text": "Peerless Smelter",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.smelting", "fallback": "Smelter"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Smelting. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.smelting", "fallback": "Smelting"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

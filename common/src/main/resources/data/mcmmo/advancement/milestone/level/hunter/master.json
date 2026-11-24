@@ -5,12 +5,21 @@
       "id": "minecraft:skeleton_skull"
     },
     "title": {
-      "text": "Master Slayer",
+      "translate": "mcmmo.advancement.level.master",
+      "fallback": "Master %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.hunter", "fallback": "Slayer"}
+      ],
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Reached Hunter level 750 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.hunter", "fallback": "Hunter"},
+        {"text": "750"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

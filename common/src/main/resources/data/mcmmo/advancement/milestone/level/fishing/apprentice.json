@@ -5,12 +5,20 @@
       "id": "minecraft:fishing_rod"
     },
     "title": {
-      "text": "Apprentice Angler",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.fishing", "fallback": "Angler"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Fishing.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.fishing", "fallback": "Fishing"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

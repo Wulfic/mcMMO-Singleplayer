@@ -5,12 +5,20 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Momentum Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_momentum", "fallback": "Momentum"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Momentum.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_momentum", "fallback": "Momentum"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

@@ -5,12 +5,20 @@
       "id": "minecraft:mace"
     },
     "title": {
-      "text": "Apprentice Crusher",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.maces", "fallback": "Crusher"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Maces.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.maces", "fallback": "Maces"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

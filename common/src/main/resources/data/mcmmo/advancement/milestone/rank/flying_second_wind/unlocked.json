@@ -5,12 +5,20 @@
       "id": "minecraft:elytra"
     },
     "title": {
-      "text": "Second Wind Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.flying_second_wind", "fallback": "Second Wind"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Second Wind.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.flying_second_wind", "fallback": "Second Wind"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

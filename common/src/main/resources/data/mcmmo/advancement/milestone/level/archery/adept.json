@@ -5,12 +5,21 @@
       "id": "minecraft:bow"
     },
     "title": {
-      "text": "Adept Archer",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.archery", "fallback": "Archer"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Archery level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.archery", "fallback": "Archery"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

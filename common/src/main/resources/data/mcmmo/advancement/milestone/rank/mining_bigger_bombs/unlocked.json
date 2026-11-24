@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_pickaxe"
     },
     "title": {
-      "text": "Bigger Bombs Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.mining_bigger_bombs", "fallback": "Bigger Bombs"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Bigger Bombs.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.mining_bigger_bombs", "fallback": "Bigger Bombs"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

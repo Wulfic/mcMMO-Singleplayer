@@ -5,12 +5,21 @@
       "id": "minecraft:blast_furnace"
     },
     "title": {
-      "text": "Fuel Efficiency Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.smelting_fuel_efficiency", "fallback": "Fuel Efficiency"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Fuel Efficiency grew stronger (up to 3 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.smelting_fuel_efficiency", "fallback": "Fuel Efficiency"},
+        {"text": "3"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

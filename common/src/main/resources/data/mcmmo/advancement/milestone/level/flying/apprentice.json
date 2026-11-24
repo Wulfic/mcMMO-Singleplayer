@@ -5,12 +5,20 @@
       "id": "minecraft:elytra"
     },
     "title": {
-      "text": "Apprentice Aviator",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.flying", "fallback": "Aviator"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Flying.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.flying", "fallback": "Flying"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

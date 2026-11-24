@@ -5,12 +5,20 @@
       "id": "minecraft:iron_ingot"
     },
     "title": {
-      "text": "Apprentice Brawler",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.unarmed", "fallback": "Brawler"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Unarmed.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmed", "fallback": "Unarmed"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

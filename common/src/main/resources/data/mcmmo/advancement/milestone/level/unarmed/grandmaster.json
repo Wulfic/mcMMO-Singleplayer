@@ -5,12 +5,21 @@
       "id": "minecraft:iron_ingot"
     },
     "title": {
-      "text": "Grandmaster Brawler",
+      "translate": "mcmmo.advancement.level.grandmaster",
+      "fallback": "Grandmaster %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.unarmed", "fallback": "Brawler"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached Unarmed level 1000 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmed", "fallback": "Unarmed"},
+        {"text": "1000"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

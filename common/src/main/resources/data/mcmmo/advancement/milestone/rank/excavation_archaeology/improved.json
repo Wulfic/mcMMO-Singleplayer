@@ -5,12 +5,21 @@
       "id": "minecraft:diamond_shovel"
     },
     "title": {
-      "text": "Archaeology Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.excavation_archaeology", "fallback": "Archaeology"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Archaeology grew stronger (up to 8 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.excavation_archaeology", "fallback": "Archaeology"},
+        {"text": "8"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

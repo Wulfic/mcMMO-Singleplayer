@@ -5,12 +5,21 @@
       "id": "minecraft:sculk_sensor"
     },
     "title": {
-      "text": "Master Prowler",
+      "translate": "mcmmo.advancement.level.master",
+      "fallback": "Master %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.stealth", "fallback": "Prowler"}
+      ],
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Reached Stealth level 750 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.stealth", "fallback": "Stealth"},
+        {"text": "750"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

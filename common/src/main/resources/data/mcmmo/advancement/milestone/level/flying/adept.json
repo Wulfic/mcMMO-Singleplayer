@@ -5,12 +5,21 @@
       "id": "minecraft:elytra"
     },
     "title": {
-      "text": "Adept Aviator",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.flying", "fallback": "Aviator"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Flying level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.flying", "fallback": "Flying"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

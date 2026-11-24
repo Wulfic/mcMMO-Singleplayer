@@ -5,12 +5,20 @@
       "id": "minecraft:leather_boots"
     },
     "title": {
-      "text": "Peerless Freerunner",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.parkour", "fallback": "Freerunner"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Parkour. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.parkour", "fallback": "Parkour"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

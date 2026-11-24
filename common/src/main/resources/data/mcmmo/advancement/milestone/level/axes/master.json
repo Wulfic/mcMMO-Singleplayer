@@ -5,12 +5,21 @@
       "id": "minecraft:diamond_axe"
     },
     "title": {
-      "text": "Master Reaver",
+      "translate": "mcmmo.advancement.level.master",
+      "fallback": "Master %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.axes", "fallback": "Reaver"}
+      ],
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Reached Axes level 750 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.axes", "fallback": "Axes"},
+        {"text": "750"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

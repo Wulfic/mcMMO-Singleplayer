@@ -5,12 +5,21 @@
       "id": "minecraft:crossbow"
     },
     "title": {
-      "text": "Trick Shot Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.crossbows_trick_shot", "fallback": "Trick Shot"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Trick Shot grew stronger (up to 3 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.crossbows_trick_shot", "fallback": "Trick Shot"},
+        {"text": "3"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

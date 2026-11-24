@@ -5,12 +5,17 @@
       "id": "minecraft:wheat"
     },
     "title": {
-      "text": "Herbalism",
+      "translate": "mcmmo.skill.herbalism",
+      "fallback": "Herbalism",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Herbalism.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.herbalism", "fallback": "Herbalism"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

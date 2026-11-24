@@ -5,12 +5,21 @@
       "id": "minecraft:fishing_rod"
     },
     "title": {
-      "text": "Treasure Hunter Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_treasure_hunter", "fallback": "Treasure Hunter"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Treasure Hunter grew stronger (up to 8 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_treasure_hunter", "fallback": "Treasure Hunter"},
+        {"text": "8"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

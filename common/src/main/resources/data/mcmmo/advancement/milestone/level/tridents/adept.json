@@ -5,12 +5,21 @@
       "id": "minecraft:trident"
     },
     "title": {
-      "text": "Adept Harpooner",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.tridents", "fallback": "Harpooner"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Tridents level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.tridents", "fallback": "Tridents"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

@@ -5,12 +5,21 @@
       "id": "minecraft:cooked_beef"
     },
     "title": {
-      "text": "Kitchen Efficiency Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.cooking_kitchen_efficiency", "fallback": "Kitchen Efficiency"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Kitchen Efficiency grew stronger (up to 3 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.cooking_kitchen_efficiency", "fallback": "Kitchen Efficiency"},
+        {"text": "3"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

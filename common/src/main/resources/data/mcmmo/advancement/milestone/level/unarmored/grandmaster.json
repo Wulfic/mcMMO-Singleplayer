@@ -5,12 +5,21 @@
       "id": "minecraft:turtle_scute"
     },
     "title": {
-      "text": "Grandmaster Ascetic",
+      "translate": "mcmmo.advancement.level.grandmaster",
+      "fallback": "Grandmaster %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.unarmored", "fallback": "Ascetic"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached Unarmored level 1000 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmored", "fallback": "Unarmored"},
+        {"text": "1000"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

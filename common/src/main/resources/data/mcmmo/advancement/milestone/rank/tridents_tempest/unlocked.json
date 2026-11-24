@@ -5,12 +5,20 @@
       "id": "minecraft:trident"
     },
     "title": {
-      "text": "Tempest Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.tridents_tempest", "fallback": "Tempest"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Tempest.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.tridents_tempest", "fallback": "Tempest"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

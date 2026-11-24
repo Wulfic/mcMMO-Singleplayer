@@ -5,12 +5,21 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Adept Lancer",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.spears", "fallback": "Lancer"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Spears level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.spears", "fallback": "Spears"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

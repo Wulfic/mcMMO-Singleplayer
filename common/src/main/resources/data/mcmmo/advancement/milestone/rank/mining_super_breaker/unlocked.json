@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_pickaxe"
     },
     "title": {
-      "text": "Super Breaker Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.mining_super_breaker", "fallback": "Super Breaker"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Super Breaker.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.mining_super_breaker", "fallback": "Super Breaker"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

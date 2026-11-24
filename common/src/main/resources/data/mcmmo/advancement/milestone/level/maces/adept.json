@@ -5,12 +5,21 @@
       "id": "minecraft:mace"
     },
     "title": {
-      "text": "Adept Crusher",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.maces", "fallback": "Crusher"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Maces level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.maces", "fallback": "Maces"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

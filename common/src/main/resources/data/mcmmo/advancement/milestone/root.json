@@ -5,12 +5,14 @@
       "id": "minecraft:nether_star"
     },
     "title": {
-      "text": "mcMMO",
+      "translate": "mcmmo.advancement.root.title",
+      "fallback": "mcMMO",
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Every milestone you have earned across the twenty-seven skills.",
+      "translate": "mcmmo.advancement.root.description",
+      "fallback": "Every milestone you have earned, in every skill.",
       "color": "yellow"
     },
     "frame": "task",

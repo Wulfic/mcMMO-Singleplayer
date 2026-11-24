@@ -5,12 +5,21 @@
       "id": "minecraft:bone"
     },
     "title": {
-      "text": "Adept Beast Tamer",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.taming", "fallback": "Beast Tamer"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Taming level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.taming", "fallback": "Taming"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

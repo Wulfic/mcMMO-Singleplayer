@@ -5,12 +5,20 @@
       "id": "minecraft:fishing_rod"
     },
     "title": {
-      "text": "Treasure Hunter Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_treasure_hunter", "fallback": "Treasure Hunter"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Treasure Hunter.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_treasure_hunter", "fallback": "Treasure Hunter"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

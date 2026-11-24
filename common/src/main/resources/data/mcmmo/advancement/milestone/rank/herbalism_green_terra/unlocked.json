@@ -5,12 +5,20 @@
       "id": "minecraft:wheat"
     },
     "title": {
-      "text": "Green Terra Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.herbalism_green_terra", "fallback": "Green Terra"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Green Terra.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.herbalism_green_terra", "fallback": "Green Terra"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

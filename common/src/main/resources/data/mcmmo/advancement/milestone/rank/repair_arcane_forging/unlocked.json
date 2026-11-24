@@ -5,12 +5,20 @@
       "id": "minecraft:anvil"
     },
     "title": {
-      "text": "Arcane Forging Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.repair_arcane_forging", "fallback": "Arcane Forging"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Arcane Forging.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.repair_arcane_forging", "fallback": "Arcane Forging"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

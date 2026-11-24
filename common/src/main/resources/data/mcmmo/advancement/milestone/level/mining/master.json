@@ -5,12 +5,21 @@
       "id": "minecraft:diamond_pickaxe"
     },
     "title": {
-      "text": "Master Miner",
+      "translate": "mcmmo.advancement.level.master",
+      "fallback": "Master %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.mining", "fallback": "Miner"}
+      ],
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Reached Mining level 750 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.mining", "fallback": "Mining"},
+        {"text": "750"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

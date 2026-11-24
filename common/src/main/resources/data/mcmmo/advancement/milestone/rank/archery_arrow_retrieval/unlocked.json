@@ -5,12 +5,20 @@
       "id": "minecraft:bow"
     },
     "title": {
-      "text": "Arrow Retrieval Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.archery_arrow_retrieval", "fallback": "Arrow Retrieval"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Arrow Retrieval.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.archery_arrow_retrieval", "fallback": "Arrow Retrieval"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

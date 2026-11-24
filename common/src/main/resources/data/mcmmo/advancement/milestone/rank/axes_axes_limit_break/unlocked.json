@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_axe"
     },
     "title": {
-      "text": "Axes Limit Break Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.axes_axes_limit_break", "fallback": "Axes Limit Break"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Axes Limit Break.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.axes_axes_limit_break", "fallback": "Axes Limit Break"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

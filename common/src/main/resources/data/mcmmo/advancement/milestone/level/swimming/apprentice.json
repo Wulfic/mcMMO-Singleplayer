@@ -5,12 +5,20 @@
       "id": "minecraft:heart_of_the_sea"
     },
     "title": {
-      "text": "Apprentice Swimmer",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.swimming", "fallback": "Swimmer"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Swimming.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.swimming", "fallback": "Swimming"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

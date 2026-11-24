@@ -5,12 +5,20 @@
       "id": "minecraft:heart_of_the_sea"
     },
     "title": {
-      "text": "Peerless Swimmer",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.swimming", "fallback": "Swimmer"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Swimming. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.swimming", "fallback": "Swimming"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

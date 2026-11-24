@@ -5,12 +5,20 @@
       "id": "minecraft:sculk_sensor"
     },
     "title": {
-      "text": "Peerless Prowler",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.stealth", "fallback": "Prowler"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Stealth. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.stealth", "fallback": "Stealth"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

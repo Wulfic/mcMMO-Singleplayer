@@ -5,12 +5,21 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Spears Limit Break Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_spears_limit_break", "fallback": "Spears Limit Break"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Spears Limit Break grew stronger (up to 10 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.spears_spears_limit_break", "fallback": "Spears Limit Break"},
+        {"text": "10"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

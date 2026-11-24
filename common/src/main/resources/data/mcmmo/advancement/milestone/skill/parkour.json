@@ -5,12 +5,17 @@
       "id": "minecraft:leather_boots"
     },
     "title": {
-      "text": "Parkour",
+      "translate": "mcmmo.skill.parkour",
+      "fallback": "Parkour",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Parkour.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.parkour", "fallback": "Parkour"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

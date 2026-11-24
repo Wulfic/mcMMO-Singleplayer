@@ -5,12 +5,20 @@
       "id": "minecraft:crossbow"
     },
     "title": {
-      "text": "Apprentice Sharpshooter",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.crossbows", "fallback": "Sharpshooter"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Crossbows.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.crossbows", "fallback": "Crossbows"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

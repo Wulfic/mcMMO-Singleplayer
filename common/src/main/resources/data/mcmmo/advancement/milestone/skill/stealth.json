@@ -5,12 +5,17 @@
       "id": "minecraft:sculk_sensor"
     },
     "title": {
-      "text": "Stealth",
+      "translate": "mcmmo.skill.stealth",
+      "fallback": "Stealth",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Stealth.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.stealth", "fallback": "Stealth"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

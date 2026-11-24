@@ -5,12 +5,20 @@
       "id": "minecraft:wheat"
     },
     "title": {
-      "text": "Peerless Herbalist",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.herbalism", "fallback": "Herbalist"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Herbalism. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.herbalism", "fallback": "Herbalism"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

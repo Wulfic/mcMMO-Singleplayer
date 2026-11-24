@@ -5,12 +5,21 @@
       "id": "minecraft:bone"
     },
     "title": {
-      "text": "Expert Beast Tamer",
+      "translate": "mcmmo.advancement.level.expert",
+      "fallback": "Expert %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.taming", "fallback": "Beast Tamer"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Reached Taming level 500 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.taming", "fallback": "Taming"},
+        {"text": "500"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

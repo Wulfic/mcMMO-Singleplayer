@@ -5,12 +5,20 @@
       "id": "minecraft:trident"
     },
     "title": {
-      "text": "Peerless Harpooner",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.tridents", "fallback": "Harpooner"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Tridents. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.tridents", "fallback": "Tridents"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

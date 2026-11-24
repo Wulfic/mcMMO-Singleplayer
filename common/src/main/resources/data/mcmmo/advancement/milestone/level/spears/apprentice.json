@@ -5,12 +5,20 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Apprentice Lancer",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.spears", "fallback": "Lancer"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Spears.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.spears", "fallback": "Spears"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

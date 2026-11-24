@@ -5,12 +5,21 @@
       "id": "minecraft:diamond_sword"
     },
     "title": {
-      "text": "Master Duelist",
+      "translate": "mcmmo.advancement.level.master",
+      "fallback": "Master %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.swords", "fallback": "Duelist"}
+      ],
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Reached Swords level 750 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.swords", "fallback": "Swords"},
+        {"text": "750"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

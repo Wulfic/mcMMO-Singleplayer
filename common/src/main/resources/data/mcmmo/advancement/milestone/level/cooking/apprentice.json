@@ -5,12 +5,20 @@
       "id": "minecraft:cooked_beef"
     },
     "title": {
-      "text": "Apprentice Provisioner",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.cooking", "fallback": "Provisioner"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Cooking.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.cooking", "fallback": "Cooking"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

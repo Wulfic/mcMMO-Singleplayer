@@ -5,12 +5,20 @@
       "id": "minecraft:grindstone"
     },
     "title": {
-      "text": "Peerless Salvager",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.salvage", "fallback": "Salvager"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Salvage. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.salvage", "fallback": "Salvage"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

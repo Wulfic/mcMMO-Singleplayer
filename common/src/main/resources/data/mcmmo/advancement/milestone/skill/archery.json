@@ -5,12 +5,17 @@
       "id": "minecraft:bow"
     },
     "title": {
-      "text": "Archery",
+      "translate": "mcmmo.skill.archery",
+      "fallback": "Archery",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Archery.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.archery", "fallback": "Archery"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

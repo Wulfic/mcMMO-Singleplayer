@@ -5,12 +5,17 @@
       "id": "minecraft:diamond_shovel"
     },
     "title": {
-      "text": "Excavation",
+      "translate": "mcmmo.skill.excavation",
+      "fallback": "Excavation",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Excavation.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.excavation", "fallback": "Excavation"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

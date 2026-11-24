@@ -5,12 +5,21 @@
       "id": "minecraft:trident"
     },
     "title": {
-      "text": "Expert Harpooner",
+      "translate": "mcmmo.advancement.level.expert",
+      "fallback": "Expert %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.tridents", "fallback": "Harpooner"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Reached Tridents level 500 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.tridents", "fallback": "Tridents"},
+        {"text": "500"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

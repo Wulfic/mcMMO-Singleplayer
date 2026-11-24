@@ -5,12 +5,17 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Spears",
+      "translate": "mcmmo.skill.spears",
+      "fallback": "Spears",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Spears.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.spears", "fallback": "Spears"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

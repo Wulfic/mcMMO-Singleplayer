@@ -5,12 +5,17 @@
       "id": "minecraft:turtle_scute"
     },
     "title": {
-      "text": "Unarmored",
+      "translate": "mcmmo.skill.unarmored",
+      "fallback": "Unarmored",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Unarmored.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmored", "fallback": "Unarmored"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

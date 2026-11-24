@@ -5,12 +5,20 @@
       "id": "minecraft:turtle_scute"
     },
     "title": {
-      "text": "Apprentice Ascetic",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.unarmored", "fallback": "Ascetic"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Unarmored.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmored", "fallback": "Unarmored"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

@@ -5,12 +5,20 @@
       "id": "minecraft:skeleton_skull"
     },
     "title": {
-      "text": "Peerless Slayer",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.hunter", "fallback": "Slayer"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Hunter. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.hunter", "fallback": "Hunter"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

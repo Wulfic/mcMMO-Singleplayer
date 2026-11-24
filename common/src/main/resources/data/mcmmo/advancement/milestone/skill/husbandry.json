@@ -5,12 +5,17 @@
       "id": "minecraft:lead"
     },
     "title": {
-      "text": "Husbandry",
+      "translate": "mcmmo.skill.husbandry",
+      "fallback": "Husbandry",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Husbandry.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.husbandry", "fallback": "Husbandry"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

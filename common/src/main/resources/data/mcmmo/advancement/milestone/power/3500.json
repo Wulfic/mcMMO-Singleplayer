@@ -5,12 +5,14 @@
       "id": "minecraft:emerald"
     },
     "title": {
-      "text": "Renowned (Power 3,500)",
+      "translate": "mcmmo.advancement.power.3500.title",
+      "fallback": "Renowned (Power 3,500)",
       "color": "gold",
       "bold": true
     },
     "description": {
-      "text": "Your combined level across every skill reached 3,500.",
+      "translate": "mcmmo.advancement.power.3500.description",
+      "fallback": "Your combined level across every skill reached 3,500.",
       "color": "yellow"
     },
     "frame": "challenge",

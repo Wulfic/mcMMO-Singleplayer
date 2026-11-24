@@ -5,12 +5,21 @@
       "id": "minecraft:fishing_rod"
     },
     "title": {
-      "text": "Master Angler Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_master_angler", "fallback": "Master Angler"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Master Angler grew stronger (up to 8 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.fishing_master_angler", "fallback": "Master Angler"},
+        {"text": "8"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

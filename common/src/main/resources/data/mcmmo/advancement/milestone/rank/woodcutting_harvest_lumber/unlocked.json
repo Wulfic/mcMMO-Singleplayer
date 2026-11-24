@@ -5,12 +5,20 @@
       "id": "minecraft:oak_log"
     },
     "title": {
-      "text": "Harvest Lumber Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.woodcutting_harvest_lumber", "fallback": "Harvest Lumber"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Harvest Lumber.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.woodcutting_harvest_lumber", "fallback": "Harvest Lumber"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

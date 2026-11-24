@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
@@ -115,11 +117,44 @@ class MilestoneAdvancementResourcesTest {
         return assertInstanceOf(Map.class, advancement.get("display"), path + " has no display");
     }
 
+    /**
+     * The title's English as a client reads it with no mcMMO lang file: the {@code fallback}, its {@code %s} filled
+     * with the {@code with} parts' (TODO.md §93 L3). {@code null} when the title has neither a fallback nor a text.
+     * Minecraft's own rendering of the same components is held to {@code en_us.json} by
+     * {@link MilestoneAdvancementTranslationTest}.
+     */
     private static String title(String path) {
         final Map<?, ?> display = display(path, load(path));
-        final Map<?, ?> title =
-                assertInstanceOf(Map.class, display.get("title"), path + " has no title");
-        return (String) title.get("text");
+        return english(assertInstanceOf(Map.class, display.get("title"), path + " has no title"));
+    }
+
+    private static String english(Map<?, ?> component) {
+        if (component.get("text") instanceof String text) {
+            return text;
+        }
+        if (!(component.get("fallback") instanceof String template)) {
+            return null;
+        }
+        final List<String> parts = new ArrayList<>();
+        if (component.get("with") instanceof List<?> with) {
+            for (Object part : with) {
+                parts.add(english(assertInstanceOf(Map.class, part, "a part that is not a component")));
+            }
+        }
+        final StringBuilder out = new StringBuilder();
+        final Matcher m = Pattern.compile("%(?:(\\d+)\\$)?([s%])").matcher(template);
+        int sequential = 0;
+        int at = 0;
+        while (m.find()) {
+            out.append(template, at, m.start());
+            if (m.group(2).equals("%")) {
+                out.append('%');
+            } else {
+                out.append(parts.get(m.group(1) != null ? Integer.parseInt(m.group(1)) - 1 : sequential++));
+            }
+            at = m.end();
+        }
+        return out.append(template.substring(at)).toString();
     }
 
     @Test

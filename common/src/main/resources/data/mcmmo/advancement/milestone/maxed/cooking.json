@@ -5,12 +5,20 @@
       "id": "minecraft:cooked_beef"
     },
     "title": {
-      "text": "Peerless Provisioner",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.cooking", "fallback": "Provisioner"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Cooking. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.cooking", "fallback": "Cooking"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

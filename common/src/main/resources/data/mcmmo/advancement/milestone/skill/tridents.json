@@ -5,12 +5,17 @@
       "id": "minecraft:trident"
     },
     "title": {
-      "text": "Tridents",
+      "translate": "mcmmo.skill.tridents",
+      "fallback": "Tridents",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Tridents.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.tridents", "fallback": "Tridents"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

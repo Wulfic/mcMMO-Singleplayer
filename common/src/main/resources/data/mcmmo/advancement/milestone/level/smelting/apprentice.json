@@ -5,12 +5,20 @@
       "id": "minecraft:blast_furnace"
     },
     "title": {
-      "text": "Apprentice Smelter",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.smelting", "fallback": "Smelter"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Smelting.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.smelting", "fallback": "Smelting"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

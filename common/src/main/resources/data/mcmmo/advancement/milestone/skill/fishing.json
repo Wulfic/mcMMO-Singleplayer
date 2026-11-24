@@ -5,12 +5,17 @@
       "id": "minecraft:fishing_rod"
     },
     "title": {
-      "text": "Fishing",
+      "translate": "mcmmo.skill.fishing",
+      "fallback": "Fishing",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Fishing.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.fishing", "fallback": "Fishing"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

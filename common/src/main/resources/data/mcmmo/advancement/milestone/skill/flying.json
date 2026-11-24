@@ -5,12 +5,17 @@
       "id": "minecraft:elytra"
     },
     "title": {
-      "text": "Flying",
+      "translate": "mcmmo.skill.flying",
+      "fallback": "Flying",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Flying.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.flying", "fallback": "Flying"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

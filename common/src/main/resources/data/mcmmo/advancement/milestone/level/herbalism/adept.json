@@ -5,12 +5,21 @@
       "id": "minecraft:wheat"
     },
     "title": {
-      "text": "Adept Herbalist",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.herbalism", "fallback": "Herbalist"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Herbalism level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.herbalism", "fallback": "Herbalism"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

@@ -5,12 +5,21 @@
       "id": "minecraft:wheat"
     },
     "title": {
-      "text": "Green Thumb Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.herbalism_green_thumb", "fallback": "Green Thumb"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Green Thumb grew stronger (up to 4 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.herbalism_green_thumb", "fallback": "Green Thumb"},
+        {"text": "4"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

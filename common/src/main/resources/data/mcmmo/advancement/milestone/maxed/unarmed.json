@@ -5,12 +5,20 @@
       "id": "minecraft:iron_ingot"
     },
     "title": {
-      "text": "Peerless Brawler",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.unarmed", "fallback": "Brawler"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Unarmed. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.unarmed", "fallback": "Unarmed"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

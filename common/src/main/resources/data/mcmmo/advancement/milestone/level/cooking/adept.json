@@ -5,12 +5,21 @@
       "id": "minecraft:cooked_beef"
     },
     "title": {
-      "text": "Adept Provisioner",
+      "translate": "mcmmo.advancement.level.adept",
+      "fallback": "Adept %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.cooking", "fallback": "Provisioner"}
+      ],
       "color": "green",
       "bold": true
     },
     "description": {
-      "text": "Reached Cooking level 250 or higher.",
+      "translate": "mcmmo.advancement.level.reached.description",
+      "fallback": "Reached %s level %s or higher.",
+      "with": [
+        {"translate": "mcmmo.skill.cooking", "fallback": "Cooking"},
+        {"text": "250"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

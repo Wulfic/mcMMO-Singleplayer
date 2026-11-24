@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_axe"
     },
     "title": {
-      "text": "Critical Strikes Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.axes_critical_strikes", "fallback": "Critical Strikes"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Critical Strikes.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.axes_critical_strikes", "fallback": "Critical Strikes"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

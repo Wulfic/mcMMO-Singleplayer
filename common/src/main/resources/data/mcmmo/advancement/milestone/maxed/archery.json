@@ -5,12 +5,20 @@
       "id": "minecraft:bow"
     },
     "title": {
-      "text": "Peerless Archer",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.archery", "fallback": "Archer"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Archery. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.archery", "fallback": "Archery"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

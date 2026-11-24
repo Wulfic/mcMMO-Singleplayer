@@ -5,12 +5,21 @@
       "id": "minecraft:cooked_beef"
     },
     "title": {
-      "text": "Power Cook Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.cooking_power_cook", "fallback": "Power Cook"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Power Cook grew stronger (up to 5 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.cooking_power_cook", "fallback": "Power Cook"},
+        {"text": "5"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

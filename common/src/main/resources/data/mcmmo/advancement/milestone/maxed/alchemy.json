@@ -5,12 +5,20 @@
       "id": "minecraft:brewing_stand"
     },
     "title": {
-      "text": "Peerless Alchemist",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.alchemy", "fallback": "Alchemist"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Alchemy. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.alchemy", "fallback": "Alchemy"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

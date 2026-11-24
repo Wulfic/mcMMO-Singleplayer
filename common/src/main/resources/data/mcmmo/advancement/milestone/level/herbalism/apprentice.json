@@ -5,12 +5,20 @@
       "id": "minecraft:wheat"
     },
     "title": {
-      "text": "Apprentice Herbalist",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.herbalism", "fallback": "Herbalist"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Herbalism.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.herbalism", "fallback": "Herbalism"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

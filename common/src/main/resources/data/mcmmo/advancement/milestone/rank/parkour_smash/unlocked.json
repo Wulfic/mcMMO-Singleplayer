@@ -5,12 +5,20 @@
       "id": "minecraft:leather_boots"
     },
     "title": {
-      "text": "Smash Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.parkour_smash", "fallback": "Smash"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Smash.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.parkour_smash", "fallback": "Smash"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

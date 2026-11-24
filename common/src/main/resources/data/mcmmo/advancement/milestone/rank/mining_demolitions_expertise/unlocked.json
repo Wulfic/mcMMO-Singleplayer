@@ -5,12 +5,20 @@
       "id": "minecraft:diamond_pickaxe"
     },
     "title": {
-      "text": "Demolitions Expertise Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.mining_demolitions_expertise", "fallback": "Demolitions Expertise"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Demolitions Expertise.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.mining_demolitions_expertise", "fallback": "Demolitions Expertise"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

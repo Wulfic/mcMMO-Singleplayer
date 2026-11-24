@@ -5,12 +5,21 @@
       "id": "minecraft:turtle_scute"
     },
     "title": {
-      "text": "Iron Skin Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.unarmored_iron_skin", "fallback": "Iron Skin"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Iron Skin grew stronger (up to 4 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.unarmored_iron_skin", "fallback": "Iron Skin"},
+        {"text": "4"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

@@ -39,7 +39,15 @@
 # ---------------------------------------------------------------------------------------------
 #
 # 1.21 datapack folders are singular ("advancement"); the icon uses the 1.21 ItemStack codec
-# ({"id": "..."}). Text is literal (this port is English-only) so no client lang file is needed.
+# ({"id": "..."}).
+#
+# TEXT (TODO.md §93 L3): every title and description is {"translate": <key>, "fallback": <English>}, and its parts
+# (the skill's name, the role, the sub-skill's name) are `with` arguments built the same way, so the client reads
+# them in its own language from assets/mcmmo/lang/<code>.json, and a client without mcMMO's assets renders the
+# fallbacks: the English, never a raw key. The English is READ from locale_en_US.properties (the mcmmo.advancement.*
+# keys, and the Overhaul.Name / SubSkill names for the derived mcmmo.skill.* / mcmmo.subskill.* keys); a missing key
+# aborts. After changing any of those strings, run this AND `./gradlew :common:26.3:clientLang --args=--write`.
+# MilestoneAdvancementTranslationTest holds every fallback to en_us.json.
 
 set -euo pipefail
 
@@ -110,53 +118,8 @@ declare -A ICON=(
     [woodcutting]=oak_log
 )
 
-# The role a player of each skill grows into. This is what makes a level plaque specific: the title
-# reads "Master Miner", not "Mining Milestone". Deliberately gender-neutral throughout -- these are
-# titles the player wears, and half the roster's obvious nouns ("Swordsman", "Herdsman") are not.
-declare -A ROLE=(
-    # No [agility] row -- see the ICON table above.
-    [alchemy]=Alchemist
-    [archery]=Archer
-    [axes]=Reaver
-    # NOT "Chef" -- Cooking's own MasterChef sub-skill emits rank plaques titled "Master Chef", and
-    # the Master tier plaque would then be a byte-identical title sitting in the same tab. "Cook"
-    # is out for the reason at the top of this map (it just repeats the skill name).
-    [cooking]=Provisioner
-    [crossbows]=Sharpshooter
-    [excavation]=Excavator
-    [fishing]=Angler
-    [flying]=Aviator
-    [herbalism]=Herbalist
-    # Not "Hunter" -- every other entry here is a role distinct from the skill's own name, and
-    # "Master Hunter" would be the only plaque that just repeats it. Taming already owns "Beast Tamer".
-    [hunter]=Slayer
-    [husbandry]=Rancher
-    [maces]=Crusher
-    [mining]=Miner
-    [parkour]=Freerunner
-    [repair]=Blacksmith
-    [salvage]=Salvager
-    [smelting]=Smelter
-    [spears]=Lancer
-    [stealth]=Prowler
-    [swimming]=Swimmer
-    [swords]=Duelist
-    [taming]="Beast Tamer"
-    [tridents]=Harpooner
-    [unarmed]=Brawler
-    [unarmored]=Ascetic
-    [woodcutting]=Lumberjack
-)
-
 # Skill level tiers. MUST match Milestones.TIER_KEYS / TIER_THRESHOLDS, in order.
 TIER_KEYS=(apprentice adept expert master grandmaster)
-declare -A TIER_NAME=(
-    [apprentice]=Apprentice
-    [adept]=Adept
-    [expert]=Expert
-    [master]=Master
-    [grandmaster]=Grandmaster
-)
 declare -A TIER_THRESHOLD=(
     [apprentice]=100
     [adept]=250
@@ -180,7 +143,8 @@ declare -A TIER_COLOR=(
     [grandmaster]=light_purple
 )
 
-# Power-level tiers (must match Milestones.POWER_TIERS), their icons, and the standing each earns.
+# Power-level tiers (must match Milestones.POWER_TIERS) and their icons. The roles, the tier names and the
+# power standings are the mcmmo.advancement.* keys of locale_en_US.properties (TODO.md §93 L3), with their reasons.
 POWER_TIERS=(500 1000 2000 3500 5000 10000)
 declare -A POWER_ICON=(
     [500]=iron_ingot
@@ -189,23 +153,6 @@ declare -A POWER_ICON=(
     [3500]=emerald
     [5000]=netherite_ingot
     [10000]=nether_star
-)
-declare -A POWER_NAME=(
-    [500]=Rising
-    [1000]=Proven
-    [2000]=Formidable
-    [3500]=Renowned
-    [5000]=Legendary
-    [10000]=Mythic
-)
-# Rendered into the title with a thousands separator; the raw number stays the id.
-declare -A POWER_PRETTY=(
-    [500]=500
-    [1000]="1,000"
-    [2000]="2,000"
-    [3500]="3,500"
-    [5000]="5,000"
-    [10000]="10,000"
 )
 
 # --- helpers ---------------------------------------------------------------------------------
@@ -235,14 +182,59 @@ json_escape() {
 # exactly this on 1.21.11, 26.1.2, 26.2 and 26.3.
 ROOT_BACKGROUND="minecraft:gui/advancements/backgrounds/stone"
 
-# write_adv <outfile> <parent-path|""> <icon> <frame> <color> <title> <desc> <hidden> <show_toast>
-# An empty <parent-path> writes a root (no `parent` key, and the one `background`). The containing
-# directory must already exist (see the bulk mkdir in the generate section).
+# need <key>: the English value of <key> in locale_en_US.properties, into the global `VALUE`. A missing key aborts:
+# a plaque must never ship with a key the client cannot read and a fallback nobody wrote.
+need() {
+    if [[ -z "${LOCALE_STRINGS[$1]+x}" ]]; then
+        echo "error: no locale entry '$1' in locale_en_US.properties" >&2
+        exit 1
+    fi
+    VALUE="${LOCALE_STRINGS[$1]}"
+}
+
+# name_part <client key> <server key>: a `with` argument naming something (a skill, a role, a sub-skill), as one line
+# of JSON into the global `PART`. Its English is <server key>'s; for a role the two keys are the same.
+name_part() {
+    need "$2"
+    json_escape "$VALUE"
+    PART="{\"translate\": \"$1\", \"fallback\": \"$ESCAPED\"}"
+}
+
+# number_part <n>: a plain-text `with` argument (a level, a rank count), into the global `PART`.
+number_part() {
+    PART="{\"text\": \"$1\"}"
+}
+
+# component <key> [<part>...]: the body lines of a title or description, into the global `COMPONENT`: the key, its
+# English as the fallback, and the parts as `with` arguments. write_adv adds the colour after them.
+component() {
+    local key="$1"
+    shift
+    need "$key"
+    json_escape "$VALUE"
+    COMPONENT="      \"translate\": \"$key\",
+      \"fallback\": \"$ESCAPED\","
+    if (( $# > 0 )); then
+        COMPONENT+="
+      \"with\": ["
+        local first=1 arg
+        for arg in "$@"; do
+            (( first )) || COMPONENT+=","
+            first=0
+            COMPONENT+="
+        $arg"
+        done
+        COMPONENT+="
+      ],"
+    fi
+}
+
+# write_adv <outfile> <parent-path|""> <icon> <frame> <color> <title body> <desc body> <hidden> <show_toast>
+# The two bodies come from `component`. An empty <parent-path> writes a root (no `parent` key, and the one
+# `background`). The containing directory must already exist (see the bulk mkdir in the generate section).
 write_adv() {
     local outfile="$1" parent="$2" icon="$3" frame="$4" color="$5"
-    local title desc hidden="$8" toast="$9"
-    json_escape "$6"; title="$ESCAPED"
-    json_escape "$7"; desc="$ESCAPED"
+    local title="$6" desc="$7" hidden="$8" toast="$9"
 
     {
         printf '{\n'
@@ -257,12 +249,12 @@ write_adv() {
         printf '      "id": "minecraft:%s"\n' "$icon"
         printf '    },\n'
         printf '    "title": {\n'
-        printf '      "text": "%s",\n' "$title"
+        printf '%s\n' "$title"
         printf '      "color": "%s",\n' "$color"
         printf '      "bold": true\n'
         printf '    },\n'
         printf '    "description": {\n'
-        printf '      "text": "%s",\n' "$desc"
+        printf '%s\n' "$desc"
         printf '      "color": "yellow"\n'
         printf '    },\n'
         printf '    "frame": "%s",\n' "$frame"
@@ -302,7 +294,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     LOCALE_STRINGS["${line%%=*}"]="${line#*=}"
 done < "$LOCALE"
 
-# SubSkillType enum constant -> its display name from the locale file, into the global `ABILITY`.
+# SubSkillType enum constant -> the locale key of its display name, into the global `ABILITY_KEY`.
 #
 # Mirrors SubSkillType#getConfigName: strip everything up to and including the FIRST underscore
 # (that prefix is the parent skill), then CamelCase the rest. The locale key is
@@ -331,7 +323,7 @@ subskill_display_name() {
         echo "       (add it to locale_en_US.properties, or fix the enum name)" >&2
         exit 1
     fi
-    ABILITY="${LOCALE_STRINGS[$key]}"
+    ABILITY_KEY="$key"
 }
 
 # --- generate --------------------------------------------------------------------------------
@@ -362,47 +354,46 @@ count=0
 
 # The tab itself. Never granted -- it surfaces the moment any milestone beneath it is earned, and
 # `show_toast: false` keeps that from popping a toast of its own.
-write_adv "$ROOT/root.json" "" nether_star task gold \
-    "mcMMO" \
-    "Every milestone you have earned across the twenty-seven skills." \
-    false false
+component mcmmo.advancement.root.title; title="$COMPONENT"
+component mcmmo.advancement.root.description; desc="$COMPONENT"
+write_adv "$ROOT/root.json" "" nether_star task gold "$title" "$desc" false false
 count=$((count + 1))
 
 for skill in "${!ICON[@]}"; do
-    disp="${skill^}"
     icon="${ICON[$skill]}"
-    role="${ROLE[$skill]}"
+    name_part "mcmmo.skill.$skill" "Overhaul.Name.${skill^}"; skill_part="$PART"
+    name_part "mcmmo.advancement.role.$skill" "mcmmo.advancement.role.$skill"; role_part="$PART"
 
-    # Per-skill hub, so the tab is twenty-seven readable branches instead of one 300-wide row.
-    # Never granted; visible once any of its children is earned.
-    write_adv "$ROOT/skill/$skill.json" "root" "$icon" task white \
-        "$disp" \
-        "Your milestones in $disp." \
-        false false
+    # Per-skill hub, so the tab is one readable branch per skill instead of one 300-wide row.
+    # Never granted; visible once any of its children is earned. Its title is the skill's own name.
+    need "Overhaul.Name.${skill^}"
+    json_escape "$VALUE"
+    title="      \"translate\": \"mcmmo.skill.$skill\",
+      \"fallback\": \"$ESCAPED\","
+    component mcmmo.advancement.skill.description "$skill_part"; desc="$COMPONENT"
+    write_adv "$ROOT/skill/$skill.json" "root" "$icon" task white "$title" "$desc" false false
     count=$((count + 1))
 
     for tier in "${TIER_KEYS[@]}"; do
-        tier_name="${TIER_NAME[$tier]}"
         threshold="${TIER_THRESHOLD[$tier]}"
         if [[ "$tier" == "${TIER_KEYS[0]}" ]]; then
             # The first tier is a floor rather than a gate (a configured Level_Interval below 100
             # can fire it earlier), so it must not claim a level it cannot promise.
-            tier_desc="Your first milestone in $disp."
+            component mcmmo.advancement.level.first.description "$skill_part"
         else
-            tier_desc="Reached $disp level $threshold or higher."
+            number_part "$threshold"
+            component mcmmo.advancement.level.reached.description "$skill_part" "$PART"
         fi
+        desc="$COMPONENT"
+        component "mcmmo.advancement.level.$tier" "$role_part"; title="$COMPONENT"
         write_adv "$ROOT/level/$skill/$tier.json" "skill/$skill" "$icon" \
-            "${TIER_FRAME[$tier]}" "${TIER_COLOR[$tier]}" \
-            "$tier_name $role" \
-            "$tier_desc" \
-            true true
+            "${TIER_FRAME[$tier]}" "${TIER_COLOR[$tier]}" "$title" "$desc" true true
         count=$((count + 1))
     done
 
-    write_adv "$ROOT/maxed/$skill.json" "skill/$skill" "$icon" challenge light_purple \
-        "Peerless $role" \
-        "Reached the level cap in $disp. There is nothing left to learn." \
-        true true
+    component mcmmo.advancement.maxed.title "$role_part"; title="$COMPONENT"
+    component mcmmo.advancement.maxed.description "$skill_part"; desc="$COMPONENT"
+    write_adv "$ROOT/maxed/$skill.json" "skill/$skill" "$icon" challenge light_purple "$title" "$desc" true true
     count=$((count + 1))
 done
 
@@ -417,30 +408,29 @@ for entry in "${SUBSKILLS[@]}"; do
         exit 1
     fi
     icon="${ICON[$parent_skill]}"
-    subskill_display_name "$enum_name"   # -> $ABILITY
+    subskill_display_name "$enum_name"   # -> $ABILITY_KEY
     key="${enum_name,,}"
+    name_part "mcmmo.subskill.$key" "$ABILITY_KEY"; ability_part="$PART"
 
-    write_adv "$ROOT/rank/$key/unlocked.json" "skill/$parent_skill" "$icon" goal aqua \
-        "$ABILITY Unlocked" \
-        "You can now use $ABILITY." \
-        true true
+    component mcmmo.advancement.rank.unlocked.title "$ability_part"; title="$COMPONENT"
+    component mcmmo.advancement.rank.unlocked.description "$ability_part"; desc="$COMPONENT"
+    write_adv "$ROOT/rank/$key/unlocked.json" "skill/$parent_skill" "$icon" goal aqua "$title" "$desc" true true
     count=$((count + 1))
 
     # A single-rank ability can never be "improved", so shipping the file would be dead content.
     if (( num_ranks > 1 )); then
-        write_adv "$ROOT/rank/$key/improved.json" "skill/$parent_skill" "$icon" task aqua \
-            "$ABILITY Improved" \
-            "$ABILITY grew stronger (up to $num_ranks ranks)." \
-            true true
+        component mcmmo.advancement.rank.improved.title "$ability_part"; title="$COMPONENT"
+        number_part "$num_ranks"
+        component mcmmo.advancement.rank.improved.description "$ability_part" "$PART"; desc="$COMPONENT"
+        write_adv "$ROOT/rank/$key/improved.json" "skill/$parent_skill" "$icon" task aqua "$title" "$desc" true true
         count=$((count + 1))
     fi
 done
 
 for tier in "${POWER_TIERS[@]}"; do
-    write_adv "$ROOT/power/$tier.json" "root" "${POWER_ICON[$tier]}" challenge gold \
-        "${POWER_NAME[$tier]} (Power ${POWER_PRETTY[$tier]})" \
-        "Your combined level across every skill reached ${POWER_PRETTY[$tier]}." \
-        true true
+    component "mcmmo.advancement.power.$tier.title"; title="$COMPONENT"
+    component "mcmmo.advancement.power.$tier.description"; desc="$COMPONENT"
+    write_adv "$ROOT/power/$tier.json" "root" "${POWER_ICON[$tier]}" challenge gold "$title" "$desc" true true
     count=$((count + 1))
 done
 

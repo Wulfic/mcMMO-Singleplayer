@@ -5,12 +5,20 @@
       "id": "minecraft:bone"
     },
     "title": {
-      "text": "Fast Food Service Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.taming_fast_food_service", "fallback": "Fast Food Service"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Fast Food Service.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.taming_fast_food_service", "fallback": "Fast Food Service"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

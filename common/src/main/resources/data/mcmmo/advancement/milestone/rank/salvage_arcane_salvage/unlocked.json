@@ -5,12 +5,20 @@
       "id": "minecraft:grindstone"
     },
     "title": {
-      "text": "Arcane Salvaging Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.salvage_arcane_salvage", "fallback": "Arcane Salvaging"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Arcane Salvaging.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.salvage_arcane_salvage", "fallback": "Arcane Salvaging"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

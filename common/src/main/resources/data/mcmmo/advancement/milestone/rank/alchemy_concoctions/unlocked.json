@@ -5,12 +5,20 @@
       "id": "minecraft:brewing_stand"
     },
     "title": {
-      "text": "Concoctions Unlocked",
+      "translate": "mcmmo.advancement.rank.unlocked.title",
+      "fallback": "%s Unlocked",
+      "with": [
+        {"translate": "mcmmo.subskill.alchemy_concoctions", "fallback": "Concoctions"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "You can now use Concoctions.",
+      "translate": "mcmmo.advancement.rank.unlocked.description",
+      "fallback": "You can now use %s.",
+      "with": [
+        {"translate": "mcmmo.subskill.alchemy_concoctions", "fallback": "Concoctions"}
+      ],
       "color": "yellow"
     },
     "frame": "goal",

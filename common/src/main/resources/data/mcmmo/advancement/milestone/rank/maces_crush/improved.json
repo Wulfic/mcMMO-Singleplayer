@@ -5,12 +5,21 @@
       "id": "minecraft:mace"
     },
     "title": {
-      "text": "Crush Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.maces_crush", "fallback": "Crush"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Crush grew stronger (up to 4 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.maces_crush", "fallback": "Crush"},
+        {"text": "4"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

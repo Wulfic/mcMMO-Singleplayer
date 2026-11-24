@@ -5,12 +5,17 @@
       "id": "minecraft:skeleton_skull"
     },
     "title": {
-      "text": "Hunter",
+      "translate": "mcmmo.skill.hunter",
+      "fallback": "Hunter",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Hunter.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.hunter", "fallback": "Hunter"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

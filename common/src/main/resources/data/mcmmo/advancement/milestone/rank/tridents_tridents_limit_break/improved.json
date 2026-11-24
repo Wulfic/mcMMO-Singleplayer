@@ -5,12 +5,21 @@
       "id": "minecraft:trident"
     },
     "title": {
-      "text": "Tridents Limit Break Improved",
+      "translate": "mcmmo.advancement.rank.improved.title",
+      "fallback": "%s Improved",
+      "with": [
+        {"translate": "mcmmo.subskill.tridents_tridents_limit_break", "fallback": "Tridents Limit Break"}
+      ],
       "color": "aqua",
       "bold": true
     },
     "description": {
-      "text": "Tridents Limit Break grew stronger (up to 10 ranks).",
+      "translate": "mcmmo.advancement.rank.improved.description",
+      "fallback": "%s grew stronger (up to %s ranks).",
+      "with": [
+        {"translate": "mcmmo.subskill.tridents_tridents_limit_break", "fallback": "Tridents Limit Break"},
+        {"text": "10"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

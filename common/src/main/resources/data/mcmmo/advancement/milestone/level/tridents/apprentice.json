@@ -5,12 +5,20 @@
       "id": "minecraft:trident"
     },
     "title": {
-      "text": "Apprentice Harpooner",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.tridents", "fallback": "Harpooner"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Tridents.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.tridents", "fallback": "Tridents"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

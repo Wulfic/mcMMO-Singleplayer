@@ -5,12 +5,20 @@
       "id": "minecraft:lead"
     },
     "title": {
-      "text": "Apprentice Rancher",
+      "translate": "mcmmo.advancement.level.apprentice",
+      "fallback": "Apprentice %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.husbandry", "fallback": "Rancher"}
+      ],
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your first milestone in Husbandry.",
+      "translate": "mcmmo.advancement.level.first.description",
+      "fallback": "Your first milestone in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.husbandry", "fallback": "Husbandry"}
+      ],
       "color": "yellow"
     },
     "frame": "task",

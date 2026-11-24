@@ -5,12 +5,20 @@
       "id": "minecraft:pointed_dripstone"
     },
     "title": {
-      "text": "Peerless Lancer",
+      "translate": "mcmmo.advancement.maxed.title",
+      "fallback": "Peerless %s",
+      "with": [
+        {"translate": "mcmmo.advancement.role.spears", "fallback": "Lancer"}
+      ],
       "color": "light_purple",
       "bold": true
     },
     "description": {
-      "text": "Reached the level cap in Spears. There is nothing left to learn.",
+      "translate": "mcmmo.advancement.maxed.description",
+      "fallback": "Reached the level cap in %s. There is nothing left to learn.",
+      "with": [
+        {"translate": "mcmmo.skill.spears", "fallback": "Spears"}
+      ],
       "color": "yellow"
     },
     "frame": "challenge",

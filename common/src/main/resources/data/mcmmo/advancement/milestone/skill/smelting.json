@@ -5,12 +5,17 @@
       "id": "minecraft:blast_furnace"
     },
     "title": {
-      "text": "Smelting",
+      "translate": "mcmmo.skill.smelting",
+      "fallback": "Smelting",
       "color": "white",
       "bold": true
     },
     "description": {
-      "text": "Your milestones in Smelting.",
+      "translate": "mcmmo.advancement.skill.description",
+      "fallback": "Your milestones in %s.",
+      "with": [
+        {"translate": "mcmmo.skill.smelting", "fallback": "Smelting"}
+      ],
       "color": "yellow"
     },
     "frame": "task",
