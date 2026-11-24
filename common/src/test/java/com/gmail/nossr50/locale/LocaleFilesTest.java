@@ -50,7 +50,7 @@ class LocaleFilesTest {
     /** Opens each file's section of AI-made strings (TODO.md §93 design 5). */
     static final String MACHINE_MARKER = "# Machine-translated for 2.0.0 - corrections welcome";
     /** Languages with every English server and screen string; grows by a stop's languages (§93 L4 - L7). */
-    static final Set<String> TRANSLATED_IN_FULL = Set.of("de", "es", "fr", "pt_BR", "ru", "zh_CN", "zh_TW", "ja_JP", "ko", "it", "pl", "hu_HU", "lt_LT", "cs_CZ");
+    static final Set<String> TRANSLATED_IN_FULL = Set.of("de", "es", "fr", "pt_BR", "ru", "zh_CN", "zh_TW", "ja_JP", "ko", "it", "pl", "hu_HU", "lt_LT", "cs_CZ", "nl");
     private static final Pattern PROVENANCE =
             Pattern.compile("(?m)^# Human translations: mcMMO-Dev/mcMMO [0-9a-f]{40} \\(GPL-3\\.0\\)");
 
