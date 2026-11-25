@@ -545,6 +545,14 @@ any `1.x` release (85.L); a conventional-commit version bump.
   - **Not run, by plan:** gates 2 / 3 / 14 / 15 / 16 (M2: nothing in a jar's code changed in M1 except
     `fabric.mod.json`'s description). CI itself: only GitHub can run it (M2's dry push).
 
+**M2 (session 144).** Owner, 2026-11-25: *"continue with the project, ask any questions early, you make the major
+technical decisions"*. Asked up front, answered:
+1. **Dry push: now.** `mc/26.x` at `2.0.0-SNAPSHOT` (it cannot tag or release). Undo: `git push origin --delete mc/26.x`.
+2. **Release push: stop for the owner's go.** M2 ends with the whole proof recorded here and committed; the push of
+   `mod_version=2.0.0` (which publishes) waits for an explicit go, even if every gate is green.
+3. **85.L: delete** `mc26.1.2-v1.5.2`, `mc26.2-v1.5.2`, `mc26.3-v1.5.2` once 2.0.0 is published and read back, every
+   asset downloaded and SHA-checked into a local backup first. Releases only: the tags stay.
+
 
 ---
 
