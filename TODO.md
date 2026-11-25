@@ -1893,6 +1893,40 @@ pin is proven by gates 3 / 14 / 15 on that build); a dodge or respawn rule chang
 
 ---
 
+## §95 — the eleventh archive, and the wiki written for 2.0 (session 141) — ⬜ IN PROGRESS
+
+**Owner, 2026-11-25 (session 141):** *"lets first cleanup oldd todo items, and update the wiki. then give me a rundown
+of whats left to complete still before we run final tests"*. Docs only, Tier 1. **Asked first, answered:** the live
+GitHub wiki (last written 2026-07-28, `9a39e445b`; 17 pages stale, 6 missing) is **not** pushed now. `wiki/` is
+updated in the repo this session; right after 2.0.0 publishes (85.J) I back up the live wiki repo and push `wiki/` to
+it, so the live wiki never describes a jar nobody can download. This revises R-k (agents never push the live wiki)
+for that one push. One stop, after M2, with the rundown.
+
+**M1 — the eleventh archive.** Verbatim, on the precedent of §82, §86, §89 and §91. **Rollback anchors:** HEAD
+`2ee55581b`, `TODO.md` blob `c49c30b83` (2,106 lines, LF). Undo while unpushed: `git checkout 2ee55581b -- TODO.md`
+and delete the one new archive file (new, so nothing else is lost).
+- **Moved verbatim** to `plans/completed/TODO-multiversion-through-section-94.md`: the rest of §88 (its header, 88.C's
+  design, C.1 – C.5 pointer, C.6, C.7), §91, §92, §93, §94, and every closed `[x]` open row.
+- **Rewritten live, on purpose:** the archive list, the `§n` resolution sentence, the closed-sections table (rows for
+  88.C C.6 – C.7, §91 – §94), *What's left before 2.0*, the §85 heading, the *Open rows* preamble.
+- **Kept live:** §85's 85.J – 85.M plan; the open rows (`fishing.ice_fishing`, pre-release pins, 85.M jar names,
+  the `Latest` badge); the ship gate; risks; rules; deferred.
+- Splitter (scratchpad s141 `todo95/split.py`): dry-run by default, refuses an existing archive, temp file + replace,
+  and checks each moved block is a byte-exact block of the archive and every non-blank old line is in one of the two.
+
+**M2 — `wiki/` and `README.md` for 2.0** (the 85.M row, moved up: the jar names are fixed by `releaseJars` since 85.I).
+Installation's requirements, jar table and steps per loader (one jar per Minecraft line, every loader inside); README's
+install table; Building-from-Source for Stonecutter (qualified tasks, `build/release/`, the band table); Home.md's
+Fabric-only rows (left by C.7); Hunter.md's *"since Fabric writes"* line; README's `PLAYTEST_G.md` pointers (gate 15
+replaced that plan). The 1.5.2 / 1.4.0 jars stay documented as what they are. Caveat pass on the symptoms (*Fabric
+only*, *requires Fabric API*, `build/libs`, `+mc26`). Proof: the docs guards (`BandDocsMatchRealityTest` and the other
+wiki / README readers) in common 26.3's suite, exit 0, totals read from the XML.
+
+**NOT doing:** renumbering; editing archived text; any code; pushing anything (the live wiki waits for 2.0.0);
+`mod_version` (85.J's).
+
+---
+
 ## Open rows — everything not done, in one place
 
 *Collected by §86 from the closed sections they were raised in. Each was checked against the code before it was
