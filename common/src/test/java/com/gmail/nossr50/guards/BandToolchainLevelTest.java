@@ -28,10 +28,9 @@ import com.gmail.nossr50.util.NodePaths;
  * {@code options.release}) and a fifth in {@code .github/workflows/release.yml}, which was stuck at
  * {@code '21'} on <em>all eight branches including the one that needs 25</em>.
  *
- * <p>{@code release.yml} cannot simply be corrected per branch: it must stay <b>byte-identical</b>
- * on every branch under <b>P19-1</b>, and no single hardcoded number satisfies both sides of the
- * boundary. So the workflow refers to the key and the <em>value</em> is per-band, exactly like
- * {@code minecraft_version}.
+ * <p>So the workflow refers to the key and the <em>value</em> lives in {@code gradle.properties}.
+ * On {@code mc/26.x} the workflow is {@code ci.yml} (TODO.md &sect;97, 85.J): its plan job reads the
+ * key through {@code scripts/release.py}, and every {@code setup-java} installs the plan's output.
  *
  * <p><b>&#9888;&#9888; The assertion that carries the weight is
  * {@link #theCompiledBytecodeTargetsTheDeclaredLevel()}.</b> Checking that the build handed us a
@@ -54,8 +53,9 @@ class BandToolchainLevelTest {
     /** Relative to the project dir, which Gradle sets as the test working directory. */
     private static final Path GRADLE_PROPERTIES = NodePaths.repo("gradle.properties");
 
-    private static final Path RELEASE_WORKFLOW =
-            NodePaths.repo(".github", "workflows", "release.yml");
+    private static final Path CI_WORKFLOW = NodePaths.repo(".github", "workflows", "ci.yml");
+
+    private static final Path RELEASE_TOOL = NodePaths.repo("scripts", "release.py");
 
     /** {@code java_version=25} — ignores comment lines. */
     private static final Pattern JAVA_VERSION =
@@ -71,13 +71,21 @@ class BandToolchainLevelTest {
             Pattern.compile("^\\s*java-version\\s*:\\s*['\"]?(\\d+)['\"]?\\s*$", Pattern.MULTILINE);
 
     /**
-     * The step must write the value it read into {@code $GITHUB_OUTPUT}, or the output is empty.
+     * The plan job's declared output. Without it {@code needs.plan.outputs.java_version} is empty.
      *
-     * <p>&#9888; This exists because its absence was <em>measured</em> vacuous: deleting the export
-     * left the suite green, since the two obvious assertions still matched other text in the file.
+     * <p>&#9888; This exists because the export's absence was <em>measured</em> vacuous on
+     * {@code release.yml}: deleting it left the suite green, since the other assertions still
+     * matched other text in the file.
      */
-    private static final Pattern JDK_OUTPUT_EXPORT =
-            Pattern.compile("java_version=\\$\\w+\"?\\s*>>\\s*\"?\\$GITHUB_OUTPUT");
+    private static final Pattern PLAN_EXPORTS_JAVA = Pattern.compile(
+            "(?m)^      java_version: \\$\\{\\{ steps\\.plan\\.outputs\\.java_version }}$");
+
+    /** Every JDK the workflow installs must be the planned one. */
+    private static final String PLANNED_JDK = "java-version: ${{ needs.plan.outputs.java_version }}";
+
+    /** A job's {@code needs:} that includes the plan job: {@code needs: plan} or {@code needs: [plan, ...]}. */
+    private static final Pattern NEEDS_PLAN =
+            Pattern.compile("(?m)^    needs: (plan|\\[(?:[\\w-]+, )*plan(?:, [\\w-]+)*\\])$");
 
     /** The class-file major version for Java N is N + 44 (Java 8 is 52, 21 is 65, 25 is 69). */
     private static final int CLASS_FILE_MAJOR_OFFSET = 44;
@@ -127,63 +135,62 @@ class BandToolchainLevelTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // The half P19-1 needs: release.yml states no band's number, on any branch.
+    // The workflow states no number of its own: the plan reads java_version and hands it on.
     // -----------------------------------------------------------------------------------------
 
     @Test
-    void theReleaseWorkflowPinsNoJdkLevelOfItsOwn() {
-        final String yaml = read(RELEASE_WORKFLOW);
+    void theCiWorkflowPinsNoJdkLevelOfItsOwn() {
+        final String yaml = read(CI_WORKFLOW);
         final Matcher m = HARDCODED_JAVA_VERSION.matcher(yaml);
-        assertFalse(m.find(), () -> RELEASE_WORKFLOW + " hardcodes java-version: "
-                + m.group(1) + ". That number is PER-BAND -- 26.x needs 25, the 1.21.x bands need "
-                + "21 -- and this file must stay byte-identical on every branch under P19-1, so no "
-                + "literal can be correct everywhere. It was pinned '21' on all eight branches "
-                + "including the one needing 25, and nothing said so. Read java_version out of "
-                + "gradle.properties instead; see ruling R-aa.");
-    }
-
-    @Test
-    void theReleaseWorkflowReadsTheLevelFromGradleProperties() {
-        final String yaml = read(RELEASE_WORKFLOW);
-        assertTrue(yaml.contains("java_version=") && yaml.contains("gradle.properties"),
-                () -> RELEASE_WORKFLOW + " no longer reads java_version out of gradle.properties. "
-                        + "Without that step setup-java has no per-band level to install and the "
-                        + "workflow either pins a number (which P19-1 forbids) or installs the "
-                        + "runner's default (which nothing declares).");
-        assertTrue(yaml.contains("steps.jdk.outputs.java_version"),
-                () -> RELEASE_WORKFLOW + " reads java_version but no longer feeds it to setup-java "
-                        + "via steps.jdk.outputs.java_version. Reading a value and not using it is "
-                        + "the shape of every vacuous guard in this repository.");
-        // ⚠️ The step must EXPORT the value, not merely read it. Measured 2026-08-26: without this
-        // assertion, deleting the $GITHUB_OUTPUT write left the whole suite green -- the two checks
-        // above still matched, because `grep -E '^java_version='` contains the string "java_version="
-        // and the setup-java line still referenced an output that no longer existed. The workflow
-        // would have installed nothing and failed only in CI, on a real release run.
-        assertTrue(JDK_OUTPUT_EXPORT.matcher(yaml).find(),
-                () -> RELEASE_WORKFLOW + " reads java_version and references "
-                        + "steps.jdk.outputs.java_version, but never WRITES java_version to "
-                        + "$GITHUB_OUTPUT. A step output that is never exported is empty, and "
-                        + "setup-java would be handed an empty java-version on every release run.");
+        final boolean hardcoded = m.find();
+        assertFalse(hardcoded, () -> CI_WORKFLOW + " hardcodes java-version: " + m.group(1)
+                + ". The level is declared once, in gradle.properties (java_version); a literal here "
+                + "is a second copy that goes stale, as release.yml's '21' did on all eight branches "
+                + "including the one needing 25. See ruling R-aa.");
     }
 
     /**
-     * The reading step must come BEFORE {@code setup-java}, or it cannot inform it.
-     *
-     * <p>Ordering assertions look pedantic until they fire. {@code BandVersionLabelTest} carries the
-     * same shape for the stale-{@code mod_version} refusal, and it exists because moving that step
-     * below the tag push silently disarmed it.
+     * The plan job EXPORTS the level {@code scripts/release.py} read out of {@code gradle.properties},
+     * and every {@code setup-java} installs that output.
      */
     @Test
-    void theLevelIsReadBeforeTheJdkIsInstalled() {
-        final String yaml = read(RELEASE_WORKFLOW);
-        final int read = yaml.indexOf("Read the JDK level this band builds with");
-        final int setup = yaml.indexOf("actions/setup-java@");
-        assertTrue(read >= 0, () -> RELEASE_WORKFLOW + " no longer has the \"Read the JDK level "
-                + "this band builds with\" step.");
-        assertTrue(setup >= 0, () -> RELEASE_WORKFLOW + " no longer sets up a JDK at all.");
-        assertTrue(read < setup, () -> RELEASE_WORKFLOW + " reads the JDK level AFTER installing a "
-                + "JDK. setup-java has to know the level before it installs anything, so in that "
-                + "order the workflow silently builds with whatever the runner defaults to.");
+    void theCiWorkflowInstallsTheLevelThePlanRead() {
+        final String yaml = read(CI_WORKFLOW);
+        assertTrue(PLAN_EXPORTS_JAVA.matcher(yaml).find(), () -> CI_WORKFLOW + " no longer declares "
+                + "the plan job output java_version: ${{ steps.plan.outputs.java_version }}. An output "
+                + "that is never declared is empty, and setup-java would be handed nothing.");
+        final int setups = count(yaml, "uses: actions/setup-java@");
+        assertTrue(setups > 0, () -> CI_WORKFLOW + " no longer sets up a JDK at all.");
+        assertEquals(setups, count(yaml, PLANNED_JDK), () -> "every setup-java in " + CI_WORKFLOW
+                + " must say " + PLANNED_JDK + ", or it installs a level nothing declares.");
+        final String tool = read(RELEASE_TOOL);
+        assertTrue(tool.contains("props.get(\"java_version\"") && tool.contains("\"java_version\": band.java_version"),
+                () -> RELEASE_TOOL + " no longer reads java_version out of gradle.properties into the "
+                        + "plan's java_version output. Reading a value and not using it is the shape of "
+                        + "every vacuous guard in this repository.");
+    }
+
+    /**
+     * Every job that installs a JDK must need the plan job, or the output it installs is empty.
+     *
+     * <p>Ordering assertions look pedantic until they fire. {@code BandVersionLabelTest} carries the
+     * same shape for the stale-{@code mod_version} refusal.
+     */
+    @Test
+    void everyJobThatInstallsAJdkNeedsThePlan() {
+        final String yaml = read(CI_WORKFLOW);
+        final int jobsAt = yaml.indexOf("\njobs:\n");
+        assertTrue(jobsAt >= 0, () -> CI_WORKFLOW + " has no jobs: block.");
+        int checked = 0;
+        for (String job : yaml.substring(jobsAt).split("\n(?=  [a-z][\\w-]*:\n)")) {
+            if (job.contains("uses: actions/setup-java@")) {
+                checked++;
+                assertTrue(NEEDS_PLAN.matcher(job).find(), () -> "a job in " + CI_WORKFLOW
+                        + " installs a JDK without needing the plan job: " + job.lines().findFirst().orElse(""));
+            }
+        }
+        final int jdkJobs = checked;
+        assertTrue(jdkJobs >= 2, () -> "expected the test and jars jobs to install a JDK; found " + jdkJobs);
     }
 
     // -----------------------------------------------------------------------------------------
@@ -195,7 +202,7 @@ class BandToolchainLevelTest {
         final String raw = rawJavaVersion();
         assertTrue(raw.matches("\\d+"), () -> "gradle.properties has java_version='" + raw
                 + "'. Write the major version alone, e.g. java_version=21 -- both build.gradle and "
-                + "release.yml parse it as a plain integer.");
+                + "scripts/release.py parse it as a plain integer.");
         final int level = Integer.parseInt(raw);
         assertTrue(level >= 21, () -> "gradle.properties declares java_version=" + level
                 + ". No supported band builds below Java 21 (the 1.21.x line's requirement), so "
@@ -214,7 +221,7 @@ class BandToolchainLevelTest {
         final Matcher m = JAVA_VERSION.matcher(read(GRADLE_PROPERTIES));
         assertTrue(m.find(), () -> GRADLE_PROPERTIES + " declares no java_version. It is a PER-BAND "
                 + "fact (26.x needs 25, the 1.21.x bands need 21) that build.gradle and "
-                + "release.yml both read from there -- see ruling R-aa. build.gradle refuses to "
+                + "scripts/release.py both read from there -- see ruling R-aa. build.gradle refuses to "
                 + "configure without it, so a green run here with the key missing is impossible; "
                 + "if you are reading this, the key was removed and something re-added a literal.");
         return m.group(1).trim();
@@ -239,5 +246,13 @@ class BandToolchainLevelTest {
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read " + path.toAbsolutePath(), e);
         }
+    }
+
+    private static int count(String haystack, String needle) {
+        int n = 0;
+        for (int at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length())) {
+            n++;
+        }
+        return n;
     }
 }

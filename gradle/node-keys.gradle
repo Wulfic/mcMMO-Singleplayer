@@ -150,7 +150,7 @@ processResources {
 if (!project.hasProperty('java_version')) {
     throw new GradleException(
             "gradle.properties declares no java_version. It is a PER-BAND fact (26.x needs 25, the " +
-            "1.21.x bands need 21) and both the build scripts and .github/workflows/release.yml read it " +
+            "1.21.x bands need 21) and both the build scripts and scripts/release.py (CI's JDK) read it " +
             "from there -- see ruling R-aa. Add java_version=<n> rather than reinstating a literal.")
 }
 def declaredJavaVersion = project.java_version.toString().trim()

@@ -82,8 +82,15 @@ class BandVersionLabelTest {
     private static final Path FABRIC_MOD_JSON =
             NodePaths.processedResources().resolve(Path.of("fabric.mod.json"));
 
-    private static final Path RELEASE_WORKFLOW =
-            NodePaths.repo(".github", "workflows", "release.yml");
+    private static final Path CI_WORKFLOW = NodePaths.repo(".github", "workflows", "ci.yml");
+
+    private static final Path RELEASE_TOOL = NodePaths.repo("scripts", "release.py");
+
+    private static final Path RELEASE_TOOL_TEST = NodePaths.repo("scripts", "test_release.py");
+
+    /** release.py's R-t refusal: a bare version whose tag points at another commit raises, never warns. */
+    private static final Pattern STALE_REFUSAL = Pattern.compile(
+            "if tags\\[tag\\] != head:\\n\\s+raise ReleaseError\\(f\"\\{tag\\} already shipped commit");
 
     /** {@code 1.0.0} or {@code 1.0.0-SNAPSHOT} — three unpadded numeric segments, nothing else. */
     private static final Pattern FORK_MOD_VERSION =
@@ -300,25 +307,20 @@ class BandVersionLabelTest {
     }
 
     /**
-     * The resolved {@code mod_version} may differ from the one in {@code gradle.properties} in exactly
-     * one way: {@code release.yml} builds with {@code -Pmod_version=<base minus -SNAPSHOT>}. Any other
-     * difference is real drift — a stale configuration cache, or a hand-typed {@code -P} override that
-     * would silently mint a jar named after a version nobody declared.
-     *
-     * <p>This is the check the old cross-assertion was making by accident, against the wrong operand.
-     * Kept separate so the legal override is expressible without weakening the label comparison.
+     * The resolved {@code mod_version} is exactly the one in {@code gradle.properties} (TODO.md &sect;97,
+     * D1). Nothing overrides it any more: the old {@code release.yml} built with
+     * {@code -Pmod_version=<base minus -SNAPSHOT>}, while {@code ci.yml} builds the declared value and
+     * releases it only when it is bare. Any difference is drift: a stale configuration cache, or a
+     * hand-typed {@code -P} override that would mint a jar named after a version nobody declared.
      */
     @Test
-    void theResolvedModVersionIsTheDeclaredOneOrItsReleaseForm() {
-        final String resolved = resolvedModVersion();
-        final String declared = modVersion();
-        assertTrue(
-                isDeclaredModVersionOrReleaseForm(declared, resolved),
-                "build.gradle resolved mod_version to \"" + resolved + "\", but gradle.properties "
-                        + "declares \"" + declared + "\". The only legal difference is release.yml "
-                        + "stripping -SNAPSHOT (which would give \"" + stripSnapshot(declared)
-                        + "\"). Anything else means a stale configuration cache or a -Pmod_version "
-                        + "override that would name the jar after an undeclared version.");
+    void theResolvedModVersionIsExactlyTheDeclaredOne() {
+        assertEquals(
+                modVersion(),
+                resolvedModVersion(),
+                "build.gradle resolved a different mod_version than gradle.properties declares. That "
+                        + "means a stale configuration cache or a -Pmod_version override, and the jar would "
+                        + "be named after an undeclared version. Nothing strips -SNAPSHOT any more (D1).");
     }
 
     /**
@@ -370,52 +372,41 @@ class BandVersionLabelTest {
      * clones had already fetched, orphaned the previous release as a same-tag draft, and reported
      * success. A gate that can be deleted without anything going red is the same as no gate.
      *
-     * <p><b>The ORDERING is asserted, not just the presence.</b> The check is only meaningful
-     * <em>before</em> the tag is pushed — the tag step force-deletes and re-pushes the ref, so the
-     * same comparison run afterwards would always find the tag already on this run's commit and pass.
-     * Moving the step down would leave a green, entirely vacuous guard.
+     * <p><b>On {@code mc/26.x} (TODO.md &sect;97, D1)</b> the refusal is {@code scripts/release.py}'s
+     * plan: a bare {@code mod_version} whose tag already points at another commit RAISES, and the run
+     * fails before anything is built or tagged. A re-run of the same commit still plans a release
+     * (publish then checks the release is whole), which is what {@code workflow_dispatch} is for.
+     * {@code scripts/test_release.py} drives the refusal with its bad input; this guard holds the
+     * wiring that makes it a gate: the refusal raises (never a warning), its test exists, the plan
+     * job runs it, and nothing can tag or publish except a job that needs the plan and its verdict.
      */
     @Test
-    void theReleaseWorkflowRefusesAStaleModVersion() {
-        final String workflow = read(RELEASE_WORKFLOW);
+    void theCiWorkflowRefusesAStaleModVersionBeforeAnythingIsTagged() {
+        final String tool = read(RELEASE_TOOL);
+        assertTrue(STALE_REFUSAL.matcher(tool).find(), RELEASE_TOOL + " no longer RAISES when a bare "
+                + "mod_version's tag already shipped another commit. Without it, a forgotten bump is a "
+                + "silent no-release (or worse) instead of a red run. See ruling R-t, TODO.md Phase 13.");
+        assertTrue(read(RELEASE_TOOL_TEST).contains("def test_a_forgotten_bump_fails_loudly("),
+                RELEASE_TOOL_TEST + " no longer feeds the refusal its bad input; a gate nobody fails is "
+                        + "the same as no gate.");
 
-        final int refusal = workflow.indexOf("- name: Refuse a stale mod_version");
-        assertTrue(
-                refusal >= 0,
-                "release.yml no longer has the \"Refuse a stale mod_version\" step. Without it, "
-                        + "pushing without bumping mod_version silently re-points an existing tag and "
-                        + "replaces that band's release — and the run still goes green. See TODO.md "
-                        + "Phase 13.");
-
-        final int tagPush = workflow.indexOf("- name: Create and push tag");
-        assertTrue(tagPush >= 0, "release.yml no longer has the \"Create and push tag\" step.");
-        assertTrue(
-                refusal < tagPush,
-                "release.yml runs \"Refuse a stale mod_version\" AFTER \"Create and push tag\". The "
-                        + "tag step force-deletes and re-pushes the ref, so by then the tag always "
-                        + "points at this run's commit and the check can never fail. Move it back "
-                        + "above the tag step.");
-
-        final String body = workflow.substring(refusal, tagPush);
-        assertTrue(
-                body.contains("GITHUB_SHA"),
-                "the refusal step no longer compares the existing tag against GITHUB_SHA. Reduced to "
-                        + "a bare existence check it would also reject a legitimate re-run of the "
-                        + "same commit, which is what workflow_dispatch is for.");
-        // ⚠️ Scoped to the REFUSAL BRANCH, not to the whole step. The step opens with a
-        // fail-closed guard on an empty TAG that also ends in `exit 1`, so a bare
-        // body.contains("exit 1") stays true when the refusal itself is changed to exit 0 — the
-        // assertion passes while the gate waves the release through. Measured: mutation M4 scored
-        // NOT CAUGHT against exactly that weaker form on 2026-08-18.
-        final int refusalBranch = body.indexOf("::error::mod_version ");
-        assertTrue(
-                refusalBranch >= 0,
-                "the refusal step no longer emits its ::error:: for an already-shipped mod_version, "
-                        + "so a forgotten bump would produce no annotation to read.");
-        assertTrue(
-                body.substring(refusalBranch).contains("exit 1"),
-                "the refusal branch no longer exits non-zero: it reports that the version already "
-                        + "shipped and then releases anyway — a warning, not a gate.");
+        final String workflow = read(CI_WORKFLOW);
+        final int plan = workflow.indexOf("python3 scripts/release.py plan ");
+        final int releaseJob = workflow.indexOf("\n  release:\n");
+        assertTrue(plan >= 0, CI_WORKFLOW + " no longer runs scripts/release.py plan.");
+        assertTrue(releaseJob > plan, CI_WORKFLOW + " has no release job after the plan.");
+        final String release = workflow.substring(releaseJob);
+        assertTrue(release.contains("needs: [plan, test, jars]")
+                        && release.contains("needs.plan.outputs.release == 'true'"),
+                "the release job no longer needs the plan and its release verdict: it could tag and "
+                        + "publish a version the plan refused.");
+        assertEquals(1, workflow.split("scripts/release.py publish ", -1).length - 1,
+                "publish must appear exactly once, in the release job.");
+        assertTrue(release.contains("scripts/release.py publish "),
+                "publish runs outside the release job, where nothing gates it on the plan.");
+        assertFalse(workflow.contains("git tag ") || workflow.contains("git push"),
+                CI_WORKFLOW + " tags or pushes by itself. Only release.py publish may tag, after its "
+                        + "own checks; a tag step in the workflow is exactly what R-t's ordering rule was about.");
     }
 
     /**
@@ -470,11 +461,10 @@ class BandVersionLabelTest {
 
         final List<String> declared = declaredBandVersions();
         final String expectedLabel = expectedBandLabel(declared);
-        // ⚠️ resolvedModVersion(), NOT modVersion(). release.yml builds with -Pmod_version=<base minus
-        // -SNAPSHOT>, so rebuilding this from gradle.properties' text asserts a string the release path
-        // can never produce. That is not hypothetical: it failed every band's Build step and is why
-        // Phase 10's rename never reached a release. The declared-vs-resolved relationship is checked
-        // by theResolvedModVersionIsTheDeclaredOneOrItsReleaseForm(); this assertion is about the LABEL.
+        // ⚠️ resolvedModVersion(), NOT modVersion(): this assertion is about the LABEL, built on what
+        // Gradle resolved. Rebuilding it from gradle.properties' text failed every band's release
+        // build back when release.yml overrode mod_version (Phase 10). The declared-vs-resolved
+        // relationship is checked by theResolvedModVersionIsExactlyTheDeclaredOne().
         final String expected = resolvedModVersion() + "+" + expectedLabel;
 
         assertEquals(
@@ -508,33 +498,19 @@ class BandVersionLabelTest {
     // -----------------------------------------------------------------------------------------
 
     /**
-     * The declared-vs-resolved rule, driven with values no real build produces. Without this, the rule
-     * added alongside it would be a pure tautology on every developer machine — which is precisely how
-     * the defect it replaces survived review on five branches.
+     * {@link #stripSnapshot} is what {@link #theModVersionIsThisForksOwnUnpaddedSemver()} round-trips
+     * through Fabric, so it must strip a SUFFIX and nothing else.
+     *
+     * <p>The declared-vs-resolved converse moved with the release path (D1): {@code scripts/release.py}
+     * refuses a {@code --version} other than {@code mod_version} in {@code publish} and {@code check-jars},
+     * and {@code scripts/test_release.py} feeds it one. In this class the two operands are the same
+     * string by construction on every build, so a converse here would test {@code String.equals}.
      */
     @Test
-    void theModVersionRuleAcceptsOnlyTheSnapshotStrip() {
-        // The two legal shapes: a local build (no override) and the release build (-SNAPSHOT stripped).
-        assertTrue(isDeclaredModVersionOrReleaseForm("2.2.050-SNAPSHOT", "2.2.050-SNAPSHOT"));
-        assertTrue(isDeclaredModVersionOrReleaseForm("2.2.050-SNAPSHOT", "2.2.050"));
-
-        // ⚠️ Honest limitation, stated rather than papered over: NO test in this class can catch a
-        // revert of resolvedModVersion() back to modVersion(). In the local form the two return the
-        // same string by construction, so any assertion distinguishing them is either tautological or
-        // testing nothing. The only thing that catches it is running the RELEASE form — which is why
-        // TODO §10.7e amends the ship gate to pass -Pmod_version. A local guard here would be
-        // decoration, and decoration gets refactored away as dead code.
-
-        // A hand-typed override that names an undeclared version must be rejected.
-        assertFalse(isDeclaredModVersionOrReleaseForm("2.2.050-SNAPSHOT", "9.9.999"));
-        assertFalse(isDeclaredModVersionOrReleaseForm("2.2.050-SNAPSHOT", "2.2.051"));
-        // Stripping must be a suffix operation, not a substring one.
-        assertFalse(isDeclaredModVersionOrReleaseForm("2.2.050-SNAPSHOT", "2.2.050-SNAPSHOT-1"));
-        // A non-SNAPSHOT declaration grants no strip licence at all.
-        assertFalse(isDeclaredModVersionOrReleaseForm("2.2.050", "2.2.049"));
-
+    void theSnapshotStripIsASuffixOperation() {
         assertEquals("2.2.050", stripSnapshot("2.2.050-SNAPSHOT"));
         assertEquals("2.2.050", stripSnapshot("2.2.050"), "stripping must be idempotent");
+        assertEquals("2.2.050-SNAPSHOT-1", stripSnapshot("2.2.050-SNAPSHOT-1"), "a suffix, not a substring");
     }
 
     @Test
@@ -675,15 +651,6 @@ class BandVersionLabelTest {
         return version.endsWith("-SNAPSHOT")
                 ? version.substring(0, version.length() - "-SNAPSHOT".length())
                 : version;
-    }
-
-    /**
-     * Whether {@code resolved} is {@code declared}, or {@code declared} with {@code -SNAPSHOT} removed
-     * — the one transformation {@code release.yml} performs. Extracted so the converse check can drive
-     * it with values no real build produces.
-     */
-    private static boolean isDeclaredModVersionOrReleaseForm(String declared, String resolved) {
-        return resolved.equals(declared) || resolved.equals(stripSnapshot(declared));
     }
 
     /**

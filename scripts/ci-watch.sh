@@ -21,7 +21,7 @@
 #   ./scripts/ci-watch.sh --self-test    # prove this script can report failure
 #   ./scripts/ci-watch.sh --mutate       # + prove each case can actually fail
 #
-# ⚠️ IT LOOKS FOR A RUN BEFORE IT CONSULTS release.yml's paths: FILTER, and that
+# ⚠️ IT LOOKS FOR A RUN BEFORE IT CONSULTS the workflow's paths: FILTER, and that
 # order is the fix for TODO §12.1 rather than a preference. GitHub evaluates
 # `paths:` across every commit in a push and stamps the run with the push's HEAD
 # sha, so a real run's head commit can itself be docs-only. Consulting the filter
@@ -39,8 +39,10 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-WORKFLOW_NAME="Build & Release"
-WORKFLOW_FILE=".github/workflows/release.yml"
+# ci.yml replaced the per-line release.yml on mc/26.x (TODO.md §97). It has NO paths filter, so every push
+# to the band expects a run, and push_triggers_release answers 0 without reading the range.
+WORKFLOW_NAME="CI"
+WORKFLOW_FILE=".github/workflows/ci.yml"
 POLL_SECONDS="${CI_WATCH_POLL_SECONDS:-15}"
 TIMEOUT_SECONDS="${CI_WATCH_TIMEOUT_SECONDS:-1800}"
 # How long to keep looking for a run to appear before deciding there is none.
@@ -97,7 +99,7 @@ resolve_push_range() {
   printf '%s..%s' "$base" "$sha"
 }
 
-# Does anything in the pushed RANGE match release.yml's paths: filter?
+# Does anything in the pushed RANGE match the workflow's paths: filter? (No filter at all: always yes.)
 #   0 = yes, a run was expected   1 = no, provably nothing matches   2 = unknown
 # A docs-only push legitimately produces no run. That is a DIFFERENT answer from
 # "the run is missing", and conflating them is exactly the failure this guards.
@@ -111,11 +113,16 @@ import sys, yaml
 doc = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
 # `on` is parsed as the boolean True by YAML 1.1 -- look for both spellings.
 on = doc.get("on", doc.get(True, {})) or {}
-for p in (on.get("push", {}) or {}).get("paths", []) or []:
+push = on.get("push", {}) or {}
+if "paths" not in push and "paths-ignore" not in push:
+    print("__EVERY_PUSH__")   # no filter: every push builds
+for p in push.get("paths", []) or []:
     print(p)
 PY
 )" || return 2
   [ -n "$patterns" ] || return 2
+  # ⚠️ Only the sentinel line, never "an empty filter": an unreadable file printed nothing and is still 2 above.
+  [ "$patterns" = "__EVERY_PUSH__" ] && return 0
 
   range="$(resolve_push_range "$sha")" || return 2
   # `git log --name-only` is the UNION over the commits, not the net diff. A file
@@ -204,9 +211,9 @@ PY
   }
 
   local ok fail_run running
-  ok='[{"databaseId":1,"headSha":"deadbeef","status":"completed","conclusion":"success","workflowName":"Build & Release","url":"u"}]'
-  fail_run='[{"databaseId":2,"headSha":"deadbeef","status":"completed","conclusion":"failure","workflowName":"Build & Release","url":"u"}]'
-  running='[{"databaseId":3,"headSha":"deadbeef","status":"in_progress","conclusion":"","workflowName":"Build & Release","url":"u"}]'
+  ok='[{"databaseId":1,"headSha":"deadbeef","status":"completed","conclusion":"success","workflowName":"CI","url":"u"}]'
+  fail_run='[{"databaseId":2,"headSha":"deadbeef","status":"completed","conclusion":"failure","workflowName":"CI","url":"u"}]'
+  running='[{"databaseId":3,"headSha":"deadbeef","status":"in_progress","conclusion":"","workflowName":"CI","url":"u"}]'
 
   # THE CASE THIS SHELL'S OWN ENVIRONMENT CANNOT TEST.
   # Every check above already passes with the path bridge broken, because a

@@ -3,7 +3,7 @@
   "id": "mcmmo",
   "version": "${version}",
   "name": "mcMMO",
-  "description": "mcMMO reborn as a singleplayer Fabric mod: RPG skills, leveling, and active abilities for vanilla Minecraft.",
+  "description": "mcMMO reborn as a singleplayer mod: RPG skills, leveling, and active abilities for vanilla Minecraft.",
   "authors": [
     "nossr50",
     "mcMMO contributors"

@@ -74,8 +74,9 @@ tasks.withType(Test).configureEach {
     // the build's label logic instead of reimplementing it — a reimplementation would keep passing
     // if the real rule above broke. Captured into locals: reading `project` from a task's
     // execution-time closure is what the configuration cache rejects.
-    // ⚠️ mod_version is handed over SEPARATELY from gradle.properties' text, because the release path
-    // overrides it: release.yml builds with -Pmod_version=<base minus -SNAPSHOT>. A guard that rebuilt
+    // ⚠️ mod_version is handed over SEPARATELY from gradle.properties' text. The old release path
+    // overrode it (release.yml built with -Pmod_version=<base minus -SNAPSHOT>); ci.yml does not
+    // (TODO.md §97 D1), and BandVersionLabelTest now asserts the two are equal. A guard that rebuilt
     // the expected string from the FILE therefore compared 2.2.050-SNAPSHOT+mc<band> against the
     // 2.2.050+mc<band> the build really produced, and failed on the release path ONLY — green on every
     // developer machine, red on all four bands' Build step, which is how it shipped to five branches
@@ -128,14 +129,14 @@ tasks.withType(Test).configureEach {
 
     // ⚠️⚠️ A FILE A GUARD TEST READS MUST BE DECLARED AS A TASK INPUT, or Gradle does not know the
     // test depends on it — and with org.gradle.caching=true it serves a CACHED PASS after that file
-    // changes. BandVersionLabelTest asserts release.yml still refuses a stale mod_version; measured
+    // changes. BandVersionLabelTest asserts ci.yml + release.py still refuse a stale mod_version; measured
     // 2026-08-18, three mutations of that workflow (deleting the refusal step, moving it below the
     // tag push, turning its exit 1 into exit 0) ALL scored "not caught" — not because the assertions
     // were wrong, but because :test never re-ran. A guard that cannot re-run is decoration.
     //
     // gradle.properties needs no entry here: mcmmo.build.version above already changes with it.
     // fabric.mod.json rides in on processResources' output, which is already a test input.
-    // TODO.md 67.1. WIDENED from release.yml alone to the whole directory:
+    // TODO.md 67.1. WIDENED from release.yml (then the only workflow) alone to the whole directory:
     // WorkflowYamlWellFormedTest reads EVERY workflow, because the defect it caught -- a key
     // left behind with nothing under it, which GitHub refuses outright -- landed in
     // drift-audit.yml, a file that was not an input to :test by any route. Declaring only the
@@ -219,7 +220,7 @@ tasks.withType(Test).configureEach {
     // Step 4 attaches through an EXTERNAL HELPER PROCESS on Windows, once per fork, and four forks
     // race that spawn. Measured on mc/1.21.10 (2026-08-25): 449 of 1846 tests red with
     // "Could not self-attach to current VM using external process", then 1846/0 on a clean re-run of
-    // the same commit. A red that size reads exactly like a real regression, and release.yml runs
+    // the same commit. A red that size reads exactly like a real regression, and ci.yml runs
     // this suite on every push -- so the real failure mode is a genuine regression being re-run away
     // as "probably the flake".
     //

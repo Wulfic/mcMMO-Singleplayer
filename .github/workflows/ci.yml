@@ -1,0 +1,178 @@
+# CI for the band branch mc/26.x (TODO.md §97, 85.J). Shape from ../CTCL 10765e8 .github/workflows/ci.yml.
+#
+# plan    - scripts/release.py plan: the version, whether it releases, the tag, the nodes, the jars (D1, TODO.md §97):
+#           X-SNAPSHOT builds and never releases; a bare X releases as v<X>+26.1-26.3 when that tag is free. A bare X
+#           whose tag already shipped another commit FAILS here (ruling R-t), before anything is built or tagged.
+# test    - gate 1, one job per node: each branch's build in its own Gradle invocation, then the JUnit XML totals.
+#           Gradle's exit code is not the verdict: a node whose branch ran zero tests fails.
+# jars    - releaseJars (one jar per Minecraft line, every loader in it), staged only if build/release holds exactly
+#           the planned jars, and check-jars proves each one's metadata.
+# release - when plan says so: tag + publish every jar as Latest, read the release and the badge back, then delete
+#           the band's older 2.x releases (owner, session 143: keep only the newest). Never a 1.x tag.
+#
+# NOT here, by decision (TODO.md §97 D2): gates 2, 3, 14, 15 and 16. They run on a person's machine before the push
+# and are recorded in TODO.md (AGENTS.md: launch the game before a release push).
+#
+# Stonecutter: a bare task name runs in every node, so every task is qualified (:<branch>:<node>:build, :releaseJars).
+# scripts/test_ci_workflow.py enforces that, and the step order below.
+name: CI
+
+# No paths filter: every push to the band runs, so scripts/ci-watch.sh can always expect a run.
+on:
+  push:
+    branches: ['mc/26.x']
+  workflow_dispatch:
+
+# One run per branch at a time, so each release plans against the tags the previous run created.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# An explicit bash runs with -eo pipefail, so a Gradle failure piped through tee still fails the step.
+defaults:
+  run:
+    shell: bash
+
+env:
+  GRADLE_FLAGS: --console=plain --stacktrace --no-parallel
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.release }}
+      tag: ${{ steps.plan.outputs.tag }}
+      label: ${{ steps.plan.outputs.label }}
+      nodes: ${{ steps.plan.outputs.nodes }}
+      jars: ${{ steps.plan.outputs.jars }}
+      java_version: ${{ steps.plan.outputs.java_version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Release tooling tests
+        run: python3 -m unittest discover -s scripts -p "test_*.py"
+      - id: plan
+        name: Plan the version, the jars and the nodes
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: python3 scripts/release.py plan --branch "$BRANCH" --sha "$GITHUB_SHA"
+
+  test:
+    needs: plan
+    name: gate 1 (${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON(needs.plan.outputs.nodes) }}
+    env:
+      NODE: ${{ matrix.node }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.plan.outputs.java_version }}
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+      - name: Build and test every branch on this node
+        run: |
+          chmod +x ./gradlew
+          for branch in common fabric neoforge forge; do
+            echo "::group::$branch $NODE"
+            ./gradlew $GRADLE_FLAGS ":$branch:$NODE:build"
+            echo "::endgroup::"
+          done
+      - name: JUnit totals (zero tests or any failure fails)
+        run: python3 scripts/ci_junit_totals.py --node "$NODE"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports-${{ matrix.node }}
+          path: |
+            */versions/*/build/reports/
+            */versions/*/build/test-results/
+            **/hs_err_pid*.log
+          if-no-files-found: ignore
+
+  jars:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      JARS: ${{ needs.plan.outputs.jars }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.plan.outputs.java_version }}
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+      - name: Build the release jars
+        run: |
+          chmod +x ./gradlew
+          ./gradlew $GRADLE_FLAGS :releaseJars
+      - name: Stage exactly the planned jars
+        run: |
+          # writelines, not print: an empty list must give no lines, not one empty one.
+          mapfile -t want < <(python3 -c 'import json, os, sys; sys.stdout.writelines(j + "\n" for j in json.loads(os.environ["JARS"]))')
+          if [ "${#want[@]}" -eq 0 ]; then echo "::error::plan listed no release jars"; exit 1; fi
+          # releaseJars never deletes, but a fresh checkout has nothing else there: anything unplanned fails the run.
+          got=$(ls build/release | sort)
+          expected=$(printf '%s\n' "${want[@]}" | sort)
+          if [ "$got" != "$expected" ]; then
+            echo "::error::build/release does not hold exactly the planned jars"
+            echo "build/release holds:"; echo "$got"; echo "plan ships:"; echo "$expected"; exit 1
+          fi
+          mkdir -p release-jars
+          for jar in "${want[@]}"; do cp "build/release/$jar" release-jars/; done
+          sha256sum release-jars/*.jar
+      - name: Each jar declares its version and Minecraft versions in every loader's metadata
+        run: python3 scripts/release.py check-jars --branch "$BRANCH" --version "$VERSION" --jars-dir release-jars
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-jars
+          path: release-jars/
+          if-no-files-found: error
+
+  release:
+    needs: [plan, test, jars]
+    if: >-
+      !cancelled()
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && needs.plan.outputs.release == 'true'
+      && needs.test.result == 'success'
+      && needs.jars.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-jars
+          path: release-jars
+      - name: Tag and publish every planned jar as Latest, then read it back
+        # Refuses unless release-jars holds exactly the planned jars, each declaring <version>+mc<range> and its
+        # Minecraft versions in all three loaders' metadata; then reads the assets and the Latest badge back.
+        run: python3 scripts/release.py publish --branch "$BRANCH" --version "$VERSION" --jars-dir release-jars --sha "$GITHUB_SHA" --force
+      - name: Delete the band's older 2.x releases (keep the newest)
+        run: python3 scripts/release.py cleanup --branch "$BRANCH" --keep "$TAG" --force
