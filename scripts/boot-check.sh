@@ -845,7 +845,7 @@ STUB
         echo "  FAIL  the control: exit=$rc, mods/ = $(ls "$fwork/mods" | paste -sd' ')"; sed 's/^/        | /' "$tmp/out.txt"; fail=$((fail+1))
     fi
     yaml_guard_self_test > "$tmp/lib.txt"; rc=$?
-    if [[ "$rc" == 0 ]] && (( $(grep -c '^  ok ' "$tmp/lib.txt") >= 10 )); then
+    if [[ "$rc" == 0 ]] && (( $(grep -c '^  ok ' "$tmp/lib.txt") >= 19 )); then
         echo "  PASS  lib/yaml-guard.sh self-test ($(grep -c '^  ok ' "$tmp/lib.txt") ok)"; pass=$((pass+1))
     else echo "  FAIL  lib/yaml-guard.sh self-test:"; sed 's/^/        | /' "$tmp/lib.txt"; fail=$((fail+1)); fi
     fcap_self_test > "$tmp/lib.txt"; rc=$?
