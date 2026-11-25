@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135), L6 DONE (session 136); L7 in progress (session 137); before 85.J
+## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135), L6 DONE (session 136), L7 DONE (sessions 137 + 138); before 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -1521,6 +1521,48 @@ human share is the smallest of all 20 (8 – 30 %), so most of each file's names
 a line.
 **NOT doing in L7:** any human translation's text (a defect seen is recorded, not fixed); number formatting; wiki
 (L8); the `fishing.ice_fishing` open row.
+
+### L7 — RESULT (sessions 137 + 138, 2026-11-24) — ✅ filled + proven (local commits on `mc/26.x`), NOT PUSHED
+
+- **Commits:** 29ea67ecb plan; 53cd62fde da 1483; 184defa26 th_TH 1410; dff060924 fi 1681; daac0e59a cy 1703;
+  53384bfed sv 1709 (= the plan's 7986); 40209650a the Limit Break PVE tooltip in English + 15 languages (below).
+  `TRANSLATED_IN_FULL` = **20 languages, every one upstream ships**, each 1834 keys, 0 English keys missing; client
+  lang files 530 keys. Locale test classes 58 / 58 after each language.
+- **Names:** per decision 2, the `Listener` noun won where upstream named a skill twice (da ×5, fi Kaivuu) and a
+  verb-only name became the noun (da/sv *Reparation*, sv *Tämjning*); th_TH keeps English names (decision 3).
+  `--names` hits, all read: da 1 (a verb), th_TH 33 (Repair skill vs sub-skill share an English name; verbs), fi 19
+  (declension, verbs, a sibling sub-skill's own name: the Woodcutting guide's *Puusato* is Harvest Lumber), cy 7
+  (initial mutation in running prose, *a Physgota*, *o Fwyngloddio*; upstream's own cy names two double-drop
+  sub-skills in English, "Double Drops", used as spelled), sv 7 (verbs). Caught before apply in session 137: a cy
+  colour code glued into a word (`&chleddyf`, found by the per-chunk colour-code-set check), sv `particles_bleed`, th
+  Daze.
+- **Mutation, killed by its check only:** `Commands.XPGain.Cooking` removed from sv →
+  `everyLanguageTranslatedInFullHasEveryEnglishString` fails naming `sv` and that key (11 tests, that 1); restored
+  from the scratch copy, tree clean.
+- **Spot check** (`--sample --n 12 --seed l7`, back-translated): da, th_TH, cy, sv 12 / 12 keep the meaning; fi
+  11 / 12. The miss was `mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip`: English "mods that add
+  humanoid NPCs will have those NPCs take the full bonus too" was read as "the NPCs **get** the bonus". The same key
+  in all 20: **15** said "receive" (de pt_BR ru ja_JP ko pl hu_HU lt_LT cs_CZ nl da th_TH fi cy sv), so a warning
+  about the player's own hits read as "NPCs get stronger"; es fr it zh_CN zh_TW said "suffer". The cause was the
+  English. 40209650a rewords it ("humanoid NPCs that mods add take the full bonus damage from your hits too") and
+  rewrites the 15 sentences, each in its language's take/suffer-damage idiom, by a scratch script (dry run first,
+  exactly one line and one ⚠ per file or refuse, temp + replace); en_us.json + 19 regional lang files regenerated;
+  locale + settings tests 73 / 73. Wiki and `advanced.yml` keep their English ("take the full bonus"), which reads
+  correctly in context; L8 decides.
+- **Style notes, not defects:** da `exploit_fix_husbandry_harvest_cooldown_seconds.tooltip` "betaler igen" is a
+  literal "pays again" (understood); th_TH `mcmmo.advancement.role.hunter` renders "Slayer" as นักล่า ("hunter"),
+  on theme for the skill.
+- 🟡 **Open, found here:** nothing marks a translation stale when its **English is reworded**. `TRANSLATED_IN_FULL`
+  fails on a new key, never on a changed one, so 40209650a's English change would have passed every test with all 20
+  translations of the old text. A fix needs a recorded English fingerprint per machine string (a design change to
+  the marked section's format); not built in L7.
+- **Proof:** (scratchpad s138 `chain-l7.txt`, HEAD 40209650a, `CHAIN-DONE` 20:16:46, checked against the disk: log mtime,
+  every step's own log and `g15/*.out`): gate 1 common **2465 / 2461 / 2461**, fabric **54**, neoforge **18**, forge
+  **29**, 0 failures, 0 stale XML, all exit 0; `probeJar releaseJars`, jars × 3 each 21 locale + 34 lang files; gate 15
+  `--only locale.` (7 of 240), 26.3: fabric 0.19.5, quilt 0.30.2, neoforge 26.3.0.99, forge 66.1.9 each **7 / 7 PASS**,
+  exit 0; `--control` fabric **7 / 7 FAILED** as it must, exit 0. ⚠️ This session's background-task notices and
+  Monitor events reported steps the disk did not have yet (`.agent/memory/gotchas.md`); none is used here.
+- **Not run, by plan:** gate 14 / gate 3 / the whole gate 15 registry (release proof, 85.J); no push.
 
 ---
 
