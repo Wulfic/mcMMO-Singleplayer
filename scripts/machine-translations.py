@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Fill a locale file's machine-translated section, checked (TODO.md §93 L4 - L7).
+"""Fill a locale file's machine-translated section, checked (TODO.md §93 L4 - L8).
 
-Every locale file holds upstream mcMMO's human translations above the marker
-'# Machine-translated for 2.0.0 - corrections welcome' and AI-made strings below it. This script is the only way a
-string gets below the marker: it says what is missing, and it checks a fragment of translations before merging it.
+Every locale file holds three sections: upstream mcMMO's human translations, then AI-made strings after the marker
+'# Machine-translated for 2.0.0 - corrections welcome', then a person's corrections after
+'# Corrected by hand - no script rewrites these lines'. This script is the only way a string gets into the machine
+section: it says what is missing, and it checks a fragment of translations before merging it.
 
   --gaps --lang de [--out FILE]   the work list: every English key the file lacks (server keys from locale_en_US,
                                   settings-screen keys from assets/mcmmo/lang/en_us.json), as key=English lines, then
@@ -14,6 +15,16 @@ string gets below the marker: it says what is missing, and it checks a fragment 
   --names --lang de [--fragment F]  the name report: each machine (and fragment) string whose English names a skill,
                                   sub-skill or item but whose translation lacks the file's own name for it (stem
                                   match, so a declined form passes). A report for a reader: always exit 0
+  --correct FRAGMENT --lang de    a person's fixes: each key's old line (any section) is removed and the fix appended
+                                  to the corrected section; the same checks as --apply. Dry run by default; --write
+  --stale                         which English keys were reworded since their translations were written (and which
+                                  have no fingerprint, or a fingerprint but no English). Exit 1 when any
+  --fingerprint                   record new English keys, drop orphaned ones; never touches a changed key. --write
+  --retire KEY[,KEY]              a changed key whose translations no longer say what English says: its line is
+                                  removed from EVERY language (any section) and its fingerprint renewed, so
+                                  TRANSLATED_IN_FULL fails until each language translates the new English. --write
+  --same-meaning KEY[,KEY]        a changed key whose meaning held (a typo, punctuation): renew the fingerprint and
+                                  keep every translation. --write
   --self-test
 
 A fragment key is refused (nothing is written) when it is not an English key, is a derived name key (mcmmo.skill.* /
@@ -26,7 +37,10 @@ it carries a colour code or a {n}, or substitutes other %s arguments than Englis
 Exit 0 ok, 1 a check failed (nothing written), 2 could not run. A real run refuses until the self-test passes.
 """
 import argparse
+import contextlib
+import hashlib
 import importlib.util
+import io
 import json
 import os
 import random
@@ -42,6 +56,9 @@ _spec.loader.exec_module(up)
 REPO = up.REPO
 LOCALE_DIR = up.LOCALE_DIR
 LANG_JSON = os.path.join(REPO, 'common', 'src', 'main', 'resources', 'assets', 'mcmmo', 'lang', 'en_us.json')
+# Test resources, so Gradle sees a change to it as an input of LocaleFilesTest (never a cached pass).
+FINGERPRINT_FILE = 'locale-english-fingerprints.txt'
+FINGERPRINTS = os.path.join(REPO, 'common', 'src', 'test', 'resources', FINGERPRINT_FILE)
 MARKER = up.MACHINE_MARKER
 CORRECTED = up.CORRECTED_MARKER
 CLIENT_PREFIX = 'mcmmo.'
@@ -348,6 +365,193 @@ def correct(lang, fragment_path, do_write):
     return 0
 
 
+# --- English fingerprints (L8): which English every translation of a key translates --------------------------------
+
+FINGERPRINT_HEADER = [
+    '# English fingerprints (TODO.md §93 L8). Written by scripts/machine-translations.py; never edit by hand.',
+    '# One line per English key: the key, then the first 16 hex digits of SHA-256 over the UTF-8 English that every',
+    '# translation of it translates. LocaleFilesTest fails when English differs: run --stale.',
+]
+
+
+def fingerprint(value):
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()[:16]
+
+
+def parse_fingerprints(text):
+    """{key: hash}; a malformed line or a key twice is an error, never skipped."""
+    found = {}
+    for number, line in enumerate(re.split(r'\r\n|\r|\n', text), 1):
+        if not line.strip() or line.startswith('#'):
+            continue
+        parts = line.split(' ')
+        if len(parts) != 2 or not re.fullmatch(r'[0-9a-f]{16}', parts[1]) or not parts[0]:
+            raise ValueError('fingerprint line {} is malformed: {!r}'.format(number, line))
+        if parts[0] in found:
+            raise ValueError('fingerprint line {}: {} twice'.format(number, parts[0]))
+        found[parts[0]] = parts[1]
+    return found
+
+
+def render_fingerprints(recorded):
+    return '\n'.join(FINGERPRINT_HEADER + ['{} {}'.format(k, recorded[k]) for k in sorted(recorded)]) + '\n'
+
+
+def read_fingerprints():
+    if not os.path.exists(FINGERPRINTS):
+        return None
+    return parse_fingerprints(up.read(FINGERPRINTS))
+
+
+def write_fingerprints(recorded):
+    real = os.path.realpath(FINGERPRINTS)
+    if real != os.path.realpath(os.path.join(REPO, 'common', 'src', 'test', 'resources', FINGERPRINT_FILE)):
+        raise SystemExit('refusing to write fingerprints anywhere else: ' + real)
+    text = render_fingerprints(recorded)
+    if parse_fingerprints(text) != recorded:
+        raise SystemExit('fingerprint round trip failed; nothing written')
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(real), prefix='.fingerprints-', suffix='.tmp')
+    with os.fdopen(fd, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+    os.replace(tmp, real)
+
+
+def stale(english_map, recorded):
+    """(changed, new, orphaned) keys, each sorted: English reworded since its translations, English with no
+    fingerprint, a fingerprint with no English."""
+    changed = sorted(k for k in english_map if k in recorded and recorded[k] != fingerprint(english_map[k]))
+    new = sorted(k for k in english_map if k not in recorded)
+    orphaned = sorted(k for k in recorded if k not in english_map)
+    return changed, new, orphaned
+
+
+def without_keys(text, keys):
+    """The locale file with every line defining one of keys removed, the markers and all other lines verbatim."""
+    human, machine, corrected = split_sections(text)
+
+    def keep(lines):
+        return [line for line in lines if line_key(line) not in keys]
+
+    return assemble(keep(human), keep(machine), keep(corrected))
+
+
+def stale_command():
+    eng = english()
+    recorded = read_fingerprints()
+    if recorded is None:
+        print('no fingerprint file at {}: run --fingerprint --write'.format(os.path.relpath(FINGERPRINTS, REPO)))
+        return 1
+    changed, new, orphaned = stale(eng, recorded)
+    for key in changed:
+        print('CHANGED {}\n  EN now: {}'.format(key, eng[key]))
+    for key in new:
+        print('NEW {}'.format(key))
+    for key in orphaned:
+        print('ORPHANED {}'.format(key))
+    print('{} English keys: {} changed, {} new, {} orphaned'.format(len(eng), len(changed), len(new), len(orphaned)))
+    if changed:
+        print('A changed key: --retire KEY (drops every translation of it; re-translate through --gaps / --apply) or '
+              '--same-meaning KEY (the meaning held, e.g. a typo fix). New / orphaned: --fingerprint.')
+    return 1 if changed or new or orphaned else 0
+
+
+def fingerprint_command(do_write):
+    eng = english()
+    recorded = read_fingerprints()
+    if recorded is None:
+        recorded = {}
+        print('no fingerprint file yet: every English key is new')
+    changed, new, orphaned = stale(eng, recorded)
+    updated = {k: v for k, v in recorded.items() if k not in orphaned}
+    updated.update({k: fingerprint(eng[k]) for k in new})
+    print('{} new, {} orphaned; {} changed left alone (--retire or --same-meaning: {})'.format(
+        len(new), len(orphaned), len(changed), ', '.join(changed) if changed else 'none'))
+    if not new and not orphaned:
+        print('nothing to do')
+        return 0
+    if do_write:
+        write_fingerprints(updated)
+        print('WROTE {} ({} keys)'.format(os.path.relpath(FINGERPRINTS, REPO), len(updated)))
+    else:
+        print('dry run: would write {} keys. --write to apply.'.format(len(updated)))
+    return 0
+
+
+def changed_keys_named(names_arg, eng, recorded):
+    """The named keys, each one whose English changed; None (and why, printed) when any is not."""
+    keys = [k.strip() for k in (names_arg or '').split(',') if k.strip()]
+    if not keys:
+        print('name the changed keys: KEY[,KEY...] (an empty list is refused, never "every key")')
+        return None
+    changed, _, _ = stale(eng, recorded)
+    wrong = [k for k in keys if k not in changed]
+    if wrong:
+        print('refused, not a changed key: {} (see --stale)'.format(', '.join(wrong)))
+        return None
+    return keys
+
+
+def retire_command(names_arg, do_write):
+    eng = english()
+    recorded = read_fingerprints()
+    if recorded is None:
+        print('no fingerprint file: nothing is known to be stale')
+        return 1
+    keys = changed_keys_named(names_arg, eng, recorded)
+    if keys is None:
+        return 1
+    plans = []
+    for lang in sorted(up.LANGUAGES):
+        path = target_path(lang)
+        text = up.read(path)
+        before = dict(up.parse(text))
+        new_text = without_keys(text, set(keys))
+        after = up.parse(new_text)
+        want = {k: v for k, v in before.items() if k not in keys}
+        if len(after) != len(dict(after)) or dict(after) != want:
+            print('{}: ROUND-TRIP FAILED; nothing written in any file'.format(lang))
+            return 1
+        dropped = [k for k in keys if k in before]
+        plans.append((lang, path, new_text, dropped))
+        print('{}: {} line(s) dropped{}'.format(lang, len(dropped), (': ' + ', '.join(dropped)) if dropped else ''))
+    total = sum(len(d) for _, _, _, d in plans)
+    updated = dict(recorded)
+    updated.update({k: fingerprint(eng[k]) for k in keys})
+    if not do_write:
+        print('dry run: {} translation lines in {} files, then {} fingerprints. --write to apply; the files are in git '
+              '(git checkout -- the locale directory undoes it).'.format(total, len(plans), len(keys)))
+        return 0
+    for lang, path, new_text, dropped in plans:
+        if dropped:
+            up.write_atomic(path, new_text)
+    write_fingerprints(updated)
+    print('WROTE: {} translation lines dropped, {} fingerprints renewed. Every language now lacks {}: '
+          '--gaps / --apply per language, then ./gradlew :common:26.3:clientLang --args=--write'.format(
+              total, len(keys), ', '.join(keys)))
+    return 0
+
+
+def same_meaning_command(names_arg, do_write):
+    eng = english()
+    recorded = read_fingerprints()
+    if recorded is None:
+        print('no fingerprint file: nothing is known to be stale')
+        return 1
+    keys = changed_keys_named(names_arg, eng, recorded)
+    if keys is None:
+        return 1
+    for key in keys:
+        print('{}: translations kept as they are\n  EN now: {}'.format(key, eng[key]))
+    updated = dict(recorded)
+    updated.update({k: fingerprint(eng[k]) for k in keys})
+    if do_write:
+        write_fingerprints(updated)
+        print('WROTE {} fingerprints'.format(len(keys)))
+    else:
+        print('dry run: {} fingerprints would be renewed. --write to apply.'.format(len(keys)))
+    return 0
+
+
 def name_keys(english_map):
     """{key: English name} for every name a sentence may mention: skills, sub-skills, items."""
     return {k: v for k, v in english_map.items() if NAME_KEY.search(k) and v.strip()}
@@ -501,6 +705,41 @@ def self_test():
           and 'not an English key' in reasons.get('Z', '') and 'derived' in reasons.get('mcmmo.skill.mining', '')
           and 'twice' in reasons.get('H', ''), '--correct refusals: {!r}'.format(reasons))
 
+    # Fingerprints. The two pinned hashes are LocaleFilesTest's too: Python and Java must agree byte for byte.
+    check(fingerprint('plain') == 'a116c9ed46d62077' and fingerprint('Straße &a{0}') == 'bbf6ccbb870d9aae',
+          'fingerprint: {} {}'.format(fingerprint('plain'), fingerprint('Straße &a{0}')))
+    recorded = {'A': fingerprint('old'), 'B': fingerprint('plain'), 'O': fingerprint('gone')}
+    check(stale({'A': 'new', 'B': 'plain', 'N': 'fresh'}, recorded) == (['A'], ['N'], ['O']),
+          'stale: {!r}'.format(stale({'A': 'new', 'B': 'plain', 'N': 'fresh'}, recorded)))
+    check(parse_fingerprints(render_fingerprints(recorded)) == recorded, 'fingerprint round trip')
+    for bad_line in ('A a116c9ed46d6207', 'A a116c9ed46d62077 x', 'A A116C9ED46D62077', 'A=a116c9ed46d62077',
+                     'A a116c9ed46d62077\nA a116c9ed46d62077'):
+        try:
+            parse_fingerprints(bad_line + '\n')
+            check(False, 'a malformed fingerprint line was read: {!r}'.format(bad_line))
+        except ValueError:
+            pass
+    retired = without_keys(text, {'H', 'B', 'K'})
+    check(dict(up.parse(retired)) == {'C': 'von Hand'} and split_sections(retired)[2] == ['C=von Hand', ''],
+          '--retire did not drop the key from every section, the rest verbatim: ' + repr(retired))
+    with contextlib.redirect_stdout(io.StringIO()):
+        named = [changed_keys_named(arg, {'A': 'new', 'B': 'plain'}, recorded) for arg in ('', ' , ', 'B', 'A,Q', 'A')]
+    check(named == [None, None, None, None, ['A']], '--retire / --same-meaning key list: {!r}'.format(named))
+    global FINGERPRINTS
+    real_target = FINGERPRINTS
+    probe_dir = tempfile.mkdtemp(prefix='mcmmo-fingerprint-selftest-')
+    FINGERPRINTS = os.path.join(probe_dir, FINGERPRINT_FILE)
+    try:
+        write_fingerprints(recorded)
+        check(False, 'write_fingerprints wrote outside common/src/test/resources')
+    except SystemExit:
+        pass
+    finally:
+        FINGERPRINTS = real_target
+    check(os.listdir(probe_dir) == [], 'the refused fingerprint write left a file')
+    if not os.listdir(probe_dir):
+        os.rmdir(probe_dir)
+
     names_en = {'Overhaul.Name.Mining': 'Mining', 'Overhaul.Name.Hunter': 'Hunter',
                 'Fishing.SubSkill.TrophyHunter.Name': 'Trophy Hunter', 'M': 'Mining gives {0} XP',
                 'T': '&aTrophy Hunter is ready', 'N': 'no name here', 'Parkour.SubSkill.Fleet.Name': 'Fleet',
@@ -525,7 +764,7 @@ def self_test():
             print('  - ' + failure)
         return 1
     print('SELF-TEST PASS (fragment refusals x4, value problems x13, merge order, markers x4, --correct x4, '
-          'name check x6)')
+          'fingerprints x7, name check x6)')
     return 0
 
 
@@ -538,10 +777,15 @@ def main():
     mode.add_argument('--correct', metavar='FRAGMENT')
     mode.add_argument('--sample', action='store_true')
     mode.add_argument('--names', action='store_true')
+    mode.add_argument('--stale', action='store_true')
+    mode.add_argument('--fingerprint', action='store_true')
+    mode.add_argument('--retire', metavar='KEY[,KEY]')
+    mode.add_argument('--same-meaning', metavar='KEY[,KEY]')
     mode.add_argument('--self-test', action='store_true')
     parser.add_argument('--fragment', help='--names: also check this fragment (before --apply)')
     parser.add_argument('--out', help='--gaps: write the work list here instead of stdout')
-    parser.add_argument('--write', action='store_true', help='--apply / --correct: write the file (default: dry run)')
+    parser.add_argument('--write', action='store_true', help='--apply / --correct / --fingerprint / --retire / '
+                                                             '--same-meaning: write (default: dry run)')
     parser.add_argument('--n', type=int, default=12, help='--sample: how many strings')
     parser.add_argument('--seed', default='l4', help='--sample: the seed')
     args = parser.parse_args()
@@ -553,6 +797,19 @@ def main():
         return 1
     if args.self_test:
         return 0
+    try:
+        # Every language at once: English and the fingerprint file, never one --lang.
+        if args.stale:
+            return stale_command()
+        if args.fingerprint:
+            return fingerprint_command(args.write)
+        if args.retire is not None:
+            return retire_command(args.retire, args.write)
+        if args.same_meaning is not None:
+            return same_meaning_command(args.same_meaning, args.write)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        print('could not run: {}'.format(e))
+        return 2
     if not args.lang:
         parser.error('name a language with --lang')
     try:

@@ -14,8 +14,11 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -178,10 +181,32 @@ class LocaleFilesTest {
                 + "shipped: " + TRANSLATED_IN_FULL);
         final Map<String, String> englishKeys = new TreeMap<>(load(LocaleLoader.ENGLISH_SUFFIX));
         englishKeys.putAll(ClientLangFiles.screenEnglish());
+        // Every language at once: a --retire (§93 L8) leaves all 20 short, and the reader needs the whole list.
+        final Map<String, List<String>> missing = new TreeMap<>();
         for (String suffix : TRANSLATED_IN_FULL) {
-            assertEquals(List.of(), missingKeys(englishKeys, load(suffix)), suffix + " is translated in full, so a new "
-                    + "English string needs its translation: scripts/machine-translations.py --gaps --lang " + suffix);
+            final List<String> keys = missingKeys(englishKeys, load(suffix));
+            if (!keys.isEmpty()) {
+                missing.put(suffix, keys);
+            }
         }
+        assertEquals(Map.of(), missing, "translated in full, so a new English string needs its translation in each: "
+                + "scripts/machine-translations.py --gaps --lang <suffix>");
+    }
+
+    @Test
+    void everyTranslationTranslatesTodaysEnglish() throws IOException {
+        // A reworded English string leaves every translation saying the old thing; TRANSLATED_IN_FULL cannot see that
+        // (the key is still there). The fingerprint file records the English the translations were made from (§93 L8).
+        final Map<String, String> english = new TreeMap<>(load(LocaleLoader.ENGLISH_SUFFIX));
+        english.putAll(ClientLangFiles.screenEnglish());
+        final Map<String, String> recorded;
+        try (InputStream in = LocaleFilesTest.class.getResourceAsStream("/" + FINGERPRINT_FILE)) {
+            assertTrue(in != null, FINGERPRINT_FILE + " is not on the test classpath");
+            recorded = parseFingerprints(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        assertTrue(recorded.size() > 1000, "only " + recorded.size() + " fingerprints: wrong file?");
+        assertEquals(List.of(), staleFingerprints(english, recorded), "English and the translations' fingerprints "
+                + "disagree: python scripts/machine-translations.py --stale says what to run (wiki/Translations.md)");
     }
 
     @Test
@@ -252,6 +277,75 @@ class LocaleFilesTest {
                 sectionProblems(c + m), "swapped");
         assertEquals(List.of("0 corrected-by-hand marker lines, not 1"),
                 sectionProblems(m + "A=" + CORRECTED_MARKER + "\n"), "a marker inside a value is not a marker line");
+    }
+
+    @Test
+    void theFingerprintCheckSeesEveryDefect() {
+        // The pinned hashes are machine-translations.py's self-test's too: Java and Python agree byte for byte.
+        assertEquals("a116c9ed46d62077", fingerprint("plain"));
+        assertEquals("bbf6ccbb870d9aae", fingerprint("Straße &a{0}"));
+        final Map<String, String> recorded = Map.of("A", fingerprint("old"), "B", fingerprint("plain"),
+                "O", fingerprint("gone"));
+        assertEquals(List.of("changed since its translations: A", "no fingerprint: N", "no English: O"),
+                staleFingerprints(Map.of("A", "new", "B", "plain", "N", "fresh"), recorded));
+        assertEquals(List.of(), staleFingerprints(Map.of("A", "old", "B", "plain", "O", "gone"), recorded));
+        assertEquals(Map.of("A", "a116c9ed46d62077"), parseFingerprints("# c\n\nA a116c9ed46d62077\r\n"));
+        for (String bad : List.of("A a116c9ed46d6207", "A a116c9ed46d62077 x", "A A116C9ED46D62077",
+                "A=a116c9ed46d62077", "A a116c9ed46d62077\nA a116c9ed46d62077")) {
+            assertThrows(IllegalArgumentException.class, () -> parseFingerprints(bad + "\n"), bad);
+        }
+    }
+
+    /** The test resource holding the English every translation translates; written by machine-translations.py. */
+    static final String FINGERPRINT_FILE = "locale-english-fingerprints.txt";
+    private static final Pattern FINGERPRINT_LINE = Pattern.compile("(\\S+) ([0-9a-f]{16})");
+
+    /** The first 16 hex digits of SHA-256 over the UTF-8 English (machine-translations.py {@code fingerprint}). */
+    static String fingerprint(String english) {
+        try {
+            final byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(english.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest).substring(0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("every JVM has SHA-256", e);
+        }
+    }
+
+    /** {key: hash}; a malformed line or a key twice throws, never skipped. */
+    static Map<String, String> parseFingerprints(String text) {
+        final Map<String, String> found = new TreeMap<>();
+        final String[] lines = text.split("\r\n|\r|\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].isBlank() || lines[i].startsWith("#")) {
+                continue;
+            }
+            final Matcher m = FINGERPRINT_LINE.matcher(lines[i]);
+            if (!m.matches()) {
+                throw new IllegalArgumentException("fingerprint line " + (i + 1) + " is malformed: " + lines[i]);
+            }
+            if (found.put(m.group(1), m.group(2)) != null) {
+                throw new IllegalArgumentException("fingerprint line " + (i + 1) + ": " + m.group(1) + " twice");
+            }
+        }
+        return found;
+    }
+
+    /** Each disagreement between English and the recorded fingerprints, in key order. */
+    static List<String> staleFingerprints(Map<String, String> english, Map<String, String> recorded) {
+        final List<String> problems = new ArrayList<>();
+        for (String key : new TreeSet<>(english.keySet())) {
+            if (!recorded.containsKey(key)) {
+                problems.add("no fingerprint: " + key);
+            } else if (!recorded.get(key).equals(fingerprint(english.get(key)))) {
+                problems.add("changed since its translations: " + key);
+            }
+        }
+        for (String key : new TreeSet<>(recorded.keySet())) {
+            if (!english.containsKey(key)) {
+                problems.add("no English: " + key);
+            }
+        }
+        return problems;
     }
 
     /** What is wrong with a translation's three sections: upstream, then machine-translated, then corrected by hand. */
