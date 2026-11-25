@@ -414,6 +414,35 @@ wiki / README readers) in common 26.3's suite, exit 0, totals read from the XML.
 
 ---
 
+## §96 — gate 15 `fishing.ice_fishing` INCONCLUSIVE (session 142) — ⬜ IN PROGRESS
+
+**Owner, 2026-11-25 (session 142):** *"continue with the project, ask any questions early, you make the major technical
+decisions"*. The open row below, first on *What's left*. Tier 1: harness code only (`src/clientSmoke`), nothing that ships.
+One stop, after M1 (diagnosis, fix, proof); 85.J only after that review.
+
+**What the old runs already say (scratchpad logs, sessions 122 – 130):** 11 *"hook never settled"* notes in 7 runs,
+on every loader, in all three rounds (over water too, not just over stone). **Every one at y −60.0 with x and z
+within 0.1 of a block centre**: (2394.4 / 2394.5, −2.5) ×4, (2376.5, −6.5) ×2, (2379.5 / 2379.6, 2.5) ×2, (347.6, −9.5),
+(356.5, −5.5), (2390.5, −9.5). The player stands at the origin's block centre (`Taming.home`), and a cast at pitch 20
+should land 4 – 5 blocks out in +x, so the hook looks like it **never left the player's feet**. Not proven: no log
+kept the arena origin.
+
+**M1a — make the data survive.** `ScenarioRunner` appends `ctx.note`s to a PASS line only; FAIL, INCONCLUSIVE and the
+timeout drop them, so no failing occurrence was ever readable. One static `ScenarioRunner.line(kind, id, ms, why,
+notes)` builds every verdict line with the notes; a unit test (`ScenarioRunnerLineTest`) fails if any verdict loses
+them. The *never settled* note says where relative to the origin, the player's offset, the hook's motion, age,
+collisions, hooked entity and the blocks in and under it.
+**M1b — reproduce and read.** `--only fishing.ice_fishing` on fabric 26.3, repeated until a stuck hook shows (budget:
+6 runs). Fix what the data shows. Never raise `CASTS` blind.
+**M1c — proof.** gate 1 (`:common:26.3:test`, `tagBoundTest`, `:fabric:26.3:test`); `--only fishing.` on all four
+loaders at 26.3, ×2 on fabric; `--control` on fabric. Exit codes and totals here.
+
+**NOT doing:** any change to shipped code unless the data puts the fault in mcMMO (then this is a bug, and re-planned);
+raising `CASTS` or a timeout to hide it; 85.J.
+
+
+---
+
 ## Open rows — everything not done, in one place
 
 *Collected by §86 from the closed sections they were raised in. Closed rows move to an archive at each cleanup (the

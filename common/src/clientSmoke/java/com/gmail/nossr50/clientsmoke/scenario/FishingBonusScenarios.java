@@ -380,7 +380,7 @@ final class FishingBonusScenarios {
                 }),
                 Fishing.castOnly(what, Fishing.CAST_PITCH, ctx -> {
                     final FishingHook hook = ctx.player().fishing;
-                    require(!hook.onGround(), what + ": the cast landed outside the pool");
+                    require(!Fishing.landed(ctx, hook), what + ": the cast landed outside the pool");
                     final int countdown = Fishing.timeUntilLured(hook);
                     if (countdown > 0) {
                         seen[0] = countdown;

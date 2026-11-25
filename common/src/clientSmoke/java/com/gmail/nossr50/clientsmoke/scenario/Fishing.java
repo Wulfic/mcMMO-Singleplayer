@@ -26,6 +26,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -78,6 +79,10 @@ public final class Fishing {
     private static final int REEL_DELAY_TICKS = 6;
     /** Casts per catch: one that lands outside the pool, or a bite reeled too late, is cast again. */
     private static final int CASTS = 3;
+    /** {@link #landed}: below this squared speed a hook is at rest (one tick of gravity alone is 0.03² = 9e-4). */
+    private static final double AT_REST = 1.0E-6D;
+    /** {@link #landed}: how far under the hook a block still holds it up (more than one tick's 0.03 of gravity). */
+    private static final double GROUND_PROBE = 0.05D;
     private static final double ARENA_RADIUS = 24.0D;
 
     private static final AtomicReference<ItemStack> FORCED = new AtomicReference<>();
@@ -258,6 +263,40 @@ public final class Fishing {
                 hook.isInWater() ? " in water" : "", hook.onGround() ? " on the ground" : "");
     }
 
+    /**
+     * Server thread: the hook lies on a block. 🔴 Not {@code hook.onGround()} alone (TODO.md §96): a FLYING hook that
+     * lands has its motion zeroed, so its next move is zero, and {@code Entity.move} reads a zero move as no vertical
+     * collision. Gravity is skipped while it is on the ground, so {@code onGround()} is true every OTHER tick
+     * ({@code FishingHook.tick}, 26.3), and a poll locked to the off tick never sees it: "no cast settled in 3 rounds".
+     * At rest with a block {@link #GROUND_PROBE} under it holds on both ticks; a hook in flight is never at rest.
+     */
+    static boolean landed(ScenarioContext ctx, FishingHook hook) {
+        return hook.onGround() || (hook.getDeltaMovement().lengthSqr() < AT_REST
+                && !ctx.level().noCollision(hook, hook.getBoundingBox().move(0.0D, -GROUND_PROBE, 0.0D)));
+    }
+
+    /**
+     * Server thread: what a hook that never settled was doing, relative to the arena origin (TODO.md §96). Before §96
+     * the note gave only world coordinates, and a near-fixed landing point (the cast varies by about 1 %) at a block
+     * centre was misread as the player's own feet. Should {@link #landed} ever miss again, this says what it missed.
+     */
+    private static String unsettled(ScenarioContext ctx, FishingHook hook) {
+        final Vec3 origin = Vec3.atBottomCenterOf(ctx.origin());
+        final Vec3 at = hook.position().subtract(origin);
+        final Vec3 player = ctx.player().position().subtract(origin);
+        final Vec3 motion = hook.getDeltaMovement();
+        final BlockPos in = hook.blockPosition();
+        final Entity hooked = hook.getHookedIn();
+        return String.format("from the origin's centre %+.2f %+.2f %+.2f, the player %+.2f %+.2f %+.2f facing %.1f / %.1f,"
+                        + " motion %.3f %.3f %.3f, age %d,%s%s hooked %s, in %s, on %s",
+                at.x, at.y, at.z, player.x, player.y, player.z, ctx.player().getYRot(), ctx.player().getXRot(),
+                motion.x, motion.y, motion.z, hook.tickCount,
+                hook.horizontalCollision ? " against a wall," : "", hook.verticalCollision ? " touching up/down," : "",
+                hooked == null ? "nothing" : BuiltInRegistries.ENTITY_TYPE.getKey(hooked.getType()),
+                BuiltInRegistries.BLOCK.getKey(ctx.level().getBlockState(in).getBlock()),
+                BuiltInRegistries.BLOCK.getKey(ctx.level().getBlockState(in.below()).getBlock()));
+    }
+
     /** Server thread: the hook's countdown to the next fish, 0 while none is drawn (the probe's accessor). */
     static int timeUntilLured(FishingHook hook) {
         return ((FishingHookProbeAccessor) hook).mcmmoScenario$timeUntilLured();
@@ -322,7 +361,7 @@ public final class Fishing {
                                     final FishingHook hook = ctx.player().fishing;
                                     require(hook != null, "the hook is gone before a bite (" + seen[0] + ")");
                                     seen[0] = "the hook at " + where(hook) + " after " + waited[0] + " ticks";
-                                    require(!hook.onGround(), "the cast landed outside the pool: " + seen[0]);
+                                    require(!landed(ctx, hook), "the cast landed outside the pool: " + seen[0]);
                                     waited[0]++;
                                     if (((FishingHookProbeAccessor) hook).mcmmoScenario$nibble() > 0) {
                                         FORCED.set(forced.get());
@@ -520,7 +559,7 @@ public final class Fishing {
                                 ctx.note(name + ": the hook vanished in flight; cast again");
                                 return true;
                             }
-                            if (hook.isInWater() || hook.onGround()) {
+                            if (hook.isInWater() || landed(ctx, hook)) {
                                 if (settled.apply(ctx)) {
                                     ctx.remember(key + ".done", true);
                                     return true;
@@ -528,7 +567,8 @@ public final class Fishing {
                                 return false;
                             }
                             if (++polls[0] >= SETTLE_TIMEOUT_TICKS) {
-                                ctx.note(name + ": the hook never settled (" + where(hook) + "); cast again");
+                                ctx.note(name + ": the hook never settled (" + where(hook) + "; " + unsettled(ctx, hook)
+                                        + "); cast again");
                                 hook.discard();
                                 return true;
                             }
@@ -573,7 +613,7 @@ public final class Fishing {
                                 ctx.remember(key + ".in", true);
                                 return true;
                             }
-                            if (hook.isInWater() || hook.onGround() || ++polls[0] >= SETTLE_TIMEOUT_TICKS) {
+                            if (hook.isInWater() || landed(ctx, hook) || ++polls[0] >= SETTLE_TIMEOUT_TICKS) {
                                 ctx.note(name + ": the cast missed (" + where(hook) + "); cast again");
                                 hook.discard();
                                 return true;

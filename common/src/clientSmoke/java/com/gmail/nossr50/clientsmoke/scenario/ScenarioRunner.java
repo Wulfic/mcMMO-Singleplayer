@@ -272,9 +272,7 @@ public final class ScenarioRunner implements ClientDriver {
         }
         try {
             if (current.tick(context)) {
-                final List<String> notes = context.notes();
-                verdict(scenario, Verdict.Kind.PASS, "every check held" + (notes.isEmpty() ? ""
-                        : "; " + String.join("; ", notes)));
+                verdict(scenario, Verdict.Kind.PASS, "every check held");
             }
         } catch (Verdict.Failed e) {
             verdict(scenario, Verdict.Kind.FAIL, current.what() + ": " + e.getMessage());
@@ -322,12 +320,22 @@ public final class ScenarioRunner implements ClientDriver {
         }
         Travel.stop();
         final long ms = (System.nanoTime() - scenarioStart) / 1_000_000L;
-        final String line = kind + " " + scenario.id() + " " + ms + " " + why.replaceAll("[\\r\\n]+", " ");
+        final String line = line(kind, scenario.id(), ms, why, context == null ? List.of() : context.notes());
         lines.add(line);
         totals.merge(kind, 1, Integer::sum);
         LOGGER.info("mcMMO scenarios: {}", line);
         current = null;
         index++;
+    }
+
+    /**
+     * One verdict line: the kind, the scenario, its time, why, then every note the scenario left, whatever the kind.
+     * 🔴 Until §96 the notes went on a PASS line only, so a FAIL or INCONCLUSIVE (the lines that need them most) never
+     * said what the scenario saw: three INCONCLUSIVE {@code fishing.ice_fishing} runs left no record of their hooks.
+     */
+    static String line(Verdict.Kind kind, String id, long ms, String why, List<String> notes) {
+        final String all = notes.isEmpty() ? why : why + "; " + String.join("; ", notes);
+        return kind + " " + id + " " + ms + " " + all.replaceAll("[\\r\\n]+", " ");
     }
 
     private void writeResult(Minecraft minecraft, boolean leave) {
