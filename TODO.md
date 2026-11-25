@@ -553,6 +553,13 @@ technical decisions"*. Asked up front, answered:
 3. **85.L: delete** `mc26.1.2-v1.5.2`, `mc26.2-v1.5.2`, `mc26.3-v1.5.2` once 2.0.0 is published and read back, every
    asset downloaded and SHA-checked into a local backup first. Releases only: the tags stay.
 
+- **M2a RESULT, the dry push (session 144, 2026-11-25):** `mc/26.x` pushed at `f916c946e` (`2.0.0-SNAPSHOT`), a new
+  branch on `origin`. CI run `45690824522`: **plan, gate 1 × 3 nodes and jars all succeeded on ubuntu-24.04; release
+  skipped**, as D1 requires of a SNAPSHOT. The CI's own JUnit totals equal the local ones exactly: common
+  **2471 / 2467 / 2467** (26.3 / 26.2 / 26.1.2), fabric **54**, neoforge **18**, forge **29** on each node, 0 failures.
+  `check-jars` passed all three jars on Linux. `ci-watch.sh` exit 0. Read back: no `v2*` tag on `origin`, `gh release
+  list` unchanged (`mc26.3-v1.5.2` still Latest). Nothing Linux-only needed fixing.
+
 
 ---
 
