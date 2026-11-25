@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "XP-multiplikator: Træfældning",
   "mcmmo.configuration.abilities_enabled": "Superevner slået til",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Grænsebrud (bonusskade mod væsner)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Giver fast bonusskade til alle 8 kampfærdigheder — +1 på rang 1 (niveau 100) op til +10 på rang 10 (niveau 1000). Det er mere end et diamantsværds grundskade, så det er et stort kraftløft; det er som standard slået fra og skjult i /mcstats, mens det er fra. ⚠ Bonussen gælder for alle enheder, der ikke er spillere, så mods, der tilføjer menneskelignende NPC'er, giver også disse NPC'er den fulde bonus.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Giver fast bonusskade til alle 8 kampfærdigheder — +1 på rang 1 (niveau 100) op til +10 på rang 10 (niveau 1000). Det er mere end et diamantsværds grundskade, så det er et stort kraftløft; det er som standard slået fra og skjult i /mcstats, mens det er fra. ⚠ Bonussen gælder for alle enheder, der ikke er spillere, så menneskelignende NPC'er fra mods tager også den fulde bonusskade.",
   "mcmmo.configuration.abilities_messages": "Beskeder om evner",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Aktivér kun, når du sniger",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Genstand i venstre hånd blokerer klargøring",

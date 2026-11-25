@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "Multiplicador de XP de Lenhador",
   "mcmmo.configuration.abilities_enabled": "Super habilidades ativadas",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Quebra de Limite (dano extra contra mobs)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Adiciona dano extra fixo às 8 habilidades de combate — +1 no rank 1 (nível 100) até +10 no rank 10 (nível 1000). É mais que o dano base de uma espada de diamante, então é um grande aumento de poder; vem desligado e fica oculto no /mcstats enquanto desligado. ⚠ O bônus vale para toda entidade que não é jogador, então NPCs humanoides de outros mods também levam o bônus completo.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Adiciona dano extra fixo às 8 habilidades de combate — +1 no rank 1 (nível 100) até +10 no rank 10 (nível 1000). É mais que o dano base de uma espada de diamante, então é um grande aumento de poder; vem desligado e fica oculto no /mcstats enquanto desligado. ⚠ O bônus vale para toda entidade que não é jogador, então NPCs humanoides de outros mods também levam o dano bônus completo.",
   "mcmmo.configuration.abilities_messages": "Mensagens de habilidades",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Ativar só agachado",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Item na mão secundária impede preparar",

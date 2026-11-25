@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "Lluosydd XP: Torri coed",
   "mcmmo.configuration.abilities_enabled": "Uwch-alluoedd wedi'u Galluogi",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Torri Terfynau (difrod ychwanegol yn erbyn creaduriaid)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Yn ychwanegu difrod ychwanegol sefydlog at bob un o'r 8 sgil brwydro — +1 ar reng 1 (lefel 100) gan godi i +10 ar reng 10 (lefel 1000). Mae hynny'n fwy na difrod sylfaenol cleddyf diemwnt, felly mae'n gynnydd pŵer mawr; mae i ffwrdd yn ddiofyn ac wedi'i guddio o /mcstats tra mae i ffwrdd. ⚠ Mae'r bonws yn berthnasol i bob endid nad yw'n chwaraewr, felly bydd modiau sy'n ychwanegu NPCs dynol yn rhoi'r bonws llawn i'r NPCs hynny hefyd.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Yn ychwanegu difrod ychwanegol sefydlog at bob un o'r 8 sgil brwydro — +1 ar reng 1 (lefel 100) gan godi i +10 ar reng 10 (lefel 1000). Mae hynny'n fwy na difrod sylfaenol cleddyf diemwnt, felly mae'n gynnydd pŵer mawr; mae i ffwrdd yn ddiofyn ac wedi'i guddio o /mcstats tra mae i ffwrdd. ⚠ Mae'r bonws yn berthnasol i bob endid nad yw'n chwaraewr, felly bydd NPCs dynol y mae modiau'n eu hychwanegu yn dioddef y difrod ychwanegol llawn hefyd.",
   "mcmmo.configuration.abilities_messages": "Negeseuon Galluoedd",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Actifadu Wrth Sleifio yn Unig",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Eitem yn y Llaw Arall yn Rhwystro Paratoi",

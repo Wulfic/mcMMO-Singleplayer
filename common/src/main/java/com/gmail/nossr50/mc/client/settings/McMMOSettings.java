@@ -440,8 +440,8 @@ public final class McMMOSettings {
                         + "to +10 at rank 10 (level 1000). That is more than a diamond sword's "
                         + "base damage, so it is a big power increase; it is off by default and "
                         + "hidden from /mcstats while off. ⚠ The bonus applies to every "
-                        + "non-player entity, so mods that add humanoid NPCs will have those NPCs "
-                        + "take the full bonus too."));
+                        + "non-player entity, so humanoid NPCs that mods add take the full bonus "
+                        + "damage from your hits too."));
         list.add(ConfigSetting.bool("abilities_messages", CAT_ABILITIES, CONFIG_YML, "Abilities.Messages", true,
                 "Ability Messages", null));
         list.add(ConfigSetting.bool("abilities_activation_only_activate_when_sneaking", CAT_ABILITIES, CONFIG_YML,

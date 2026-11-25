@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "木こり XP倍率",
   "mcmmo.configuration.abilities_enabled": "スーパーアビリティを有効化",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "限界突破（モブへのボーナスダメージ）",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "8つの戦闘スキルすべてに固定のボーナスダメージを加えます — ランク1（レベル100）で+1、ランク10（レベル1000）で+10。これはダイヤモンドの剣の基本ダメージより大きいので、大幅な強化になります。デフォルトではオフで、オフの間は /mcstats に表示されません。⚠ ボーナスはプレイヤー以外のすべてのエンティティに適用されるため、人型NPCを追加するMODでは、そのNPCも満額のボーナスを受けます。",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "8つの戦闘スキルすべてに固定のボーナスダメージを加えます — ランク1（レベル100）で+1、ランク10（レベル1000）で+10。これはダイヤモンドの剣の基本ダメージより大きいので、大幅な強化になります。デフォルトではオフで、オフの間は /mcstats に表示されません。⚠ ボーナスはプレイヤー以外のすべてのエンティティに適用されるため、MODが追加する人型NPCも満額のボーナスダメージを受けます。",
   "mcmmo.configuration.abilities_messages": "アビリティのメッセージ",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "スニーク中のみ発動",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "オフハンドのアイテムで準備を妨げる",

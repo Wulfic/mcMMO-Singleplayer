@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "XP-vermenigvuldiger: Houthakken",
   "mcmmo.configuration.abilities_enabled": "Superkrachten ingeschakeld",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Grensdoorbraak (bonusschade tegen mobs)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Voegt vaste bonusschade toe aan alle 8 gevechtsvaardigheden — +1 op rang 1 (level 100) oplopend tot +10 op rang 10 (level 1000). Dat is meer dan de basisschade van een diamanten zwaard, dus een flinke krachttoename; standaard staat het uit en uit is het verborgen in /mcstats. ⚠ De bonus geldt voor elke entiteit die geen speler is, dus humanoïde NPC's uit mods krijgen ook de volle bonus.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Voegt vaste bonusschade toe aan alle 8 gevechtsvaardigheden — +1 op rang 1 (level 100) oplopend tot +10 op rang 10 (level 1000). Dat is meer dan de basisschade van een diamanten zwaard, dus een flinke krachttoename; standaard staat het uit en uit is het verborgen in /mcstats. ⚠ De bonus geldt voor elke entiteit die geen speler is, dus humanoïde NPC's uit mods lopen ook de volle bonusschade op.",
   "mcmmo.configuration.abilities_messages": "Krachtmeldingen",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Alleen activeren tijdens sluipen",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Voorwerp in linkerhand blokkeert klaarmaken",

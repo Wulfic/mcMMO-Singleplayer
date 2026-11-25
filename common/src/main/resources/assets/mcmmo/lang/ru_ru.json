@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "Множитель опыта: Лесорубство",
   "mcmmo.configuration.abilities_enabled": "Суперумения включены",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Запредельность (доп. урон по мобам)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Добавляет фиксированный доп. урон всем 8 боевым навыкам — +1 на ранге 1 (уровень 100) и до +10 на ранге 10 (уровень 1000). Это больше базового урона алмазного меча, то есть серьёзная прибавка к силе; по умолчанию выключено и скрыто в /mcstats, пока выключено. ⚠ Бонус действует на любую сущность, не являющуюся игроком, так что человекоподобные NPC из модов тоже получают полный бонус.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Добавляет фиксированный доп. урон всем 8 боевым навыкам — +1 на ранге 1 (уровень 100) и до +10 на ранге 10 (уровень 1000). Это больше базового урона алмазного меча, то есть серьёзная прибавка к силе; по умолчанию выключено и скрыто в /mcstats, пока выключено. ⚠ Бонус действует на любую сущность, не являющуюся игроком, так что человекоподобные NPC из модов тоже получают полный бонусный урон.",
   "mcmmo.configuration.abilities_messages": "Сообщения умений",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Активировать только в приседе",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Предмет во второй руке мешает подготовке",

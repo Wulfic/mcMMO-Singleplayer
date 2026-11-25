@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "Woodcutting XP Multiplier",
   "mcmmo.configuration.abilities_enabled": "Super Abilities Enabled",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Limit Break (bonus damage vs mobs)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Adds flat bonus damage to all 8 combat skills — +1 at rank 1 (level 100) rising to +10 at rank 10 (level 1000). That is more than a diamond sword's base damage, so it is a big power increase; it is off by default and hidden from /mcstats while off. ⚠ The bonus applies to every non-player entity, so mods that add humanoid NPCs will have those NPCs take the full bonus too.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Adds flat bonus damage to all 8 combat skills — +1 at rank 1 (level 100) rising to +10 at rank 10 (level 1000). That is more than a diamond sword's base damage, so it is a big power increase; it is off by default and hidden from /mcstats while off. ⚠ The bonus applies to every non-player entity, so humanoid NPCs that mods add take the full bonus damage from your hits too.",
   "mcmmo.configuration.abilities_messages": "Ability Messages",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Only Activate When Sneaking",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Off-Hand Item Blocks Readying",

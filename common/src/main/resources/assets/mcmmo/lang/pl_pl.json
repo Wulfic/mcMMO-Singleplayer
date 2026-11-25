@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "Mnożnik XP: Drwal",
   "mcmmo.configuration.abilities_enabled": "Super zdolności włączone",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Przełamanie Limitów (dodatkowe obrażenia przeciw mobom)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Dodaje stałe dodatkowe obrażenia wszystkim 8 umiejętnościom bojowym — +1 na randze 1 (poziom 100), rosnąco do +10 na randze 10 (poziom 1000). To więcej niż podstawowe obrażenia diamentowego miecza, więc to duży wzrost siły; domyślnie wyłączone i ukryte w /mcstats, gdy wyłączone. ⚠ Premia działa na każdy byt niebędący graczem, więc humanoidalni NPC z modów też otrzymają pełną premię.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Dodaje stałe dodatkowe obrażenia wszystkim 8 umiejętnościom bojowym — +1 na randze 1 (poziom 100), rosnąco do +10 na randze 10 (poziom 1000). To więcej niż podstawowe obrażenia diamentowego miecza, więc to duży wzrost siły; domyślnie wyłączone i ukryte w /mcstats, gdy wyłączone. ⚠ Premia działa na każdy byt niebędący graczem, więc humanoidalni NPC z modów też otrzymają pełne dodatkowe obrażenia.",
   "mcmmo.configuration.abilities_messages": "Komunikaty zdolności",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Aktywuj tylko podczas skradania",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Przedmiot w lewej ręce blokuje przygotowanie",

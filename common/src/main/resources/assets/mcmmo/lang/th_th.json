@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "ตัวคูณ XP: Woodcutting",
   "mcmmo.configuration.abilities_enabled": "เปิดใช้ความสามารถพิเศษ",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Limit Break (ความเสียหายโบนัสต่อมอนสเตอร์)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "เพิ่มความเสียหายโบนัสคงที่ให้ทักษะการต่อสู้ทั้ง 8 — +1 ที่ระดับ 1 (เลเวล 100) ไปจนถึง +10 ที่ระดับ 10 (เลเวล 1000) ซึ่งมากกว่าความเสียหายพื้นฐานของดาบเพชร จึงเป็นการเพิ่มพลังครั้งใหญ่ ค่าเริ่มต้นจึงปิดไว้และซ่อนจาก /mcstats ขณะปิด ⚠ โบนัสนี้ใช้กับทุกเอนทิตีที่ไม่ใช่ผู้เล่น ม็อดที่เพิ่ม NPC รูปร่างมนุษย์จะทำให้ NPC เหล่านั้นได้รับโบนัสเต็มเช่นกัน",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "เพิ่มความเสียหายโบนัสคงที่ให้ทักษะการต่อสู้ทั้ง 8 — +1 ที่ระดับ 1 (เลเวล 100) ไปจนถึง +10 ที่ระดับ 10 (เลเวล 1000) ซึ่งมากกว่าความเสียหายพื้นฐานของดาบเพชร จึงเป็นการเพิ่มพลังครั้งใหญ่ ค่าเริ่มต้นจึงปิดไว้และซ่อนจาก /mcstats ขณะปิด ⚠ โบนัสนี้ใช้กับทุกเอนทิตีที่ไม่ใช่ผู้เล่น ดังนั้น NPC รูปร่างมนุษย์ที่ม็อดเพิ่มเข้ามาก็จะได้รับความเสียหายโบนัสเต็มจำนวนเช่นกัน",
   "mcmmo.configuration.abilities_messages": "ข้อความความสามารถ",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "เปิดใช้เฉพาะเมื่อย่อตัว",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "ไอเทมในมือรองขัดขวางการเตรียม",

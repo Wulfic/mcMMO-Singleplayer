@@ -187,7 +187,7 @@
   "mcmmo.configuration.xp_multiplier_woodcutting": "Holzfällen: XP-Multiplikator",
   "mcmmo.configuration.abilities_enabled": "Superfähigkeiten aktiviert",
   "mcmmo.configuration.skills_general_limit_break_allow_pve": "Überwindung (Bonusschaden gegen Mobs)",
-  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Fügt allen 8 Kampfskills pauschalen Bonusschaden hinzu — +1 auf Rang 1 (Level 100) bis +10 auf Rang 10 (Level 1000). Das ist mehr als der Grundschaden eines Diamantschwerts, also ein großer Kraftzuwachs; standardmäßig ist es aus und in /mcstats verborgen, solange es aus ist. ⚠ Der Bonus gilt für jede Entität, die kein Spieler ist, also nehmen auch humanoide NPCs aus Mods den vollen Bonus.",
+  "mcmmo.configuration.skills_general_limit_break_allow_pve.tooltip": "Fügt allen 8 Kampfskills pauschalen Bonusschaden hinzu — +1 auf Rang 1 (Level 100) bis +10 auf Rang 10 (Level 1000). Das ist mehr als der Grundschaden eines Diamantschwerts, also ein großer Kraftzuwachs; standardmäßig ist es aus und in /mcstats verborgen, solange es aus ist. ⚠ Der Bonus gilt für jede Entität, die kein Spieler ist, also erleiden auch humanoide NPCs aus Mods den vollen Bonusschaden.",
   "mcmmo.configuration.abilities_messages": "Fähigkeitsmeldungen",
   "mcmmo.configuration.abilities_activation_only_activate_when_sneaking": "Nur beim Schleichen aktivieren",
   "mcmmo.configuration.abilities_activation_offhand_blocks_readying": "Gegenstand in der Nebenhand blockiert das Heben",
