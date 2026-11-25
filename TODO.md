@@ -44,7 +44,7 @@ working copy.
 
 | question | run this — never quote the previous answer |
 |---|---|
-| where development happens | `mc/26.x`. All code lands there (AGENTS.md). 🔴 **Do not push it before 85.J**: it still carries the old per-line `release.yml` |
+| where development happens | `mc/26.x`. All code lands there (AGENTS.md). Pushes held unless the owner says so. Every push runs `ci.yml` (§97): a `-SNAPSHOT` builds, a bare `mod_version` **releases** |
 | which node is active | `grep -n 'stonecutter.active' stonecutter.gradle`. The tree is committed with that node active; `./gradlew "Reset active project"` before every commit |
 | what each node pins | `grep -nE '^(loader_version\|loader_floor\|fabric_version\|quilt_loader_version\|neoforge_version\|neoforge_range\|forge_version\|forge_range\|supported_minecraft_versions)' gradle.properties`, per node key |
 | branches vs `origin` | `git rev-list --left-right --count origin/<b>...<b>` |
@@ -465,6 +465,85 @@ raising `CASTS` or a timeout to hide it; 85.J.
     Fabric 0.19.5 (×2), Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.9, all at 26.3, no *"never settled"* note in
     any; `--control` on Fabric **11 / 11 FAILED, exit 0** (`fishing.ice_fishing` among them: *"a hole is due"*).
   - **Not run, by plan:** gates 2 / 3 / 14 (no mod code or mixin changed); the whole registry (85.J's release proof).
+
+---
+
+## §97 — 85.J: the band release pipeline, and 2.0.0 (session 143) — ⬜ IN PROGRESS (M1)
+
+**Owner, 2026-11-25 (session 143):** *"continue with the project, ask any questions early, you make the major
+technical decisions"*. Tier 2 (a release). Asked up front, answered:
+1. **One CI dry push:** yes. After M1's review I push `mc/26.x` once at `2.0.0-SNAPSHOT`, which cannot release, to
+   prove the workflow on GitHub's Linux runners before the release push.
+2. **Old 2.x releases:** keep only the newest (the per-line policy carried over). Never touches a `1.x` tag.
+3. **`scripts/release-sweep-selftest.sh`:** retire it on `mc/26.x` (it tests `release.yml`'s sweep, which leaves
+   with `release.yml`; `release.py cleanup` and its tests replace it). It stays on `master` and the frozen branches.
+
+**Milestones, a stop after each:** M1 the pipeline (below) · M2 the dry push + CI read back, then `mod_version=2.0.0`
+and the full release proof (gates 1, 2, 16, 3, 14, 15 whole registry + control, every loader × version) recorded
+here · M3 the release push (owner's go), read back the release + `Latest`, then the live wiki push (85.M (b)).
+
+**Decision D1, the version rule (supersedes the strip rule of R-t's era):** Maven semantics. `X-SNAPSHOT` builds and
+**never** releases; a bare `X` releases as tag `vX+26.1-26.3` when that tag is free. R-t kept: a bare `X` whose tag
+already points at another commit **fails** the run (a forgotten bump is loud), and so does a `X-SNAPSHOT` or bare `X`
+at or below the newest released 2.x version. Nothing strips `-SNAPSHOT` any more, so the resolved version must equal
+the declared one exactly. Why: under the strip rule every push releases, so neither a dry run nor ordinary
+development on the branch is possible without a release. Rejected: CTCL's version-from-conventional-commits (the TODO
+plan fixes `mod_version=2.0.0` by hand, and this repo's commit types never fed a version).
+
+**Decision D2, what CI proves:** gate 1 on every branch × node with JUnit totals read (a zero count or any failure
+fails the run), `releaseJars`, and `publish`'s guards. Gates 2, 3, 14, 15 and 16 stay **local**, recorded here before
+the push (AGENTS.md hard rule): gate 16 needs Loom's cached 26.1 / 26.1.1 jars, which no CI node builds, and 14 / 15
+need a real client. No paths filter: every push to `mc/26.x` runs (public repo, no minutes).
+
+**M1, file by file:**
+```
++ scripts/release.py           plan / publish / cleanup, from ../CTCL 10765e8 tools/release.py, mcMMO's layout:
+                               branch mc/26.x, nodes = supported_minecraft_versions.<node>, one jar per node
+                               mcmmo-<v>+<first-last>-Fabric-Quilt-Forge-NeoForge.jar, tags from ls-remote, D1.
+                               publish: exactly the planned jars; each jar's fabric.mod.json, neoforge.mods.toml and
+                               mods.toml declare <v>+mc<label> and exactly the node's Minecraft versions; release notes
+                               = release-notes/<v>.md (required for a major or a first release) + a table read from
+                               the jars; --latest, then read back assets and the Latest badge (closes the badge row).
+                               cleanup: dry run unless --force, refuses an empty band / unknown keep tag / newer tags.
++ scripts/test_release.py      every refusal fed its bad input; frozen tags (mc26.3-v1.5.2) never a cleanup target.
++ .github/workflows/ci.yml     plan (python tests, plan) -> test (matrix node: gate 1, JUnit totals) -> jars
+                               (releaseJars, stage the planned jars) -> release (publish, cleanup --force).
++ scripts/ci_junit_totals.py   + its test: tests > 0, failures + errors == 0, per branch x node.
++ scripts/test_ci_workflow.py  every Gradle task qualified (:branch:node:), release gated on plan + test + jars.
++ release-notes/2.0.0.md       leads with the clean break (ruling 40).
+- .github/workflows/release.yml, scripts/release-sweep-selftest.sh (restore either: git checkout 9b70f9b2a -- <path>)
+~ fabric/.../BandVersionLabelTest, common/.../BandToolchainLevelTest: retargeted to ci.yml + release.py (D1).
+~ scripts/ci-watch.sh          workflow "CI", ci.yml; no paths filter = a run is always expected.
+~ gradle.properties            mod_version=2.0.0-SNAPSHOT; the comment rewritten for D1.
+~ fabric.mod.json description  "singleplayer Fabric mod" -> "singleplayer mod" (it ships on four loaders).
+~ AGENTS.md, TODO.md, wiki     "do not push before 85.J" lifted; tag + jar names checked against the plan (85.M (a)).
+```
+**Rollback:** every M1 change is a commit on unpushed `mc/26.x` (`git revert`). The dry push is a branch push only:
+no tag, no release.
+
+**NOT doing:** gate 3 / 14 / 15 / 16 in CI (D2); Modrinth or CurseForge; touching `master`'s `release.yml` (85.K);
+any `1.x` release (85.L); a conventional-commit version bump.
+
+- **M1 RESULT (session 143, 2026-11-25): the pipeline is written and proven locally. NOT PUSHED.**
+  - **Gate 1, every branch × node** (scratchpad s143 `chain97.txt`, tests `--rerun`, `tagBoundTest` with common, stale
+    XML counted): common **2,471 / 2,467 / 2,467** (26.3 / 26.2 / 26.1.2), fabric **54**, neoforge **18**, forge **29**
+    on each node; 0 failures, 0 errors, 0 stale XML, every Gradle exit 0. `ci_junit_totals.py` agreed on all 12.
+    `:releaseJars` wrote exactly `mcmmo-2.0.0-SNAPSHOT+{26.1-26.1.2,26.2,26.3}-Fabric-Quilt-Forge-NeoForge.jar`;
+    `release.py check-jars` passed all three; `release.py plan` = `2.0.0-SNAPSHOT`, release=false.
+  - **Script tests:** `python -m unittest discover -s scripts -p "test_*.py"` 79 / 79 (test_release 27,
+    test_ci_junit_totals 7, test_ci_workflow 14, test_mclaunch 31). `ci-watch.sh --self-test` 9 / 9, `--mutate` 5 / 5 caught.
+  - **Mutations, each seen red, files restored SHA-1 identical:** release.py ×6 against test_release (a snapshot
+    releases, R-t removed, Latest unchecked, cleanup acts without `--force`, Minecraft claim unchecked, notes not
+    required); ci.yml ×8 against test_ci_workflow on copies (release ignores the test job, a paths filter, a bare
+    `build`, publish without `--force`, JUnit totals dropped, a literal JDK, a branch dropped from the loop, `mc/**`),
+    with a no-op control that SURVIVED; ci.yml / release.py ×6 against the two Java guards (J1 – J6), Gradle without
+    `--rerun`, so `ci.yml` and `release.py` are proven declared `:test` inputs.
+  - ⚠️ **The first Java-guard mutation run was vacuous**: `cmd /c gradlew.bat` from Python never launched Gradle, and
+    all six "kills" were that launch failure. Found by the control; the harness now runs the control first and
+    calls `gradlew.bat` by absolute path. Re-run: controls exit 0, 6 / 6 killed, and the J6 XML names the targeted
+    assertion (gotchas.md 2026-11-25).
+  - **Not run, by plan:** gates 2 / 3 / 14 / 15 / 16 (M2: nothing in a jar's code changed in M1 except
+    `fabric.mod.json`'s description). CI itself: only GitHub can run it (M2's dry push).
 
 
 ---

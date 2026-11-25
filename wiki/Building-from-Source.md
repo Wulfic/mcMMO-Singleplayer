@@ -123,7 +123,7 @@ Every project runs its own suite on every node: the loader-free `common` suite h
 
 The frozen branches are each a single-version Fabric build: a branch pins its own `minecraft_version`, `java_version` and band range in `fabric.mod.json`, and `./gradlew build` produces its jar in `build/libs/`. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
 
-**Releases.** From 2.0, one release carries all three jars and is tagged `v<version>+26.1-26.3`. The frozen branches released one jar per Minecraft line, tagged `mc<minecraft version>-v<mod version>` (the jar itself is named like `mcmmo-<version>+mc1.21.6-1.21.8.jar`); each line's `mc<version>-v` prefix is how the old release automation found and retired that line's previous release.
+**Releases.** From 2.0, one release carries all three jars and is tagged `v<version>+26.1-26.3`. GitHub Actions (`.github/workflows/ci.yml`) builds and tests every node on every push to `mc/26.x`; `mod_version` in `gradle.properties` decides the rest. A `-SNAPSHOT` version (`2.0.1-SNAPSHOT`) is built and never released, and a plain one (`2.0.1`) is released once, with the band's older 2.x release removed so that only the newest stays. A plain version that was already released from another commit fails the run, so a forgotten version bump is an error rather than a second release under the same name. The frozen branches released one jar per Minecraft line, tagged `mc<minecraft version>-v<mod version>` (the jar itself is named like `mcmmo-<version>+mc1.21.6-1.21.8.jar`); each line's `mc<version>-v` prefix is how the old release automation found and retired that line's previous release.
 
 ---
 
