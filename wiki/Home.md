@@ -26,6 +26,7 @@ RPG skills, levelling, sub-skills and active super abilities for vanilla Minecra
 | **[Super Abilities](Super-Abilities)** | The two-step gesture, and the item-triggered actives. |
 | **[XP and Levelling](XP-and-Levelling)** | RetroMode, the XP curve, XP bars, and the speed-normalised movement model. |
 | **[Configuration](Configuration)** | Every config file and the knobs that matter. |
+| **[Translations](Translations)** | The 21 languages, how each player gets theirs, and how to fix a string. |
 | **[Optional Integrations](Optional-Integrations)** | The in-game settings screen (Mod Menu; plus Cloth Config on v1.5.2 and older), Advancement Plaques. |
 | **[Differences from mcMMO](Differences-from-mcMMO)** | What was cut, what was added, what behaves differently. |
 | **[Troubleshooting](Troubleshooting)** | When something doesn't fire. |

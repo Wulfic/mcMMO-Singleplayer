@@ -20,6 +20,7 @@
 
 **Reference**
 - [Configuration](Configuration)
+- [Translations](Translations)
 - [Optional Integrations](Optional-Integrations)
 - [Differences from mcMMO](Differences-from-mcMMO)
 

@@ -281,6 +281,8 @@ stance **instead of sitting the pet**; a plain right‑click, or any other item,
   [Optional mod integrations](#optional-mod-integrations).
 - **Action‑bar + chat notifications** and **sound cues** for ability start/stop, level‑ups and
   sub‑skill procs.
+- **21 languages** — messages, the settings screens and the plaques follow your own Minecraft
+  client's language, with no setup. How to fix a string: the wiki's [Translations](../../wiki/Translations).
 
 ---
 

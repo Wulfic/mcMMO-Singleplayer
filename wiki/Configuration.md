@@ -39,7 +39,7 @@ From the 26.x release, every setting on the [in-game settings screen](Optional-I
 | File | Controls |
 |---|---|
 | `settings.toml` | **26.x jars only.** Every setting on the in-game screen — see [above](#settingstoml-26x-jars). It decides them over the same keys in the YAML files below. |
-| `config.yml` | Master switches: RetroMode, milestone advancements, ability cooldowns and durations, bonus-drop lists, anti-exploit toggles, per-command enables, per-skill level caps. **26.x jars:** its screen settings are in `settings.toml`. |
+| `config.yml` | Master switches: the message language (`General.Locale`), RetroMode, milestone advancements, ability cooldowns and durations, bonus-drop lists, anti-exploit toggles, per-command enables, per-skill level caps. **26.x jars:** its screen settings are in `settings.toml`. |
 | `advanced.yml` | **The numbers behind every sub-skill** — activation chances, damage bonuses, max levels, caps. **26.x jars:** its one screen setting is in `settings.toml`. |
 | `experience.yml` | XP curve, per-skill XP tables, XP bars, diminishing returns, exploit fixes. **26.x jars:** its screen settings are in `settings.toml`. |
 | `skillranks.yml` | The level at which each sub-skill rank unlocks (**Standard and RetroMode ladders**). |
@@ -273,6 +273,15 @@ Modded tools, weapons and armor work at the Repair and Salvage anvils too. Repai
 ### Quieten it down
 
 `sounds.yml` has a per-event enable plus volume and pitch. `config.yml` has `Abilities.Messages` and per-skill `Anvil_Messages` / `Anvil_*_Sounds`. On **26.x jars**, the ones on the settings screen (the master volume, `Abilities.Messages`, the anvil messages) are in `settings.toml` instead.
+
+### Choose the language
+
+```yaml
+General:
+    Locale: auto    # each player reads mcMMO in their own client's language
+```
+
+`auto` is the default and the right value for almost everyone. A language code sends that language to every player instead: `de`, `de_de` and `pt_br` all work, and `en` forces English. A config written before mcMMO had translations holds `en_US`, which was never read back then, so `en_US` means `auto`; the log says so once when it loads. A code mcMMO does not ship logs a warning and reads English. This setting covers the messages the server sends; the settings screens and advancement plaques always follow each player's own client. The 21 languages and how to fix a string are on [Translations](Translations).
 
 ---
 
