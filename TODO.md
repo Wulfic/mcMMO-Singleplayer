@@ -109,7 +109,7 @@ is in the section or open row it names. Update this list in the commit that chan
 1. ✅ **§90**, the clean break + the comment-keeping writer (session 105).
 2. ✅ **§88, the owner's feature requests**: 88.A – 88.E (sessions 106 – 123; owner accepted C.7, session 124).
 3. **Open rows I can close.** §92 and §94 closed every row they could (sessions 125 – 130). Still open (*Open rows*
-   below): 🔴 gate 15 `fishing.ice_fishing` INCONCLUSIVE intermittently (blocks 85.J's proof); the pre-release pins
+   below): ✅ gate 15 `fishing.ice_fishing` INCONCLUSIVE, fixed by §96 (session 142); the pre-release pins
    (open by nature, re-checked at every band change); the 85.M jar names (§95 M2 writes them); the `Latest` badge
    (verified at 85.J).
 4. ✅ **The live play-test and the Forge report** (§92 M2, session 126): the play-test done by me in the real client;
@@ -414,7 +414,7 @@ wiki / README readers) in common 26.3's suite, exit 0, totals read from the XML.
 
 ---
 
-## §96 — gate 15 `fishing.ice_fishing` INCONCLUSIVE (session 142) — ⬜ IN PROGRESS
+## §96 — gate 15 `fishing.ice_fishing` INCONCLUSIVE (session 142) — ✅ DONE (M1), NOT PUSHED
 
 **Owner, 2026-11-25 (session 142):** *"continue with the project, ask any questions early, you make the major technical
 decisions"*. The open row below, first on *What's left*. Tier 1: harness code only (`src/clientSmoke`), nothing that ships.
@@ -440,6 +440,32 @@ loaders at 26.3, ×2 on fabric; `--control` on fabric. Exit codes and totals her
 **NOT doing:** any change to shipped code unless the data puts the fault in mcMMO (then this is a bug, and re-planned);
 raising `CASTS` or a timeout to hide it; 85.J.
 
+- **M1 RESULT (session 142, 2026-11-25): the harness, not mcMMO. Fixed in `142d8bad5`, NOT PUSHED.**
+  - **Cause, proven:** vanilla 26.3 `FishingHook.tick` zeroes a landed FLYING hook's motion and skips gravity while
+    `onGround()`, so its next `move` is zero, and `Entity.move` sets `verticalCollision = false` on a zero move:
+    `onGround()` is true on **alternate ticks only**. A live trace (temporary code, removed; hook age, `G` = onGround,
+    `L` = `landed()`, per poll) read `5-L 6GL 7-L 8GL 9-L 9-L 10GL 12GL 13-L 14GL 16GL 17-L`: the flag alternates,
+    and the server poll (a client → server round trip) sometimes steps 2 ticks, which keeps it on one phase. A run
+    where every step is 2 and starts on the off tick never sees `onGround()`: *"no cast settled"*. That fits every
+    old occurrence: deep in a whole-registry run, under load. ⚠️ The *"player's feet"* reading above was wrong: the
+    cast varies by about 1 %, so it lands at a near-fixed point, and x = n.5 said nothing.
+  - **Fix:** `Fishing.landed()` = `onGround()`, or at rest (speed² < 1e-6) with a block 0.05 under the hook's box;
+    true on both phases (`L` on every trace entry after landing). Used by the settle poll, `hookCreature`'s miss poll
+    and the two *"landed outside the pool"* guards, which a hook on land also passed on its off ticks.
+  - **Notes on every verdict:** `ScenarioRunner.line()`; `ScenarioRunnerLineTest` 4 tests, and the old PASS-only rule
+    put back fails 2 of them (seen red, restored, SHA-1 identical).
+  - **Reproduction, stated:** 6 isolated `--only fishing.ice_fishing` runs on fabric 26.3 all PASSED with no stuck
+    hook (budget spent), so the trace proved the mechanism instead. ⚠️ **No test fails deterministically if
+    `landed()` is reverted:** the failure needs a timing lock that appears under load, a unit test has no level, and a
+    harness-only scenario would PASS under `--control`. The trace above is the evidence; 85.J's whole-registry runs
+    are the next place it would show.
+  - **Proof (scratchpad s142 `chain96.txt`, on the committed code bar a comment and parentheses, recompiled):** gate 1
+    `:common:26.3:test` + `tagBoundTest` **2,471** (2,467 + 4), `:fabric:26.3:test` **54**, 0 failures, 0 stale XML;
+    clientSmoke compiles on 26.2 and 26.1.2. Gate 15 `--only fishing.` (11 scenarios) **11 / 11 PASS, exit 0** on
+    Fabric 0.19.5 (×2), Quilt 0.30.2, NeoForge 26.3.0.99, Forge 66.1.9, all at 26.3, no *"never settled"* note in
+    any; `--control` on Fabric **11 / 11 FAILED, exit 0** (`fishing.ice_fishing` among them: *"a hole is due"*).
+  - **Not run, by plan:** gates 2 / 3 / 14 (no mod code or mixin changed); the whole registry (85.J's release proof).
+
 
 ---
 
@@ -452,7 +478,9 @@ last eleven to the section-94 archive, §95); only open ones stay here.*
 of this file). §88, §90, §92, §93 and §94 are done; what remains is these rows, then 85.J release plumbing (2.0.0),
 85.K `master` strip, 85.L the old per-line releases, 85.M docs.
 
-- [ ] 🔴 **Gate 15 `fishing.ice_fishing` goes INCONCLUSIVE intermittently: *"no cast settled in 3 rounds"*** on the
+- [x] ✅ **Closed by §96 (session 142, `142d8bad5`):** a landed hook is `onGround()` every other tick, and the poll
+      could lock on the off tick; `Fishing.landed()` holds on both. Moves to an archive at the next cleanup.
+      Was: 🔴 **Gate 15 `fishing.ice_fishing` goes INCONCLUSIVE intermittently: *"no cast settled in 3 rounds"*** on the
       *"Fishing 50, ice over stone"* cast. Seen three times, each time passing on a re-run: 88.C C.4 (forge 66.1.0
       grid), §94 M2 (forge 66.1.9 whole registry, run 1), §93 L1 (fabric 0.19.5 whole registry, run 1). It blocks
       85.J, whose release proof is the whole registry on every cell with no INCONCLUSIVE. **Data so far:** a PASS line
