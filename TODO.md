@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135), L6 DONE (session 136), L7 DONE (sessions 137 + 138); before 85.J
+## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135), L6 DONE (session 136), L7 DONE (sessions 137 + 138), L8a DONE (session 139); L8b next; before 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -1629,6 +1629,28 @@ docs, because the page cannot honestly tell a translator how to fix a string unt
 temp + replace after a dry run; the 20 files are committed before any tool touches them.
 **NOT doing in L8:** a per-language fingerprint; re-importing from a newer upstream commit; translating the wiki;
 number formatting per locale; gate 14 / gate 3 / the whole registry (85.J's release proof); any push.
+
+### L8a — RESULT (session 139, 2026-11-24) — ✅ DONE (ddcdc0089, 5cdc04b33), NOT PUSHED
+
+- **Corrected section** (ddcdc0089): marker added to the 20 files by a scratch script (dry run, parsed pairs asserted
+  unchanged per file, temp + replace; 1834 keys each before and after). `LocaleFilesTest.sectionProblems` + twins
+  (missing, twice, swapped, marker text inside a value). Mutation: the marker removed from sv → exactly
+  `everyTranslationSaysWhereItsStringsCameFrom` fails, naming sv. Both scripts' new functions, each broken in memory
+  (8 mutations), fail their self-tests. `--correct` dry run on the real `de` file: an unchanged value refused, two
+  fixes shown with the section each came from (upstream, machine), nothing written.
+- **Fingerprints** (5cdc04b33): **1835** keys. Baseline checked against history, not assumed: since the L2 import
+  (db099bfe2) exactly one English string changed (the Limit Break tooltip, re-translated by 40209650a). Mutation on
+  `Ability.Generic.Refresh`: reworded → only `everyTranslationTranslatesTodaysEnglish` fails, naming it; `--retire`
+  refusals exit 1 (empty list, `" , "`, a key that is not stale); `--retire --write` drops 20 lines → only
+  `TRANSLATED_IN_FULL` fails. **Found and fixed here:** that test stopped at the first language (`nl`); it now names
+  all 20 at once. `--same-meaning --write` changes one fingerprint line, suite green. Restored byte-identical (SHA-1
+  of all 22 files) after each.
+- **Suite:** common 26.3 `test` **2454** (241 XML, all fresh) + `tagBoundTest` **13** = 2467 = L7's 2465 + 2 new,
+  0 failures (before the message fix); after it, locale + settings + milestone classes 101 / 101. Vacuity census: no
+  candidate in `LocaleFilesTest`. Gate 1 on every node + loaders is L8b's proof.
+- ⚠️ Two tool traps, in `.agent/memory/gotchas.md`: the Bash tool collapses `\\` before a heredoc's Python sees it
+  (a scripted Java edit got real newlines in string literals; restored from HEAD, redone with Edit); the Edit tool
+  once left `LocaleFilesTest.java` CRLF in the working tree (`git ls-files --eol` shows it; grep here hides `\r`).
 
 ---
 
