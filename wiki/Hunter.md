@@ -55,7 +55,7 @@ A hand-written ~90-row mob table goes stale the moment Mojang adds a creature or
 
 The health and damage figures are read from the creature's **type**, not from the individual you killed — so a zombie holding a sword, a horse that rolled high health, and a Hard-difficulty mob are all still exactly the tier their species is. Tier is a fact about the species that a player can learn once.
 
-**Modded mobs are handled for free**, since Fabric writes into the same attribute registry.
+**Modded mobs are handled for free** on every loader: a mod registers its mob's health and damage through its loader, and Fabric API, NeoForge and Forge all answer the same vanilla lookup mcMMO reads.
 
 #### Overrides
 

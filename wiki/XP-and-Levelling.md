@@ -67,7 +67,7 @@ Player_Tamed:
     Multiplier: 0        # creatures a player tamed
 ```
 
-All three are **0 by default** — mobs that weren't naturally spawned, and animals a player tamed, pay no combat XP at all. Raise the first two if you want spawner farms to count. Hitting **your own** pet pays nothing whatever `Player_Tamed` says. (`Player_Tamed` is on 26.x jars; **v1.5.2 and older** pay full combat XP for hitting a tamed animal.)
+All three are **0 by default** — mobs that weren't naturally spawned, and animals a player tamed, pay no combat XP at all. Raise the first two if you want spawner farms to count. Hitting **your own** pet pays nothing whatever `Player_Tamed` says. (`Player_Tamed` is on 2.0 jars; **v1.5.2 and older** pay full combat XP for hitting a tamed animal.)
 
 ---
 
@@ -140,7 +140,7 @@ There is also a **diminishing-returns** system, and `Skills.Herbalism.Prevent_AF
 A fading, per-skill XP boss bar appears at the top of the screen as you train, where Minecraft draws
 boss bars.
 
-> **You can hide any skill's bar from the config screen** (on 26.x jars, `<skill>_xp_bar` in
+> **You can hide any skill's bar from the config screen** (on 2.0 jars, `<skill>_xp_bar` in
 > `settings.toml` → `[skills]`). Mod Menu → mcMMO → **Skills** lists every
 > skill with its master switch and, under it, an **XP Bar** show/hide. Hiding a bar does not stop the
 > skill earning XP. Child skills (Salvage, Smelting) have no row because they never show a bar at

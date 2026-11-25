@@ -114,7 +114,7 @@ A spear's jab already hits every mob along your aim inside its reach (2 to 4.5 b
 - **A charge** (holding right-click while you move; on a mount it hits hard) skewers behind whatever it runs into, once per game tick.
 - Tune it in `advanced.yml` under `Skills.Spears.Skewer`: `Range` (above 0, at most 8) and `Max_Targets` (1 to 10). A value outside that is refused, with a warning in the log, and the default (3) is used.
 
-> **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From mcMMO's first 26.x release, copper counts as stone (vanilla gives the two the same damage bonus).
+> **Copper** weapons exist from Minecraft 1.21.9. Upstream mcMMO, and this mod's jars up to v1.5.2, gave copper no place on this ladder, so a copper sword's or axe's ability struck nobody else. From 2.0, copper counts as stone (vanilla gives the two the same damage bonus).
 
 > **Your off hand does not stop you (a deliberate difference from upstream).**
 > Upstream mcMMO refuses to ready a tool while you're holding *anything* in your off hand, unless
@@ -150,7 +150,7 @@ Blast Mining shares Mining with Super Breaker, so it has its own cooldown (**60 
 
 Taming's ability, and a different gesture again: **sneak + left-click a block** while holding the summon item.
 
-> Sneak-left-clicking **air** is the one gesture in the mod that isn't wired — Fabric has no left-click-air callback. Aim at a block.
+> Sneak-left-clicking **air** is the one gesture in the mod that isn't wired, on any loader — Fabric has no left-click-air callback, and the gesture is kept the same everywhere. Aim at a block.
 
 ---
 

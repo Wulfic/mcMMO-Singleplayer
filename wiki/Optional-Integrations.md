@@ -2,21 +2,21 @@
 
 mcMMO works **fully standalone**. These mods are purely optional — none are bundled, none are declared as dependencies, and mcMMO detects each at runtime and degrades gracefully if it's absent.
 
-> **From the 26.x release, one more mod is required**, so it is on [Installation](Installation) rather than here: **[Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)** on Fabric, Quilt and Forge (NeoForge has it built in). It reads mcMMO's [`settings.toml`](Configuration#settingstoml-26x-jars), and on Fabric and Quilt it also draws the settings screen. The v1.5.2 and older jars do not use it.
+> **From 2.0, one more mod is required**, so it is on [Installation](Installation) rather than here: **[Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)** on Fabric, Quilt and Forge (NeoForge has it built in). It reads mcMMO's [`settings.toml`](Configuration#settingstoml-20-jars), and on Fabric and Quilt it also draws the settings screen. The v1.5.2 and older jars do not use it.
 
 | Mod | Side | Without it | With it |
 |---|---|---|---|
-| **[Mod Menu](https://modrinth.com/mod/modmenu)** | Client | Edit the config files by hand. | An in-game **settings screen**, reachable from the mod list. **26.x jars** (Fabric and Quilt): Mod Menu alone. **v1.5.2 and older**: Mod Menu + Cloth Config. |
-| **[Cloth Config](https://modrinth.com/mod/cloth-config)** | Client | — | **v1.5.2 and older only**: draws the settings screen. The 26.x jars do not use it. |
+| **[Mod Menu](https://modrinth.com/mod/modmenu)** | Client | Edit the config files by hand. | An in-game **settings screen**, reachable from the mod list. **2.0 jars** (Fabric and Quilt): Mod Menu alone. **v1.5.2 and older**: Mod Menu + Cloth Config. |
+| **[Cloth Config](https://modrinth.com/mod/cloth-config)** | Client | — | **v1.5.2 and older only**: draws the settings screen. The 2.0 jars do not use it. |
 | **[Advancement Plaques](https://modrinth.com/mod/advancement-plaques)** | Client | Milestones show as normal vanilla advancement toasts. | Milestones show as large animated **plaques**. |
 
 ---
 
 ## The in-game settings screen
 
-### 26.x jars: one screen over settings.toml
+### 2.0 jars: one screen over settings.toml
 
-From the 26.x release, the settings on the screen live in one file, `config/mcmmo/settings.toml` — see [Configuration → settings.toml](Configuration#settingstoml-26x-jars). On **Fabric and Quilt** the screen is Forge Config API Port's, and **Mod Menu** is the way in: mcMMO's entry in its mod list opens it. Cloth Config is not used. On **NeoForge** it is NeoForge's own config screen, with no other mod: **Mods** → mcMMO → **Config**. On **Forge** it is mcMMO's own screen, the same way in: **Mods** → mcMMO → **Config**. Pick a section; **Done** saves that section's changes and **Cancel** throws them away. A number box turns red while it holds something outside the allowed range (its tooltip names the range), and Done saves nothing until it is fixed.
+From 2.0, the settings on the screen live in one file, `config/mcmmo/settings.toml` — see [Configuration → settings.toml](Configuration#settingstoml-20-jars). On **Fabric and Quilt** the screen is Forge Config API Port's, and **Mod Menu** is the way in: mcMMO's entry in its mod list opens it. Cloth Config is not used. On **NeoForge** it is NeoForge's own config screen, with no other mod: **Mods** → mcMMO → **Config**. On **Forge** it is mcMMO's own screen, the same way in: **Mods** → mcMMO → **Config**. Pick a section; **Done** saves that section's changes and **Cancel** throws them away. A number box turns red while it holds something outside the allowed range (its tooltip names the range), and Done saves nothing until it is fixed.
 
 The screen has the same eight sections the old tabs had ([below](#the-tabs)), and it saves to `settings.toml`, never to the YAML files.
 
@@ -66,7 +66,7 @@ The same eight on both: tabs on the v1.5.2 screen, sections on the 26.x screen a
 
 ### When edits take effect
 
-Edits take effect on the **next world load**, not instantly: most mcMMO values are read once at load time. Where they are saved depends on the jar. **26.x jars** save them to `settings.toml`, which decides those settings from then on. **v1.5.2 and older** write them straight back to the YAML on disk.
+Edits take effect on the **next world load**, not instantly: most mcMMO values are read once at load time. Where they are saved depends on the jar. **2.0 jars** save them to `settings.toml`, which decides those settings from then on. **v1.5.2 and older** write them straight back to the YAML on disk.
 
 ⚠️ That applies to the **Skills** tab too, and it is the one place it is easy to misread as a bug: switch a skill off from the pause menu and it keeps paying XP until you leave the world and come back. Nothing is wrong — the file has been written. Each row's tooltip says so.
 
@@ -125,7 +125,7 @@ General:
         Level_Interval: 100
 ```
 
-> **26.x jars:** both settings are in `settings.toml` → `[general]`, as `general_milestone_advancements_enabled` and `general_milestone_advancements_level_interval`.
+> **2.0 jars:** both settings are in `settings.toml` → `[general]`, as `general_milestone_advancements_enabled` and `general_milestone_advancements_level_interval`.
 
 Rank unlocks, power-level tiers and maxing a skill always fire their own plaques regardless of `Level_Interval` — that setting only controls the round-level ones.
 
@@ -133,4 +133,4 @@ Rank unlocks, power-level tiers and maxing a skill always fire their own plaques
 
 ## Dedicated servers
 
-Both integrations are **client-side**: installing them on a server does nothing. The settings screen edits the settings of the machine it runs on, which is what a singleplayer world uses; a dedicated server reads its own `config/mcmmo/settings.toml` (26.x jars) or YAML files (older jars), so change those on the server. Plaques work normally on a client connected to a server, because mcMMO's side is just "grant a vanilla advancement".
+Both integrations are **client-side**: installing them on a server does nothing. The settings screen edits the settings of the machine it runs on, which is what a singleplayer world uses; a dedicated server reads its own `config/mcmmo/settings.toml` (2.0 jars) or YAML files (older jars), so change those on the server. Plaques work normally on a client connected to a server, because mcMMO's side is just "grant a vanilla advancement".

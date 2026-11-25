@@ -4,30 +4,40 @@
 
 | | |
 |---|---|
-| **Minecraft** | 26.1 – 26.3 under current development; 1.21.11 **frozen** at v1.5.2; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — see [Supported versions](#supported-versions) |
-| **Fabric Loader** | ≥ 0.19.3 |
-| **Fabric API** | required |
-| **Java** | 25 or newer on the `26.x` bands; 21 or newer on `1.21.x` |
+| **Minecraft** | 26.1 – 26.3 on **2.0**, the current line; 1.21.11 **frozen** at v1.5.2; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — see [Supported versions](#supported-versions) |
+| **Mod loader** | **Fabric**, **Quilt**, **NeoForge** or **Forge** on 26.1 – 26.3 (one jar carries all four); Fabric only on 1.21.x |
+| **Required mods** | Fabric and Quilt: **Fabric API** and **Forge Config API Port**. Forge: **Forge Config API Port**. NeoForge: nothing |
+| **Java** | 25 or newer on 26.x; 21 or newer on 1.21.x |
 
 ## Supported versions
 
-mcMMO-SP ships **one build per version band**. A band is a run of Minecraft versions across which the mod's Minecraft-facing surface is identical, so a single jar covers all of them.
+From **2.0**, mcMMO-SP ships **one jar per Minecraft line**, and each jar carries **every loader**: the same file goes into a Fabric, Quilt, NeoForge or Forge `mods/` folder. The jar's name lists the Minecraft versions it serves and the loaders inside it.
 
-> These are the **v1.5.2** jars. The 26.x release changes this table — four loaders (Fabric, Quilt, NeoForge, Forge), and Forge Config API Port in place of Cloth Config — and it is rebuilt with that release.
+| Minecraft | Jar file |
+|---|---|
+| **26.3** | `mcmmo-<version>+26.3-Fabric-Quilt-Forge-NeoForge.jar` |
+| **26.2** | `mcmmo-<version>+26.2-Fabric-Quilt-Forge-NeoForge.jar` |
+| **26.1 – 26.1.2** | `mcmmo-<version>+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar` |
+
+The `≥` entries are minimums: an older build refuses the jar at startup, with a message naming what it needs. Fabric API's column is the version each jar was built and tested with; the jar asks only that some Fabric API is installed.
+
+| Minecraft | Fabric Loader | Fabric API | Forge Config API Port | NeoForge | Forge |
+|---|---|---|---|---|---|
+| **26.3** | ≥ 0.19.4 | `0.161.0+26.3` | ≥ 26.3.1 | ≥ 26.3.0.99 | ≥ 66.1.9 |
+| **26.2** | ≥ 0.19.3 | `0.158.0+26.2` | ≥ 26.2.1 | ≥ 26.2.0.93 | ≥ 65.1.5 |
+| **26.1 – 26.1.2** | ≥ 0.19.3 | `0.155.2+26.1.2` | ≥ 26.1.5 | 26.1: ≥ 26.1.0.19-beta · 26.1.1: ≥ 26.1.1.15-beta · 26.1.2: ≥ 26.1.2.124 | 26.1: ≥ 62.0.9 · 26.1.1: ≥ 63.0.2 · 26.1.2: ≥ 64.1.5 |
+
+- **Quilt** runs the Fabric half of the jar, with Fabric API and Forge Config API Port, exactly as Fabric does. It is tested on Quilt Loader 0.30.2.
+- **NeoForge on 26.1 and 26.1.1** has only beta builds; NeoForge never published a full release for those two versions.
+- **Mod Menu** (optional, Fabric and Quilt) was tested at `21.0.0` on 26.3, `20.0.1` on 26.2 and `18.0.0` on 26.1 – 26.1.2.
+
+### Frozen and archived jars
+
+These jars are **no longer updated**, and they are **still published and still work**. Download them from the [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) and install them as described under [Steps](#steps), Fabric only. What stopped is new development: fixes and features land on 2.0's line only. **2.0 does not read what these jars wrote** (see [the clean break](#from-mcmmo-1x-to-20--a-clean-break)).
 
 | Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
 |---|---|---|---|---|
-| **26.3** | `mcmmo-<version>+mc26.3.jar` | `0.161.0+26.3` | `21.0.0` | `26.3.158` |
-| **26.2** | `mcmmo-<version>+mc26.2.jar` | `0.158.0+26.2` | `20.0.1` | `26.2.155` |
-| **26.1 – 26.1.2** | `mcmmo-<version>+mc26.1-26.1.2.jar` | `0.155.2+26.1.2` | `18.0.0` | `26.1.154` |
-| **1.21.11** | `mcmmo-<version>+mc1.21.11.jar` | `0.141.4+1.21.11` | `17.0.0` | `21.11.153` |
-
-### Archived bands — final release **v1.4.0**
-
-These six bands are **no longer updated**, and their **jars are still published and still work**. v1.4.0 is their final release: download it from the [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) exactly as before, and install it exactly as described below. What stopped is new development — later fixes and features land on the `26.x` bands in the table above. `1.21.11` is **frozen**: its v1.5.2 jar stays downloadable, and it gets no further updates.
-
-| Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
-|---|---|---|---|---|
+| **1.21.11** (frozen, v1.5.2) | `mcmmo-1.5.2+mc1.21.11.jar` | `0.141.4+1.21.11` | `17.0.0` | `21.11.153` |
 | **1.21.9 – 1.21.10** | `mcmmo-1.4.0+mc1.21.9-1.21.10.jar` | `0.138.4+1.21.10` | `16.0.1` | `20.0.149` |
 | **1.21.6 – 1.21.8** | `mcmmo-1.4.0+mc1.21.6-1.21.8.jar` | `0.136.1+1.21.8` | `15.0.2` | `19.0.147` |
 | **1.21.5** | `mcmmo-1.4.0+mc1.21.5.jar` | `0.128.2+1.21.5` | `14.0.2` | `18.0.145` |
@@ -35,15 +45,17 @@ These six bands are **no longer updated**, and their **jars are still published 
 | **1.21.2 – 1.21.3** | `mcmmo-1.4.0+mc1.21.2-1.21.3.jar` | `0.114.1+1.21.3` | `12.0.1` | `16.0.143` |
 | **1.21 – 1.21.1** | `mcmmo-1.4.0+mc1.21-1.21.1.jar` | `0.116.15+1.21.1` | `11.0.4` | `15.0.140` |
 
-Every band needs Fabric Loader ≥ 0.19.3. The `1.21.x` bands need Java 21+; the `26.x` line needs Java 25+, because that is Minecraft's own requirement there. The `+mc…` suffix on the filename is the band that jar serves — a single version (`+mc1.21.5`) or a range written out at both ends (`+mc1.21.6-1.21.8`, which covers `1.21.7` too). On the [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases), pick the jar whose label contains your Minecraft version; the filename is the whole answer, so there is nothing to cross-reference.
+They need Fabric Loader ≥ 0.19.3 and Java 21+. Their `+mc…` suffix is the band the jar serves: a single version (`+mc1.21.5`) or a range written out at both ends (`+mc1.21.6-1.21.8`, which covers `1.21.7` too). Before 2.0, 26.x was also shipped this way, Fabric only, one v1.5.2 jar per line (`mcmmo-1.5.2+mc26.3.jar` and so on). 2.0 replaces those.
 
-That label is only the half you read. Each jar also declares the same band as a dependency range in `fabric.mod.json`, which is the half Fabric Loader **enforces** — a mismatched install is stopped at startup with a clear message rather than misbehaving quietly. A test keeps the two in agreement, so a filename promising a version the loader would refuse fails the build instead of reaching this page.
+### Picking the jar
 
-**Minecraft 1.21.10 and older are not supported** by current development — `1.21` through `1.21.10` are served by the **archived** bands above, whose final release is v1.4.0 and whose jars stay downloadable. Below `1.21` there has never been a build. The whole `26.x` line **is** current: three bands in the first table above cover `26.1`, `26.1.1`, `26.1.2`, `26.2` and `26.3`.
+Pick the jar whose name contains your Minecraft version; the name is the whole answer. That label is only the half you read. The jar also declares the same versions in each loader's own metadata (`fabric.mod.json` for Fabric and Quilt, `neoforge.mods.toml`, `mods.toml` for Forge), which is the half the loader **enforces**: a mismatched install is stopped at startup with a clear message rather than misbehaving quietly. Every loader's list is built from the one list the filename comes from, and a test holds the Fabric half to exactly that list, full releases only.
+
+**Minecraft 1.21.10 and older are not supported** by current development — `1.21` through `1.21.10` are served by the **archived** jars above, whose final release is v1.4.0 and whose jars stay downloadable. Below `1.21` there has never been a build. The whole `26.x` line **is** current: the three 2.0 jars cover `26.1`, `26.1.1`, `26.1.2`, `26.2` and `26.3`.
 
 ### What differs between bands
 
-The mod is the same on every band. Only two features depend on what your Minecraft version actually contains:
+Only two features depend on what your Minecraft version actually contains. Every version 2.0 supports has both, so this table matters only for the frozen and archived jars:
 
 | Feature | Needs | On older bands |
 |---|---|---|
@@ -54,16 +66,30 @@ Nothing else is version-gated. mcMMO asks the game's own registries what exists 
 
 ## Steps
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) (≥ 0.19.3) for your Minecraft version.
-2. Drop [Fabric API](https://modrinth.com/mod/fabric-api) into `.minecraft/mods/`.
-3. Drop the mcMMO jar for your band from the [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) into `.minecraft/mods/` — the one whose `+mc…` label contains your Minecraft version. See [Supported versions](#supported-versions).
+**Fabric or Quilt**
+
+1. Install [Fabric Loader](https://fabricmc.net/use/) or [Quilt Loader](https://quiltmc.org/install/) for your Minecraft version (minimums in the table above).
+2. Drop [Fabric API](https://modrinth.com/mod/fabric-api) and [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port) into `.minecraft/mods/`.
+3. Drop the mcMMO jar whose name contains your Minecraft version, from the [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases), into `.minecraft/mods/`. See [Supported versions](#supported-versions).
 4. Launch the game. Configs are generated on first world load.
 
-That's it. mcMMO has no other hard dependencies, and nothing needs configuring before you play.
+**NeoForge**
 
-> **From the 26.x release**, mcMMO also needs **[Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)** in `mods/` on Fabric, Quilt and Forge (NeoForge has it built in). Without it the game stops at startup with a message naming it. It reads mcMMO's [`settings.toml`](Configuration#settingstoml-26x-jars).
+1. Install [NeoForge](https://neoforged.net/) for your Minecraft version.
+2. Drop the mcMMO jar whose name contains your Minecraft version into `.minecraft/mods/`. Nothing else is needed: NeoForge has Forge Config API Port's part built in.
+3. Launch the game.
 
-Optionally add **Mod Menu** (plus **Cloth Config** on v1.5.2 and older) for an in-game settings screen, and **Advancement Plaques** for fancier milestone popups — see [Optional Integrations](Optional-Integrations). None of them are bundled and none are required.
+**Forge**
+
+1. Install [Forge](https://files.minecraftforge.net/) for your Minecraft version.
+2. Drop [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port) and the mcMMO jar whose name contains your Minecraft version into `.minecraft/mods/`.
+3. Launch the game.
+
+**The frozen and archived jars** (1.21.x, Fabric only): Fabric Loader, then Fabric API, then the mcMMO jar whose `+mc…` label contains your Minecraft version. They do not use Forge Config API Port.
+
+That's it. A required mod that is missing stops the game at startup with a message naming it, and nothing needs configuring before you play. Forge Config API Port reads mcMMO's [`settings.toml`](Configuration#settingstoml-20-jars).
+
+Optionally add, on Fabric and Quilt, **Mod Menu** (plus **Cloth Config** on v1.5.2 and older) for an in-game settings screen (NeoForge and Forge have one built in: **Mods** → mcMMO → **Config**), and **Advancement Plaques** for fancier milestone popups — see [Optional Integrations](Optional-Integrations). None of them are bundled and none are required.
 
 ---
 
@@ -97,7 +123,7 @@ The same folder also holds `placed_blocks.dat`, the anti-exploit record of block
 
 ## Single-player, LAN and servers
 
-The mod declares `"environment": "*"` and runs on both sides. It is built, tested and smoke-tested for **single-player**.
+The mod runs on both sides, client and server, on every loader. It is built and tested for **single-player**. Before a release, each jar is also booted on a real dedicated server for every loader and Minecraft version it claims, but no test plays on one.
 
 > ⚠️ **Multiplayer is best-effort and is not a tested configuration.** This section used to state
 > plainly that the mod "works in single-player, on an opened-to-LAN world, and on a dedicated Fabric

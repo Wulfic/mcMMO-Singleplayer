@@ -82,7 +82,7 @@ Abilities:
 
 ## "Call of the Wild doesn't work"
 
-Sneak + **left-click a block**. Sneak-left-clicking **air** is the one gesture that isn't wired — Fabric has no left-click-air callback.
+Sneak + **left-click a block**. Sneak-left-clicking **air** is the one gesture that isn't wired, on any loader — Fabric has no left-click-air callback, and the gesture is kept the same everywhere.
 
 ## "Second Wind and Smoke Bomb interfere with each other"
 
@@ -133,7 +133,7 @@ Forge for Minecraft 26.2 and 26.3, and Fabric, Quilt and NeoForge on every versi
 [Issues](https://github.com/Wulfic/mcMMO-Singleplayer/issues). Please include:
 
 - **What you observed**, not what you expected — a `/mcstats` delta, the message on screen, the block that did or didn't change
-- Minecraft, Fabric Loader and mcMMO versions
+- Minecraft, loader (Fabric, Quilt, NeoForge or Forge) and mcMMO versions
 - Whether **RetroMode** is on
 - The relevant chunk of `latest.log`
 - Any other mods installed

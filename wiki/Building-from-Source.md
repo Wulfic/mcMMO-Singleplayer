@@ -1,28 +1,43 @@
 # Building from Source
 
+This page is about the current line, branch **`mc/26.x`** (Minecraft 26.1 – 26.3, mcMMO 2.0 and later). The frozen and archived branches are described [at the end](#branches-bands-and-releases).
+
 ## Requirements
 
-**JDK 25** (the `1.21.x` branches: JDK 21). That's it — Gradle wrapper handles everything else.
+**JDK 25** (the frozen `1.21.x` branches: JDK 21). That's it — the Gradle wrapper handles everything else.
 
 ## Build
 
+`mc/26.x` is one [Stonecutter](https://stonecutter.kikugie.dev/) build. It has a loader-free **`common`** project and one project per loader jar, **`fabric`**, **`neoforge`** and **`forge`**, and each project has a **node** per Minecraft line: `26.1.2` (which ships to 26.1, 26.1.1 and 26.1.2), `26.2` and `26.3`. Quilt runs the Fabric jar, so it has no project of its own.
+
 ```bash
-./gradlew build
+./gradlew releaseJars
 ```
 
-The remapped mod jar lands in `build/libs/`.
+That writes the three release jars, one per Minecraft line with every loader inside, to `build/release/`:
+
+```
+mcmmo-<version>+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar
+mcmmo-<version>+26.2-Fabric-Quilt-Forge-NeoForge.jar
+mcmmo-<version>+26.3-Fabric-Quilt-Forge-NeoForge.jar
+```
+
+Before it writes them, it checks that each merged jar holds what its loader jars held. One project's own output is under `<project>/versions/<node>/build/`.
 
 **The JUnit suite runs as part of `build`, so a failing test fails the build.** That is deliberate — there is no green build with red tests.
 
 ## Useful targets
 
+⚠️ **Name the project and the node.** A bare task name runs in **every** node: `./gradlew runServer` starts a server for each of them on one port.
+
 ```bash
-./gradlew test        # unit tests only
-./gradlew runServer   # headless dev server
-./gradlew runClient   # dev client
+./gradlew :common:26.3:test           # the loader-free suite on one node
+./gradlew :fabric:26.3:build          # one loader's jar and suite on one node
+./gradlew :fabric:26.3:runServer      # a dev server
+./gradlew :fabric:26.3:runClient      # a dev client
 ```
 
-`runClient` and `runServer` use `run/` as their game directory, so dev configs land in `run/config/mcmmo/` and dev worlds in `run/saves/`.
+The source is committed with one node active (`stonecutter.active` in `stonecutter.gradle`); the other nodes' differences sit in `//? if` blocks. To edit another node as plain Java, run `./gradlew "Set active project to <node>"`, and `./gradlew "Reset active project"` before you commit.
 
 ---
 
@@ -30,14 +45,15 @@ The remapped mod jar lands in `build/libs/`.
 
 | Path | What's in it |
 |---|---|
-| `src/main/java/com/gmail/nossr50/` | The mod. Ported mcMMO code keeps its original package structure. |
-| `src/main/java/com/gmail/nossr50/fabric/` | Fabric-specific entry point, listeners, platform adapters. |
-| `src/main/resources/` | Shipped YAML configs, mixin manifests, locale. |
-| `src/test/java/` | The JUnit suite. |
+| `common/src/main/java/com/gmail/nossr50/` | The mod, loader-free. Ported mcMMO code keeps its original package structure; `mc/` holds the Minecraft-facing glue (listeners, commands, client screens, mixins), and `loader/` is the seam each loader implements. |
+| `common/src/main/resources/` | Shipped YAML configs, mixin manifests, the `data/` pack, and the translations. |
+| `common/src/test/` | The JUnit suite for everything loader-free. |
+| `common/src/clientSmoke/` | The in-game feature tests: scenarios a real game client runs in a new survival world (`ScenarioRegistry`). |
+| `fabric/`, `neoforge/`, `forge/` | Each loader's entry point, event wiring and storage, behind the `loader/` seam, with its own tests and client game test. |
 | `legacy/` | **The vendored upstream Bukkit tree**, kept in-repo for reference during porting. Not compiled. |
-| `plans/new-skills/` | Design docs for the Pass-2 and future skills. |
-| `scripts/` | Dev helpers, including a `javap` wrapper over the Loom-cached yarn jar. |
-| `PLAYTEST_G.md` | The in-game verification plan. |
+| `plans/completed/` | Design docs for the new skills, and the archived TODO history. |
+| `scripts/` | The release gates and dev helpers: boot checks, the client world check, the mixin and jar-linkage audits. |
+| `wiki/` | This wiki's source. |
 
 ---
 
@@ -55,7 +71,7 @@ Skill logic is kept **free of `net.minecraft` types** wherever possible, with Mi
 
 ### Mixins
 
-Some behaviour needs a mixin because Fabric has no event for it. Three hard-won rules:
+Some behaviour needs a mixin because no loader has an event for it. The mixins live in `common` (`mcmmo.mixins.json`, `mcmmo.client.mixins.json`) and apply on all four loaders. Three hard-won rules:
 
 - **An unresolvable `@Slice` is silently dropped, not raised** — and the injector then binds *everywhere* in the method. `defaultRequire=1` will not catch this, because `require` is a *minimum*. **Always add `allow = N` to a slice-anchored injector.**
 - `assertDoesNotThrow(Class.forName(...))` proves nothing for a class the test harness already loads. Assert a structural marker instead — an `@Unique` field, or the handler method in `getDeclaredMethods()`.
@@ -77,50 +93,45 @@ Some behaviour needs a mixin because Fabric has no event for it. Three hard-won 
 
 ## Testing
 
-The suite is over 1,700 cases and covers the MC-free cores directly plus a `fabric-loader-junit` harness for registry-backed tests. Every band runs the same suite on its own build, and the counts stay within one or two of each other — a band that "passes" by having quietly skipped something would show up as a drop.
+Every project runs its own suite on every node: the loader-free `common` suite has over 2,400 cases, and each loader adds its own. Registry-backed tests in `common` run under a `fabric-loader-junit` harness; call `McTestRegistries.bootstrap()` in `@BeforeAll`. Compare a node's totals only against that node's own last run.
 
 ```bash
-./gradlew test
+./gradlew :common:26.3:test
 ```
 
-For registry-dependent tests, call `McTestRegistries.bootstrap()` in `@BeforeAll`.
-
-**Beyond unit tests, a change isn't done until it boots.** `./gradlew runServer` and confirm `Done (` in the log with zero exceptions and zero mixin failures. A headless boot catches a surprising amount — a derived index logged at INFO proves a whole config scan ran, without needing a client.
+**Beyond unit tests, a change isn't done until it runs in the game.** Before a release, every jar is booted on a real dedicated server, and a real game client creates and joins a new world, for every loader and Minecraft version the jar claims. Then the in-game feature tests run every scenario in that client. `AGENTS.md` lists the gates and the scripts that run them.
 
 ---
 
 ## Branches, bands and releases
 
-Each supported Minecraft version band is its own branch. `master` **is** the newest supported band; `mc/**` branches exist only for older ones.
-
-| Branch | Band | |
+| Branch | Minecraft | |
 |---|---|---|
-| `master` | 26.3 | current |
-| `mc/26.2` | 26.2 | current |
-| `mc/26.1.2` | 26.1 – 26.1.2 | current |
-| `mc/1.21.11` | 1.21.11 | **frozen** (Fabric only) |
-| `mc/1.21.10` | 1.21.9 – 1.21.10 | **archived** |
-| `mc/1.21.8` | 1.21.6 – 1.21.8 | **archived** |
-| `mc/1.21.5` | 1.21.5 | **archived** |
-| `mc/1.21.4` | 1.21.4 | **archived** |
-| `mc/1.21.3` | 1.21.2 – 1.21.3 | **archived** |
-| `mc/1.21.1` | 1.21 – 1.21.1 | **archived** |
+| `mc/26.x` | 26.1 – 26.3 | **current**: Fabric, Quilt, NeoForge and Forge |
+| `master` | 26.3 | frozen at v1.5.2; becomes docs and band-neutral tooling only |
+| `mc/26.2` | 26.2 | frozen at v1.5.2 |
+| `mc/26.1.2` | 26.1 – 26.1.2 | frozen at v1.5.2 |
+| `mc/1.21.11` | 1.21.11 | **frozen** at v1.5.2, Fabric only |
+| `mc/1.21.10` | 1.21.9 – 1.21.10 | **archived** at v1.4.0 |
+| `mc/1.21.8` | 1.21.6 – 1.21.8 | **archived** at v1.4.0 |
+| `mc/1.21.5` | 1.21.5 | **archived** at v1.4.0 |
+| `mc/1.21.4` | 1.21.4 | **archived** at v1.4.0 |
+| `mc/1.21.3` | 1.21.2 – 1.21.3 | **archived** at v1.4.0 |
+| `mc/1.21.1` | 1.21 – 1.21.1 | **archived** at v1.4.0 |
 
-**An archived branch is kept, not deleted**, and its published release stays downloadable. It gets no further fixes, so it drifts from the current line by design.
+**Fixes and features go to `mc/26.x` only.** A frozen or archived branch is kept, not deleted, and its published releases stay downloadable. It gets no further fixes, so it drifts from the current line by design. A new Minecraft version joins `mc/26.x` as a new node once its full suite passes and it boots; a new branch is cut only for a major code change.
 
-A branch pins its own `minecraft_version`, its own `java_version` and its own band range in `fabric.mod.json`. Checking one out and running `./gradlew build` produces that band's jar with no further configuration — there is no preprocessor and no version switch to set. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
+The frozen branches are each a single-version Fabric build: a branch pins its own `minecraft_version`, `java_version` and band range in `fabric.mod.json`, and `./gradlew build` produces its jar in `build/libs/`. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
 
-**Fixes and features go to the `26.x` line only.** `mc/1.21.11` is frozen like the archived bands, at `v1.5.2`, and stays Fabric only. The `26.x` line is being consolidated onto one branch that builds a jar for each of `26.1.x`, `26.2` and `26.3`, using one preprocessed source tree. Until it ships, `master`, `mc/26.2` and `mc/26.1.2` carry the current `26.x` releases and receive no new code.
-
-Releases are published per band and tagged `mc<minecraft version>-v<mod version>`, so each Minecraft line keeps its own latest build. The tag and the jar name deliberately differ — the jar is what a player reads (`mcmmo-<version>+mc1.21.6-1.21.8.jar`), while the tag's `mc<version>-v` prefix is what the release automation matches on to find and retire that line's previous release.
+**Releases.** From 2.0, one release carries all three jars and is tagged `v<version>+26.1-26.3`. The frozen branches released one jar per Minecraft line, tagged `mc<minecraft version>-v<mod version>` (the jar itself is named like `mcmmo-<version>+mc1.21.6-1.21.8.jar`); each line's `mc<version>-v` prefix is how the old release automation found and retired that line's previous release.
 
 ---
 
 ## Contributing
 
-File bug reports as [Issues](https://github.com/Wulfic/mcMMO-Singleplayer/issues); PRs are welcome too — **on this repo, not upstream mcMMO**, which maintains the Bukkit/Spigot plugin and cannot act on a single-player Fabric report. Two things that make a PR much easier to take:
+File bug reports as [Issues](https://github.com/Wulfic/mcMMO-Singleplayer/issues); PRs are welcome too — **on this repo, not upstream mcMMO**, which maintains the Bukkit/Spigot plugin and cannot act on a report about this mod. Two things that make a PR much easier to take:
 
 1. **Tests.** New mechanics need unit coverage; bug fixes need a test that fails without the fix.
 2. **Say what you observed, not what you expected.** "Seems fine" isn't a verification — a `/mcstats` delta, a message on screen, or a block that changed is.
 
-**Balance feedback on the six new skills is especially wanted right now.** Their XP rates are starting estimates, not measured numbers (the movement reference speeds have been measured in game) — see [`plans/PLAYTEST_G.md`](https://github.com/Wulfic/mcMMO-Singleplayer/blob/master/plans/PLAYTEST_G.md).
+**Balance feedback on the new skills is especially wanted right now.** Their XP rates are starting estimates, not measured numbers (the movement reference speeds have been measured in game).

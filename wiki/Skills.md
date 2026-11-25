@@ -37,7 +37,7 @@ Because it's a **mean**, a child skill needs both parents raised: Repair 1000 on
 
 # Gathering
 
-> **The tool matters on 26.x jars**, as it did in the original mcMMO: Mining, Woodcutting and Excavation pay XP (and roll their bonus drops and treasures) only with their own tool, so a stone punched by hand or a log cut with a pickaxe pays nothing. **v1.5.2 and older** pay with any tool, and pay Woodcutting for Shroomlight and the two wart blocks.
+> **The tool matters on 2.0 jars**, as it did in the original mcMMO: Mining, Woodcutting and Excavation pay XP (and roll their bonus drops and treasures) only with their own tool, so a stone punched by hand or a log cut with a pickaxe pays nothing. **v1.5.2 and older** pay with any tool, and pay Woodcutting for Shroomlight and the two wart blocks.
 
 ## Mining
 
@@ -92,7 +92,7 @@ Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten
 | Short grass, a fern, a dead bush or a sapling | cocoa beans 20 %, pumpkin seeds 40 %, melon seeds 40 % |
 | A flower pot | diamond 5 %, emerald 14.25 %, gold nugget 32.3 %, copper nugget 48.45 % |
 
-> ⚠️ **These shares are the 26.x jars' `treasures.yml`.** A `treasures.yml` written by an older jar keeps its own values, where every row is certain and only the first of each group (melon seeds, a carrot, an emerald) can ever drop. Delete that file to have it written fresh with these. The treasures are tried top to bottom and the first that rolls wins, so if you edit them, put the rarest first.
+> ⚠️ **These shares are the 2.0 jars' `treasures.yml`.** A `treasures.yml` written by an older jar keeps its own values, where every row is certain and only the first of each group (melon seeds, a carrot, an emerald) can ever drop. Delete that file to have it written fresh with these. The treasures are tried top to bottom and the first that rolls wins, so if you edit them, put the rarest first.
 
 ## Excavation
 
@@ -248,7 +248,7 @@ Trained with any of the seven vanilla spears (wooden, stone, copper, iron, golde
 
 Earn XP by taming animals and fighting alongside your wolves.
 
-Taming pays once per animal, when it becomes yours. An animal that came from a spawn egg, `/summon`, a dispenser or a mob spawner pays nothing when tamed, as in upstream mcMMO. (26.x jars; **v1.5.2 and older** pay for it.)
+Taming pays once per animal, when it becomes yours. An animal that came from a spawn egg, `/summon`, a dispenser or a mob spawner pays nothing when tamed, as in upstream mcMMO. (2.0 jars; **v1.5.2 and older** pay for it.)
 
 | Sub-skill | Unlocks at | Effect |
 |---|---|---|
@@ -265,7 +265,7 @@ Taming pays once per animal, when it becomes yours. An animal that came from a s
 
 Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten. Everything from Environmentally Aware down is your **wolves'**: cats, parrots and horses get none of it, as upstream.
 
-> **26.x jars:** Gore rolls its chance, and Holy Hound unlocks at 350. **v1.5.2 and older** double every bite once Gore unlocks, and heal from Taming 100. See [Differences](Differences-from-mcMMO#behaviour-differences-worth-knowing).
+> **2.0 jars:** Gore rolls its chance, and Holy Hound unlocks at 350. **v1.5.2 and older** double every bite once Gore unlocks, and heal from Taming 100. See [Differences](Differences-from-mcMMO#behaviour-differences-worth-knowing).
 
 > **Your pets have a combat stance.** *New in this port, and not a sub-skill* — no level gate, no rank, and it belongs to **you**, not to any one animal.
 >
@@ -406,7 +406,7 @@ Earn XP by brewing potions.
 | Catalysis | 1 | Increases brewing speed — up to **4× faster** at max level. |
 | Concoctions | 8 | Brew potions with more ingredients. |
 
-**Concoctions tiers (from the 26.x release).** Each Concoctions rank unlocks the next tier of ingredients in `potions.yml`, and every tier keeps the ones below it:
+**Concoctions tiers (from 2.0).** Each Concoctions rank unlocks the next tier of ingredients in `potions.yml`, and every tier keeps the ones below it:
 
 | Tier | Ingredients it adds |
 |---|---|
@@ -415,12 +415,12 @@ Earn XP by brewing potions.
 | 3 | quartz, rabbit's foot |
 | 4 | apple, rotten flesh |
 | 5 | brown mushroom, ink sac |
-| 6 | fern (Saturation, including splash and lingering from the 26.x release) |
+| 6 | fern (Saturation, including splash and lingering from 2.0) |
 | 7 | poisonous potato |
 | 8 | golden apple |
 
 - **By hand**, a brewing stand's ingredient slot takes an mcMMO ingredient (click, right-click or shift-click) once **your** tier includes it.
-- **By hopper**, it takes one up to the tier of **whoever last used that stand**, or tier 1 if nobody has. `Skills.Alchemy.Enabled_for_Hoppers: false` in `config.yml` keeps hoppers to vanilla ingredients. `Prevent_Hopper_Transfer_Ingredients: true` keeps hoppers, droppers and hopper minecarts out of the ingredient slot altogether, and `Prevent_Hopper_Transfer_Bottles: true` out of the three bottle slots; fuel always goes in (both ship `false`; 26.x jars).
+- **By hopper**, it takes one up to the tier of **whoever last used that stand**, or tier 1 if nobody has. `Skills.Alchemy.Enabled_for_Hoppers: false` in `config.yml` keeps hoppers to vanilla ingredients. `Prevent_Hopper_Transfer_Ingredients: true` keeps hoppers, droppers and hopper minecarts out of the ingredient slot altogether, and `Prevent_Hopper_Transfer_Bottles: true` out of the three bottle slots; fuel always goes in (both ship `false`; 2.0 jars).
 - **The brew** is judged at the tier of whoever last used the stand. An ingredient above that tier brews nothing of mcMMO's. Phantom membrane and rabbit's foot are also vanilla ingredients, so below their tier they still brew the vanilla way, for no Alchemy XP.
 
 > **v1.5.2 and older:** mcMMO's own ingredients cannot be put in a brewing stand at all, so most of the tree cannot be brewed, and the tiers are not applied.
