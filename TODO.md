@@ -346,7 +346,7 @@ verbatim in the section-87-E7a-2 archive (moved by §89). Their rulings still bi
 
 ---
 
-## §95 — the eleventh archive, and the wiki written for 2.0 (session 141) — ⬜ IN PROGRESS
+## §95 — the eleventh archive, and the wiki written for 2.0 (session 141) — ✅ DONE (M1, M2), NOT PUSHED
 
 **Owner, 2026-11-25 (session 141):** *"lets first cleanup oldd todo items, and update the wiki. then give me a rundown
 of whats left to complete still before we run final tests"*. Docs only, Tier 1. **Asked first, answered:** the live
@@ -385,6 +385,33 @@ wiki / README readers) in common 26.3's suite, exit 0, totals read from the XML.
 **NOT doing:** renumbering; editing archived text; any code; pushing anything (the live wiki waits for 2.0.0);
 `mod_version` (85.J's).
 
+- **M2 RESULT (session 141, 2026-11-25): `wiki/` and `README.md` written for 2.0, NOT PUSHED.**
+  - **Install docs (the 85.M row):** README and Installation give 2.0's three jar names, a per-node minimums table read
+    from `gradle.properties` (Fabric Loader floor, Fabric API tested, Forge Config API Port floor, NeoForge / Forge
+    ranges), install steps per loader, and the 1.21.x jars as frozen / archived, Fabric only. Building-from-Source and
+    README's build section: Stonecutter projects and nodes, qualified tasks, `releaseJars` → `build/release/`, the
+    branch table, the 2.0 tag. Home's table (it still said 26.1 – 26.2) and status bullets (a ~1,600-case suite;
+    Cooking "not played at all", while gate 15 has 13 Cooking scenarios); `PLAYTEST_G.md` no longer called the
+    verification plan (README ×2, Building-from-Source ×2); footer, Differences, Troubleshooting made loader-neutral.
+  - **"26.x jars" → "2.0 jars", 63 lines in 8 files** (and *"the 26.x release"* → *2.0*): v1.5.2 also shipped 26.x
+    jars, so the old wording was ambiguous to exactly the players reading it. The one anchor moved with it
+    (`#settingstoml-26x-jars` → `#settingstoml-20-jars`, 5 links). Super-Abilities said copper's tier came with
+    *"mcMMO's first 26.x release"* (that was v1.3.0; it is 2.0's).
+  - **Caveat pass found a stale claim no symptom grep would:** Configuration.md promised *"your YAML values carry over,
+    once"* into `settings.toml`; 90.B deleted that seed (`SettingsSeedTest`, `2b925f02a`). Now: a new file holds the
+    defaults (`McMMOSettingsSpec.writeCorrected`). Hunter's *"Fabric writes into the same attribute registry"* is now
+    true for every loader, checked in bytecode: NeoForge `26.3.0.99` and Forge `66.1.9` patch `DefaultAttributes.getSupplier`
+    / `hasSupplier` to read the mod attribute view; Fabric API `FabricDefaultAttributeRegistry.register` `put`s into the
+    vanilla map. Left-click-air (×3): not wired on any loader (no NeoForge / Forge code either), reason made neutral.
+  - **Proof, final tree:** `:common:26.3:test` + `:common:26.3:tagBoundTest` = **2,454 + 13 = 2,467**, `:fabric:26.3:test`
+    **54**, all `--rerun`, 0 failures, 0 stale XML (scratchpad s141 `todo95/gate1b.txt`, `tally.py`); equal to §93 L8b's
+    figures for that node. ⚠️ The first run's tally read only `test/` and showed 2,454: the two-task trap
+    (memory `gradle-two-test-tasks-suite-total`), not a regression. **Mutation:** one new README anchor broken →
+    `ModCompatDocsTest.everyWikiLinkReachesAPageAndHeading` FAILED (1 of 9); README restored, SHA-1 identical.
+  - **Pins re-checked** (open row): nothing to move. **Not run, by plan:** gates 2 / 3 / 14 / 15 (no jar changed);
+    the other nodes' suites (docs are read from the repo root, the same files on every node).
+
+
 ---
 
 ## Open rows — everything not done, in one place
@@ -405,7 +432,10 @@ of this file). §88, §90, §92, §93 and §94 are done; what remains is these r
       y −60.0 that is neither `isInWater()` nor `onGround()`. So the likely cause is a hook stuck on the ice (or the
       ice / water boundary) three casts in a row. **First step:** make an INCONCLUSIVE keep its notes, then read where
       the hooks stopped; do not raise `CASTS` blind.
-- [ ] **Pre-release pins, each dated at its pin (AGENTS.md *Build matrix*).** Re-check each at every band change:
+- [ ] **Pre-release pins, each dated at its pin (AGENTS.md *Build matrix*).** Re-check each at every band change.
+      **Re-checked 2026-11-25 (§95): nothing to move.** NeoForge's newest for 26.1 / 26.1.1 are still `26.1.0.19-beta` /
+      `26.1.1.15-beta`; Forge promotes no `-recommended` for 26.1 / 26.1.1 (`-latest` = the pins); Quilt's newest
+      release is still 0.30.2 (its newest beta is now `0.31.0-beta.6`).
   - NeoForge `26.1.0.19-beta` / `26.1.1.15-beta`, the 26.1.2 node's floors for 26.1 / 26.1.1 (2026-10-28): NeoForge
     has no release on those lines. Move each to a release if one ships (`maven.neoforged.net` metadata).
   - Forge `62.0.9` / `63.0.2`, the 26.1.2 node's floors: `-latest`, not `-recommended`. Move if Forge promotes a build.
@@ -415,11 +445,14 @@ of this file). §88, §90, §92, §93 and §94 are done; what remains is these r
   - `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt **dev** run only (2026-10-29, 85.F ruling 7): Quilt
     0.30.1 / 0.30.2's dev mode never runs mcMMO's entrypoint. Move to a release that does, then drop its
     `ReleaseOnlyPinsTest.ALLOWED` entry.
-- [ ] **85.M — the release jar names reach the docs** (M29 C, session 66): README.md:31-33 and wiki/Installation.md:20-22
-      name `mcmmo-<version>+mc26.x.jar` (the v1.5.2 Fabric jars); after 85.J they become
-      `mcmmo-<version>+<range>-Fabric-Quilt-Forge-NeoForge.jar`, one per Minecraft line, with per-loader install text.
-      wiki/Building-from-Source.md:10-22 (bare `./gradlew runServer` starts EVERY node; output is per branch/node and
-      `build/release/`, not `build/libs/`), :113 and :115 (per-band tags) are stale for `mc/26.x` too.
+- [ ] **85.M — the release jar names reach the docs, and the live wiki.** ✅ **Written by §95 M2 (session 141):**
+      README, Installation (requirements, the per-loader minimums table, steps per loader), Building-from-Source
+      (Stonecutter tasks, `build/release/`, the branch table), Home and the per-loader lines elsewhere; "26.x jars" now
+      reads "2.0 jars" throughout. **Still open, at 85.J:** (a) check the docs against what 85.J actually ships: the
+      jar names, the tag (`v<version>+26.1-26.3` in Building-from-Source and README), and the minimums table against
+      `gradle.properties`; (b) **the live wiki push** (owner, session 141): right after 2.0.0 publishes, back up
+      `Wulfic/mcMMO-Singleplayer.wiki.git` (last written 2026-07-28, `9a39e445b`), then push `wiki/` to it; (c) 85.M's
+      own list (master's README naming each band) after 85.K.
 - [ ] 🔴 **The `Latest` release badge race** (§80, §81): won by the wrong band twice. 85.J replaces the per-line
       `release.yml` with one band release, which takes away the race's subject. Verify that at 85.J rather than
       fixing the old workflow.
