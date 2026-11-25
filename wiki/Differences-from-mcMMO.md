@@ -66,7 +66,7 @@ Upstream gates the mechanic behind `Skills.General.LimitBreak.AllowPVE`, which e
 
 So it is a deliberate opt-in. **While it is off it is completely invisible**: no damage, no `/mcstats` entry, no rank plaques, nothing nagging you about a mechanic you aren't using. Turn it on in **Settings → Abilities → Limit Break**, or set `AllowPVE: true` in `advanced.yml`.
 
-> ⚠️ Once on, the bonus applies to **every non-player entity**. If you run mods that add humanoid NPCs, those NPCs take the full bonus too.
+> ⚠️ Once on, the bonus applies to **every non-player entity**. If you run mods that add humanoid NPCs, those NPCs take the full bonus damage from your hits too.
 
 ### The per-skill screen shows more
 

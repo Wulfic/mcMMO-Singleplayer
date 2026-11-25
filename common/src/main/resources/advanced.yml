@@ -101,7 +101,7 @@ Skills:
             #
             # ⚠️ Turning it on: the bonus applies to every non-player entity. If you run mods that
             # add humanoid NPCs, they are "not players" as far as this is concerned and take the
-            # full un-nerfed bonus too.
+            # full un-nerfed bonus damage from your hits too.
             AllowPVE: false
         StartingLevel: 0
         Ability:

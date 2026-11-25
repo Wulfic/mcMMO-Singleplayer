@@ -108,7 +108,7 @@ Working as intended. Placed blocks are tracked so you can't farm XP by placing a
 
 Working as intended — **it ships off, and off is invisible.** All eight Limit Break sub-skills are implemented, but while the mechanic is disabled it grants no damage, shows no `/mcstats` entry and fires no rank plaques, so nothing nags you about a mechanic you aren't using.
 
-Turn it on in **Settings → Abilities → Limit Break**, or set `Skills.General.LimitBreak.AllowPVE: true` in `advanced.yml`. It then grants a flat **+1 damage per rank**, from +1 at level 100 up to +10 at level 1000. ⚠️ That applies to **every non-player entity**, so mods adding humanoid NPCs will have those NPCs take it too. [Why it's opt-in](Differences-from-mcMMO#limit-break-ships-off-and-off-is-invisible).
+Turn it on in **Settings → Abilities → Limit Break**, or set `Skills.General.LimitBreak.AllowPVE: true` in `advanced.yml`. It then grants a flat **+1 damage per rank**, from +1 at level 100 up to +10 at level 1000. ⚠️ That applies to **every non-player entity**, so humanoid NPCs that mods add take the full bonus damage from your hits too. [Why it's opt-in](Differences-from-mcMMO#limit-break-ships-off-and-off-is-invisible).
 
 ## "Harvesting crops from my horse gives no XP"
 

@@ -18,7 +18,7 @@ Your **power level** is the sum of all skill levels except the two child skills:
 >
 > While they are off they are **completely invisible**: no damage, no `/mcstats` entry, no rank plaques. Nothing nags you about a mechanic you aren't using. Turn them on in **Settings → Abilities → Limit Break**, or set `Skills.General.LimitBreak.AllowPVE: true` in `advanced.yml`.
 >
-> ⚠️ Once enabled, the bonus applies to **every non-player entity** — so if you run mods that add humanoid NPCs, those NPCs take the full bonus too.
+> ⚠️ Once enabled, the bonus applies to **every non-player entity** — so if you run mods that add humanoid NPCs, those NPCs take the full bonus damage from your hits too.
 
 ---
 
