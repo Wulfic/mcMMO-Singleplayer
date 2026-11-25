@@ -43,6 +43,7 @@ REPO = up.REPO
 LOCALE_DIR = up.LOCALE_DIR
 LANG_JSON = os.path.join(REPO, 'common', 'src', 'main', 'resources', 'assets', 'mcmmo', 'lang', 'en_us.json')
 MARKER = up.MACHINE_MARKER
+CORRECTED = up.CORRECTED_MARKER
 CLIENT_PREFIX = 'mcmmo.'
 DERIVED_PREFIXES = ('mcmmo.skill.', 'mcmmo.subskill.')
 GLOSSARY = re.compile(r'^Overhaul\.Name\.|\.SkillName$|\.Name$')
@@ -78,12 +79,36 @@ def target_path(lang):
 
 
 def split_sections(text):
-    """(human lines, machine lines) around the marker; the marker line itself in neither. No marker: an error."""
+    """(human lines, machine lines, corrected lines) around the two markers, the marker lines in none. Either marker
+    missing or twice, or the corrected one first: an error."""
     lines = re.split(r'\r\n|\r|\n', text)
-    for idx, line in enumerate(lines):
-        if line.strip() == MARKER:
-            return lines[:idx], lines[idx + 1:]
-    raise ValueError('no machine-translated marker')
+    machine = [i for i, line in enumerate(lines) if line.strip() == MARKER]
+    corrected = [i for i, line in enumerate(lines) if line.strip() == CORRECTED]
+    if len(machine) != 1:
+        raise ValueError('{} machine-translated markers, not one'.format(len(machine)))
+    if len(corrected) != 1:
+        raise ValueError('{} corrected-by-hand markers, not one'.format(len(corrected)))
+    m, c = machine[0], corrected[0]
+    if c < m:
+        raise ValueError('the corrected-by-hand marker comes before the machine-translated one')
+    return lines[:m], lines[m + 1:c], lines[c + 1:]
+
+
+def trimmed(lines):
+    lines = list(lines)
+    while lines and lines[-1] == '':
+        lines.pop()
+    return lines
+
+
+def assemble(human, machine, corrected):
+    return '\n'.join(trimmed(human) + ['', MARKER] + trimmed(machine) + ['', CORRECTED] + trimmed(corrected)) + '\n'
+
+
+def line_key(line):
+    """The key a file line defines, or None for a comment or a blank."""
+    pairs = up.parse(line)
+    return pairs[0][0] if pairs else None
 
 
 # --- checks -----------------------------------------------------------------------------------------------------------
@@ -167,17 +192,37 @@ def check_fragment(fragment_pairs, english_map, existing_keys):
 
 
 def merged_text(text, accepted, english_order):
-    """The file with accepted strings added below the marker; the machine section re-sorted into English order."""
-    human, machine = split_sections(text)
+    """The file with accepted strings added below the marker; the machine section re-sorted into English order and the
+    corrected section kept verbatim."""
+    human, machine, corrected = split_sections(text)
     machine_pairs = up.parse('\n'.join(machine))
     combined = dict(machine_pairs)
     combined.update(dict(accepted))
     rank = {k: i for i, k in enumerate(english_order)}
     ordered = sorted(combined, key=lambda k: rank.get(k, len(rank)))
-    while human and human[-1] == '':
-        human.pop()
     body = [up.escape(k, key=True) + '=' + up.escape(combined[k]) for k in ordered]
-    return '\n'.join(human + ['', MARKER] + body) + '\n'
+    return assemble(human, body, corrected)
+
+
+def corrected_text(text, fixes):
+    """The file with each fix's key taken out of whichever section held it and the fix appended to the corrected
+    section. Every other line stays verbatim, the corrected section's included."""
+    human, machine, corrected = split_sections(text)
+    keys = {k for k, _ in fixes}
+
+    def without(lines):
+        return [line for line in lines if line_key(line) not in keys]
+
+    added = [up.escape(k, key=True) + '=' + up.escape(v) for k, v in fixes]
+    return assemble(without(human), without(machine), trimmed(without(corrected)) + added)
+
+
+def section_of(text, key):
+    """'upstream', 'machine' or 'corrected': the section whose line defines key; None when no line does."""
+    for name, lines in zip(('upstream', 'machine', 'corrected'), split_sections(text)):
+        if any(line_key(line) == key for line in lines):
+            return name
+    return None
 
 
 # --- commands ---------------------------------------------------------------------------------------------------------
@@ -234,6 +279,72 @@ def apply(lang, fragment_path, do_write):
     else:
         print('{}: dry run: {} strings would be added; {} English keys would still be missing. --write to apply.'
               .format(lang, len(accepted), left))
+    return 0
+
+
+def check_fixes(fix_pairs, english_map, existing):
+    """(accepted [(key, value)], refused [(key, reason)]) for --correct: an English key, not derived, not twice, not
+    the value the file already has, and every check --apply makes."""
+    accepted, refused, seen = [], [], set()
+    for key, value in fix_pairs:
+        if key in seen:
+            refused.append((key, 'twice in the fragment'))
+            continue
+        seen.add(key)
+        if key.startswith(DERIVED_PREFIXES):
+            refused.append((key, 'a derived name key (correct the server name key it comes from)'))
+        elif key not in english_map:
+            refused.append((key, 'not an English key'))
+        elif existing.get(key) == value:
+            refused.append((key, 'the file already says exactly this'))
+        else:
+            reasons = problems(key, value, english_map[key])
+            if reasons:
+                refused.append((key, '; '.join(reasons)))
+            else:
+                accepted.append((key, value))
+    return accepted, refused
+
+
+def correct(lang, fragment_path, do_write):
+    eng = english()
+    path = target_path(lang)
+    text = up.read(path)
+    existing_pairs = up.parse(text)
+    existing = dict(existing_pairs)
+    if len(existing) != len(existing_pairs):
+        print('{}: the file already defines a key twice; fix that first'.format(lang))
+        return 1
+    fixes = up.parse(up.read(fragment_path))
+    if not fixes:
+        print('{}: the fragment {} holds no strings; nothing to correct'.format(lang, fragment_path))
+        return 1
+    accepted, refused = check_fixes(fixes, eng, existing)
+    for key, reason in refused:
+        print('  REFUSED {}: {}'.format(key, reason))
+    if refused:
+        print('{}: {} of {} refused; nothing written'.format(lang, len(refused), len(fixes)))
+        return 1
+    for key, value in accepted:
+        print('{}\n  EN: {}\n  was ({}): {}\n  now: {}'.format(key, eng[key], section_of(text, key) or 'absent',
+                                                            existing.get(key, '(English)'), value))
+    new_text = corrected_text(text, accepted)
+    reread = up.parse(new_text)
+    want = dict(existing)
+    want.update(dict(accepted))
+    _, _, fixed = split_sections(new_text)
+    fixed_keys = {k for k, _ in up.parse('\n'.join(fixed))}
+    if len(reread) != len(dict(reread)) or dict(reread) != want or not all(k in fixed_keys for k, _ in accepted):
+        print('{}: ROUND-TRIP FAILED; nothing written'.format(lang))
+        return 1
+    replaced = sum(1 for k, _ in accepted if k in existing)
+    if do_write:
+        up.write_atomic(path, new_text)
+        print('{}: WROTE {} corrections ({} replaced a line, {} new); {} keys'.format(
+            lang, len(accepted), replaced, len(accepted) - replaced, len(reread)))
+    else:
+        print('{}: dry run: {} corrections ({} would replace a line, {} new). --write to apply.'.format(
+            lang, len(accepted), replaced, len(accepted) - replaced))
     return 0
 
 
@@ -298,7 +409,7 @@ def names(lang, fragment_path):
     eng = english()
     text = up.read(target_path(lang))
     own = dict(up.parse(text))
-    _, machine = split_sections(text)
+    _, machine, _ = split_sections(text)
     pairs = up.parse('\n'.join(machine))
     if fragment_path:
         fragment = up.parse(up.read(fragment_path))
@@ -315,7 +426,7 @@ def names(lang, fragment_path):
 
 def sample(lang, n, seed):
     eng = english()
-    _, machine = split_sections(up.read(target_path(lang)))
+    _, machine, _ = split_sections(up.read(target_path(lang)))
     pairs = [(k, v) for k, v in up.parse('\n'.join(machine)) if k in eng]
     if not pairs:
         print('{}: the machine-translated section is empty'.format(lang))
@@ -359,15 +470,36 @@ def self_test():
     check(problems('B', 'OПЫTA', 'x'), 'a Latin letter inside a Cyrillic word was not refused')
     check(not problems('B', '&aВаше mcMMO {0}x', '{0}x'), 'a colour code before a Cyrillic word was refused')
 
-    text = '# head\nH=human\n\n' + MARKER + '\nB=alt\n'
-    out = merged_text(text, [('A', 'neu: {0} {1}')], ['A', 'B', 'H'])
-    check(out.endswith(MARKER + '\nA=neu: {0} {1}\nB=alt\n'), 'merge order: ' + repr(out))
+    text = '# head\nH=human\n\n' + MARKER + '\nB=alt\n\n' + CORRECTED + '\nK=zweite\nC=von Hand\n'
+    out = merged_text(text, [('A', 'neu: {0} {1}')], ['A', 'B', 'C', 'H', 'K'])
+    check(out.endswith(MARKER + '\nA=neu: {0} {1}\nB=alt\n\n' + CORRECTED + '\nK=zweite\nC=von Hand\n'),
+          'merge order, or the corrected section not verbatim: ' + repr(out))
     check(out.count(MARKER) == 1 and out.startswith('# head\nH=human\n\n'), 'merge kept the head: ' + repr(out))
-    try:
-        split_sections('H=human\n')
-        check(False, 'a file with no marker was accepted')
-    except ValueError:
-        pass
+    for broken, why in (('H=human\n', 'no marker'), ('H=h\n' + MARKER + '\nB=b\n', 'no corrected marker'),
+                        ('H=h\n' + CORRECTED + '\n' + MARKER + '\n', 'the markers swapped'),
+                        ('H=h\n' + MARKER + '\n' + CORRECTED + '\n' + CORRECTED + '\n', 'two corrected markers')):
+        try:
+            split_sections(broken)
+            check(False, 'a file with {} was accepted'.format(why))
+        except ValueError:
+            pass
+
+    fixed = corrected_text(text, [('H', 'Mensch'), ('B', 'neu'), ('C', 'wieder')])
+    human, machine, corrected = split_sections(fixed)
+    check(trimmed(human) == ['# head'] and trimmed(machine) == [] and corrected == ['K=zweite', 'H=Mensch', 'B=neu', 'C=wieder', ''],
+          '--correct did not move each key into the corrected section, the rest verbatim: ' + repr(fixed))
+    check(dict(up.parse(fixed)) == {'H': 'Mensch', 'B': 'neu', 'C': 'wieder', 'K': 'zweite'},
+          '--correct changed another value: ' + repr(fixed))
+    check([section_of(text, k) for k in ('H', 'B', 'C', 'Q')] == ['upstream', 'machine', 'corrected', None],
+          'section_of')
+    fix_eng = {'H': 'human', 'B': 'plain', 'A': '{0} and {1}', 'mcmmo.y': 'Tip'}
+    ok, no = check_fixes([('H', 'Mensch'), ('B', 'alt'), ('A', 'nur {0}'), ('Z', 'x'), ('mcmmo.skill.mining', 'B'),
+                          ('H', 'twice')], fix_eng, {'H': 'human', 'B': 'alt'})
+    reasons = dict(no)
+    check(ok == [('H', 'Mensch')], '--correct accepted {!r}'.format(ok))
+    check('already says' in reasons.get('B', '') and 'placeholders' in reasons.get('A', '')
+          and 'not an English key' in reasons.get('Z', '') and 'derived' in reasons.get('mcmmo.skill.mining', '')
+          and 'twice' in reasons.get('H', ''), '--correct refusals: {!r}'.format(reasons))
 
     names_en = {'Overhaul.Name.Mining': 'Mining', 'Overhaul.Name.Hunter': 'Hunter',
                 'Fishing.SubSkill.TrophyHunter.Name': 'Trophy Hunter', 'M': 'Mining gives {0} XP',
@@ -392,7 +524,8 @@ def self_test():
         for failure in failures:
             print('  - ' + failure)
         return 1
-    print('SELF-TEST PASS (fragment refusals x4, value problems x13, merge order, marker required, name check x6)')
+    print('SELF-TEST PASS (fragment refusals x4, value problems x13, merge order, markers x4, --correct x4, '
+          'name check x6)')
     return 0
 
 
@@ -402,12 +535,13 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--gaps', action='store_true')
     mode.add_argument('--apply', metavar='FRAGMENT')
+    mode.add_argument('--correct', metavar='FRAGMENT')
     mode.add_argument('--sample', action='store_true')
     mode.add_argument('--names', action='store_true')
     mode.add_argument('--self-test', action='store_true')
     parser.add_argument('--fragment', help='--names: also check this fragment (before --apply)')
     parser.add_argument('--out', help='--gaps: write the work list here instead of stdout')
-    parser.add_argument('--write', action='store_true', help='--apply: write the file (default: dry run)')
+    parser.add_argument('--write', action='store_true', help='--apply / --correct: write the file (default: dry run)')
     parser.add_argument('--n', type=int, default=12, help='--sample: how many strings')
     parser.add_argument('--seed', default='l4', help='--sample: the seed')
     args = parser.parse_args()
@@ -426,6 +560,8 @@ def main():
             return gaps(args.lang, args.out)
         if args.apply:
             return apply(args.lang, args.apply, args.write)
+        if args.correct:
+            return correct(args.lang, args.correct, args.write)
         if args.names:
             return names(args.lang, args.fragment)
         return sample(args.lang, args.n, args.seed)

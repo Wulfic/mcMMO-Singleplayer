@@ -23,8 +23,9 @@ Upstream files are fetched from the PINNED commit below (raw.githubusercontent.c
 provenance line each file carries is a fact about what was read. --from takes the caller's word for it.
 
 --write replaces everything ABOVE the machine-translated marker and keeps everything below it (the AI-made strings,
-L4), except a machine string whose key now has a human translation: that one is dropped and listed. Dry run is the
-default; a real run refuses until the self-test passes. Exit 0 ok, 1 a check failed, 2 could not run.
+L4), except a machine string whose key now has a human translation: that one is dropped and listed. The section after
+the corrected-by-hand marker (L8: a person's fix to any string) is kept verbatim, and a key it holds is never imported.
+Dry run is the default; a real run refuses until the self-test passes. Exit 0 ok, 1 a check failed, 2 could not run.
 """
 import argparse
 import os
@@ -47,6 +48,8 @@ LANGUAGES = {
 }
 
 MACHINE_MARKER = '# Machine-translated for 2.0.0 - corrections welcome'
+# The last section of every translation (TODO.md §93 L8): a person's corrections. No script rewrites or re-sorts it.
+CORRECTED_MARKER = '# Corrected by hand - no script rewrites these lines'
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCALE_DIR = os.path.join(REPO, 'common', 'src', 'main', 'resources', 'com', 'gmail', 'nossr50', 'locale')
 
@@ -210,18 +213,49 @@ def upstream_text(suffix, source_dir):
         return response.read().decode('utf-8', errors='strict')
 
 
-def machine_section(existing_text):
-    """The lines after the marker, verbatim (L4's AI strings), or [] when the file or the marker is absent."""
+def _after(existing_text, marker):
+    """The lines after marker, verbatim, or [] when the file or the marker is absent."""
     if existing_text is None:
         return []
     parts = re.split(r'\r\n|\r|\n', existing_text)
     for idx, line in enumerate(parts):
-        if line.strip() == MACHINE_MARKER:
-            return [p for p in parts[idx + 1:]]
+        if line.strip() == marker:
+            return parts[idx + 1:]
     return []
 
 
-def render(suffix, taken, machine_lines):
+def _before(lines, marker):
+    for idx, line in enumerate(lines):
+        if line.strip() == marker:
+            return lines[:idx]
+    return lines
+
+
+def _trimmed(lines):
+    lines = list(lines)
+    while lines and lines[-1] == '':
+        lines.pop()
+    return lines
+
+
+def machine_section(existing_text):
+    """The lines between the machine marker and the corrected marker, verbatim (L4's AI strings)."""
+    return _before(_after(existing_text, MACHINE_MARKER), CORRECTED_MARKER)
+
+
+def corrected_section(existing_text):
+    """The lines after the corrected-by-hand marker, verbatim (L8), or [] when the file or the marker is absent."""
+    return _after(existing_text, CORRECTED_MARKER)
+
+
+def without_corrected(taken, corrected_lines):
+    """(taken minus every key a person corrected, the sorted keys left out): a correction always wins."""
+    corrected_keys = {k for k, _ in parse('\n'.join(corrected_lines))}
+    return ({k: v for k, v in taken.items() if k not in corrected_keys},
+            sorted(k for k in taken if k in corrected_keys))
+
+
+def render(suffix, taken, machine_lines, corrected_lines=()):
     header = [
         '# mcMMO locale: {} ({}). UTF-8; a key missing here reads English.'.format(suffix, LANGUAGES[suffix]),
         '# Human translations: {} {} (GPL-3.0), {}/locale_{}.properties'.format(UPSTREAM, COMMIT, UPSTREAM_PATH,
@@ -231,10 +265,8 @@ def render(suffix, taken, machine_lines):
         '',
     ]
     body = [escape(k, key=True) + '=' + escape(v) for k, v in taken.items()]
-    tail = ['', MACHINE_MARKER] + [line for line in machine_lines]
-    while tail and tail[-1] == '':
-        tail.pop()
-    return '\n'.join(header + body + tail) + '\n'
+    tail = ['', MACHINE_MARKER] + _trimmed(machine_lines) + ['', CORRECTED_MARKER] + _trimmed(corrected_lines)
+    return '\n'.join(header + body + _trimmed(tail)) + '\n'
 
 
 def write_atomic(path, text):
@@ -255,12 +287,15 @@ def run_language(suffix, port_en, source_dir, do_write, verbose):
     taken, rejected = select(port_en, up_en, up_lang)
     target = os.path.join(LOCALE_DIR, 'locale_' + suffix + '.properties')
     existing = read(target) if os.path.exists(target) else None
+    corrected = corrected_section(existing)
+    corrected_keys = {k for k, _ in parse('\n'.join(corrected))}
+    taken, kept_correction = without_corrected(taken, corrected)
     machine = machine_section(existing)
     machine_keys = [k for k, _ in parse('\n'.join(machine))]
     superseded = [k for k in machine_keys if k in taken]
     kept_machine = [line for line in machine
                     if not any(parse(line) and parse(line)[0][0] == k for k in superseded)]
-    text = render(suffix, taken, kept_machine)
+    text = render(suffix, taken, kept_machine, corrected)
 
     # The file must read back exactly as selected: the serializer and the parser agree, or nothing is written.
     reread = dict(parse(text))
@@ -279,6 +314,9 @@ def run_language(suffix, port_en, source_dir, do_write, verbose):
         print('  machine-translated section: {} kept, {} superseded by a human translation{}'.format(
             len(machine_keys) - len(superseded), len(superseded),
             (': ' + ', '.join(superseded)) if superseded else ''))
+    if corrected_keys:
+        print('  corrected-by-hand section: {} kept verbatim; upstream not taken for {}{}'.format(
+            len(corrected_keys), len(kept_correction), (': ' + ', '.join(kept_correction)) if kept_correction else ''))
     before = len(dict(parse(existing))) if existing is not None else 0
     if do_write:
         write_atomic(target, text)
@@ -343,7 +381,18 @@ def self_test():
     check([k for k, _ in parse('\n'.join(machine))] == ['Z', 'T'], 'machine section: {!r}'.format(machine))
     check(machine_section('A=a\n') == [] and machine_section(None) == [], 'machine section without a marker')
     text = render('de', {'T': 'neu'}, ['Z=maschinell'])
-    check(text.count(MACHINE_MARKER) == 1 and text.endswith('Z=maschinell\n'), 'render: ' + text)
+    check(text.count(MACHINE_MARKER) == 1 and text.count(CORRECTED_MARKER) == 1
+          and text.endswith('Z=maschinell\n\n' + CORRECTED_MARKER + '\n'), 'render: ' + text)
+    corrected_file = 'A=a\n\n' + MACHINE_MARKER + '\nZ=maschinell\n\n' + CORRECTED_MARKER + '\nT=von Hand\n'
+    check([k for k, _ in parse('\n'.join(machine_section(corrected_file)))] == ['Z'],
+          'machine section read into the corrected one: {!r}'.format(machine_section(corrected_file)))
+    check(corrected_section(corrected_file) == ['T=von Hand', ''] and corrected_section(existing) == [],
+          'corrected section: {!r}'.format(corrected_section(corrected_file)))
+    again = render('de', {'A': 'a'}, machine_section(corrected_file), corrected_section(corrected_file))
+    check(again.endswith(MACHINE_MARKER + '\nZ=maschinell\n\n' + CORRECTED_MARKER + '\nT=von Hand\n'),
+          'render did not keep the corrected section verbatim: ' + repr(again))
+    left, skipped = without_corrected({'T': 'upstream', 'A': 'a'}, corrected_section(corrected_file))
+    check(left == {'A': 'a'} and skipped == ['T'], 'a corrected key was imported over: {!r}'.format(left))
     check(re.search(r'(?m)^# Human translations: mcMMO-Dev/mcMMO [0-9a-f]{40} \(GPL-3\.0\)', text) is not None,
           'render lost the provenance line the Java guard reads')
     # A throwaway path that only the directory check can refuse (its name is a locale file's), so a broken guard
@@ -363,7 +412,8 @@ def self_test():
         for failure in failures:
             print('  - ' + failure)
         return 1
-    print('SELF-TEST PASS (parser, escaping round trip, 10 rejection reasons, machine section, write guard)')
+    print('SELF-TEST PASS (parser, escaping round trip, 10 rejection reasons, machine + corrected sections, '
+          'write guard)')
     return 0
 
 

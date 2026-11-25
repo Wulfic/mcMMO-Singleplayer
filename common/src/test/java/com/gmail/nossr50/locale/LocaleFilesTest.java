@@ -49,6 +49,8 @@ class LocaleFilesTest {
             "BOLD", "UNDERLINE", "ITALIC", "STRIKE", "MAGIC", "RESET");
     /** Opens each file's section of AI-made strings (TODO.md §93 design 5). */
     static final String MACHINE_MARKER = "# Machine-translated for 2.0.0 - corrections welcome";
+    /** Opens each file's last section, a person's corrections, which no script rewrites (TODO.md §93 L8). */
+    static final String CORRECTED_MARKER = "# Corrected by hand - no script rewrites these lines";
     /** Languages with every English server and screen string; grows by a stop's languages (§93 L4 - L7). */
     static final Set<String> TRANSLATED_IN_FULL = Set.of("de", "es", "fr", "pt_BR", "ru", "zh_CN", "zh_TW", "ja_JP", "ko", "it", "pl", "hu_HU", "lt_LT", "cs_CZ", "nl", "da", "th_TH", "fi", "cy", "sv");
     private static final Pattern PROVENANCE =
@@ -154,8 +156,7 @@ class LocaleFilesTest {
             final String text = Files.readString(dir().resolve("locale_" + suffix + ".properties"),
                     StandardCharsets.UTF_8);
             assertTrue(PROVENANCE.matcher(text).find(), suffix + " has no '# Human translations: <commit>' header");
-            assertEquals(1, text.split(Pattern.quote(MACHINE_MARKER), -1).length - 1,
-                    suffix + " must carry the machine-translated section marker exactly once");
+            assertEquals(List.of(), sectionProblems(text), suffix);
         }
     }
 
@@ -238,6 +239,44 @@ class LocaleFilesTest {
         assertEquals(List.of("B"), missingKeys(english, Map.of("A", "x")));
         assertEquals(List.of(), missingKeys(english, Map.of("A", "x", "B", "y")));
         assertEquals(List.of(), missingKeys(Map.of("A", "x", "E", ""), Map.of("A", "y")), "a blank English key");
+        final String m = MACHINE_MARKER + "\n";
+        final String c = CORRECTED_MARKER + "\n";
+        assertEquals(List.of(), sectionProblems("A=1\n" + m + "B=2\n" + c + "C=3\n"));
+        assertEquals(List.of(), sectionProblems("A=1\r\n" + MACHINE_MARKER + "\r\n" + CORRECTED_MARKER + "\r\n"));
+        assertEquals(List.of("0 corrected-by-hand marker lines, not 1"), sectionProblems("A=1\n" + m),
+                "no corrected marker");
+        assertEquals(List.of("0 machine-translated marker lines, not 1"), sectionProblems("A=1\n" + c),
+                "no machine marker");
+        assertEquals(List.of("2 corrected-by-hand marker lines, not 1"), sectionProblems(m + c + c), "twice");
+        assertEquals(List.of("the corrected-by-hand section comes before the machine-translated one"),
+                sectionProblems(c + m), "swapped");
+        assertEquals(List.of("0 corrected-by-hand marker lines, not 1"),
+                sectionProblems(m + "A=" + CORRECTED_MARKER + "\n"), "a marker inside a value is not a marker line");
+    }
+
+    /** What is wrong with a translation's three sections: upstream, then machine-translated, then corrected by hand. */
+    static List<String> sectionProblems(String text) {
+        final List<String> lines = List.of(text.split("\r\n|\r|\n", -1));
+        final List<Integer> machine = new ArrayList<>();
+        final List<Integer> corrected = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).strip().equals(MACHINE_MARKER)) {
+                machine.add(i);
+            } else if (lines.get(i).strip().equals(CORRECTED_MARKER)) {
+                corrected.add(i);
+            }
+        }
+        final List<String> problems = new ArrayList<>();
+        if (machine.size() != 1) {
+            problems.add(machine.size() + " machine-translated marker lines, not 1");
+        }
+        if (corrected.size() != 1) {
+            problems.add(corrected.size() + " corrected-by-hand marker lines, not 1");
+        }
+        if (problems.isEmpty() && corrected.get(0) < machine.get(0)) {
+            problems.add("the corrected-by-hand section comes before the machine-translated one");
+        }
+        return problems;
     }
 
     /** Keys a {@code .properties} file defines more than once, in file order. */

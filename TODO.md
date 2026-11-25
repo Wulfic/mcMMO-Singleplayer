@@ -1564,6 +1564,72 @@ a line.
   Monitor events reported steps the disk did not have yet (`.agent/memory/gotchas.md`); none is used here.
 - **Not run, by plan:** gate 14 / gate 3 / the whole gate 15 registry (release proof, 85.J); no push.
 
+### L8 — plan (session 139, 2026-11-24)
+
+Owner, session 139: *"continue with the project, ask any questions early, you make the major technical decisions"*.
+Taken as the yes on L7. No owner-only question: corrections reach the repo the way every other report does (issues,
+PRs welcome: `wiki/Building-from-Source.md`, `wiki/Home.md`). L8 grows by two tooling rows found while planning its
+docs, because the page cannot honestly tell a translator how to fix a string until both exist.
+
+**Found (measured, session 139):**
+- **A correction has nowhere safe to live.** `import-upstream-locales.py --write` rewrites everything above the
+  machine marker, so a player's fix to an upstream string is lost at the next re-import; `machine-translations.py
+  --apply` re-sorts everything below it, so a fix written there sits under *"Machine-translated"* forever. Design 5
+  (*"a corrected string moves out of that section"*) names no destination.
+- **L7's open row:** a reworded English string marks no translation stale (40209650a would have passed with all 20
+  translations of the old text).
+- Docs: zero mentions of languages, locale or translation in `README.md` and all 18 wiki pages (only
+  `Building-from-Source.md:35`'s *"locale"* in the resources row). `Configuration.md` has no `General.Locale`.
+  Limit Break's *"those NPCs take the full bonus too"* in `Skills.md:21`, `Differences-from-mcMMO.md:69`,
+  `Troubleshooting.md:111`, `advanced.yml:102-104`.
+
+**Decisions (mine), L8:**
+1. **A third section, `# Corrected by hand - no script rewrites these lines`, at the end of every locale file.** Order:
+   upstream import / machine / corrected. The importer keeps it verbatim and does not import a key it holds; `--apply`
+   merges only into the machine section and keeps it verbatim. **`machine-translations.py --correct FRAGMENT --lang x`**
+   (dry run default, `--write`): each key checked by the same `problems()`, its old line removed from whichever
+   section held it, the new one added to the corrected section; prints old → new per key; round-trip check; temp +
+   replace. A hand edit in the GitHub web editor is equally valid; the tests check the result. *Rejected:* corrections
+   in place above the marker (lost on re-import); a per-key "human" comment tag (Properties drops comments, so no
+   tool or test could read it cheaply).
+2. **English fingerprints: `common/src/test/resources/locale-english-fingerprints.txt`**, one line per English key
+   (server keys of `locale_en_US` + the screen keys): the key and the first 16 hex digits of SHA-256 over the UTF-8
+   English **that every translation of the key translates**. One fingerprint per key, not per language: all 20 are
+   `TRANSLATED_IN_FULL`, so a reworded English string makes every translation of it stale at once. A test fails when
+   the set differs from English's keys or any hash differs from today's English, naming the key and the command.
+   Written only by the script: `--stale` (report; exit 1 when anything is stale, new or orphaned), `--fingerprint`
+   (adds new keys and drops orphans; **refuses** to touch a key whose English changed), `--retire KEYS` (changed
+   English: removes that key's line from every locale file, any section, then re-fingerprints it, so
+   `TRANSLATED_IN_FULL` fails until each language is re-translated through `--gaps` / `--apply`), `--same-meaning
+   KEYS` (changed English, same meaning, e.g. a typo: re-fingerprints, translations kept). `--retire` and
+   `--same-meaning` refuse an empty key list and a key that is not stale. Test resources, so Gradle sees the file as a
+   test input (no cached pass, `gradle-undeclared-input-cached-pass`). *Rejected:* a fingerprint per language
+   (20 × 1835 lines for a state that is all-or-nothing today); storing the English text (a second copy of English
+   that diffs noisily; `git log -p` has the old text); hashing in a comment beside each translated line (Properties
+   drops comments, and the human section is the importer's).
+3. **Limit Break wording:** the four doc / config places say *"take the full bonus damage from your hits too"*, as the
+   tooltip now does. Same meaning; the English reader stops having two phrasings for one rule.
+4. **Docs:** new `wiki/Translations.md` (the 21 languages and how each player gets theirs; what the three sections
+   mean; how to report or fix a string, by hand or by `--correct`; what a maintainer runs when English changes;
+   where the files live; the known limits: numbers keep US formatting, the wiki is English); `Configuration.md` a
+   `General.Locale` entry (and `config.yml` in *The files*); `_Sidebar.md` + `Home.md` link it; `README.md` one
+   line. Caveat-expiry pass: grep for the symptom (*English*, *language*, *translat*, *locale*), not the files edited.
+
+**Milestones (each a stop for the owner's review):**
+- **L8a — the tooling:** decisions 1 and 2. Commits: (i) the corrected section in both scripts + their self-tests +
+  `LocaleFilesTest` (marker once per file, after the machine marker; negative twins) + the marker added to the 20
+  files; (ii) the fingerprint file + `--stale` / `--fingerprint` / `--retire` / `--same-meaning` + self-tests +
+  `LocaleFilesTest` fingerprint check with its twins (changed, missing, orphan). Mutations: reword one English string
+  → the fingerprint test fails naming it; `--retire` it → `TRANSLATED_IN_FULL` fails naming 20 languages; restore.
+- **L8b — docs + proof:** decisions 3 and 4, then gate 1 (common × 3 + loaders), gate 2 (`mixin-allow-audit.py
+  --check`, nothing mixin-side changed: the proof that nothing did), gate 15 `--only locale.` × fabric / quilt /
+  neoforge / forge on 26.3 + `--control` fabric; RESULT here; §93 closes.
+
+**Rollback:** code, data and docs only, commits on `mc/26.x`, `git revert` each. Every locale file write goes through
+temp + replace after a dry run; the 20 files are committed before any tool touches them.
+**NOT doing in L8:** a per-language fingerprint; re-importing from a newer upstream commit; translating the wiki;
+number formatting per locale; gate 14 / gate 3 / the whole registry (85.J's release proof); any push.
+
 ---
 
 ## §94 — the remaining open rows I can close (session 128, Tier 1 per stop) — ✅ DONE (M1 s128, M2 s129, M3 s130)
