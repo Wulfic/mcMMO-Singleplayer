@@ -925,7 +925,7 @@ the pins row's, noted there; any change to what mcMMO pays.
 
 ---
 
-## §93 — multi-language support (session 127, Tier 2) — 🟡 L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135), L6 DONE (session 136), L7 DONE (sessions 137 + 138), L8a DONE (session 139); L8b next; before 85.J
+## §93 — multi-language support (session 127, Tier 2) — ✅ L1 DONE (session 131), L2 DONE (session 132), L3 DONE (session 133), L4 DONE (session 134), L5 DONE (session 135), L6 DONE (session 136), L7 DONE (sessions 137 + 138), L8a DONE (session 139), L8b DONE (session 140) — ✅ §93 DONE; next 85.J
 
 **Owner, session 127 (2026-11-18):** *"also in the todo before we do the final release we should add multi language
 support"*. Asked: where the text comes from, and which languages. Answers: **upstream mcMMO's community translations
@@ -1651,6 +1651,35 @@ number formatting per locale; gate 14 / gate 3 / the whole registry (85.J's rele
 - ⚠️ Two tool traps, in `.agent/memory/gotchas.md`: the Bash tool collapses `\\` before a heredoc's Python sees it
   (a scripted Java edit got real newlines in string literals; restored from HEAD, redone with Edit); the Edit tool
   once left `LocaleFilesTest.java` CRLF in the working tree (`git ls-files --eol` shows it; grep here hides `\r`).
+
+### L8b — RESULT (session 140, 2026-11-25) — ✅ DONE (8677b5773, fce5ae988), NOT PUSHED; §93 closes
+
+Owner, session 140: *"continue with the project, ask any questions early, you make the major technical decisions"*.
+Taken as the yes on L8a. No owner-only question.
+- **Limit Break wording** (8677b5773): `Skills.md`, `Differences-from-mcMMO.md`, `Troubleshooting.md`, `advanced.yml`
+  now say the NPCs *"take the full bonus damage from your hits too"*, as the tooltip does since 40209650a. No test
+  pinned the old text (grepped).
+- **Docs** (fce5ae988): new `wiki/Translations.md`: the 21 languages, their Minecraft codes, and the human / machine
+  split **measured** per file (section line counts, e.g. zh_CN 1028 / 806, sv 125 / 1709; 0 corrected anywhere yet); how a
+  player gets theirs and what stays English; forcing one language; on a server (chat translated without the mod,
+  plaques and screens need it); fixing a string (issue, or a PR into the corrected section by hand or `--correct`;
+  the line rules, read from `problems()` / `bad_colours` / `placeholders` rather than recalled; `clientLang --write` for
+  `mcmmo.*` keys); the three sections; the maintainer's `--stale` / `--fingerprint` / `--retire` / `--same-meaning`;
+  known limits. `Configuration.md`: *Choose the language* + the `config.yml` row (an unshipped forced code reads
+  English, checked in `McLocale.of`, not the plan's "reads as auto"). `Differences-from-mcMMO.md`: per-player language
+  is a behaviour row. Links: `_Sidebar.md`, `Home.md`, `README.md`. `LocaleFilesTest`'s fingerprint message already
+  named `wiki/Translations.md`; it now exists.
+- **Caveat-expiry pass:** grep of README, wiki, shipped YAML, `PLAYTEST_G.md` and main sources for *English only /
+  untranslated / not translated / single language*: nothing stale (one dated past-tense javadoc in `GeneralConfig`,
+  correct). Left alone, tracked elsewhere: `Home.md`'s Fabric-only rows (85.M), `Building-from-Source.md`'s
+  pre-Stonecutter layout.
+- **Proof** (scratchpad s140 `chain-l8.txt`, HEAD fce5ae988, `CHAIN-DONE` 01:38:33, every step's own log and
+  `g15/*.out` read on disk): gate 1 common **2467 / 2463 / 2463** (26.3 / 26.2 / 26.1.2), fabric **54**, neoforge
+  **18**, forge **29**, 0 failures, 0 stale XML, all exit 0; gate 2 `mixin-allow-audit.py --check` **PASS** on all
+  three nodes; jars × 3 each 21 locale + 34 lang files; gate 15 `--only locale.` (7 of 240), 26.3: fabric 0.19.5,
+  quilt 0.30.2, neoforge 26.3.0.99, forge 66.1.9 each **7 / 7 PASS**, exit 0; `--control` fabric **7 / 7 FAILED**
+  as it must, exit 0.
+- **Not run, by plan:** gate 14 / gate 3 / the whole gate 15 registry (85.J's release proof); no push.
 
 ---
 
