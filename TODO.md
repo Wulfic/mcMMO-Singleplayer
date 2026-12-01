@@ -119,7 +119,9 @@ is in the section or open row it names. Update this list in the commit that chan
    lead with the clean break, the jar-name docs (moved up from 85.M). Then the full release proof (gates 3, 14, 15 on
    every loader × version, plus control), recorded here. **Push on the owner's go only.** ✅ Pipeline (§97 M1),
    dry push (M2a) and the full release proof (M2b + the `respawn.session` harness fix, M2c; session 145) are done:
-   every gate exit 0, recorded in §97. ⬜ The release push (M3), on the owner's go.
+   every gate exit 0, recorded in §97. ⬜ The release push (M3), on the owner's go. 🔴 **§98 (session 146):** the
+   proven jars do not start on NeoForge 26.3.0.118 (inside their range); fixed, so the jars changed and the full
+   release proof is re-run, with each loader's newest build added, before M3.
 7. **85.K** (`master` stripped to docs + tooling), **85.L** (delete the three superseded `26.x` per-line releases:
    an owner call, jars backed up first), **85.M** (docs per loader), after the release is published and read back.
 
@@ -642,6 +644,75 @@ technical decisions"*. Asked up front, answered:
     mutant (the stall is not deterministic; 4 of 5 whole-registry runs on these cells hit it).
   - **Evidence:** s144 scratchpad (`prep.txt`, `g3-A2.txt`, `g14-B2.txt`, `g15-F/N.txt`, `g15c-*.txt`, `g15-R.txt`,
     `g15-run1/`), s145 scratchpad (`m2c.txt`, `g15-M.txt`, `g15r-R.txt`, `g15rc-C.txt`, `mut/`).
+
+## §98 — 2.0.0 did not start on NeoForge 26.3.0.118, the newest build its range admits (session 146) — ✅ M1 fixed; the full re-proof waits for the release call
+
+**Owner, 2026-12-01 (session 146):** *"continue with the project, ask any questions early, you make the major
+technical decisions"*. Asked up front: (1) push + release 2.0.0 now? **Not yet.** (2) the live wiki push after the
+release, backed up first: yes. (3) 85.L as approved in session 144: yes. So this session is local work only.
+
+**Found (M1, a pin re-check):** the pre-release pins have nothing to move (NeoForge 26.1.0 / 26.1.1 beta only, Forge
+no `-recommended` for 26.1 / 26.1.1, Quilt 0.30.2, no new Minecraft release; 26.4 is `26.4-pre-2`). 85.M (a) holds:
+jar names, tag and the minimums table match `release.py plan` and `gradle.properties`, no edit. But **full releases
+newer than every pin** now exist, inside the ranges the jars declare, and no gate had run one: Fabric Loader 0.20.1
+(+ Fabric API 0.167.0 / 0.161.0 / 0.155.3), NeoForge 26.3.0.118 / 26.2.0.95 / 26.1.2.130, Forge 65.1.6 / 64.1.6
+(`-latest`). Gate 3 (with probe, two boots) of the **proven** release jars on those 8 cells: 7 exit 0;
+**NeoForge 26.3.0.118 exit 1**: `MixinTransformerError`, `NeoForgeLavaFluidStoneFormationMixin` *"(0/1) succeeded"*,
+the server never started. Every NeoForge 26.3 player on the newest build could not start 2.0.0: the #20 class.
+
+**Cause, measured** (`javap` on every installed `minecraft-server-patched` jar): NeoForge places lava's stone with
+`LevelAccessor.setBlock(pos, fireFluidPlaceBlockEvent(...), 3)` on 26.1.0.19-beta, 26.1.1.15-beta, 26.1.2.124 / .130,
+26.2.0.93 / .95, 26.3.0.99, and with `LevelAccessor.setBlockAndUpdate(pos, fireFluidPlaceBlockEvent(...))` on
+**26.3.0.118**. Gate 2 against the .118 server-patched jar: ZERO = this injector only, every other server-side injector
+equal to .99 (73 OK + the known SLICE + UNDER). A server jar cannot see client mixins: gates 14 / 15 cover those.
+
+**Choice (mine):** one injector, `at = { setBlock(…I)Z, setBlockAndUpdate(…)Z }`, `allow = 1`: exactly one site on any
+build. Pin, floor and compile target stay 26.3.0.99. *Rejected:* raise the floor to .118 and retarget (refuses players
+on .99 – .117 for nothing, and moves the compile pin under every NeoForge gate); `require = 0` (a silent loss of the
+feature instead of a crash: the opposite of the guard's job).
+
+**Process gap, closed here:** the release proof ran every node's **pin / floor** and no build above it, so a range's
+upper part was a claim nobody had proven (R15). From now on the release proof adds, per node, **each loader's newest
+full-release build** (gate 2 against its patched jar, gate 3, and gate 14 + 15 on the cell that is new), re-measured
+when the proof starts. AGENTS.md's release rule says so.
+
+**M1 plan (the fix), file by file:**
+```
+~ neoforge/.../NeoForgeLavaFluidStoneFormationMixin.java   the two-form @At; javadoc states the measured builds
+~ AGENTS.md            release rule: the newest full-release build of each loader per node joins the proof
+~ TODO.md              this section
+```
+**Proof:** gate 1 neoforge × 3 nodes (`--rerun`); gate 2 `--jar` on all 8 installed NeoForge server-patched jars
+(exit 0 each) + every node's moddev patched jar; **mutation** (drop the second `@At`): gate 2 on .118 must be ZERO
+exit 1, and gate 3 on .118 must exit 1, then revert; gate 3 NeoForge on all 8 builds with the rebuilt jars; gate 16 on
+the rebuilt jars; gates 14 + 15 (whole registry) on neo-26.3 at **.118**, plus 15 `--control` there.
+**Rollback:** one commit, `git revert`. Nothing pushed.
+**NOT doing:** the full 21-cell re-proof of the rebuilt jars (the release jars change, so the M2 proof no longer
+covers the bytes that would ship: it is re-run as its own milestone when the owner calls the release); the push.
+
+- **M1 RESULT (session 146, 2026-12-01): fixed; every gate run exit 0. NOT PUSHED.** Rebuilt release jars (they
+  carry the NeoForge half, so all three change): `…+26.1-26.1.2-…jar` `b76063b3…`, `…+26.2-…jar` `abf2dd04…`,
+  `…+26.3-…jar` `c1888cbf…` (the M2-proven `345e54a8` / `ce7c2536` / `20e40d7f` are kept in the s146 scratchpad
+  `proven/`). `check-jars --version 2.0.0` passes all three.
+
+  | gate | scope | result |
+  |---|---|---|
+  | 3 before the fix | the M2-proven jars, newest builds: Fabric Loader 0.20.1 + Fabric API 0.167.0 / 0.161.0 / 0.155.3 × 3 nodes, NeoForge 26.3.0.118 / 26.2.0.95 / 26.1.2.130, Forge 65.1.6 / 64.1.6 | 7 / 8 exit 0; **NeoForge 26.3.0.118 exit 1** (the finding) |
+  | 1 unit | neoforge × 3 nodes, `--rerun` | 18 / 0 each, 0 stale |
+  | 2 mixins | NeoForge: 3 moddev patched jars + 8 installed server-patched builds (26.1.0.19-beta → 26.3.0.118) | 11 / 11 exit 0; the lava injector `OK computed=1` on every one |
+  | 2 mutation | the `setBlockAndUpdate` `@At` removed (a copy under `build/`), against .118 and .99 | **killed** on .118: `ZERO`, exit 1. Survives on .99, exit 0: a pin-only proof cannot see it, the §98 process gap in one line |
+  | 16 linkage | 3 rebuilt jars × 5 versions + `--control` | PASS; control 7 member + 5 class unresolved |
+  | 3 boot | NeoForge, rebuilt jars, all 8 builds above, with probe (two boots) | 8 / 8 exit 0, `PASS 13` each; on .118 the probe's `lavaStone` step reads *"markLavaFormed fired"* and *"stone formed in the water"*: the injector fires, not only applies |
+  | 14 client world | neo-26.3 at **26.3.0.118** | exit 0 |
+  | 15 whole registry | neo-26.3 at 26.3.0.118 | 240 / 240 PASS, exit 0 |
+  | 15 control | neo-26.3 at 26.3.0.118 | 240 / 240 FAIL, exit 0 (held) |
+
+  - **Revert test:** the pre-fix jar *is* the reverted code, and it fails gate 3 on .118 (exit 1, above); the
+    source-level mutation fails gate 2 there. No JUnit test can see it: the call lives in NeoForge's patched bytes.
+  - **Not re-run on the rebuilt jars:** the other 20 grid cells, and Fabric / Quilt / Forge at all. Only NeoForge
+    code changed, but the release jars' bytes did, so the full proof is re-run before M3 (AGENTS.md rule 4 included).
+  - **Evidence:** s146 scratchpad `newest.txt` + `newest-*.log`, `m1.txt` (+ `gate2-*.log`, `g3-neo-*.log`),
+    `m1c.txt` (+ `g14-` / `g15-` / `g15c-neo-26.3.0.118.log`), `mut2/`.
 
 
 ---

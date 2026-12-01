@@ -157,7 +157,12 @@ being released**, from that band's own checkout:
    survival world. Then the same with `--control` on one cell per loader — **exit 0**, meaning every
    scenario FAILED with mcMMO unhooked, as it must. `--only` is for one stop's own grid, never the
    release proof.
-4. Record every result — band, loader, version, exit codes, date — in `TODO.md`, in the section doing
+4. **The newest build, not only the pin** (TODO.md §98). A declared range like `[26.3.0.99,26.3.1)` claims every
+   build in it, and players install the newest. When the proof starts, look up each loader's newest **full-release**
+   build per node (Fabric Loader + Fabric API, NeoForge, Forge `-latest` and `-recommended`, Quilt). Where it is
+   above the pin, run gate 2 against its patched jar, gate 3 on it, and gates 14 + 15 on that cell too. 2.0.0's proof
+   ran only the pins, and NeoForge 26.3.0.118, inside the range, never started the server.
+5. Record every result — band, loader, version, exit codes, date — in `TODO.md`, in the section doing
    the release.
 
 - **Exit 1 blocks the push.** Fix it on the current band (`mc/26.x`), then re-run on every band.
