@@ -1,0 +1,7 @@
+# master is docs only (TODO.md §99); nothing here builds. Editor and OS residue only.
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+scratchpad/

@@ -108,9 +108,9 @@ Every project runs its own suite on every node: the loader-free `common` suite h
 | Branch | Minecraft | |
 |---|---|---|
 | `mc/26.x` | 26.1 – 26.3 | **current**: Fabric, Quilt, NeoForge and Forge |
-| `master` | 26.3 | frozen at v1.5.2; becomes docs and band-neutral tooling only |
-| `mc/26.2` | 26.2 | frozen at v1.5.2 |
-| `mc/26.1.2` | 26.1 – 26.1.2 | frozen at v1.5.2 |
+| `master` | — | **documentation only** (README, `BANDS.md`, this wiki), written from `mc/26.x` by `scripts/master-docs.py`; never merged with a band. Its 26.3 v1.5.2 code is kept at tag `mc26.3-v1.5.2` |
+| `mc/26.2` | 26.2 | **archived**: replaced by 2.0; its v1.5.2 release removed, branch and tag kept |
+| `mc/26.1.2` | 26.1 – 26.1.2 | **archived**: replaced by 2.0; its v1.5.2 release removed, branch and tag kept |
 | `mc/1.21.11` | 1.21.11 | **frozen** at v1.5.2, Fabric only |
 | `mc/1.21.10` | 1.21.9 – 1.21.10 | **archived** at v1.4.0 |
 | `mc/1.21.8` | 1.21.6 – 1.21.8 | **archived** at v1.4.0 |
@@ -119,7 +119,7 @@ Every project runs its own suite on every node: the loader-free `common` suite h
 | `mc/1.21.3` | 1.21.2 – 1.21.3 | **archived** at v1.4.0 |
 | `mc/1.21.1` | 1.21 – 1.21.1 | **archived** at v1.4.0 |
 
-**Fixes and features go to `mc/26.x` only.** A frozen or archived branch is kept, not deleted, and its published releases stay downloadable. It gets no further fixes, so it drifts from the current line by design. A new Minecraft version joins `mc/26.x` as a new node once its full suite passes and it boots; a new branch is cut only for a major code change.
+**Fixes and features go to `mc/26.x` only.** A frozen or archived branch is kept, not deleted, and its published releases stay downloadable (except the three 26.x v1.5.2 releases that 2.0 replaced). It gets no further fixes, so it drifts from the current line by design. A new Minecraft version joins `mc/26.x` as a new node once its full suite passes and it boots; a new branch is cut only for a major code change.
 
 The frozen branches are each a single-version Fabric build: a branch pins its own `minecraft_version`, `java_version` and band range in `fabric.mod.json`, and `./gradlew build` produces its jar in `build/libs/`. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
 

@@ -16,6 +16,10 @@ plugin platform.
 📖 **[Full documentation is on the Wiki](../../wiki)** — per‑skill pages, every sub‑skill's numbers,
 the complete config reference and a troubleshooting guide. This README is the short version.
 
+🌿 **Branches:** the code lives on [`mc/26.x`](https://github.com/Wulfic/mcMMO-Singleplayer/tree/mc/26.x), the
+current band; `master` holds documentation only. Every band, its versions and status are in
+[BANDS.md](https://github.com/Wulfic/mcMMO-Singleplayer/blob/master/BANDS.md).
+
 ---
 
 ## Supported versions
@@ -201,7 +205,8 @@ movement input, so a taped-down shift key in a water current earns zero.
 > **All eight are shipped and code‑complete**, including Cooking, and every one is driven in a real
 > game client on all four loaders by the in‑game feature tests. What they are still short on is
 > *play by people* — see the caveat under [Port status & known gaps](#port-status--known-gaps). Each
-> skill's design document is in [`plans/completed/`](plans/completed/).
+> skill's design document is in [`plans/completed/`](https://github.com/Wulfic/mcMMO-Singleplayer/tree/mc/26.x/plans/completed)
+> on the `mc/26.x` branch.
 
 **RetroMode is on by default** — levels scale 1–1000 rather than 1–100, and every level requirement
 in the configs is multiplied by 10. Turn it off in `config.yml` under `General.RetroMode.Enabled`.
@@ -413,13 +418,13 @@ the build. More on the wiki's [Building from Source](../../wiki/Building-from-So
 | Branch | Minecraft | |
 |---|---|---|
 | `mc/26.x` | 26.1 – 26.3 | **current**: Fabric, Quilt, NeoForge and Forge, released as `v<version>+26.1-26.3` |
-| `master` | 26.3 | frozen at v1.5.2; becomes docs and tooling only |
-| `mc/26.2`, `mc/26.1.2` | 26.2; 26.1 – 26.1.2 | frozen at v1.5.2 |
+| `master` | — | **documentation only** (README, `BANDS.md`, the wiki); its 26.3 v1.5.2 code is kept at tag `mc26.3-v1.5.2` |
+| `mc/26.2`, `mc/26.1.2` | 26.2; 26.1 – 26.1.2 | **archived**: replaced by 2.0; their v1.5.2 releases were removed, the branches and tags kept |
 | `mc/1.21.11` | 1.21.11 | frozen at v1.5.2, Fabric only |
 | `mc/1.21.10`, `mc/1.21.8`, `mc/1.21.5`, `mc/1.21.4`, `mc/1.21.3`, `mc/1.21.1` | 1.21 – 1.21.10 | archived at v1.4.0, Fabric only |
 
-Fixes and features go to `mc/26.x` only. A frozen or archived branch is kept, not deleted, and its
-releases stay downloadable; it gets no further fixes. The `1.21.x` branches pin `yarn_mappings`; the
+Fixes and features go to `mc/26.x` only. A frozen or archived branch is kept, not deleted, and gets no
+further fixes; its releases stay downloadable, except the three 26.x v1.5.2 releases that 2.0 replaced. The `1.21.x` branches pin `yarn_mappings`; the
 `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1`.
 
 From 2.0, one release carries all three jars, tagged `v<version>+26.1-26.3`. The frozen branches'
