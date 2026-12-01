@@ -17,6 +17,7 @@ import com.gmail.nossr50.util.Misc;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
@@ -43,7 +44,9 @@ import org.jetbrains.annotations.Nullable;
  * is killed on the server and the client presses the death screen's own Respawn button, which sends vanilla's
  * {@code PERFORM_RESPAWN} packet. Asserted: the world's effect (a new, living player at full health; the old entity
  * removed), the same mcMMO profile with every skill unchanged, the handle on the new entity, the stamp at the respawn,
- * and the grace itself end to end (a forced Dodge inside it halves the hit and pays nothing; after it, pays).
+ * and the grace itself end to end (a forced Dodge inside it halves the hit and pays nothing; after it, pays). The grace
+ * is wall-clock: when a lagging server reaches the strike after the real grace has ended, the strike's own step
+ * re-stamps with mcMMO's {@code actualizeRespawnATS()} and says so in a note (TODO.md §97 M2c).
  *
  * <p>Under the unhooked control the respawn forward never reaches mcMMO, so the handle still points at the removed
  * entity and the check fails there, as it must. 🔑 <b>Registered LAST</b> ({@link ScenarioRegistry}): a run that
@@ -56,6 +59,8 @@ final class RespawnScenarios {
     private static final int RESPAWN_TICKS = 20 * 10;
     private static final int TELEPORT_TICKS = 20 * 5;
     private static final double HEALTH_TOLERANCE = 1e-4D;
+    /** The timeline's origin: the Respawn press, the moment every other mark is measured from. */
+    private static final String PRESS = "press";
     /** vanilla's death screen key for its Respawn button (it is "Spectate World" only in hardcore). */
     private static final String RESPAWN_KEY = "deathScreen.respawn";
 
@@ -81,6 +86,9 @@ final class RespawnScenarios {
     static Scenario session() {
         // Typed, so no unchecked cast reads it back; the scenario is built fresh per run, so is the holder.
         final List<Map<PrimarySkillType, String>> before = new ArrayList<>(1);
+        // Wall-clock marks from the Respawn press on, written by both threads, read into the grace check's message:
+        // the grace is wall-clock, so a strike that comes too late must say which stretch took the time.
+        final Map<String, Long> marks = new ConcurrentHashMap<>();
         return new Scenario("respawn.session", "under the control mcMMO's handle stays on the removed entity",
                 TIMEOUT_TICKS, List.of(
                 Step.server("a profile with levels in three skills", ctx -> {
@@ -109,16 +117,19 @@ final class RespawnScenarios {
                     final AbstractButton button = respawnButton(ctx.minecraft());
                     require(button != null, "the Respawn button went away");
                     ctx.remember("respawn.second", nowSeconds());
+                    marks.clear();
+                    marks.put(PRESS, System.currentTimeMillis());
                     SettingsScreenWalk.press(button);
                 }),
                 Step.untilServer("the server built a new player", ctx -> {
                     final ServerPlayer now = ctx.player();
-                    return now != ctx.recall("before.player", ServerPlayer.class) && now.isAlive();
+                    return mark(marks, "rebuilt", now != ctx.recall("before.player", ServerPlayer.class)
+                            && now.isAlive());
                 }, RESPAWN_TICKS, Verdict.Kind.INCONCLUSIVE),
                 Step.untilClient("the client plays the new player", ctx -> {
                     final Minecraft minecraft = ctx.minecraft();
-                    return minecraft.player != null && minecraft.player.isAlive()
-                            && !(SettingsScreenWalk.current(minecraft) instanceof DeathScreen);
+                    return mark(marks, "client plays", minecraft.player != null && minecraft.player.isAlive()
+                            && !(SettingsScreenWalk.current(minecraft) instanceof DeathScreen));
                 }, RESPAWN_TICKS, Verdict.Kind.INCONCLUSIVE),
                 Step.server("the respawn: the world's half, then mcMMO's", ctx -> {
                     final ServerPlayer old = ctx.recall("before.player", ServerPlayer.class);
@@ -142,16 +153,30 @@ final class RespawnScenarios {
                             + ", before the respawn at " + pressed);
                 }),
                 Step.server("back to the arena, a bare player", ctx -> {
+                    mark(marks, "arena", true);
                     CombatScenarios.arena(ctx);
                     ctx.player().connection.teleport(ctx.origin().getX() + 0.5D, ctx.origin().getY(),
                             ctx.origin().getZ() + 0.5D, -90.0F, 0.0F);
                 }),
                 Step.atArena("the client applies the arena teleport", TELEPORT_TICKS),
-                strike("a dodge inside the grace", RespawnScenarios::zombie, "grace.in", ctx -> {
-                    final long stamp = ctx.mmo().getRespawnATS();
-                    // Restated from Misc, not asked of mcMMO: inside the grace means before stamp + cooldown seconds.
-                    require(System.currentTimeMillis() < (stamp + Misc.PLAYER_RESPAWN_COOLDOWN_SECONDS)
-                            * Misc.TIME_CONVERSION_FACTOR - 500L, "the arena took the whole grace period");
+                strike("a dodge inside the grace", RespawnScenarios::zombie, "grace.in", marks, ctx -> {
+                    final McMMOPlayer mmo = ctx.mmo();
+                    final long stamp = mmo.getRespawnATS();
+                    final long deadline = graceDeadline(stamp);
+                    // A note, so a PASS carries the timeline too: a late strike is read against a punctual one.
+                    ctx.note("grace.in " + timeline(marks, stamp, deadline));
+                    if (System.currentTimeMillis() >= deadline) {
+                        // The grace is wall-clock and the server is not: late in a whole-registry run on NeoForge
+                        // 26.1.x betas it stalled ~2.4 s around the respawn and ~1.7 s before the strike (TODO.md §97
+                        // M2c), past the whole grace. The stamp AT the respawn is already asserted above; what is left
+                        // to prove is that the guard reads it, so re-stamp with mcMMO's own respawn call, in this same
+                        // server step as the strike. A grace mcMMO does not apply still pays here, and fails.
+                        mmo.actualizeRespawnATS();
+                        ctx.note("grace.in re-stamped with actualizeRespawnATS(): the server reached the strike after "
+                                + "the real grace ended");
+                        require(System.currentTimeMillis() < graceDeadline(mmo.getRespawnATS()),
+                                "the strike came too late even for a stamp taken in its own step");
+                    }
                     forceDodge(ctx);
                 }),
                 Step.server("halved, and nothing paid inside the grace", ctx -> {
@@ -162,12 +187,42 @@ final class RespawnScenarios {
                         >= (ctx.mmo().getRespawnATS() + Misc.PLAYER_RESPAWN_COOLDOWN_SECONDS + 1L)
                         * Misc.TIME_CONVERSION_FACTOR, 20 * (Misc.PLAYER_RESPAWN_COOLDOWN_SECONDS + 5),
                         Verdict.Kind.INCONCLUSIVE),
-                strike("the same dodge after the grace", RespawnScenarios::zombie, "grace.out",
+                strike("the same dodge after the grace", RespawnScenarios::zombie, "grace.out", marks,
                         RespawnScenarios::forceDodge),
                 Step.server("halved, and paid", ctx -> {
                     final float damage = ctx.recallFloat("grace.out.damage");
                     scoreStrike(ctx, "grace.out", halved(damage), dodgeXp(damage));
                 })));
+    }
+
+    /**
+     * Wall-clock millis before which a hit is safely inside the grace of a respawn stamped at {@code stampSeconds}.
+     * Restated from Misc, not asked of mcMMO: inside means before stamp + cooldown seconds, less a 500 ms margin.
+     */
+    private static long graceDeadline(long stampSeconds) {
+        return (stampSeconds + Misc.PLAYER_RESPAWN_COOLDOWN_SECONDS) * Misc.TIME_CONVERSION_FACTOR - 500L;
+    }
+
+    /** {@code happened}, unchanged; the first time it is true, {@code name} is stamped with the wall clock. */
+    private static boolean mark(Map<String, Long> marks, String name, boolean happened) {
+        if (happened) {
+            marks.putIfAbsent(name, System.currentTimeMillis());
+        }
+        return happened;
+    }
+
+    /** Every mark as milliseconds after the Respawn press, in time order, then now and the grace check's deadline. */
+    private static String timeline(Map<String, Long> marks, long stampSeconds, long deadlineMillis) {
+        final Long press = marks.get(PRESS);
+        if (press == null) {
+            return "no Respawn press was marked";
+        }
+        final StringBuilder out = new StringBuilder("respawn stamp " + stampSeconds + " s; after the press:");
+        marks.entrySet().stream().filter(e -> !PRESS.equals(e.getKey())).sorted(Map.Entry.comparingByValue())
+                .forEach(e -> out.append(' ').append(e.getKey()).append(" +").append(e.getValue() - press)
+                        .append(" ms,"));
+        return out.append(" now +").append(System.currentTimeMillis() - press).append(" ms, deadline +")
+                .append(deadlineMillis - press).append(" ms").toString();
     }
 
     /** Client thread: the death screen's own Respawn button, once vanilla has made it pressable; else null. */
@@ -218,15 +273,19 @@ final class RespawnScenarios {
      * ({@code key.lost}) and Parkour's XP and level before ({@code key.xp}, {@code key.level}).
      */
     private static Step strike(String what, Function<ScenarioContext, Mob> attacker, String key,
-            Consumer<ScenarioContext> before) {
+            Map<String, Long> marks, Consumer<ScenarioContext> before) {
         return Step.sequence(what, List.of(
                 Step.outOfHurtFrames(100),
                 // After a respawn vanilla refuses every hit until the client reports its world loaded (or a 60-tick
                 // timeout runs out): ServerPlayer.isInvulnerableTo reads connection.hasClientLoaded() and
                 // isChangingDimension(). The arena teleport's confirmation can arrive first, so wait on vanilla's own
                 // predicate; late in a whole-registry run the strike raced it (TODO.md §93 L1).
-                Step.untilServer("vanilla lets the player be hurt again", ctx -> !ctx.player().isInvulnerableTo(
-                        ctx.level(), ctx.level().damageSources().generic()), 100, Verdict.Kind.INCONCLUSIVE),
+                Step.untilServer("vanilla lets the player be hurt again", ctx -> {
+                    mark(marks, key + " out of hurt frames", true);
+                    mark(marks, key + " client loaded", ctx.player().connection.hasClientLoaded());
+                    return mark(marks, key + " hurtable", !ctx.player().isInvulnerableTo(ctx.level(),
+                            ctx.level().damageSources().generic()));
+                }, 100, Verdict.Kind.INCONCLUSIVE),
                 Step.server("the strike", ctx -> {
                     final ServerPlayer player = ctx.player();
                     player.setHealth(player.getMaxHealth());
