@@ -909,8 +909,11 @@ of this file). §88, §90, §92, §93 and §94 are done; what remains is these r
       (Stonecutter tasks, `build/release/`, the branch table), Home and the per-loader lines elsewhere; "26.x jars" now
       reads "2.0 jars" throughout. **Still open, at 85.J:** (a) check the docs against what 85.J actually ships: the
       jar names, the tag (`v<version>+26.1-26.3` in Building-from-Source and README), and the minimums table against
-      `gradle.properties`; (b) **the live wiki push** (owner, session 141): right after 2.0.0 publishes, back up
-      `Wulfic/mcMMO-Singleplayer.wiki.git` (last written 2026-07-28, `9a39e445b`), then push `wiki/` to it; (c) 85.M's
+      `gradle.properties`; (b) ✅ **the live wiki push, done session 148:** backup `9a39e445b` verified
+      (`C:/Users/tyler/Repos/mcMMO-wiki-backup-2026-12-01.git` + `.bundle`, *"complete history"*); the committed
+      `mc/26.x` `wiki/` blobs (22 files: 15 changed, 6 added, 1 unchanged, 0 removed) pushed as `c9f5b2716`, a fast-forward; the
+      live tree's blob set equals `mc/26.x:wiki/`; Home, Cooking, Mod-Compatibility and Installation serve 200 with the
+      2.0 text. Undo: a `git revert` commit on the wiki, never a force push; (c) 85.M's
       own list (master's README naming each band): folded into 85.K as `BANDS.md` (§99 D1).
 - [ ] 🔴 **The `Latest` release badge race** (§80, §81): won by the wrong band twice. 85.J replaces the per-line
       `release.yml` with one band release, which takes away the race's subject. Verify that at 85.J rather than
