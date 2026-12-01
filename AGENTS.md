@@ -201,14 +201,15 @@ context gets truncated without warning. The rules below are written to survive t
 
 **Owner rulings R-ad, R-ae and R-al (2026-10-27), TODO.md §85.** Bug fixes, features and support go
 to the **current band only**: the `26.x` band, Minecraft `26.1` – `26.3`. Every other band is
-**frozen**. A frozen band is **kept**: its branch stays and its published release stays
-downloadable. It gets no fixes, no features and no back-ports unless the owner asks for that
-specific one.
+**frozen**. A frozen band is **kept**: its branch and tags stay, and its published release stays
+downloadable, except the three `26.x` `v1.5.2` releases that 2.0 replaced (85.L, session 150: deleted
+after a verified backup, tags kept). It gets no fixes, no features and no back-ports unless the owner
+asks for that specific one.
 
 | | branch | final release |
 |---|---|---|
-| **current** | `mc/26.x`: Stonecutter nodes `26.1.2` (ships `26.1` – `26.1.2`), `26.2`, `26.3`; one jar per Minecraft line (R-af revised) | none yet (TODO.md 85.J) |
-| frozen since R-al | `master` (26.3 code), `mc/26.2`, `mc/26.1.2` | `v1.5.2` |
+| **current** | `mc/26.x`: Stonecutter nodes `26.1.2` (ships `26.1` – `26.1.2`), `26.2`, `26.3`; one jar per Minecraft line (R-af revised) | `v2.0.0+26.1-26.3` (TODO.md §97) |
+| archived since 85.L | `master` (docs only since 85.K; its 26.3 code at tag `mc26.3-v1.5.2`), `mc/26.2`, `mc/26.1.2` | none: `v1.5.2` releases deleted, tags kept |
 | frozen since R-ad | `mc/1.21.11`, Fabric only | `v1.5.2` |
 | frozen since §69 | `mc/1.21.1`, `mc/1.21.3`, `mc/1.21.4`, `mc/1.21.5`, `mc/1.21.8`, `mc/1.21.10` | `v1.4.0` |
 

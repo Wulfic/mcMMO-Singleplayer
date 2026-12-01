@@ -60,20 +60,19 @@ green gate, and 85.G found two whole MixinExtras crashes that compiled perfectly
 
 ## What ships today
 
-**Nothing from `mc/26.x` yet.** Its first release is 85.J. What players can download is the frozen bands' last
-releases, one jar per band, Fabric only:
+`mc/26.x`'s band release (one jar per Minecraft line, every loader in each), and the frozen `1.21.x` bands' last
+releases, Fabric only:
 
-| branch | Minecraft | final release |
+| branch | Minecraft | release |
 |---|---|---|
-| `master` (26.3 code until 85.K) | `26.3` | `v1.5.2` |
-| `mc/26.2` | `26.2` | `v1.5.2` |
-| `mc/26.1.2` | `26.1` – `26.1.2` | `v1.5.2` |
-| `mc/1.21.11` | `1.21.11` | `v1.5.2` |
-| `mc/1.21.1`, `mc/1.21.3`, `mc/1.21.4`, `mc/1.21.5`, `mc/1.21.8`, `mc/1.21.10` | `1.21` – `1.21.10` | `v1.4.0` |
+| `mc/26.x` | `26.1` – `26.3` | `v2.0.0+26.1-26.3` (Latest) |
+| `mc/1.21.11` | `1.21.11` | `mc1.21.11-v1.5.2` |
+| `mc/1.21.1`, `mc/1.21.3`, `mc/1.21.4`, `mc/1.21.5`, `mc/1.21.8`, `mc/1.21.10` | `1.21` – `1.21.10` | `mc<VER>-v1.4.0` |
 
-Tag shape `mc<VER>-v<mod_version>`. ⚠️ The table states the **shape** of what shipped. `gh release list` is the
-answer; re-measure before repeating a version. 85.L deletes the three `26.x` per-line releases once the band release is
-verified (owner ruling, jars backed up first).
+Band tag shape `v<mod_version>+<first>-<last>`; frozen tag shape `mc<VER>-v<mod_version>`. ⚠️ The table states the
+**shape** of what shipped. `gh release list` is the answer; re-measure before repeating a version. The three `26.x`
+`v1.5.2` releases were deleted by 85.L (session 150), backed up first; their tags stay (`master`'s 26.3 code is at
+`mc26.3-v1.5.2`).
 
 ---
 
@@ -122,8 +121,9 @@ is in the section or open row it names. Update this list in the commit that chan
    every gate exit 0, recorded in §97. ⬜ The release push (M3), on the owner's go. 🔴 **§98 (session 146):** the
    proven jars do not start on NeoForge 26.3.0.118 (inside their range); fixed (M1); owner s147 scoped the re-proof to a launch check per loader
    (§98 M2, all exit 0) and called the push.
-7. **85.K** (`master` stripped to **docs only**, owner s147; plan = §99), **85.L** (delete the three superseded `26.x` per-line releases:
-   an owner call, jars backed up first), **85.M** (docs per loader), after the release is published and read back.
+7. ✅ **85.K** (`master` stripped to **docs only**, owner s147; plan = §99; pushed `e5ab51a6e`, session 149), ✅ **85.L**
+   (the three superseded `26.x` per-line releases deleted after a verified backup, tags kept; session 150, §99),
+   **85.M** (docs per loader), after the release is published and read back.
 
 ---
 
@@ -749,7 +749,7 @@ covers the bytes that would ship: it is re-run as its own milestone when the own
 
 ---
 
-## §99 — 85.K: `master` becomes docs only (session 147) — ✅ K1 built (`664e532e7`); ✅ K2 pushed (`e5ab51a6e`); ⬜ 85.L, M4
+## §99 — 85.K: `master` becomes docs only (session 147) — ✅ K1 built (`664e532e7`); ✅ K2 pushed (`e5ab51a6e`); ✅ 85.L (session 150); ⬜ M4, M5
 
 **Owner, 2026-12-01 (session 147):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Asked up front: (1) scope: **M2 only**, this plan, no code, no re-proof this session; (2) when a
@@ -881,6 +881,25 @@ in K1.
 
   The weekly drift audit no longer exists at `master`'s head (and stays disabled). **From here, `master` changes only
   through `scripts/master-docs.py --force` + a fast-forward push.** Undo after the push: fix forward with the script.
+
+- **85.L RESULT (session 150, 2026-12-01): the three `26.x` `v1.5.2` releases are deleted; their tags stay.**
+
+  | step | result |
+  |---|---|
+  | targets (`gh release view`) | `mc26.1.2-v1.5.2` (id 399648016), `mc26.2-v1.5.2` (399648097), `mc26.3-v1.5.2` (399649511); 2 assets each; none Latest; none immutable |
+  | backup | `C:/Users/tyler/Repos/mcMMO-release-backup-2026-12-01/<tag>/`: both jars, `release.json` (full metadata + body), `notes.md`; `RESTORE.md` = the exact `gh release create <tag> --verify-tag --latest=false …` per release |
+  | backup verified | **6 / 6**: SHA-256 == GitHub's asset `digest`, size equal, `zipfile.testzip()` clean (866 – 929 entries each); exit 0 |
+  | `gh release delete <tag> --yes` (no `--cleanup-tag`), one at a time | exit 0 × 3; each `gh release view` → *release not found* |
+  | tags on `origin` after | `53561ea93`, `a66a90ed9`, `ad462bdf9`: unchanged |
+  | read back | `gh release list`: 8 left (2.0.0 Latest, `mc1.21.11-v1.5.2`, six `v1.4.0`), none touched; API `releases/latest` = `v2.0.0+26.1-26.3`; `tree/mc26.3-v1.5.2` 200 |
+
+  Docs: README, Building-from-Source and `BANDS.md` already said *"their v1.5.2 releases were removed, the tags kept"*
+  (written in K1), and are true now. Fixed in this commit: AGENTS.md's band table and its *"release stays
+  downloadable"* line; TODO *What ships today*. No `master`-synced file changed (the script's dry run: nothing to write).
+
+**Session 150 (owner, 2026-12-01):** same words. Asked up front (session 149's yeses not inherited), all **yes**: M3 85.L
+(backup first, tags kept, docs fixed); M4 `.gitattributes` `eol=lf`, commit + push (snapshot) + `master` re-sync; M5
+close-out (85.M (a) docs against what 2.0.0 shipped, the Latest row, the pins, §85 done + archive), push (snapshot).
 
 **Session 149 (owner, 2026-12-01):** same words. Re-asked up front (session 148's yeses not inherited), all **yes**:
 K2 strip + push; 85.L after a verified backup, tags kept; M4 commit + push (snapshot).
