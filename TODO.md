@@ -749,7 +749,7 @@ covers the bytes that would ship: it is re-run as its own milestone when the own
 
 ---
 
-## §99 — 85.K: `master` becomes docs only (session 147) — ✅ K1 built (`664e532e7`); ⬜ K2, 85.L, M4 (session 148)
+## §99 — 85.K: `master` becomes docs only (session 147) — ✅ K1 built (`664e532e7`); ✅ K2 pushed (`e5ab51a6e`); ⬜ 85.L, M4
 
 **Owner, 2026-12-01 (session 147):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Asked up front: (1) scope: **M2 only**, this plan, no code, no re-proof this session; (2) when a
@@ -864,6 +864,26 @@ in K1.
   | mutation: the allowlist check returns `[]` (accept everything), the test run against that copy | **killed**: 2 FAIL (`test_allowlist_check_itself`, `test_refuses_a_path_outside_the_allowlist`) |
   | dry run on the real repo, `python scripts/master-docs.py` | exit 0; master's next tree **30 files: add 4, change 21, remove 1275**; `master` unchanged at `53e93483f` |
   | gate 1 common + fabric, Python script suite (s147 `k1.txt`) | exit 0, exit 0; 98 Python tests OK |
+
+- **K2 RESULT (session 149, 2026-12-01): `master` is docs only, pushed.** `python scripts/master-docs.py` (dry run)
+  printed the K1 numbers again (30 files; add 4, change 21, remove 1275), then `--force` wrote
+  `53e93483f` → **`e5ab51a6e`** (*"docs: master from mc/26.x 69e923fdf6d6"*). Checked outside the script before the push:
+
+  | check | result |
+  |---|---|
+  | `git ls-tree -r master` against D1 | 30 paths: the 8 named files + 22 `wiki/`; **0 outside the allowlist**; `.github/` holds `FUNDING.yml` only |
+  | blobs against the band | `wiki/` tree id equal to `mc/26.x:wiki`; README, LICENSE, McMMO.png, `.gitattributes`, `FUNDING.yml` equal; BANDS / AGENTS / `.gitignore` equal `master-docs/*` |
+  | second dry run | *"master already matches mc/26.x: nothing to write"* (add 0, change 0, remove 0) |
+  | `git push origin master` | fast-forward `b86c807ff..e5ab51a6e` (8 commits), exit 0, no force |
+  | `gh run list --branch master` | **no run** for `e5ab51a6e` (newest is the 2026-11-30 drift audit on `b86c807ff`); no run on any branch from the push |
+  | raw schema URL | HTTP 200, `$id` equals the URL |
+  | landing page | `repos/…/readme` serves `README.md` blob `a8b73abc` (the band's); raw `BANDS.md`, `AGENTS.md` 200; `v2.0.0+26.1-26.3` still Latest |
+
+  The weekly drift audit no longer exists at `master`'s head (and stays disabled). **From here, `master` changes only
+  through `scripts/master-docs.py --force` + a fast-forward push.** Undo after the push: fix forward with the script.
+
+**Session 149 (owner, 2026-12-01):** same words. Re-asked up front (session 148's yeses not inherited), all **yes**:
+K2 strip + push; 85.L after a verified backup, tags kept; M4 commit + push (snapshot).
 
 **Session 148 (owner, 2026-12-01):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Asked up front, all **yes**: M1 push `mc/26.x` (snapshot, CI only) + the live wiki push; M2
