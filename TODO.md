@@ -120,8 +120,8 @@ is in the section or open row it names. Update this list in the commit that chan
    every loader × version, plus control), recorded here. **Push on the owner's go only.** ✅ Pipeline (§97 M1),
    dry push (M2a) and the full release proof (M2b + the `respawn.session` harness fix, M2c; session 145) are done:
    every gate exit 0, recorded in §97. ⬜ The release push (M3), on the owner's go. 🔴 **§98 (session 146):** the
-   proven jars do not start on NeoForge 26.3.0.118 (inside their range); fixed, so the jars changed and the full
-   release proof is re-run, with each loader's newest build added, before M3.
+   proven jars do not start on NeoForge 26.3.0.118 (inside their range); fixed (M1); owner s147 scoped the re-proof to a launch check per loader
+   (§98 M2, all exit 0) and called the push.
 7. **85.K** (`master` stripped to **docs only**, owner s147; plan = §99), **85.L** (delete the three superseded `26.x` per-line releases:
    an owner call, jars backed up first), **85.M** (docs per loader), after the release is published and read back.
 
@@ -714,6 +714,28 @@ covers the bytes that would ship: it is re-run as its own milestone when the own
     code changed, but the release jars' bytes did, so the full proof is re-run before M3 (AGENTS.md rule 4 included).
   - **Evidence:** s146 scratchpad `newest.txt` + `newest-*.log`, `m1.txt` (+ `gate2-*.log`, `g3-neo-*.log`),
     `m1c.txt` (+ `g14-` / `g15-` / `g15c-neo-26.3.0.118.log`), `mut2/`.
+
+- **M2 RESULT (session 147, 2026-12-01): the pre-release check the OWNER scoped; every run exit 0.** Owner, session
+  147: *"for the changes that were made lets run only essential tests pertinent to the changes, no need to run the
+  full 24 hour suite"*, and chose *launch check per loader*. ⚠️ **This is an owner waiver of the full 21-cell gate 15
+  grid (AGENTS.md release rule 3) for 2.0.0, recorded here, not a pass of it.** What it rests on: the only code change
+  since the full M2 proof (§97) is the NeoForge lava mixin (`372f63629`), which M1 above proved on all 8 NeoForge
+  builds, including gate 15's whole registry and control on 26.3.0.118. The jars run are the bytes that ship from this
+  commit's code: `b76063b3` / `abf2dd04` / `c1888cbf`, unchanged after the run.
+
+  | gate | scope | result |
+  |---|---|---|
+  | `check-jars --version 2.0.0` | the 3 release jars | exit 0 |
+  | 16 linkage | 3 jars × 5 versions, + `--control` | PASS; control 7 member + 5 class unresolved |
+  | 3, 14 self-tests | `boot-check.sh`, `client-world-check.sh` | 143 / 0, 107 / 0 |
+  | 3 boot (probe, two boots) | the 26.3 jar on Fabric Loader 0.20.1 + Fabric API 0.167.0, Quilt 0.30.2, Forge 66.1.9 (each the newest full release) | 3 / 3 exit 0 |
+  | 14 client world | the same three cells, a real client, two new worlds each | 3 / 3 exit 0 |
+  | 3, 14, 15 NeoForge | 26.3.0.118, the same `c1888cbf` jar | M1 above, exit 0 |
+
+  **Not run, by the waiver:** gate 15 on Fabric / Quilt / Forge, and gates 3 / 14 on the 26.1.2 and 26.2 nodes for
+  those three loaders with these bytes (their M2 runs were on the pre-§98 jars, whose Fabric / Quilt / Forge code is
+  identical). Evidence: s147 scratchpad `ess.txt` + `g3-*.log`, `g14-*.log`. Drift audit disabled the same session
+  (owner: yes; `gh workflow enable 332230816` undoes it).
 
 
 ---
