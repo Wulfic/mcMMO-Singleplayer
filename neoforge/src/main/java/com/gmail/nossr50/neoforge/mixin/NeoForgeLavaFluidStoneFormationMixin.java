@@ -19,10 +19,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * TODO.md 85.G ruling 7). The reasoning is that class's javadoc. The handler is the same, and
  * {@code NeoForgeMixinVariantsTest} holds them equal.
  *
- * <p>The only difference is the target. NeoForge places the stone through
- * {@code level.setBlock(pos, EventHooks.fireFluidPlaceBlockEvent(...), 3)} on every node, measured on all three
- * patched jars. Vanilla 26.3 calls {@code setBlockAndUpdate} there instead, which NeoForge's 26.3 has zero of, so
- * common's 26.3 target would bind nothing. {@code allow = 1} keeps the sibling's guard: exactly one such call.
+ * <p>The only difference is the target. NeoForge places the stone with the result of
+ * {@code EventHooks.fireFluidPlaceBlockEvent(...)}, and which call takes it depends on the NeoForge BUILD, not only
+ * on the Minecraft version (measured from each build's patched {@code LavaFluid.spreadTo}, TODO.md §98):
+ * <ul>
+ *   <li>{@code LevelAccessor.setBlock(pos, state, 3)}: 26.1.0.19-beta, 26.1.1.15-beta, 26.1.2.124 and .130,
+ *       26.2.0.93 and .95, 26.3.0.99;</li>
+ *   <li>{@code LevelAccessor.setBlockAndUpdate(pos, state)}: 26.3.0.118, inside the 26.3 node's declared range.</li>
+ * </ul>
+ * So the injector names both, and {@code allow = 1} keeps the sibling's guard: exactly one of them, in total, on
+ * any build. With the first form only, 26.3.0.118 bound nothing and the server never started. Common's own target
+ * ({@code ServerLevel.setBlockAndUpdate}, vanilla 26.3's owner) matches neither NeoForge form.
  */
 @Mixin(LavaFluid.class)
 public abstract class NeoForgeLavaFluidStoneFormationMixin {
@@ -31,10 +38,16 @@ public abstract class NeoForgeLavaFluidStoneFormationMixin {
             method = "spreadTo(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;"
                     + "Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;"
                     + "Lnet/minecraft/world/level/material/FluidState;)V",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/LevelAccessor;setBlock"
-                            + "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"),
+            at = {
+                @At(
+                        value = "INVOKE",
+                        target = "Lnet/minecraft/world/level/LevelAccessor;setBlock"
+                                + "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"),
+                @At(
+                        value = "INVOKE",
+                        target = "Lnet/minecraft/world/level/LevelAccessor;setBlockAndUpdate"
+                                + "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z")
+            },
             allow = 1)
     private void mcmmo$onLavaFormedStone(LevelAccessor world, BlockPos pos, BlockState state,
             Direction direction, FluidState fluidState, CallbackInfo ci) {
