@@ -737,10 +737,19 @@ covers the bytes that would ship: it is re-run as its own milestone when the own
   identical). Evidence: s147 scratchpad `ess.txt` + `g3-*.log`, `g14-*.log`. Drift audit disabled the same session
   (owner: yes; `gh workflow enable 332230816` undoes it).
 
+- **M3 RESULT (session 147, 2026-12-01): pushed and published.** CI run `46631683410` success; release
+  `v2.0.0+26.1-26.3` published as Latest, tag at `50181f862`, 3 assets. ⚠️ **The published jars are not the proven
+  bytes:** `32dd2196` / `33cdf472` / `8effdd2a` against the local `b76063b3` / `abf2dd04` / `c1888cbf`. Measured: the
+  classes are identical; only 11–12 `.yml` / `.json` resources differ, by **CRLF** (a Windows checkout with
+  `core.autocrlf=true` and `* text=auto`) against CI's LF. So the **published** 26.3 jar was booted too (gate 3, probe,
+  two boots): Fabric Loader 0.20.1, Quilt 0.30.2, NeoForge 26.3.0.118, Forge 66.1.9, **4 / 4 exit 0**, jar hashes
+  unchanged after the run (s147 scratchpad `pub.txt`, `pub-g3-*.log`). The gap is closed for later releases by §99 M4
+  (`.gitattributes` `eol=lf` on those types, so a local build is CI's build byte for byte).
+
 
 ---
 
-## §99 — 85.K: `master` becomes docs only (session 147) — ⬜ PLANNED (M2), nothing built
+## §99 — 85.K: `master` becomes docs only (session 147) — ✅ K1 built (`664e532e7`); ⬜ K2, 85.L, M4 (session 148)
 
 **Owner, 2026-12-01 (session 147):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Asked up front: (1) scope: **M2 only**, this plan, no code, no re-proof this session; (2) when a
@@ -845,6 +854,20 @@ this milestone's stop, not done.
 **NOT doing:** creating, deleting or renaming any branch; moving or deleting any tag; touching a frozen band; a build,
 test or workflow on `master` (docs only, nothing to run); moving the band's doc guards; 85.L (its own step); any push
 in K1.
+
+- **K1 RESULT (sessions 147 + 148, 2026-12-01): built, `cee63847d` (2.0.1-SNAPSHOT) + `664e532e7`.** Proof re-run
+  in session 148 on the committed tree:
+
+  | check | result |
+  |---|---|
+  | `scripts/test_master_docs.py` | 19 / 19 OK, exit 0 |
+  | mutation: the allowlist check returns `[]` (accept everything), the test run against that copy | **killed**: 2 FAIL (`test_allowlist_check_itself`, `test_refuses_a_path_outside_the_allowlist`) |
+  | dry run on the real repo, `python scripts/master-docs.py` | exit 0; master's next tree **30 files: add 4, change 21, remove 1275**; `master` unchanged at `53e93483f` |
+  | gate 1 common + fabric, Python script suite (s147 `k1.txt`) | exit 0, exit 0; 98 Python tests OK |
+
+**Session 148 (owner, 2026-12-01):** *"continue with the project, ask any questions early, you make the major
+technical decisions"*. Asked up front, all **yes**: M1 push `mc/26.x` (snapshot, CI only) + the live wiki push; M2
+K2; M3 85.L. **M4, mine:** `.gitattributes` `eol=lf` on resource types so the proven jar is the shipped jar (§98 M3).
 
 ---
 
