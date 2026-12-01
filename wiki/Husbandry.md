@@ -50,6 +50,11 @@ Per-species rather than flat, because a breeding item's cost spans two orders of
 | Mounts | Horse / Donkey / Mule / Nautilus / Happy Ghast 1200 | 1200 |
 | Archaeology-gated | Sniffer 1500 | 1500 |
 
+**Two rows price a raise, not a breeding**, because vanilla never lets the pair breed:
+
+- **Mule.** Two mules can't breed. Breeding a horse with a donkey pays the parent's 1200, and raising the mule foal it makes pays the Mule row.
+- **Happy Ghast.** A happy ghast never breeds. Place a dried ghast block in water yourself; when the ghastling it hatches grows up, you're paid the Happy Ghast row as if you had bred it. A dried ghast placed by a dispenser, or pushed by a piston, hatches a ghastling that pays nothing. Feeding a ghastling snowballs pays the feed verb.
+
 > ⚠️ **An unlisted species pays nothing, deliberately** — and because the raise verb is a *multiple* of the breed value, an unlisted species pays nothing for **both halves** of its lifecycle. That contract means a mob added by a future Minecraft version or another mod cannot silently start paying a number nobody chose. It also means the table has to be kept current: Nautilus and Happy Ghast were both missing until 2026-07-30 and paid zero the whole time. **If a vanilla breedable pays nothing, that's a bug — please file it.**
 
 At the shipped rates, a RetroMode level-1000 Husbandry is roughly **51 hours** of active breeding.
@@ -122,14 +127,14 @@ Unlocked at level 1, along with Twins and Bountiful Harvest, because breeding an
 
 **Your animals give up more, and your tools last longer.**
 
-The harvest family's shared reward, driving **all four** harvest verbs — shear, hive, milk and brush — through the same two rolls.
+The harvest family's shared reward, driving **all four** harvest verbs — shear, hive, milk and brush. The second helping rolls on every one of them; the durability save rolls wherever a tool wears (shears on a creature or a hive, and a brush), so a milking, whose bucket or bowl has no durability, rolls only the first.
 
 | Knob | Default | Effect |
 |---|---|---|
 | `ChanceMax` | **50.0** | A second helping of whatever the harvest just dropped. |
 | `DurabilitySaveChanceMax` | **25.0** | The harvest costs the tool no durability at all. |
 
-The bonus is a copy of whatever the harvest actually handed over, so a sheep's colour and a mooshroom's variant carry into it for free. Rolled **once per harvest, not once per item** — a shear either doubles or it doesn't.
+The bonus is a copy of whatever the harvest actually handed over, so a sheep's colour and a mooshroom's variant carry into it for free, and a milking's second bucket or bowl is a copy of vanilla's, a suspicious stew's effects included. Like the XP, a milking's bonus waits out the animal's harvest cooldown: inside it you get vanilla's bucket and nothing more. Rolled **once per harvest, not once per item** — a shear either doubles or it doesn't.
 
 The durability save is deliberately the smaller number: a bonus drop is a windfall you notice, a durability save is only ever felt as "my shears last longer", and at 100 it would quietly turn shears into an infinite tool.
 
@@ -197,6 +202,7 @@ A rare find on **any** harvest verb, on top of whatever the animal already gave 
 | Honey Block | 8 % | 200 | Hive |
 | String ×2 | 15 % | 0 | Shear |
 | Armadillo Scute ×2 | 12 % | 0 | Brush |
+| Leather | 12 % | 0 | Milk |
 
 The name tag is deliberately reachable from every verb: a keeper who works their herd long enough should eventually turn up something that has nothing to do with livestock. **File order decides reachability** — that warning lives in `treasures.yml` itself.
 

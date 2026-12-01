@@ -63,9 +63,11 @@ Eggs:
     Multiplier: 0        # mobs from spawn eggs
 Mobspawners:
     Multiplier: 0        # mobs from spawners
+Player_Tamed:
+    Multiplier: 0        # creatures a player tamed
 ```
 
-Both are **0 by default** — mobs that weren't naturally spawned pay no combat XP at all. Raise them if you want spawner farms to count.
+All three are **0 by default** — mobs that weren't naturally spawned, and animals a player tamed, pay no combat XP at all. Raise the first two if you want spawner farms to count. Hitting **your own** pet pays nothing whatever `Player_Tamed` says. (`Player_Tamed` is on 2.0 jars; **v1.5.2 and older** pay full combat XP for hitting a tamed animal.)
 
 ---
 
@@ -138,7 +140,8 @@ There is also a **diminishing-returns** system, and `Skills.Herbalism.Prevent_AF
 A fading, per-skill XP boss bar appears at the top of the screen as you train, where Minecraft draws
 boss bars.
 
-> **You can hide any skill's bar from the config screen.** Mod Menu → mcMMO → **Skills** lists every
+> **You can hide any skill's bar from the config screen** (on 2.0 jars, `<skill>_xp_bar` in
+> `settings.toml` → `[skills]`). Mod Menu → mcMMO → **Skills** lists every
 > skill with its master switch and, under it, an **XP Bar** show/hide. Hiding a bar does not stop the
 > skill earning XP. Child skills (Salvage, Smelting) have no row because they never show a bar at
 > all — their level is the average of their parents'.
@@ -173,7 +176,7 @@ Per-skill colour and style are configurable too:
 
 > **Child skills show no bar.** Salvage and Smelting earn no XP of their own — their level is the average of their parents' — so a bar for them would be a bar that never moves on its own. Train Repair and you see Repair's bar.
 
-> **Salvage and Smelting differ in where the XP goes.** Salvaging divides its XP between Repair and Fishing, so the act does move its parents' bars. **Smelting divides nothing** — a smelt pays neither Mining nor Repair, and the `Smelting:` table in `experience.yml` is inert as a result. Smelting's level still tracks the mean of Mining and Repair; it simply has no way to push them.
+> **Neither child skill's own act pays any XP.** Salvaging recovers materials and pays nothing, to Salvage or to Repair and Fishing. **A smelt pays nothing either** — neither Mining nor Repair — so the numbers in the `Smelting:` table in `experience.yml` pay nothing. The table is still read for one thing: an input listed there at 1 or more is an ore, and its furnace owner gets [Fuel Efficiency](Skills#smelting-child) while it smelts; set a row to 0 and that ore burns fuel at vanilla speed. Each child's level still tracks the mean of its parents; it simply has no way to push them. Train the parents.
 
 > ⚠️ **Changing a default in a new release won't reach your existing config.** `Enable`, `Max_Visible` and friends are only written when *absent*. Delete the key to pick up a new default.
 

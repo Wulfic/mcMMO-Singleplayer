@@ -1,43 +1,56 @@
-# mcMMO‑SP — Single‑Player Fabric Port
+# mcMMO‑SP — Single‑Player Port
 
 A port of **[mcMMO](https://github.com/mcMMO-Dev/mcMMO)** from a Bukkit/Spigot server plugin to a
-standalone **Fabric mod**, rebuilt around single‑player. RPG skills, leveling, sub‑skills and active
-super abilities for vanilla Minecraft — no server, no database, no plugin platform.
+standalone **mod for Fabric, Quilt, NeoForge and Forge**, rebuilt around single‑player. RPG skills,
+leveling, sub‑skills and active super abilities for vanilla Minecraft — no server, no database, no
+plugin platform.
 
 | | |
 |---|---|
-| **Minecraft** | 1.21.11 and 26.1 – 26.3 under current development; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — one build per version band, see [Supported versions](#supported-versions) |
-| **Mod loader** | Fabric Loader ≥ 0.19.3 |
-| **Required dependency** | Fabric API |
-| **Java** | 21+ on the `1.21.x` bands; **25+** on the `26.x` line, which is Minecraft's own requirement there |
+| **Minecraft** | 26.1 – 26.3 on **2.0**, the current line; 1.21.11 **frozen** at v1.5.2; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — see [Supported versions](#supported-versions) |
+| **Mod loader** | **Fabric**, **Quilt**, **NeoForge** or **Forge** on 26.1 – 26.3, one jar for all four; Fabric only on 1.21.x |
+| **Required mods** | Fabric and Quilt: Fabric API + Forge Config API Port · Forge: Forge Config API Port · NeoForge: none |
+| **Java** | **25+** on 26.x, which is Minecraft's own requirement there; 21+ on 1.21.x |
 | **License** | GPL‑3.0‑only (inherited from upstream mcMMO) |
 
 📖 **[Full documentation is on the Wiki](../../wiki)** — per‑skill pages, every sub‑skill's numbers,
 the complete config reference and a troubleshooting guide. This README is the short version.
 
+🌿 **Branches:** the code lives on [`mc/26.x`](https://github.com/Wulfic/mcMMO-Singleplayer/tree/mc/26.x), the
+current band; `master` holds documentation only. Every band, its versions and status are in
+[BANDS.md](https://github.com/Wulfic/mcMMO-Singleplayer/blob/master/BANDS.md).
+
 ---
 
 ## Supported versions
 
-mcMMO‑SP ships **one build per version band**. A band is a run of Minecraft versions across which
-the mod's Minecraft‑facing surface is identical, so a single jar covers all of them.
+From **2.0**, mcMMO‑SP ships **one jar per Minecraft line**, and each jar carries **every loader**:
+the same file goes into a Fabric, Quilt, NeoForge or Forge `mods/` folder.
+
+| Minecraft | Jar file |
+|---|---|
+| **26.3** | `mcmmo-<version>+26.3-Fabric-Quilt-Forge-NeoForge.jar` |
+| **26.2** | `mcmmo-<version>+26.2-Fabric-Quilt-Forge-NeoForge.jar` |
+| **26.1 – 26.1.2** | `mcmmo-<version>+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar` |
+
+The minimum loader builds, and the Fabric API and Forge Config API Port versions each jar was tested
+with, are on the wiki's [Installation → Supported versions](../../wiki/Installation#supported-versions).
+Pick the jar whose name contains your Minecraft version; the name is the whole answer. The jar also
+declares the same versions in each loader's own metadata, which the loader **enforces**: a mismatched
+install is stopped at startup with a clear message instead of misbehaving quietly.
+
+### Frozen and archived jars
+
+These jars are **no longer updated**, and their **jars are still published and still work**. They
+are Fabric only: download them from the
+[Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) and install them with Fabric
+Loader ≥ 0.19.3, Fabric API and Java 21+. What stopped is new development — fixes and features land
+on 2.0's line only. **2.0 does not read what they wrote** (see
+[Installation](../../wiki/Installation#from-mcmmo-1x-to-20--a-clean-break)).
 
 | Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
 |---|---|---|---|---|
-| **26.3** | `mcmmo-<version>+mc26.3.jar` | `0.161.0+26.3` | `21.0.0-beta.1` | `26.3.158` |
-| **26.2** | `mcmmo-<version>+mc26.2.jar` | `0.158.0+26.2` | `20.0.1` | `26.2.155` |
-| **26.1 – 26.1.2** | `mcmmo-<version>+mc26.1-26.1.2.jar` | `0.155.2+26.1.2` | `18.0.0` | `26.1.154` |
-| **1.21.11** | `mcmmo-<version>+mc1.21.11.jar` | `0.141.4+1.21.11` | `17.0.0` | `21.11.153` |
-
-### Archived bands — final release **v1.4.0**
-
-These six bands are **no longer updated**, and their **jars are still published and still work**.
-v1.4.0 is their final release: download it from the
-[Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) exactly as before. What
-stopped is new development — later fixes and features land on the bands in the table above.
-
-| Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |
-|---|---|---|---|---|
+| **1.21.11** (frozen, v1.5.2) | `mcmmo-1.5.2+mc1.21.11.jar` | `0.141.4+1.21.11` | `17.0.0` | `21.11.153` |
 | **1.21.9 – 1.21.10** | `mcmmo-1.4.0+mc1.21.9-1.21.10.jar` | `0.138.4+1.21.10` | `16.0.1` | `20.0.149` |
 | **1.21.6 – 1.21.8** | `mcmmo-1.4.0+mc1.21.6-1.21.8.jar` | `0.136.1+1.21.8` | `15.0.2` | `19.0.147` |
 | **1.21.5** | `mcmmo-1.4.0+mc1.21.5.jar` | `0.128.2+1.21.5` | `14.0.2` | `18.0.145` |
@@ -45,33 +58,24 @@ stopped is new development — later fixes and features land on the bands in the
 | **1.21.2 – 1.21.3** | `mcmmo-1.4.0+mc1.21.2-1.21.3.jar` | `0.114.1+1.21.3` | `12.0.1` | `16.0.143` |
 | **1.21 – 1.21.1** | `mcmmo-1.4.0+mc1.21-1.21.1.jar` | `0.116.15+1.21.1` | `11.0.4` | `15.0.140` |
 
-Every band needs **Fabric Loader ≥ 0.19.3**. The `1.21.x` bands need **Java 21+**; the `26.x` line
-needs **Java 25+**, because that is what Minecraft itself requires there. The `+mc…` suffix on the
-filename is
-the band the jar serves: a single version (`+mc1.21.5`) or a range written out at both ends
-(`+mc1.21.6-1.21.8`, which covers `1.21.7` as well). Pick the jar whose label contains your Minecraft
-version — the name is the whole answer, so there is nothing to cross-reference.
-
-That label is only the half you read. Each jar also declares the same band as a dependency range in
-`fabric.mod.json`, which is the half Fabric Loader **enforces** — a mismatched install is stopped at
-startup with a clear message instead of misbehaving quietly. The two are kept in agreement by a test
-(`BandVersionLabelTest`), so a filename that promises a version the loader would refuse fails the
-build rather than reaching a download page.
+Their `+mc…` suffix is the band the jar serves: a single version (`+mc1.21.5`) or a range written out
+at both ends (`+mc1.21.6-1.21.8`, which covers `1.21.7` as well). Before 2.0, 26.x was shipped the
+same way, Fabric only, one v1.5.2 jar per line; 2.0 replaces those.
 
 Minecraft **1.21.10 and older are not supported** by current development — `1.21` through
-`1.21.10` are served by the **archived** bands above, whose final release is v1.4.0 and whose jars
+`1.21.10` are served by the **archived** jars above, whose final release is v1.4.0 and whose jars
 stay downloadable. Below `1.21` there has never been a build. The whole `26.x` line **is** current:
-three bands cover `26.1`, `26.1.1`, `26.1.2`, `26.2` and `26.3`.
+the three 2.0 jars cover `26.1`, `26.1.1`, `26.1.2`, `26.2` and `26.3`.
 
 ### What differs between bands
 
-The mod is the same on every band — same skills, same sub‑skills, same numbers. Only two things
-depend on what your Minecraft version actually contains:
+Only two things depend on what your Minecraft version actually contains. Every version 2.0 supports
+has both, so this matters only for the frozen and archived jars:
 
 | Feature | Needs | On older bands |
 |---|---|---|
 | **The Spears skill** | **1.21.11+** | Spear items don't exist below 1.21.11, so the skill is **switched off** — no XP, no procs, no XP bar, and no `/mcstats` line. `/mcstats spears` tells you it's the Minecraft version rather than a config setting. |
-| **Copper gear** — Repair, Salvage, copper equipment as Fishing treasure, `copper_nugget` from Hylian Luck, and Smelting's copper nugget row | **1.21.9+** | Those config rows simply find nothing to match. Everything else in Repair, Salvage, Fishing and Smelting works normally. |
+| **Copper gear** — Repair, Salvage, copper equipment as Fishing treasure, `copper_nugget` from Hylian Luck, Smelting's copper nugget row, and copper swords and axes in Serrated Strikes / Skull Splitter | **1.21.9+** | Those config rows simply find nothing to match. Everything else in Repair, Salvage, Fishing and Smelting works normally. |
 
 Nothing else in the mod is version‑gated. mcMMO asks the game's own registries what exists rather
 than carrying a table of version numbers, so a band never has to be told what it can furnish.
@@ -80,16 +84,24 @@ than carrying a table of version numbers, so a band never has to be told what it
 
 ## Installation
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) (≥ 0.19.3) for your Minecraft version.
-2. Drop [Fabric API](https://modrinth.com/mod/fabric-api) into `.minecraft/mods/`.
-3. Drop the mcMMO jar whose `+mc…` label contains your Minecraft version, from [Releases](../../releases), into `.minecraft/mods/` — see
-   [Supported versions](#supported-versions) for the exact filename.
+1. Install your loader for your Minecraft version: [Fabric Loader](https://fabricmc.net/use/),
+   [Quilt Loader](https://quiltmc.org/install/), [NeoForge](https://neoforged.net/) or
+   [Forge](https://files.minecraftforge.net/).
+2. On **Fabric or Quilt**, drop [Fabric API](https://modrinth.com/mod/fabric-api) and
+   [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port) into `.minecraft/mods/`.
+   On **Forge**, drop Forge Config API Port in. On **NeoForge**, nothing: it has that part built in.
+3. Drop the mcMMO jar whose name contains your Minecraft version, from [Releases](../../releases),
+   into `.minecraft/mods/` — see [Supported versions](#supported-versions).
 4. Launch. Configs are generated on first world load.
 
-Optionally add **Mod Menu + Cloth Config** (in‑game settings screen) and **Advancement Plaques**
+A required mod that is missing stops the game at startup with a message naming it. The frozen and
+archived 1.21.x jars need only Fabric Loader and Fabric API.
+
+Optionally add, on Fabric and Quilt, **Mod Menu** (plus **Cloth Config** on v1.5.2 and older) for an
+in‑game settings screen (NeoForge and Forge have one built in), and **Advancement Plaques**
 (fancy milestone popups) — see [Optional mod integrations](#optional-mod-integrations).
 
-The mod runs on both sides (`"environment": "*"`) and is built and tested for **single‑player**. The
+The mod runs on both sides, client and server, on every loader, and is built and tested for **single‑player**. The
 multiplayer feature set (parties, chat channels, scoreboards, admin broadcasts, MySQL) was
 **removed** during the port, so a server install is just "everyone has their own skills."
 
@@ -112,9 +124,12 @@ All commands are Brigadier‑registered, so tab‑completion works everywhere.
 | Command | What it does |
 |---|---|
 | `/mcmmo` | Mod + version banner. |
-| `/mcstats` | Level, current XP and XP‑to‑next for every skill, plus your **power level**. |
-| `/mcstats <skill>` | The full per‑skill screen — XP‑gain methods, sub‑skill ranks, and the *live computed values* of every sub‑skill effect at your current level (chance to activate, damage bonus, duration, drop rates…). This is the port's equivalent of legacy mcMMO's `/mining`, `/swords`, `/archery`, … commands. |
+| `/mcstats` | Level, current XP and XP‑to‑next for every skill (the child skills show their level and parents), plus your **power level**. |
+| `/mcstats <skill>` | The full per‑skill screen — XP‑gain methods, sub‑skill ranks, and the *live computed values* of every sub‑skill effect at your current level (chance to activate, damage bonus, duration, drop rates…). |
+| `/<skill>` | The same screen: `/mining`, `/swords`, `/archery`, … as on the server plugin, one per skill. `/acrobatics` says where its perks went. |
+| `/<skill> <sub-skill>` | One sub‑skill in detail, also as `/mcstats <skill> <sub-skill>`: `/mining blast-mining` shows the description, your rank, the whole rank ladder, what unlocks next and the current values. Tab‑completion offers each skill's sub‑skills. |
 | `/mcability` | Toggle whether super abilities may be readied/activated at all. Useful when you're building and don't want Super Breaker firing. |
+| `/mcmmo inspect` | What mcMMO pays for the held item and the block and mob you look at, and which file or rule each value comes from. `/mcmmo inspect block\|item\|entity <id>` does the same for any id. |
 
 ### Admin commands
 
@@ -129,7 +144,7 @@ Require **permission level 2** (op level 2, or "Allow Cheats" in a single‑play
 `<skill>` accepts any skill name, lowercased (`mining`, `woodcutting`, `tridents`, …); `all` targets
 every non‑child skill.
 
-> **Not ported:** `/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect`,
+> **Not ported:** `/party`, `/ptp`, `/mcchat`, `/mcscoreboard`, `/mmoedit`, `/mcgod`, `/inspect` (another player's stats; not `/mcmmo inspect`),
 > `/mcconvert` and the rest of the multiplayer/admin tree. They were cut with the multiplayer layer.
 
 ---
@@ -187,10 +202,11 @@ so speed buffs, elytra rockets and ice boats are not XP multipliers. Standing st
 walking pays nothing, and being *carried* pays nothing — Stealth reads your actual server-side
 movement input, so a taped-down shift key in a water current earns zero.
 
-> **All eight are shipped and code‑complete**, including Cooking. What they are still short on is
-> *play* — see the play‑test caveat under [Port status & known gaps](#port-status--known-gaps). Each
-> skill's design document is in [`plans/completed/`](plans/completed/), and the in‑game verification
-> plan is [`plans/PLAYTEST_G.md`](plans/PLAYTEST_G.md).
+> **All eight are shipped and code‑complete**, including Cooking, and every one is driven in a real
+> game client on all four loaders by the in‑game feature tests. What they are still short on is
+> *play by people* — see the caveat under [Port status & known gaps](#port-status--known-gaps). Each
+> skill's design document is in [`plans/completed/`](https://github.com/Wulfic/mcMMO-Singleplayer/tree/mc/26.x/plans/completed)
+> on the `mc/26.x` branch.
 
 **RetroMode is on by default** — levels scale 1–1000 rather than 1–100, and every level requirement
 in the configs is multiplied by 10. Turn it off in `config.yml` under `General.RetroMode.Enabled`.
@@ -214,10 +230,20 @@ Super abilities use the classic **two‑step gesture**:
 | Berserk | Unarmed | Empty hand |
 | Serrated Strikes | Swords | Sword |
 | Skull Splitter | Axes | Axe |
+| Shockwave (new in this port) | Maces | Mace |
+| Explosive Shot (new in this port) | Archery | Bow (sneak while you draw it) |
+| Super Shotgun (new in this port) | Crossbows | Crossbow (sneak while you right‑click it) |
+| Tempest (new in this port) | Tridents | Trident (sneak while you right‑click it) |
+| Skewer (new in this port) | Spears | Spear (sneak while you right‑click it) |
 | Blast Mining | Mining | Right‑click TNT with the detonator (flint & steel) |
 
-Combat abilities (Serrated Strikes, Skull Splitter, Berserk) also arm on a right‑click and then fire
-on your next hit.
+Combat abilities (Serrated Strikes, Skull Splitter, Berserk, Shockwave) also arm on a right‑click and
+then fire on your next hit. Explosive Shot arms on a **sneaking** draw of the bow (a bow's right‑click
+is its draw, so a plain one arms nothing) and fires with your next shot. Super Shotgun arms the same
+way on a **sneaking** right‑click with the crossbow (loading it, or firing it loaded) and fires with
+your next crossbow shot. Tempest arms on a **sneaking** right‑click with the trident (the throw's
+charge) and fires with your next throw. Skewer arms on a **sneaking** right‑click with the spear (the
+start of its charge) and fires with your next spear hit, a jab or a charge.
 
 ### Item‑triggered abilities
 
@@ -226,16 +252,16 @@ holding a configured item, which is **never consumed**:
 
 | Ability | Skill | Trigger item | Effect |
 |---|---|---|---|
-| **Second Wind** | Parkour / Swimming / Flying | `FEATHER` | One ability, three bodies, chosen by how you are moving — a forward **lunge** on land, a **water buff** while swimming, a **speed burst** while gliding. One cooldown shared across all three. Each medium unlocks its own body at level **50** in that skill, independently of the other two. |
-| **Smoke Bomb** | Stealth | `GUNPOWDER` | Vanilla Invisibility for 5 s. Note that vanilla invisibility does **not** hide armour or held items. |
+| **Second Wind** | Parkour / Swimming / Flying | `FEATHER` | One ability, three bodies, chosen by how you are moving — a forward **lunge** on land, Strength, Regeneration, Night Vision and Dolphin's Grace while swimming, an instant **burst** while gliding. One cooldown shared across all three. Each medium unlocks its own body at level **50** in that skill, independently of the other two. |
+| **Smoke Bomb** | Stealth | `GUNPOWDER` | Vanilla Invisibility for the ability's length (22 s at the shipped settings). Note that vanilla invisibility does **not** hide armour or held items. |
 
 Both items are configurable in `config.yml` (`Skills.Movement.Second_Wind_Item`,
 `Skills.Stealth.Smoke_Bomb_Item`) and **must differ from each other** — they listen on the same
 use‑item event, so sharing an item fires one and prints the other's refusal message.
 
 **Call of the Wild** (Taming) is a **sneak + left‑click a block** while holding the summon item.
-Sneak‑left‑clicking *air* is the one gesture that isn't wired — Fabric has no left‑click‑air
-callback.
+Sneak‑left‑clicking *air* is the one gesture that isn't wired, on any loader — Fabric has no
+left‑click‑air callback, and the gesture is kept the same everywhere.
 
 **Pet combat stance** (Taming) is a **sneak + right‑click on a pet you own** while holding a bone.
 It flips your pets between *passive* (they fight only what you fight) and *aggressive* (idle pets
@@ -259,6 +285,8 @@ stance **instead of sitting the pet**; a plain right‑click, or any other item,
   [Optional mod integrations](#optional-mod-integrations).
 - **Action‑bar + chat notifications** and **sound cues** for ability start/stop, level‑ups and
   sub‑skill procs.
+- **21 languages** — messages, the settings screens and the plaques follow your own Minecraft
+  client's language, with no setup. How to fix a string: the wiki's [Translations](../../wiki/Translations).
 
 ---
 
@@ -269,10 +297,20 @@ declared as dependencies, and mcMMO detects each at runtime and degrades gracefu
 
 | Mod | Side | What you get without it | What you get with it |
 |---|---|---|---|
-| **[Mod Menu](https://modrinth.com/mod/modmenu)** + **[Cloth Config](https://modrinth.com/mod/cloth-config)** | Client | Edit the YAML files by hand. | An in‑game **settings screen** for mcMMO, reachable from the mod list. |
+| **[Mod Menu](https://modrinth.com/mod/modmenu)** | Client | Edit the config files by hand. | An in‑game **settings screen** for mcMMO, reachable from the mod list. **2.0 jars** (Fabric and Quilt): Mod Menu alone. **v1.5.2 and older**: Mod Menu + Cloth Config. |
+| **[Cloth Config](https://modrinth.com/mod/cloth-config)** | Client | — | **v1.5.2 and older only**: draws the settings screen. The 2.0 jars do not use it. |
 | **[Advancement Plaques](https://modrinth.com/mod/advancement-plaques)** | Client | Milestones show as normal vanilla advancement toasts. | Milestones show as large animated **plaques**. |
 
-### Mod Menu + Cloth Config — in‑game config editor
+### The in‑game settings screen
+
+**From 2.0** the screen's settings live in `config/mcmmo/settings.toml`, which decides
+them over the same keys in the YAML files (see the wiki's
+[Configuration → settings.toml](../../wiki/Configuration#settingstoml-20-jars)). On Fabric and Quilt the
+screen is Forge Config API Port's, opened from **Mod Menu**'s mod list; Cloth Config is not used. On
+NeoForge it is NeoForge's own config screen: **Mods** → mcMMO → **Config**, no other mod needed. On
+Forge it is mcMMO's own screen, the same way in: **Mods** → mcMMO → **Config**. Pick a section, then
+**Done** saves that section's changes and **Cancel** throws them away. The rest of this section is about
+the **v1.5.2 and older** jars.
 
 Install **both** (Cloth Config builds the widgets, Mod Menu provides the entry point) and mcMMO gains
 a config screen from the mod list. Both mods are versioned per Minecraft release — the pair that
@@ -281,7 +319,7 @@ matches each band is in the [Supported versions](#supported-versions) table.
 The screen carries a tab per area — including a **Skills** tab with a master switch for every skill,
 so turning one off no longer means finding and hand‑editing a YAML file.
 
-Edits are written straight back to the YAML on disk and take effect on the **next world load** — not
+Edits are written straight back to the YAML on disk (2.0 jars: to `settings.toml`) and take effect on the **next world load** — not
 instantly, since most values are read once at load time. That includes the skill switches: one turned
 off from the pause menu keeps paying XP until you reload the world.
 
@@ -332,9 +370,11 @@ Configs are plain YAML, written on first load to:
 | `advanced.yml` | The numbers behind every sub‑skill — activation chances, damage bonuses, max levels, caps. |
 | `experience.yml` | XP curve, per‑skill XP tables, XP bars, diminishing returns, exploit fixes. |
 | `skillranks.yml` | The level at which each sub‑skill rank unlocks (standard **and** RetroMode ladders). |
-| `coreskills.yml` | The per‑skill master switch — turn a whole skill off (no XP, no procs, no super, no XP bar, no `/mcstats`, no plaques). Also the **Skills** tab of the in‑game settings screen (Mod Menu + Cloth Config). |
+| `coreskills.yml` | The per‑skill master switch — turn a whole skill off (no XP, no procs, no super, no XP bar, no `/mcstats`, no plaques). Also the **Skills** tab of the in‑game settings screen. **2.0 jars:** every switch is in `settings.toml` instead. |
+| `settings.toml` | **2.0 jars only:** every setting on the in‑game settings screen, deciding them over the same keys in the YAML files — see the wiki's [Configuration → settings.toml](../../wiki/Configuration#settingstoml-20-jars). |
 | `treasures.yml` / `fishing_treasures.yml` | Excavation & Fishing loot tables, Hylian Luck, shake drops. |
 | `repair.vanilla.yml` / `salvage.vanilla.yml` | Repairable/salvageable items and their materials. |
+| *(another mod's own file)* | **2.0 jars:** a mod or data pack can ship mcMMO values for its blocks, items and mobs in `data/<namespace>/mcmmo/compat/*.json`. Your rows above still win. Format for mod authors: the wiki's [Mod Compatibility](../../wiki/Mod-Compatibility). |
 | `potions.yml` | Alchemy brewing tree and custom potion concoctions. |
 | `sounds.yml` | Per‑event sound and volume/pitch tuning. |
 | `hidden.yml` | Rarely‑touched internals. ⚠️ **The only config that is never written to disk** — mcMMO reads it from inside the jar, so it will not appear in the folder above and cannot be changed without rebuilding the mod. |
@@ -358,47 +398,37 @@ folder resets progression for that world only.
 
 ## Building from source
 
-```bash
-./gradlew build
-```
-
-Requires JDK 25 (the `1.21.x` branches: JDK 21). The mod jar lands in `build/libs/`. The JUnit suite runs as part of
-`build`, so a failing test fails the build. Useful targets:
+Requires **JDK 25**. The current line, `mc/26.x`, is one [Stonecutter](https://stonecutter.kikugie.dev/)
+build: a loader‑free `common` project plus `fabric`, `neoforge` and `forge`, each with a node per
+Minecraft line (`26.1.2`, `26.2`, `26.3`). Quilt runs the Fabric jar.
 
 ```bash
-./gradlew test        # unit tests only
-./gradlew runServer   # headless dev server
-./gradlew runClient   # dev client
+./gradlew releaseJars                   # the three release jars, every loader in each, into build/release/
+./gradlew :common:26.3:test             # one project's suite on one node
+./gradlew :fabric:26.3:runServer        # a dev server for one loader and node
 ```
+
+⚠️ **Name the project and node.** A bare task (`./gradlew runServer`) runs in **every** node, so it
+starts a server for each of them on one port. Build output is per project and node, under
+`<project>/versions/<node>/build/`. The JUnit suite runs as part of `build`, so a failing test fails
+the build. More on the wiki's [Building from Source](../../wiki/Building-from-Source).
 
 ### Branches and releases
 
-Each version band is its own branch. `master` **is** the newest supported band; `mc/**` branches
-exist only for older ones.
+| Branch | Minecraft | |
+|---|---|---|
+| `mc/26.x` | 26.1 – 26.3 | **current**: Fabric, Quilt, NeoForge and Forge, released as `v<version>+26.1-26.3` |
+| `master` | — | **documentation only** (README, `BANDS.md`, the wiki); its 26.3 v1.5.2 code is kept at tag `mc26.3-v1.5.2` |
+| `mc/26.2`, `mc/26.1.2` | 26.2; 26.1 – 26.1.2 | **archived**: replaced by 2.0; their v1.5.2 releases were removed, the branches and tags kept |
+| `mc/1.21.11` | 1.21.11 | frozen at v1.5.2, Fabric only |
+| `mc/1.21.10`, `mc/1.21.8`, `mc/1.21.5`, `mc/1.21.4`, `mc/1.21.3`, `mc/1.21.1` | 1.21 – 1.21.10 | archived at v1.4.0, Fabric only |
 
-| Branch | Band |
-|---|---|
-| `master` | 26.3 |
-| `mc/26.2` | 26.2 |
-| `mc/26.1.2` | 26.1 – 26.1.2 |
-| `mc/1.21.11` | 1.21.11 |
-| `mc/1.21.10` | 1.21.9 – 1.21.10 |
-| `mc/1.21.8` | 1.21.6 – 1.21.8 |
-| `mc/1.21.5` | 1.21.5 |
-| `mc/1.21.4` | 1.21.4 |
-| `mc/1.21.3` | 1.21.2 – 1.21.3 |
+Fixes and features go to `mc/26.x` only. A frozen or archived branch is kept, not deleted, and gets no
+further fixes; its releases stay downloadable, except the three 26.x v1.5.2 releases that 2.0 replaced. The `1.21.x` branches pin `yarn_mappings`; the
+`26.x` line has no such key, because Minecraft ships unobfuscated from `26.1`.
 
-A branch pins its own `minecraft_version`, its own `java_version` and its own band range in
-`fabric.mod.json`, so checking one out and running `./gradlew build` produces that band's jar with
-no further configuration. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line carries no
-such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
-
-Fixes and features go to the `26.x` line only. Every `1.21.x` branch is frozen: its last release
-stays downloadable, and it gets no further fixes. The `26.x` line is being consolidated onto one
-branch that builds a jar for each of `26.1.x`, `26.2` and `26.3`. Until that branch ships, the
-branches above carry the current `26.x` releases. Releases are published per band and tagged `mc<minecraft version>-v<mod version>`. The tag deliberately differs
-from the jar name: the jar is what a player reads, the tag is what the release automation keys on —
-its `mc<version>-v` prefix is how each Minecraft line finds and retires its own previous release.
+From 2.0, one release carries all three jars, tagged `v<version>+26.1-26.3`. The frozen branches'
+releases were one per Minecraft line, tagged `mc<minecraft version>-v<mod version>`.
 
 ---
 
@@ -408,22 +438,19 @@ The port is feature‑complete against upstream mcMMO's single‑player‑releva
 clean, but it is **young** — expect rough edges and please [file issues](https://github.com/Wulfic/mcMMO-Singleplayer/issues).
 
 > ⚠️ **File them on *this* repo, not upstream mcMMO.** This is a fork; upstream
-> maintains the Bukkit/Spigot plugin and cannot act on a single‑player Fabric bug.
+> maintains the Bukkit/Spigot plugin and cannot act on a bug in this mod.
 
-> ⚠️ **The five new skills are code‑complete but lightly play‑tested.** Parkour, Swimming, Flying,
-> Stealth and Unarmored all pass the unit suite and boot clean, but their XP rates and reference
-> speeds are **starting estimates, not measured numbers** — the tuning
-> comments in `experience.yml` say so explicitly. Balance feedback on these is especially welcome.
-> The in‑game verification plan lives in [`plans/PLAYTEST_G.md`](plans/PLAYTEST_G.md).
+> ⚠️ **The five new skills are code‑complete but lightly play‑tested by people.** Parkour, Swimming,
+> Flying, Stealth and Unarmored pass the unit suite and the in‑game feature tests on every loader, but
+> their XP rates are **starting estimates, not measured numbers**. Their reference speeds were
+> measured in game on every loader (2026‑11); `experience.yml` records the figures. Balance feedback
+> on these is especially welcome.
 
 > ⚠️ **Existing Acrobatics or Agility progress does not carry over.** Movement is three skills now —
 > Parkour, Swimming and Flying — and neither of the names that came before them has a save key left
-> to read, so old progress is deliberately allowed to zero out. Train the three instead. Your
-> *tuning* is a different matter and is not thrown away: mcMMO relocates a stranded `Agility:` block
-> to whichever movement skill now owns each setting, on the next load, and logs what it moved. For
-> anything it cannot move safely — and for an older `Acrobatics:` section — it logs a warning naming
-> where the values belong rather than silently rewriting a file you own. See
-> [Troubleshooting](../../wiki/Troubleshooting) for the full picture.
+> to read, so old progress is deliberately allowed to zero out. Train the three instead. mcMMO 2.0
+> does not read 1.x configs or progress at all: it moves them aside to `mcmmo-1.x-backup` and starts
+> fresh (see [Installation](../../wiki/Installation)).
 
 Deliberately **not** ported (and not coming back):
 
@@ -431,10 +458,6 @@ Deliberately **not** ported (and not coming back):
 - Admin chat, scoreboards, MOTD/broadcast systems
 - MySQL and database conversion tooling
 - Chimaera Wing, Flux Mining, permission‑node integrations
-- The **Archery**, **Crossbows**, **Tridents**, **Maces** and **Spears** super abilities — five
-  registered placeholders with no behaviour, upstream included. They have no rank ladders, no config
-  and no `/mcstats` line, so there is nothing to level toward. The skills themselves are fully
-  playable.
 
 **Limit Break** *is* implemented, for all eight weapons, but ships **off** — and off is invisible: no
 damage, no `/mcstats` entry, no rank plaques. Upstream's `AllowPVE` gate means "PVP only", which

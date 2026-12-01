@@ -69,15 +69,15 @@ The baseline was **halved from 30.0 to 15.0** in July 2026: movement is the most
 
 ### Other XP sources
 
-Parkour also pays for the fall domain — these are flat awards, not speed-normalised:
+Parkour also pays for the fall domain. These are not speed-normalised: each is paid **per point of damage**, so a bigger fall or a harder hit pays more:
 
-| Event | XP |
+| Event | XP per point of damage |
 |---|---|
-| Dodge | 800 |
-| Roll | 600 |
-| Fall | 600 |
+| Dodge | 800, on the hit before it is halved |
+| Roll | 600, on the fall before it is negated, counting up to 20 damage |
+| Fall | 600 (a survived fall that did not roll), counting up to 20 damage |
 
-Wearing boots with **Feather Falling** multiplies these by **2.0**.
+So a 17-damage fall pays 10,200 XP before your multipliers, not 600. Wearing boots with **Feather Falling** multiplies Roll and Fall XP by **2.0**; Dodge XP is not affected.
 
 ---
 
@@ -87,19 +87,23 @@ Each skill owns the perks specific to its medium, plus its own copy of the two t
 
 | Sub-skill | Gated on | Unlocks | Effect |
 |---|---|---|---|
-| **Dodge** | Parkour | 1 | Chance to halve incoming attack damage. |
-| **Roll** / Graceful Roll | Parkour | — | Negate fall damage. |
-| **Athlete** | Parkour | 50 | Sprinting costs less hunger — up to **50 % less**, capped so sprinting is never free. |
-| **Smash** | Parkour | 150 | Sprint attacks deal up to **+2 damage** and **0.8 extra knockback**, up to a 25 % chance. |
-| **Snow Walker** | Parkour | 100 | Cross powder snow without sinking. |
+| **Dodge** | Parkour | 1 | A chance — up to **20 %** at Parkour 1000 — to halve an attack's damage (never below 1). |
+| **Roll** / Graceful Roll | Parkour | — | A chance — up to **100 %** at Parkour 1000 — to negate up to **14** fall damage. Crouch as you land for a **Graceful Roll**: twice the chance, the same 14. |
+| **Athlete** | Parkour | 150 | Sprinting costs less hunger — up to **50 % less**, capped so sprinting is never free. While you sprint, *everything* that makes you hungry is discounted, a jump or a mined block included. |
+| **Smash** | Parkour | 1000 | A **25 %** chance that a sprinting melee hit deals **+2 damage** and **0.8 extra knockback**. |
+| **Snow Walker** | Parkour | 450 | Cross powder snow without sinking. |
 | **Lead Lungs** | Swimming | 300 | Restores up to **0.75 air ticks per tick** while submerged. Vanilla drains 1/tick, so breath gets very long but never infinite — the cap is deliberately below 1.0. |
 | **Lake Raider** | Swimming | 1000 | Up to a **15 % chance** for an underwater block break to turn up treasure. |
-| **Glide** | Flying | 300 | Descend up to **50 % more slowly** while gliding. Capped well below 1.0 so you can still land. |
+| **Glide** | Flying | 300 | Descend up to **50 % more slowly** while gliding: each tick of a glide drops you up to half as far. Capped well below 1.0 so you can still land. |
 | **Solar Wings** | Flying | 1000 | A worn elytra repairs **1 durability per 100 ticks** in daylight, **×2 while grounded**. Deliberately a trickle — make it generous and elytra durability stops being a resource. |
-| **Fleet Footed** | **each of the three** | **1** | Move faster through that medium. Scales with the skill that owns it. |
+| **Fleet Footed** | **each of the three** | **1** | Move faster through that medium: on land while you **sprint** (up to 20 %; walking is unchanged), in water, and gliding (below). Scales with the skill that owns it. |
 | **Second Wind** | **each of the three** | **50** | The super ability — see below. |
 
 Unlock levels are RetroMode, which is the shipped default. In Standard mode divide by ten (so Fleet Footed is still 1, and Second Wind is 5).
+
+**In the air, Fleet Footed and Glide change how far each tick of a glide carries you**: up to **15 %** farther forward and up to **50 %** less far down, both at Flying 1000. Your elytra's momentum stays vanilla's, so neither one builds on itself: a dive or a rocket boost tops out 15 % above vanilla's speed, never higher.
+
+> **v1.5.2 and older** applied both to the elytra's momentum instead, so they built on themselves every tick: from about Flying 70 a glide kept speeding up with no limit, and Glide became a near-hover.
 
 > **Second Wind moved from 250 to 50 in GitHub #17.4.** Every other super ability in the mod unlocks at Standard 5 — Super Breaker, Tree Feller, Giga Drill Breaker, Serrated Strikes, Skull Splitter and Green Terra all do — and the movement super was five times later than any of them. The three mediums still share one value, which is the property that matters.
 
@@ -123,7 +127,7 @@ Four things follow from that, and all of them are live:
 - **Fleet Footed's speed bonus scales on its own skill.** Swimming fast is a Swimming reward.
 - **Dodge, Roll and fall XP** read Parkour, the skill those events already pay into.
 
-> **Your existing config is migrated automatically** on the next load. Tuning you had set moves to the paths the code now reads and the dead keys are removed; the log names every move it makes. The few settings that could not be carried across safely are named in the log instead — see [Configuration](Configuration#renamed-and-moved-sections).
+> **A 1.x config is not carried over.** mcMMO 2.0 starts every config fresh and moves the 1.x files aside; see [Configuration](Configuration#configs-from-mcmmo-1x).
 
 ### Second Wind — the super ability
 
@@ -132,8 +136,8 @@ Four things follow from that, and all of them are live:
 | Movement state | Body | Effect |
 |---|---|---|
 | Sprinting | **Lunge** | A forward dart — 6 blocks range, 6 damage, 1.5 knockback. Instantaneous, so it has no duration. |
-| In water | **Surge** | A water buff (amplifier 1) for the ability's duration. |
-| Gliding | **Soar** | A 1.2× forward speed burst for the ability's duration. |
+| In water | **Surge** | Strength II, Regeneration II (`AquamanAmplifier` 1), Night Vision and Dolphin's Grace, for the ability's whole length. Until §87.D3 they lasted as many ticks as the ability lasts seconds. |
+| Gliding | **Soar** | An instant burst: 1.2 blocks/tick along your look (`LimitlessBoost`), plus a lift. Instantaneous, like the lunge. |
 
 Each body unlocks at **50** in its own skill, independently of the other two — reach Swimming 50 and you have the water body whether or not you have ever flown.
 
@@ -156,7 +160,7 @@ Each has its own `/mcstats` screen, listing its own perks:
 | File | Section |
 |---|---|
 | `experience.yml` | `Experience_Values.Movement.Travel` — baseline, reference speeds, multipliers |
-| `experience.yml` | `Experience_Values.Movement.{Dodge,Roll,Fall,FeatherFall_Multiplier}` — the flat awards. A neutral root, because all three skills share this XP model |
+| `experience.yml` | `Experience_Values.Movement.{Dodge,Roll,Fall,FeatherFall_Multiplier}` — XP per point of damage. A neutral root, because all three skills share this XP model |
 | `experience.yml` | `ExploitFix.Movement` — blocks self-inflicted damage from feeding fall and dodge XP |
 | `advanced.yml` | `Skills.Parkour.*` — Dodge, Roll, Athlete, Smash, Fleet Footed, Second Wind (`Dart*`) |
 | `advanced.yml` | `Skills.Swimming.*` — Lead Lungs, Lake Raider, Fleet Footed, Second Wind (`AquamanAmplifier`) |

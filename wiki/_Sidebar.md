@@ -20,8 +20,10 @@
 
 **Reference**
 - [Configuration](Configuration)
+- [Translations](Translations)
 - [Optional Integrations](Optional-Integrations)
 - [Differences from mcMMO](Differences-from-mcMMO)
 
 **Development**
 - [Building from Source](Building-from-Source)
+- [Mod Compatibility](Mod-Compatibility)

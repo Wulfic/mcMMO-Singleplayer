@@ -17,7 +17,7 @@ Stealth uses the **same speed-normalised model** as the [movement skills](Moveme
 
 50 XP/s is **the highest continuous rate in the mod** — it maxes a RetroMode level-1000 skill in about **61 hours** of continuous sneaking, versus ~204 h for Parkour on land. That's deliberate: sneaking halves your speed and demands constant attention, so it's priced for what it costs you rather than for the distance it covers. It's the one skill allowed under the 80-hour floor every other skill is held to.
 
-> **Raised from 25.0** in the §G play-test pass. If you already had an `experience.yml`, it was updated for you on the next load — but **only if you hadn't changed the value yourself**. A number you typed is never overwritten. See [Configuration](Configuration#when-a-shipped-default-changes).
+> **Raised from 25.0** in the §G play-test pass. mcMMO 2.0 writes a fresh `experience.yml`, so it ships with 50.0. A changed default never reaches a file that already holds the key; see [Configuration](Configuration).
 
 The reference speed is derived as vanilla walk speed (4.317) × the `sneaking_speed` attribute default (0.3). At the default baseline that's ~38.6 XP per block — again, a **derived** number. Don't tune it.
 
@@ -51,7 +51,7 @@ RetroMode unlock levels shown.
 
 ### Padfoot — unlocks at 1
 
-**Sneak almost as fast as you walk.**
+**Sneak faster: at max level, exactly as fast as you walk.**
 
 Raises the vanilla `sneaking_speed` attribute, up to `MaxSneakSpeedBonus: 0.7` at max level.
 
@@ -80,7 +80,7 @@ The 5-second window is tuned so you **cannot trade blows and keep stabbing**, bu
 
 **Vanish in a puff of nothing at all.** Stealth's super ability.
 
-Right-click while holding **gunpowder** (`Skills.Stealth.Smoke_Bomb_Item`, never consumed). Applies vanilla **Invisibility for 100 ticks (5 s)**, with no firework and no particle burst. Cooldown **240 s**.
+Right-click while holding **gunpowder** (`Skills.Stealth.Smoke_Bomb_Item`, never consumed). Applies vanilla **Invisibility** for the ability's length: **22 s** at the shipped settings (2 s plus 1 s per 50 Stealth levels, counted up to level 1000), never less than `SmokeBomb.DurationTicks` (100 ticks), with no firework and no particle burst. The ability and the invisibility end together. Cooldown **240 s**.
 
 > **Vanilla Invisibility does not hide armour or held items.** A fully armoured player using this is still very visible. That is vanilla behaviour, not a bug — and since you'll often be using Stealth alongside [Unarmored](Unarmored), it may not come up.
 
