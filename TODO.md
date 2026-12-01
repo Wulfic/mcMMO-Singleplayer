@@ -5,7 +5,7 @@
 **frozen**: kept, its release still downloadable, no fixes or back-ports unless the owner names one (R-ad, R-al).
 `1.21.x` stays Fabric only. The `1.20` line is out of scope on **scope grounds, never measured** (R-x).
 
-**Strategy:** the CTCL layout (R-ae). `master` ends as docs and band-neutral tooling with no mod code (85.K). A new
+**Strategy:** the CTCL layout (R-ae). `master` ends as **docs only**, no code and no tooling (85.K, §99; owner s147). A new
 Minecraft version joins `mc/26.x` as a Stonecutter node once its full suite passes and it boots. A new band branch
 only for a major code change. Jars: **one per Minecraft line, each carrying every loader** (R-af revised, 85.I).
 AGENTS.md *Multi-version discipline* is the binding text; this file tracks the work.
@@ -122,7 +122,7 @@ is in the section or open row it names. Update this list in the commit that chan
    every gate exit 0, recorded in §97. ⬜ The release push (M3), on the owner's go. 🔴 **§98 (session 146):** the
    proven jars do not start on NeoForge 26.3.0.118 (inside their range); fixed, so the jars changed and the full
    release proof is re-run, with each loader's newest build added, before M3.
-7. **85.K** (`master` stripped to docs + tooling), **85.L** (delete the three superseded `26.x` per-line releases:
+7. **85.K** (`master` stripped to **docs only**, owner s147; plan = §99), **85.L** (delete the three superseded `26.x` per-line releases:
    an owner call, jars backed up first), **85.M** (docs per loader), after the release is published and read back.
 
 ---
@@ -298,7 +298,8 @@ after the band release is verified, jars backed up first, each deletion quoted w
                 (ruling 39; was MINOR 1.6.0), only after everything else here (§90's road). Reconcile with R-t's stale-version gate before
                 porting (CTCL takes the version from tags). AGENTS.md hard rule before the push:
                 client + built-jar checks on every loader x version, recorded here.
-85.K master     AFTER 85.J's first release is published and read back:
+85.K master     ⚠️ SUPERSEDED by §99 (session 147: docs only, no merges either way). Verbatim:
+                AFTER 85.J's first release is published and read back:
                 strip `master` to README, wiki/, AGENTS.md, TODO.md, a new BANDS.md (CTCL's) and
                 band-neutral tooling. release.yml leaves master IN THE SAME COMMIT: that commit
                 deletes src/**, which matches release.yml's paths filter. Verify no run fires.
@@ -717,6 +718,114 @@ covers the bytes that would ship: it is re-run as its own milestone when the own
 
 ---
 
+## §99 — 85.K: `master` becomes docs only (session 147) — ⬜ PLANNED (M2), nothing built
+
+**Owner, 2026-12-01 (session 147):** *"continue with the project, ask any questions early, you make the major
+technical decisions"*. Asked up front: (1) scope: **M2 only**, this plan, no code, no re-proof this session; (2) when a
+later re-proof is all green: **stop for the owner's go**, no push; (3) `master` after 85.K: **docs only**, scripts stay
+on the band (replaces *"docs and band-neutral tooling"* in the §85 plan and the header above; R-ae's own words were
+*"main only has readme info etc and no real code"*).
+
+**When:** after 2.0.0 is pushed, published and read back (§97 M3, which waits on the §98 re-proof and the owner's go),
+and after the live wiki push (85.M (b)). Then 85.K (this), then 85.L. 85.M (c), *"master's README names each band"*,
+is folded into this section (`BANDS.md`).
+
+**Measured, 2026-12-01:**
+1. Local `master` is **7 commits ahead** of `origin/master` (`56daca4e2` … `53e93483f`: 85.A, 85.B, 85.D.0, never
+   pushed) and is an ancestor of `mc/26.x`.
+2. `origin/master` still carries `drift-audit.yml` (weekly schedule) and `release.yml`. Drift audit run `46372474912`
+   (2026-11-30) **failed**: `UNDECLARED: mc/26.x`, `[ABSENT] scripts/drift-audit.py … on origin/mc/26.x`,
+   `[KEY-MISSING] minecraft_version`. The retired guards (R-al) see the dry-pushed band. It fails every Monday until
+   `7736960bc` (their retirement) reaches `origin/master`.
+3. 🔴 **Pushing `master` as it stands fires `release.yml`.** The 7 commits touch `src/**`, `build.gradle` and
+   `gradle.properties` (its `paths` filter); `mod_version=1.5.2-SNAPSHOT` → `1.5.2`, which shipped `ad462bdf9`, so R-t
+   refuses: a red run at best, and at worst (an R-t defect) a re-release of `mc26.3-v1.5.2` that takes `Latest` from
+   2.0.0. A push event runs the workflow files **of the pushed head commit**, so the strip commit (no `release.yml`)
+   must be `master`'s head when it is pushed.
+4. 🔴 **`master` is an ancestor of the band, so after the strip, `git merge master` into a band applies the strip's
+   deletions to it: the band's code is deleted.** The old rule *"tooling and docs land on master and merge master →
+   band"* (AGENTS.md, §85 plan) is unsafe and is withdrawn now (AGENTS.md edited in this commit).
+5. 20 band tests read `README.md` / `wiki/` (`NodePaths.repo`): the docs are **guarded on the band**. A docs-only
+   `master` has no build and no tests, so the band stays the source of truth and `master` carries a copy.
+6. Every path `master` drops is on `mc/26.x` (`legacy/` 388 files, `plans/` 21, `breeder`, `Jenkinsfile`,
+   `.gitleaks.toml`) or is `master`'s frozen 26.3 code, reachable at tag `mc26.3-v1.5.2` (`ad462bdf9`, on `origin`;
+   85.L keeps tags) and in history.
+7. Relative links in the band's `README.md` + `wiki/*.md`, resolved against a docs-only tree: **one breaks**,
+   README's `plans/completed/` (line 204). `../../wiki/*` and `../../releases` are GitHub-relative and work from any
+   branch.
+8. The schema URL `raw.githubusercontent.com/Wulfic/mcMMO-Singleplayer/master/wiki/mcmmo-compat.schema.json` (88.C C.7,
+   the `$id`) needs `wiki/` on `master`. Kept on `master`: the default branch outlives band names (`mc/26.x` →
+   `mc/27.x`).
+
+**Decisions (mine):**
+- **D1, `master`'s file set is an allowlist**, exactly: from the band, `README.md`, `wiki/**`, `LICENSE`,
+  `McMMO.png`, `.gitattributes`, `.github/FUNDING.yml`; `master`-only, authored on the band under `master-docs/`:
+  `BANDS.md` (each band, its Minecraft versions, loaders, branch, release, frozen or current: 85.M (c)), `AGENTS.md`
+  (what `master` is, where work happens, the no-merge rule) and `.gitignore`. **Everything else leaves `master`**:
+  `src/` (831 files), `legacy/`, `plans/`, `scripts/`, `gradle/`, `gradlew*`, `build.gradle`, `settings.gradle`,
+  `gradle.properties`, `Jenkinsfile`, `breeder`, `.gitleaks.toml`, `TODO.md` (work is tracked on the band; a stale
+  TODO on the default branch is the #7 shape) and `.github/workflows/release.yml`.
+- **D2, one writer: `scripts/master-docs.py` on `mc/26.x`.** `master`'s next tree is a function of the band's tree
+  alone (D1), built with git plumbing: a temporary index (`GIT_INDEX_FILE`), `update-index --add --cacheinfo` per
+  allowlisted blob, `write-tree`, `commit-tree -p <master>`, `update-ref refs/heads/master <new> <old>`. It never
+  checks out `master` and never touches a working tree. The first run **is** the strip; every later run is the docs
+  sync.
+  - **Dry run by default:** prints added / changed / removed paths **with counts** against `master`'s current tree;
+    `--force` writes the ref. A tree identical to `master`'s is a no-op (no empty commit).
+  - **Refuses (exit 1, nothing written):** a computed path outside D1 (the docs-only invariant, checked on the result
+    every run); a relative link in a synced `.md` that does not resolve in the computed tree; a band whose `wiki/` or
+    `README.md` is missing or empty (an empty source would delete `master`'s wiki: the empty-filter case); `master`
+    moved since it was read (`update-ref`'s old value); a source ref other than `mc/26.x` unless named explicitly.
+  - **Logs** the old and new `master` SHAs and the undo (`git update-ref refs/heads/master <old>`, local, until a push).
+  - **Tests:** `scripts/test_master_docs.py` (unittest, a throwaway repo in a temp dir) feeds each refusal its bad
+    input and asserts `refs/heads/master` is **unchanged**; a dry run leaves the ref unchanged; a good run's tree
+    equals D1 exactly. A mutation of the allowlist check (accept everything) must turn its test red before it is
+    called done.
+- **D3:** the band's README link `plans/completed/` becomes an absolute URL to `tree/mc/26.x/plans/completed`.
+- **D4, no merges between `master` and any band, either direction, ever.** `master` is written only by
+  `scripts/master-docs.py`. AGENTS.md *Multi-version* item 1 says so (this commit); the §85 plan's 85.K text is
+  superseded by this section.
+- **D5:** the propagation-guard retirement the old 85.K text asked the owner to confirm was confirmed as R-al and
+  committed as `7736960bc` (85.D.0); it reaches `origin` with this push. Nothing more to confirm.
+- **D6:** no branch for `master`'s frozen 26.3 code: tag `mc26.3-v1.5.2` keeps it (the no-new-branches rule).
+
+**After the release, before any band push:** the first `mc/26.x` commit after the 2.0.0 push is
+`mod_version=2.0.1-SNAPSHOT`. A bare `2.0.0` on a newer commit fails CI by design (R-t).
+
+**Milestones (each stops for owner review):**
+```
+K1  on mc/26.x, after the 2.0.1-SNAPSHOT bump, nothing pushed:
+    + scripts/master-docs.py          D2
+    + scripts/test_master_docs.py     every refusal fed its bad input; ref unchanged asserted
+    + master-docs/BANDS.md            the band table (from `gh release list` + gradle.properties, measured)
+    + master-docs/AGENTS.md           master's purpose, where work happens, D4
+    + master-docs/.gitignore
+    ~ README.md                       D3 link; a line pointing to BANDS.md
+    ~ AGENTS.md                       Multi-version + Skills/Memory notes: master written only by the script
+    ~ TODO.md                         this section's RESULT
+    proof: test_master_docs.py exit 0 + the allowlist mutation seen red; the dry run's list and counts
+           pasted here; gate 1 common (the README / wiki guards still pass)
+K2  `scripts/master-docs.py --force` builds the strip commit on LOCAL master; `git ls-tree -r master` == D1;
+    then, on the owner's go, `git push origin master` (8 commits; head = the strip: no release.yml and no
+    drift-audit.yml at head). Verify: `gh run list --branch master` shows no run for the new head; the raw
+    schema URL serves 200 and its `$id` equals that URL; the repo landing page renders README + BANDS.md.
+```
+
+**Rollback:** before the push, `git update-ref refs/heads/master 53e93483f` (the script prints the exact old SHA).
+After the push, **fix forward** with the script: a `git revert` of the strip would restore `release.yml` at `master`'s
+head and fire the run finding 3 describes, so any revert must drop `.github/workflows/release.yml` in the same commit.
+Never a force push to `master` (an absolute stop).
+
+**Until K2 lands:** the weekly drift audit on `origin/master` stays red (finding 2). Stopping it early means
+`gh workflow disable "Band drift audit"` (undo: `gh workflow enable`), a repo-settings change: an owner call, asked at
+this milestone's stop, not done.
+
+**NOT doing:** creating, deleting or renaming any branch; moving or deleting any tag; touching a frozen band; a build,
+test or workflow on `master` (docs only, nothing to run); moving the band's doc guards; 85.L (its own step); any push
+in K1.
+
+---
+
 ## Open rows — everything not done, in one place
 
 *Collected by §86 from the closed sections they were raised in. Closed rows move to an archive at each cleanup (the
@@ -757,7 +866,7 @@ of this file). §88, §90, §92, §93 and §94 are done; what remains is these r
       jar names, the tag (`v<version>+26.1-26.3` in Building-from-Source and README), and the minimums table against
       `gradle.properties`; (b) **the live wiki push** (owner, session 141): right after 2.0.0 publishes, back up
       `Wulfic/mcMMO-Singleplayer.wiki.git` (last written 2026-07-28, `9a39e445b`), then push `wiki/` to it; (c) 85.M's
-      own list (master's README naming each band) after 85.K.
+      own list (master's README naming each band): folded into 85.K as `BANDS.md` (§99 D1).
 - [ ] 🔴 **The `Latest` release badge race** (§80, §81): won by the wrong band twice. 85.J replaces the per-line
       `release.yml` with one band release, which takes away the race's subject. Verify that at 85.J rather than
       fixing the old workflow.

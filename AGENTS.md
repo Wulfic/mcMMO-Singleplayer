@@ -215,9 +215,11 @@ specific one.
 **Where code lands, during the §85 transition:**
 
 1. **All code lands on `mc/26.x`**, even a fix for a bug reported against a `v1.5.2` jar. It ships
-   with `mc/26.x`'s first release. `master` keeps its last code until 85.K strips it to docs and
-   band-neutral tooling (the CTCL layout, R-ae); after that, tooling and docs land on `master` and
-   merge `master` → band, never band → `master`.
+   with `mc/26.x`'s first release. `master` keeps its last code until 85.K strips it to **docs
+   only** (the CTCL layout, R-ae; owner, session 147; TODO.md §99). Docs and tooling are authored on
+   the band, and `master` is written only by the band's `scripts/master-docs.py` (§99 D2). 🔴 **Never
+   merge between `master` and a band, in either direction.** `master` is an ancestor of every band, so
+   once the strip lands, `git merge master` into a band applies its deletions: the band's code is gone.
 2. 🔴 **Pushes are held unless the owner says otherwise.** Since §97 (85.J) every push to `mc/26.x`
    runs `.github/workflows/ci.yml`, and `mod_version` decides what it does: `X-SNAPSHOT` builds and
    **never** releases; a bare `X` publishes `vX+26.1-26.3` with one jar per Minecraft line. A bare `X`
