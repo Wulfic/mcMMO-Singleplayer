@@ -117,7 +117,9 @@ is in the section or open row it names. Update this list in the commit that chan
 5. ✅ **Multi-language support** (§93, sessions 127 – 140): 20 languages + English, in the player's own language.
 6. **85.J release:** CTCL's `release.py` + `ci.yml`, `mod_version=2.0.0`, tag `v2.0.0+26.1-26.3`, release notes that
    lead with the clean break, the jar-name docs (moved up from 85.M). Then the full release proof (gates 3, 14, 15 on
-   every loader × version, plus control), recorded here. **Push on the owner's go only.**
+   every loader × version, plus control), recorded here. **Push on the owner's go only.** ✅ Pipeline (§97 M1),
+   dry push (M2a) and the full release proof (M2b + the `respawn.session` harness fix, M2c; session 145) are done:
+   every gate exit 0, recorded in §97. ⬜ The release push (M3), on the owner's go.
 7. **85.K** (`master` stripped to docs + tooling), **85.L** (delete the three superseded `26.x` per-line releases:
    an owner call, jars backed up first), **85.M** (docs per loader), after the release is published and read back.
 
@@ -468,7 +470,7 @@ raising `CASTS` or a timeout to hide it; 85.J.
 
 ---
 
-## §97 — 85.J: the band release pipeline, and 2.0.0 (session 143) — ⬜ IN PROGRESS (M1)
+## §97 — 85.J: the band release pipeline, and 2.0.0 (session 143) — ⬜ IN PROGRESS: M1 + M2 done; M3 (the release push) waits for the owner
 
 **Owner, 2026-11-25 (session 143):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Tier 2 (a release). Asked up front, answered:
@@ -559,6 +561,87 @@ technical decisions"*. Asked up front, answered:
   **2471 / 2467 / 2467** (26.3 / 26.2 / 26.1.2), fabric **54**, neoforge **18**, forge **29** on each node, 0 failures.
   `check-jars` passed all three jars on Linux. `ci-watch.sh` exit 0. Read back: no `v2*` tag on `origin`, `gh release
   list` unchanged (`mc26.3-v1.5.2` still Latest). Nothing Linux-only needed fixing.
+
+- **M2b plan, the release proof (session 144), on `b5c7ea0c3` (`mod_version=2.0.0`, committed, NOT pushed: a push
+  now releases).** Runners in the s144 scratchpad: `prep.sh` (part P) and `grid.sh` (the grid).
+  - **Part P, sequential:** gate 1 every branch × node (`--rerun`, `tagBoundTest`, exact common totals 2471 / 2467 /
+    2467, stale XML counted, `ci_junit_totals.py`); gate 2 Fabric per node, NeoForge per node's patched jar, Forge on
+    all five pins' `recompiled.jar` (62.0.9, 63.0.2, 64.1.5, 65.1.5, 66.1.9); `probeJar :releaseJars`, SHA-256 of the
+    three release jars recorded; `check-jars --version 2.0.0`; `plan` must say `release=true`; gate 16 + `--control`;
+    gate 4 `--self-test` + `--check`; the boot-check and client-world-check self-tests. Gate 2 runs after gate 1 here
+    (a change from the table's order) so the non-active nodes' Stonecutter copies are this tree's.
+  - **The grid, session 66's 21 cells** with Forge 26.3 at 66.1.9 (§94 M2): 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3 ×
+    Fabric (node pin; 26.3 also the floor 0.19.4), Quilt 0.30.2, NeoForge (26.1.0.19-beta, 26.1.1.15-beta, 26.1.2.124,
+    26.2.0.93, 26.3.0.99), Forge (62.0.9, 63.0.2, 64.1.5, 65.1.5, 66.1.9). Every cell runs the release jar of the node
+    that claims its version, plus that node's probe.
+  - **Gate 3 + gate 14:** two streams at once, as session 66 (one server stream, one client stream, opposite order).
+  - **Gate 15, whole registry on all 21 cells:** two lanes at once, split by loader so no install directory is shared:
+    Fabric + Quilt (11 cells), NeoForge + Forge (10 cells). Then `--control` (whole registry) on one 26.3 cell per
+    loader. *Why two lanes:* about 63 min per cell alone (§92), so 25 runs sequential is over a day. *Risk:* load can
+    expose timing-sensitive scenarios (§96 was one). A cell that goes INCONCLUSIVE or FAILs is re-run **alone**, and
+    both results are recorded; a FAIL that repeats alone stops the release.
+  - **Inputs held:** the release jars' SHA-256 re-checked after the last run, so every cell proved the same bytes.
+  - **Exit 2 is never a pass:** re-run once after reading why; a second exit 2 is recorded as not proven.
+  - **NOT doing:** the push (owner's go); 85.L (after the release); any code change unless a cell fails, and then I stop
+    and diagnose first.
+
+- **M2c plan (session 145): `respawn.session` INCONCLUSIVE on the NeoForge 26.1.x betas, a harness fix.** Owner s145:
+  review first, no push this milestone.
+  - **Found:** the grid's 4 red cells were INCONCLUSIVE only, zero FAIL. Re-run alone (s144 `g15-R.txt`):
+    quilt-26.1.2 and neo-26.3 240/240 exit 0 (load); neo-26.1 and neo-26.1.1 INCONCLUSIVE **again**, only
+    `respawn.session` "the arena took the whole grace period". First time this scenario ever ran on those two cells
+    (§94 M3b proved it on 26.3 cells). `--only respawn` on neo-26.1 passes (strike +643 ms after the press, deadline
+    +3677 ms). An instrumented whole-registry run on neo-26.1 (marks from the Respawn press on): the server saw the
+    new player at **+2522 ms** (alone +124), hurtable +3640, strike **+5357**, deadline +4592. mcMMO stamped on time
+    (stamp second starts at press +92 ms); the **server** stalled. The grace is wall-clock (legacy), so the scenario
+    raced server lag. No assertion ever failed.
+  - **Choice (mine):** when the strike's step comes after the real grace has ended, it re-stamps with mcMMO's own
+    `actualizeRespawnATS()` in that same server step and notes it. The stamp-at-respawn stays asserted on its own
+    (`getRespawnATS() >= pressed`); halved + 0 XP inside, paid after, stay asserted. Every verdict carries the
+    timeline as a note. *Rejected:* a longer margin (cannot beat a 4 s stall in a 5 s grace); a retry loop of
+    deaths (the stall recurs late in the run); moving the respawn point near the arena (guesses at the stall's cause,
+    still a race).
+  - **Proof (the release jars do not change; only the probe's `RespawnScenarios` does):** gate 1 common 26.3; every
+    node's probe rebuilt; whole registry with the new probe on neo-26.1 and neo-26.1.1 (exit 0); `--only respawn` on
+    all 21 cells (exit 0) so the changed scenario is proven everywhere; `--only respawn --control` on one 26.3 cell per
+    loader (every scenario FAILED); mutation: `isRespawnGracePeriodOver()` returns `true` in a NeoForge 26.1.2 jar,
+    whole registry on neo-26.1, `respawn.session` must FAIL at grace.in; release SHA-256 re-checked at the end.
+  - **Stated deviation:** the 19 cells that passed 240/240 keep that result, run with the old probe on the same
+    release jars. The new probe differs only in `respawn.session`, which the `--only respawn` sweep re-proves on
+    every cell. The owner reviews this before any push.
+
+- **M2 RESULT, the 2.0.0 release proof (sessions 144 – 145, 2026-11-25 – 12-01). Every gate exit 0. NOT PUSHED:
+  the release push (M3) waits for the owner's go.** Release jars, SHA-256, unchanged from part P to the last run
+  (re-checked 2026-11-30 17:09, 22:38, 12-01 01:15 and after the mutation):
+  `mcmmo-2.0.0+26.1-26.1.2-…jar` `345e54a8…`, `…+26.2-…jar` `ce7c2536…`, `…+26.3-…jar` `20e40d7f…` (built at `b5c7ea0c3`;
+  `bf798083a` and M2c touch only harness code, not the jars).
+
+  | gate | scope | result |
+  |---|---|---|
+  | 1 unit | every branch × node, `--rerun`, `tagBoundTest` | common 2471 / 2467 / 2467, fabric 54, neoforge 18, forge 29 per node; 0 fail, 0 stale; `ci_junit_totals.py` PASS × 12. After M2c: common 26.3 2471 / 0 |
+  | 2 mixins | fabric × 3 nodes, neoforge × 3, forge × 5 pins | PASS × 11 |
+  | jars | `check-jars --version 2.0.0`, `plan` | 3 jars, all three metadata files agree; `release=true`, tag `v2.0.0+26.1-26.3` free |
+  | 16 linkage | 3 jars × 5 versions, + `--control` | PASS (0 unresolved); control 7 member + 5 class unresolved, as it must |
+  | 4 + self-tests | gate 4 `--self-test` / `--check`; boot-check, client-world-check | exit 0; 143 / 0 and 107 / 0 |
+  | 3 boot | 21 cells, run 2 (after `bf798083a`) | 21 / 21 exit 0 (Fabric/Quilt PASS 12 + 13, NeoForge/Forge PASS 44 + 13) |
+  | 14 client world | 21 cells, run 2 | 21 / 21 exit 0 |
+  | 15 whole registry | 21 cells, two lanes | 17 / 21 240/240 exit 0; 4 exit 1, INCONCLUSIVE only, 0 FAIL (below) |
+  | 15 re-run alone | the 4 | quilt-26.1.2, neo-26.3 240/240 exit 0; neo-26.1, neo-26.1.1 `respawn.session` INCONCLUSIVE again → M2c |
+  | 15 after M2c | neo-26.1, neo-26.1.1 whole registry, new probe | 240/240 exit 0 each (the re-stamp fired in both) |
+  | 15 respawn sweep | `--only respawn`, 21 cells, new probe | 21 / 21 PASS (real stamp kept on all: strike +430 – 650 ms, deadline ≥ +3673 ms) |
+  | 15 control | whole registry, one 26.3 cell per loader (old probe) | 4 / 4: 240 FAIL each, exit 0 |
+  | 15 control, respawn | `--only respawn --control`, the same 4 cells (new probe) | 4 / 4 FAIL, exit 0 |
+  | M2c mutation | `isRespawnGracePeriodOver()` → `true`, NeoForge 26.1.2 jar, whole registry neo-26.1 | **killed**: 239 PASS, `respawn.session` FAIL "grace.in: Parkour gained 2400.0, expected 0.0"; source reverted, the rebuilt jar byte-identical (`094b330d`) |
+
+  - **The first run's 4 red cells, recorded:** quilt-26.1.2 `combat.xp.every_entity` (zombie_villager's hit not seen
+    within 45 ticks); neo-26.3 `herbalism.farmers_diet` (bread bites at ranks 4 / 5 not finished within 100 ticks);
+    neo-26.1.1 `taming.pet.reach` (wolf strayed to 31.0 blocks) + `respawn.session`; neo-26.1 `respawn.session`. The
+    first three did not repeat alone: load from the parallel lane, as the plan's risk line said.
+  - **Gap, stated:** the mutation run's strike came at +3517 ms, inside the real deadline (+3759), so it killed the
+    mutant on the real-stamp path. The re-stamp path ends in the same `scoreStrike` assertion, but no run has fed it a
+    mutant (the stall is not deterministic; 4 of 5 whole-registry runs on these cells hit it).
+  - **Evidence:** s144 scratchpad (`prep.txt`, `g3-A2.txt`, `g14-B2.txt`, `g15-F/N.txt`, `g15c-*.txt`, `g15-R.txt`,
+    `g15-run1/`), s145 scratchpad (`m2c.txt`, `g15-M.txt`, `g15r-R.txt`, `g15rc-C.txt`, `mut/`).
 
 
 ---
