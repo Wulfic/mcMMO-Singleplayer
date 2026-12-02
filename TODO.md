@@ -749,7 +749,7 @@ covers the bytes that would ship: it is re-run as its own milestone when the own
 
 ---
 
-## §99 — 85.K: `master` becomes docs only (session 147) — ✅ K1 built (`664e532e7`); ✅ K2 pushed (`e5ab51a6e`); ✅ 85.L (session 150); ⬜ M4, M5
+## §99 — 85.K: `master` becomes docs only (session 147) — ✅ K1 built (`664e532e7`); ✅ K2 pushed (`e5ab51a6e`); ✅ 85.L (session 150); ✅ M4 (session 151); ⬜ M5
 
 **Owner, 2026-12-01 (session 147):** *"continue with the project, ask any questions early, you make the major
 technical decisions"*. Asked up front: (1) scope: **M2 only**, this plan, no code, no re-proof this session; (2) when a
@@ -922,6 +922,22 @@ on the active node) unchanged; push the snapshot, then CI's `release-jars` artif
 `:releaseJars` output, jar by jar; `master-docs.py` dry run (only `.gitattributes`) then `--force` + fast-forward push.
 **Undo:** before the push, `git revert`; the working-tree rewrite needs none (each file equals its committed blob).
 **NOT doing:** re-encoding any committed blob, touching `.gitignore`, a release.
+
+- **M4 RESULT (session 151, 2026-12-02): a local release jar is CI's, byte for byte.** Two causes, two commits:
+
+  | step | result |
+  |---|---|
+  | `scripts/test_gitattributes.py` | red on the old `.gitattributes` (3 fail incl. 27 CR resources), green after; mutations: old `.gitattributes` 2 FAIL, one injected CRLF line 1 FAIL; Python suite 102 / 102 |
+  | working tree | 678 files re-written LF, each == its index blob == HEAD's (0 refused); `git diff --cached` empty |
+  | gate 1, node 26.3, every branch | exit 0 × 4; common 2471, fabric 54, neoforge 18, forge 29 (== the last figures); `ci_junit_totals.py` exit 0 |
+  | `3bcbf8887` pushed; CI 46829517388 | green, release skipped; **jars still differ**: 1 / 1157 entries, `META-INF/jarjar/metadata.json`, 307 B CRLF local vs 291 B LF, all 3 nodes |
+  | cause 2 | ModDevGradle's and ForgeGradle's jarJar **generate** that file with the platform separator; no attribute reaches it |
+  | `39d21e3fd` | `ReleaseJarMerge.PLATFORM_EOL_TEXT`: exact paths read CRLF as LF (merge + verify); self-test: CRLF + LF merge ships LF, C4 (CRLF outside the list) refused; mutations: empty list fails the first, canonicalize-all gets C4 accepted |
+  | CI 46830556599 on `39d21e3fd` vs local `:releaseJars` of the same commit | **identical, 3 / 3**: 26.1-26.1.2 `be740b51…`, 26.2 `3c0ab809…`, 26.3 `0f08d4b1…`; release skipped; `v2.0.0+26.1-26.3` still Latest |
+  | `master` re-sync | dry run: change `.gitattributes` only (30 files); `--force` `e5ab51a6e` → `fe65cb38a`; blob == band; pushed ff, no run, schema 200 |
+
+  The local 2.0.0 proof jars (`b76063b3…` etc.) blocked `releaseJars` (its stranger-file guard) and were **moved**, not
+  deleted, to `C:/Users/tyler/Repos/mcMMO-proof-jars-2.0.0-local/` (sha256 checked after the move; `README.txt` = undo).
 
 **Session 151 (owner, 2026-12-02):** same words. Asked up front (session 150's yeses not inherited), all **yes**: M4
 full (commit, snapshot push, CI-vs-local jar hashes, `master` re-sync); M5 close-out with a snapshot push; M6 close
