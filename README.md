@@ -60,7 +60,8 @@ on 2.0's line only. **2.0 does not read what they wrote** (see
 
 Their `+mc…` suffix is the band the jar serves: a single version (`+mc1.21.5`) or a range written out
 at both ends (`+mc1.21.6-1.21.8`, which covers `1.21.7` as well). Before 2.0, 26.x was shipped the
-same way, Fabric only, one v1.5.2 jar per line; 2.0 replaces those.
+same way, Fabric only, one v1.5.2 jar per line; 2.0 replaces those, and their releases have been
+removed.
 
 Minecraft **1.21.10 and older are not supported** by current development — `1.21` through
 `1.21.10` are served by the **archived** jars above, whose final release is v1.4.0 and whose jars
