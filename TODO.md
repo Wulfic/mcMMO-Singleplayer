@@ -317,6 +317,8 @@ the one gate 3 cell, a release, touching a frozen band.
   | gate 1 `:common:26.3:build` | exit 0; **2,476** = 2,463 `test` + 13 `tagBoundTest`, 0 failures (last 2,471 + the 5 new) |
   | gate 3, **published** 26.3 jar (`8effdd2a…` == release digest) on NeoForge **26.3.0.119** + probe `2.0.0` | self-test 143 / 143; exit 0: boot 1 probe PASS 44, boot 2 persistence PASS 13, ERROR/FATAL 0, mixin failures 0; jar hash unchanged after |
   | `TODO.md` | 1,133 → ~440 lines; §85 + §95 – §99 + 3 closed open rows verbatim to the twelfth archive (`TODO-multiversion-through-section-99.md`) |
+  | `32b083c63` pushed (`39d21e3fd..32b083c63`, 2.0.1-SNAPSHOT); CI `46836920008` | success: plan, jars, gate 1 × 3 nodes; release **skipped**; `releases/latest` still `v2.0.0+26.1-26.3` |
+  | `master` re-sync | dry run: change `README.md`, `wiki/Installation.md` only (30 files); `--force` `fe65cb38a` → `946f15b1e`, both blobs == band; pushed ff; no run fired |
 
 **M6 — close GitHub #22 (plan).** *"child skills (smelting, salvage) dont show up in the list when you type /mcstats"*.
 Re-check first, at the tag, not on the branch: the fix `6578b80f3` (88.B) is an ancestor of `v2.0.0+26.1-26.3`;
