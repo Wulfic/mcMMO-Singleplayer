@@ -45,7 +45,7 @@ These jars are **no longer updated**, and they are **still published and still w
 | **1.21.2 – 1.21.3** | `mcmmo-1.4.0+mc1.21.2-1.21.3.jar` | `0.114.1+1.21.3` | `12.0.1` | `16.0.143` |
 | **1.21 – 1.21.1** | `mcmmo-1.4.0+mc1.21-1.21.1.jar` | `0.116.15+1.21.1` | `11.0.4` | `15.0.140` |
 
-They need Fabric Loader ≥ 0.19.3 and Java 21+. Their `+mc…` suffix is the band the jar serves: a single version (`+mc1.21.5`) or a range written out at both ends (`+mc1.21.6-1.21.8`, which covers `1.21.7` too). Before 2.0, 26.x was also shipped this way, Fabric only, one v1.5.2 jar per line (`mcmmo-1.5.2+mc26.3.jar` and so on). 2.0 replaces those.
+They need Fabric Loader ≥ 0.19.3 and Java 21+. Their `+mc…` suffix is the band the jar serves: a single version (`+mc1.21.5`) or a range written out at both ends (`+mc1.21.6-1.21.8`, which covers `1.21.7` too). Before 2.0, 26.x was also shipped this way, Fabric only, one v1.5.2 jar per line (`mcmmo-1.5.2+mc26.3.jar` and so on). 2.0 replaces those, and their releases have been removed; use the 2.0 jar for your version.
 
 ### Picking the jar
 
