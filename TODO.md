@@ -897,6 +897,36 @@ in K1.
   (written in K1), and are true now. Fixed in this commit: AGENTS.md's band table and its *"release stays
   downloadable"* line; TODO *What ships today*. No `master`-synced file changed (the script's dry run: nothing to write).
 
+**M4 — `eol=lf`, so the proven jar is the shipped jar (session 151, plan).** *Why:* §98 M3 found 2.0.0's CI jars differ
+from the locally proven ones in 11 – 12 resources: `* text=auto` + `core.autocrlf=true` checks text out CRLF here and LF
+on CI's ubuntu runner, and `processResources` copies bytes verbatim. **Measured 2026-12-02:** the index is clean (1719
+`i/lf`, 3 binary, 2 empty; no `i/crlf`), so no committed content changes; the working tree has 678 `w/crlf` (609 Java,
+26 yml, 2 json, 1 toml, …) and 3 `w/mixed` (`treasures.yml`, `settings-ids.txt`, `jar-linkage-check.py`).
+
+**Decisions (mine):** `* text=auto eol=lf` for **every** text file, not a per-extension list: a list misses the next
+resource type, and Java sources carry no CRLF dependency. `*.bat text eol=crlf` (`cmd` needs it); `*.jar binary`
+(the wrapper jar is detected binary today, now it is declared). Kept: `*.png`, `*.wav` binary, `*.sh` eol=lf.
+```
+~ .gitattributes                     the rules above
++ scripts/test_gitattributes.py      (a) `git check-attr` says eol=lf for every tracked text resource under
+                                     */src/main/resources (floor: >= 400 files) and crlf for gradlew.bat;
+                                     (b) every tracked resource's working-tree bytes have no CR its index blob
+                                     lacks (the actual divergence: fails here, passes on CI); CI runs it with
+                                     the other scripts/test_*.py
+  working tree                       re-written to LF only where CRLF->LF of the file == its index blob ==
+                                     HEAD's (a lossless, script-checked rewrite; never .gitignore)
+~ TODO.md                            this plan + RESULT
+```
+**Proof:** the test red on the old `.gitattributes` (mutation) and green on the new; gate 1 (`:common` + every loader
+on the active node) unchanged; push the snapshot, then CI's `release-jars` artifact SHA-256 == the local
+`:releaseJars` output, jar by jar; `master-docs.py` dry run (only `.gitattributes`) then `--force` + fast-forward push.
+**Undo:** before the push, `git revert`; the working-tree rewrite needs none (each file equals its committed blob).
+**NOT doing:** re-encoding any committed blob, touching `.gitignore`, a release.
+
+**Session 151 (owner, 2026-12-02):** same words. Asked up front (session 150's yeses not inherited), all **yes**: M4
+full (commit, snapshot push, CI-vs-local jar hashes, `master` re-sync); M5 close-out with a snapshot push; M6 close
+GitHub issue #22 with a cited comment (88.B `6578b80f3`, in `v2.0.0+26.1-26.3`) after re-checking its proof.
+
 **Session 150 (owner, 2026-12-01):** same words. Asked up front (session 149's yeses not inherited), all **yes**: M3 85.L
 (backup first, tags kept, docs fixed); M4 `.gitattributes` `eol=lf`, commit + push (snapshot) + `master` re-sync; M5
 close-out (85.M (a) docs against what 2.0.0 shipped, the Latest row, the pins, §85 done + archive), push (snapshot).

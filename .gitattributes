@@ -1,5 +1,9 @@
-* text=auto
+# LF in every checkout, Windows included, so a local build packs the same resource bytes as CI's (TODO.md §99 M4;
+# scripts/test_gitattributes.py holds it).
+* text=auto eol=lf
 
+*.bat text eol=crlf
 *.png binary
 *.wav binary
+*.jar binary
 *.sh text eol=lf
