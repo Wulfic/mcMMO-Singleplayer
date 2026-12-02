@@ -84,7 +84,7 @@ $RECYCLE.BIN/
 __pycache__/
 *.pyc
 
-
+scratchpad/
 # Custom
 .agent/
 .github/
