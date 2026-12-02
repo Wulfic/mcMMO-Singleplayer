@@ -73,6 +73,26 @@ class ReleaseJarMerge {
     static final List<String> WIDENED = ['Redirect', 'ModifyArg', 'ModifyArgs', 'ModifyVariable'].collect { "${INJECTION}${it};".toString() }
     static final String MIXIN = 'Lorg/spongepowered/asm/mixin/Mixin;'
 
+    // Text a build plugin writes with the platform line separator: ModDevGradle's and ForgeGradle's jarJar tasks write
+    // META-INF/jarjar/metadata.json CRLF on Windows and LF on CI's runner. Every jar is read with these entries' CRLF
+    // as LF, so the merged jar carries LF on any OS and a local release jar equals CI's byte for byte (TODO.md §99 M4).
+    // Exact paths only: a checked-out resource is held LF by .gitattributes (scripts/test_gitattributes.py), and a
+    // CRLF anywhere else still makes two loader jars differ, which the merge refuses.
+    static final List<String> PLATFORM_EOL_TEXT = ['META-INF/jarjar/metadata.json']
+
+    static byte[] canonical(String name, byte[] bytes) {
+        if (bytes == null || !(name in PLATFORM_EOL_TEXT)) {
+            return bytes
+        }
+        def out = new ByteArrayOutputStream(bytes.length)
+        for (int i = 0; i < bytes.length; i++) {
+            if (!(bytes[i] == (byte) 13 && i + 1 < bytes.length && bytes[i + 1] == (byte) 10)) {
+                out.write(bytes[i])
+            }
+        }
+        out.toByteArray()
+    }
+
     static boolean ownedBy(String entry, Collection<String> owned) {
         owned.any { it.endsWith('/') ? entry.startsWith(it) : entry == it }
     }
@@ -80,7 +100,7 @@ class ReleaseJarMerge {
     static List<Map> readEntries(File jar) {
         new ZipFile(jar).withCloseable { zip ->
             Collections.list(zip.entries()).collect { ZipEntry entry ->
-                [entry: entry, bytes: entry.directory ? null : zip.getInputStream(entry).bytes]
+                [entry: entry, bytes: entry.directory ? null : canonical(entry.name, zip.getInputStream(entry).bytes)]
             }
         }
     }
@@ -381,6 +401,23 @@ class ReleaseJarMerge {
         }
         expectFailure('C3: two different jarjar metadata.json', 'META-INF/jarjar/metadata.json differs', out) {
             merge([fabric, forge, variant('c3.jar', [:], common + neoOwn + ['META-INF/jarjar/metadata.json': 'snakeyaml+mixinextras'])], out, 1)
+        }
+        // §99 M4: jarJar's metadata.json is CRLF from a Windows build and LF from CI's; the merge reads both as LF.
+        def lf = '{\n  "jars": []\n}\n'
+        def crlf = lf.replace('\n', '\r\n')
+        def eolOut = new File(dir, 'mcmmo-1.0.0+1.0-eol.jar')
+        def eolMerged = merge([fabric, variant('e1.jar', [MixinConfigs: 'mcmmo.common.forge.mixins.json'], common + forgeOwn + ['META-INF/jarjar/metadata.json': crlf]),
+                               variant('e2.jar', [:], common + neoOwn + ['META-INF/jarjar/metadata.json': lf])], eolOut, 1).file as File
+        def eolBytes = new ZipFile(eolMerged).withCloseable { it.getInputStream(it.getEntry('META-INF/jarjar/metadata.json')).bytes }
+        if (!Arrays.equals(eolBytes, lf.getBytes('UTF-8'))) {
+            throw new GradleException("A CRLF jarjar metadata.json merged as ${eolBytes.length} bytes, not the ${lf.length()}-byte LF text")
+        }
+        log << 'OK: a CRLF jarjar metadata.json merges with an LF one, and ships LF'
+        // The same shared text, CRLF in one jar and LF in the others: LF-equal, so only the exact-path rule refuses it.
+        expectFailure('C4: CRLF in a shared entry outside PLATFORM_EOL_TEXT', 'mcmmo.mixins.json differs', out) {
+            merge([variant('c4a.jar', [:], common + fabricOwn + ['mcmmo.mixins.json': lf]),
+                   variant('c4b.jar', [:], common + forgeOwn + ['mcmmo.mixins.json': lf]),
+                   variant('c4c.jar', [:], common + neoOwn + ['mcmmo.mixins.json': crlf])], out, 1)
         }
         expectFailure('A conflicting manifest attribute', 'manifest attribute MixinConfigs', out) {
             merge([fabric, forge, variant('mf.jar', [MixinConfigs: 'other.json'], common + neoOwn)], out, 1)
