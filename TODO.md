@@ -264,7 +264,7 @@ this file** — the reference is in Java source that no doc pass reads.
 
 ---
 
-## §100 — 2.0.0 shipped, §85 closed; the project is in maintenance (session 152) — ✅ M5; ⬜ M6
+## §100 — 2.0.0 shipped, §85 closed; the project is in maintenance (session 152) — ✅ M5; ✅ M6
 
 **M5 — §85 close-out (session 152, plan).** **Measured 2026-12-02:**
 1. Shipped: `v2.0.0+26.1-26.3` (Latest by `releases/latest`; tag `50181f862`), three assets
@@ -330,6 +330,13 @@ release and the tests, and close as completed. **Undo:** `gh issue reopen 22`. I
 **Owner, 2026-12-02 (session 152):** same words. Asked up front (session 151's yeses not inherited), all **yes**: M5
 close-out with a snapshot push; M6 re-check #22's proof, then close it with a cited comment; after M6, **stop** and
 record the project as maintenance (no speculative 26.4 work).
+
+- **M6 RESULT (session 152, 2026-12-02): GitHub #22 closed as completed.** Re-checked at the tag first: `6578b80f3` is
+  an ancestor of `v2.0.0+26.1-26.3`; `McMMOCommands` calls `SkillListRenderer.render` there; `SkillListRendererTest`
+  5 / 5 in this session's gate 1; `ClientSmoke.checkList` is there (gate 14 ran it on every release cell). One comment
+  (issuecomment-7338998669) cites the release, the commit and both tests; `gh issue view 22`: CLOSED / COMPLETED.
+  ⚠️ Its example line first read *"child of Mining, Repair"*; the real format (`Stats.List.Skill.Child`, parents joined
+  by ` + `) is *"child of Mining + Repair"*, corrected in the same comment minutes later. No open issues remain.
 
 ---
 
