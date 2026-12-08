@@ -139,6 +139,60 @@ M4; only `*.bat` CRLF — measured: README, AGENTS, wiki, TODO LF, `gradlew.bat`
 
 ---
 
+## §102 — the wiki for players: plain language, every setting, the settings screen, a FAQ (session 153)
+
+**Owner, 2026-12-08 (session 153):** CurseForge questions on 2.0 that the wiki does not answer; *"update the wiki to A: be
+easier for a regular non technical person to read and B: more comprehensively cover settings, and C: include
+information for toggle for in-game menus. then please push the updates to the wiki"*. All recommendations approved
+up front (*"yes to all"*): scope below, three pushes after review, stop after each milestone. Docs + one test, Tier 1.
+
+**The three questions (CurseForge, 2026-12), and what the code says:**
+1. *Reynyxt (26.3 Forge, Lunar Client):* set `ExploitFix.Fishing: false`, `MoveRange: 0`, `OverFishLimit: 99999` in
+   `experience.yml`; still told to move after 10 fish. **Cause:** on 2.0 all three are `settings.toml` settings
+   (`McMMOSettings`, `[anti_cheat]`: `exploit_fix_fishing`, `fishing_exploit_fix_options_move_range` 0–64,
+   `fishing_exploit_fix_options_over_fish_limit` 0–1000), so the YAML copies are ignored (logged). The wiki says so
+   once, inside a dense paragraph.
+2. *MelodyMana:* Tree Feller on giant mushrooms, modded too? **Vanilla already works:** `Mushroom_Stem` 80 and both cap
+   blocks 70 are Woodcutting XP rows (so Tree Feller logs) and the caps are tree parts (`MaterialMapStore`). **Modded:**
+   a quoted full-id row under `Experience_Values.Woodcutting` (player) or `block_xp.woodcutting` in a
+   `data/<ns>/mcmmo/compat/*.json` data pack, for the stem **and** the caps. No code.
+3. *boogski:* levels reset after updating to 2.0. **The clean break** (ruling 40): the world's 1.x data is in
+   `<save>/mcmmo-1.x-backup/players/<uuid>.yml`. v1.5.2 and 2.0 write the same per-player YAML with the same 25 skill
+   constants (diffed at `mc26.3-v1.5.2`), so copying the file into `<save>/mcmmo/players/` with the game closed
+   restores it; `/addlevels` (cheats on) is the fallback. ⚠️ The copy is a claim the wiki will make: M2 adds a test
+   that a v1.5.2-shaped file loads every level, or the wiki does not make it.
+
+**Scope (my rec, approved):** rewrite Home, Installation, Commands, Configuration, Troubleshooting in plain language;
+**new Settings page** (every setting on the screen, section by section, what it does + default + range, how to open the
+screen per loader; held to `McMMOSettings` by a test so it cannot drift); **new FAQ** (the three above + the common
+ones); **new Older-versions page** taking v1.5.2 / 1.21.x / Cloth Config detail out of player pages; light tidy of
+skill pages; Building-from-Source and Mod-Compatibility untouched. Sidebar + Home links updated.
+**Guards:** 14 wiki tests assert text (`common/src/test/.../guards/*Wiki*`, `BandDocsMatchRealityTest`,
+`ConfigDocsMatchLoaderTest`, `InstallationMinimumsMatchPinsTest`, `ModCompatDocsTest`, `ModContactLinksTest`,
+`test_master_docs.py`); a moved fact moves with its test, never a weakened assertion.
+
+**Milestones:** M1 answers + this plan → **stop**. M2 wiki rewrite + tests, committed locally, gate 1 green → **stop**.
+M3 push `mc/26.x` (`2.0.1-SNAPSHOT`: CI, no release), back up the live wiki (HEAD `c9f5b2716` 2026-12-08, unchanged
+since session 148) then fast-forward push `wiki/`, `master-docs.py --force` + push master; read the live pages back.
+**Undo:** wiki = a `git revert` commit on the wiki repo, never a force push; mc/26.x / master = revert commits.
+**NOT doing:** code changes, a release, any change to the clean break, editing archives.
+
+- **M1 + M2 RESULT (session 153, 2026-12-08; owner: "proceed with the rest" = M2 then M3):** new `Settings`, `FAQ`,
+  `Older-Versions`; Home, Installation, Commands, Configuration, Troubleshooting, Optional-Integrations rewritten; 25
+  skill-page lines that sent 2.0 players to an ignored YAML key now name the screen + TOML key first (found by matching
+  every catalogue YAML path against the pages). Stale claim fixed: Troubleshooting called the water/air reference speeds
+  unmeasured (measured 2026-11-10, `experience.yml`). New tests: `SettingsPageMatchesCatalogueTest` (6: the check + 5
+  self-tests feeding a wrong default, a dropped key, an unknown key, a wrong shared per-skill default, an empty page) and
+  `FlatFileProfileStoreTest#aProfileWrittenByV152LoadsEveryLevelAndXp` (its first run failed on MY list missing
+  WOODCUTTING: the assertion bites). Links: a scratch checker (every `Page#anchor` resolves) passed on the old wiki as a
+  control, caught a planted break, found one real break (fixed). Suites, JUnit XML read: common 26.1.2 2,479 · 26.2
+  2,479 · 26.3 2,483 (2,476 + 7) · fabric 26.3 54, all 0 failures / 0 errors. ⚠️ Open, reported not fixed: the
+  "Fishing: Over-Fish Limit" tooltip says catch quality drops; the code confiscates the catch.
+- **M3 backup (before any push):** live wiki `c9f5b2716` mirrored to `C:/Users/tyler/Repos/mcMMO-wiki-backup-2026-12-08.git`
+  + `.bundle` ("complete history", head `c9f5b2716`, fsck clean).
+
+---
+
 ## Closed sections — where `§n` resolves
 
 Every closed section's one-line outcome, the `§n` → archive map and the notes on numbers cited in source comments

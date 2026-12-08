@@ -161,7 +161,7 @@ Each has its own `/mcstats` screen, listing its own perks:
 |---|---|
 | `experience.yml` | `Experience_Values.Movement.Travel` — baseline, reference speeds, multipliers |
 | `experience.yml` | `Experience_Values.Movement.{Dodge,Roll,Fall,FeatherFall_Multiplier}` — XP per point of damage. A neutral root, because all three skills share this XP model |
-| `experience.yml` | `ExploitFix.Movement` — blocks self-inflicted damage from feeding fall and dodge XP |
+| `settings.toml` | `[anti_cheat]` `exploit_fix_movement` (Settings → Anti-Cheat → **Movement Anti-Exploit**) — blocks self-inflicted damage from feeding fall and dodge XP |
 | `advanced.yml` | `Skills.Parkour.*` — Dodge, Roll, Athlete, Smash, Fleet Footed, Second Wind (`Dart*`) |
 | `advanced.yml` | `Skills.Swimming.*` — Lead Lungs, Lake Raider, Fleet Footed, Second Wind (`AquamanAmplifier`) |
 | `advanced.yml` | `Skills.Flying.*` — Glide, Solar Wings, Fleet Footed, Second Wind (`LimitlessBoost`) |

@@ -1,8 +1,10 @@
 # Commands
 
-All commands are **Brigadier-registered**, so tab-completion works everywhere — in chat, in command blocks, and in the dedicated-server console.
+Type a command in chat. Press **Tab** while typing to see the choices (skill names, sub-skill names and so on).
 
-The command list is **much shorter than upstream mcMMO's**. Most of the legacy tree was multiplayer or database tooling and went away with it. Don't go looking for `/mctop`, upstream's player `/inspect`, `/skillreset` or `/mcconvert`. The per-skill commands (`/mining`, `/swords`, …) **are** here — see [Per-skill commands](#per-skill-commands-mining-swords-) below.
+The most useful one is **`/mcstats`**: your levels in every skill. **`/mining`**, **`/swords`** and so on show one skill in detail.
+
+This mod has **far fewer commands than the original mcMMO**, because most of the originals were for multiplayer servers (parties, leaderboards, databases) and were removed along with those features. There's no `/mctop`, `/party`, `/skillreset` or `/mcconvert`. Settings are changed on the [settings screen](Settings), not by command.
 
 ---
 
@@ -52,9 +54,9 @@ If the skill is switched off, or your Minecraft version cannot run it, a sub-ski
 
 ### `/mcability`
 
-Toggles super abilities off and on for you. Useful when you're **building** and don't want Super Breaker firing every time you right-click then left-click a stone block, or when Tree Feller keeps eating a tree you were trying to prune.
+Switches super abilities off for you, and on again the next time you type it. Handy when you're **building** and don't want Super Breaker going off every time you right-click and then left-click stone, or Tree Feller eating a tree you're trying to trim.
 
-This is a toggle on *readying and activating*, not a config change — it doesn't persist to disk as a setting and it doesn't affect passive sub-skills.
+It only stops super abilities from being readied and started; your passive perks keep working. It isn't saved, so super abilities are back on the next time you join the world. To switch super abilities off for good, use Settings → **Abilities** → **Super Abilities Enabled** (see [Settings](Settings#abilities)).
 
 ### `/mcmmo inspect`
 
@@ -72,7 +74,7 @@ Looking at something reaches 5 blocks. It is read-only and needs no permission.
 
 ## Admin commands
 
-These require **permission level 2** — op level 2 on a server, or a single-player world created with **Allow Cheats: ON**.
+These need cheats: a singleplayer world created with **Allow Cheats: ON** (or opened to LAN with cheats on), or op level 2 on a server.
 
 | Command | What it does |
 |---|---|

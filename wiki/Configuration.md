@@ -1,144 +1,107 @@
 # Configuration
 
-Configs are plain YAML, written on first world load to:
+This page is about mcMMO's **config files**, for when you want to change more than the in-game settings screen offers: how much XP each block or mob is worth, what each perk does at each rank, loot tables, and so on.
+
+> **Just want to change a setting?** Most things people change are on the in-game settings screen. See **[Settings](Settings)**, which lists every one of them and how to open the screen.
+
+All the files are in:
 
 ```
 .minecraft/config/mcmmo/
 ```
 
-You can edit them by hand, or use the [in-game settings screen](Optional-Integrations#the-in-game-settings-screen).
-
-> **From 2.0**, the settings that screen shows are kept in `settings.toml` in the same folder, and that file decides them — see [settings.toml](#settingstoml-20-jars). Each recipe below that changes one of them says where it lives on those jars.
-
----
-
-## ⚠️ The one thing to know first
-
-**A key that's absent from your file is back-filled. A key that's present is yours.**
-
-On load, mcMMO copies in any keys your file doesn't have — that's how new options reach an existing config. Keys already on disk are left exactly as they are. So a **new** setting arrives automatically; a **changed default** for a setting you already have does not. To pick one up, delete the key (or the whole file) and let it regenerate.
-
-From mcMMO 2.0, a regenerated file is the shipped one, comments and all. When a back-fill saves your file, your own comments stay and each new key arrives with its shipped comment. A save writes a new copy and then swaps it in, so a crash mid-save leaves your old file intact.
-
-If a documented default doesn't match what you're seeing in game, check your on-disk file first.
+(With a launcher like CurseForge, Prism or Modrinth, it's the `config/mcmmo/` folder of your instance.) They're created the first time you load a world. Edit them in any text editor, with the game **closed**. Changes apply the next time you load a world.
 
 ---
 
 ## settings.toml (2.0 jars)
 
-From 2.0, every setting on the [in-game settings screen](Optional-Integrations#the-in-game-settings-screen) lives in **`.minecraft/config/mcmmo/settings.toml`**, in eight sections named after the screen's: `[general]`, `[skills]`, `[experience]`, `[xp_multipliers]`, `[abilities]`, `[level_caps]`, `[anti_cheat]` and `[effects]`. Each entry carries a comment saying what it does. The v1.5.2 and older jars have no such file, and the rest of this page applies to them as written.
+**`settings.toml`** holds everything on the in-game [settings screen](Settings). For those settings, **it is the only file mcMMO reads.** The same settings still appear in the `.yml` files below, but mcMMO ignores those copies (the game log lists them, and warns when one differs).
 
-- **The TOML decides.** For a setting in `settings.toml`, mcMMO uses the TOML value. The same key in its YAML file stays on disk, untouched, and is ignored: the log lists those keys, and warns about each one whose YAML value differs. Every other YAML key works exactly as before.
-- **A new file holds the defaults.** When there is no `settings.toml`, mcMMO writes one with every setting at its default; it never copies values from the YAML. Change these settings in `settings.toml` or on the screen, not in the YAML. (2.0 starts every config fresh anyway: see [the clean break](Installation#from-mcmmo-1x-to-20--a-clean-break).)
-- **Out-of-range values are corrected.** A number outside a setting's range is set to the nearest end of the range; a value of the wrong type goes back to the default.
-- **A broken file is set aside, not lost.** If `settings.toml` is not valid TOML, it is renamed to `settings-1.toml.bak` (or the next free number) and a new file is written with the **defaults**, not your YAML values. The log names the backup; copy what you need from it.
-- Changes take effect on the **next world load**, like the YAML files.
+So, before you edit a `.yml` file, check whether the setting is on [Settings](Settings#every-setting). If it is, change it on the screen or in `settings.toml`. Editing the `.yml` copy does nothing.
 
-## The files
+The recipes on this page say which file each setting is in. On **v1.5.2 and older** there is no `settings.toml`: use the `.yml` key, as described on [Older Versions](Older-Versions#the-settings-screen-on-v152-and-older).
 
-| File | Controls |
-|---|---|
-| `settings.toml` | **2.0 jars only.** Every setting on the in-game screen — see [above](#settingstoml-20-jars). It decides them over the same keys in the YAML files below. |
-| `config.yml` | Master switches: the message language (`General.Locale`), RetroMode, milestone advancements, ability cooldowns and durations, bonus-drop lists, anti-exploit toggles, per-command enables, per-skill level caps. **2.0 jars:** its screen settings are in `settings.toml`. |
-| `advanced.yml` | **The numbers behind every sub-skill** — activation chances, damage bonuses, max levels, caps. **2.0 jars:** its one screen setting is in `settings.toml`. |
-| `experience.yml` | XP curve, per-skill XP tables, XP bars, diminishing returns, exploit fixes. **2.0 jars:** its screen settings are in `settings.toml`. |
-| `skillranks.yml` | The level at which each sub-skill rank unlocks (**Standard and RetroMode ladders**). |
-| `coreskills.yml` | The per-skill master switch — turn a whole skill off. **2.0 jars:** every switch is in `settings.toml` → `[skills]`, so this file is not read for them. |
-| `treasures.yml` | Excavation loot tables, Hylian Luck treasure. |
-| `fishing_treasures.yml` | Fishing loot, enchantment tables, shake drops. |
-| `repair.vanilla.yml` | Repairable items and their materials. |
-| `salvage.vanilla.yml` | Salvageable items and their yields. |
-| `potions.yml` | Alchemy brewing tree and custom concoctions. |
-| `sounds.yml` | Per-event sound enable + volume/pitch tuning. |
-| `hidden.yml` | Rarely-touched internals. ⚠️ **The only config that is never written to disk** — mcMMO reads it from inside the jar, so it will not appear in `.minecraft/config/mcmmo/` and cannot be changed without rebuilding the mod. |
+More about how `settings.toml` behaves (fixing out-of-range numbers, a broken file, resetting): [Settings → Or edit the file](Settings#or-edit-the-file).
 
 ---
 
-## Common tasks
+## ⚠️ The one thing to know first
+
+**A setting missing from your file is added for you. A setting already in your file is never changed.**
+
+When mcMMO loads, it adds any settings your files don't have yet, so a new setting in a new version reaches you automatically. But it never touches a value that's already there. So when an update changes a **default**, your file keeps the old value. To get the new default, delete that line (or the whole file) and mcMMO writes it again, comments included.
+
+If something in game doesn't match what this wiki says the default is, check your file first.
+
+Saving is crash-safe: mcMMO writes a new copy and then swaps it in, so a crash mid-save leaves your old file intact. Your own comments in a `.yml` file are kept.
+
+---
+
+## The files
+
+| File | What's in it |
+|---|---|
+| `settings.toml` | **2.0 only.** Everything on the in-game [settings screen](Settings). Wins over the same settings in the files below. |
+| `config.yml` | General options: the language (`General.Locale`), bonus-drop lists, the items that trigger Second Wind, Smoke Bomb, Herdsman's Call and the pet stance, the Repair and Salvage anvil blocks, pet teleporting, Cooking's food effects. (Its screen settings are in `settings.toml` on 2.0.) |
+| `advanced.yml` | **The numbers behind every perk**: chances, damage bonuses, durations, caps. |
+| `experience.yml` | **How much XP everything pays**: every block, mob, item and action, per skill, plus the XP curve and modded content's defaults. (Its screen settings, including all the anti-cheat checks, are in `settings.toml` on 2.0.) |
+| `skillranks.yml` | The level at which each perk's ranks unlock, for both level scales (Retro Mode on and off). |
+| `coreskills.yml` | Turning whole skills off. **On 2.0 this file isn't read**: use Settings → **Skills** instead. |
+| `treasures.yml` | Excavation loot and Hylian Luck treasure. |
+| `fishing_treasures.yml` | Fishing treasure, enchantments and Shake drops. |
+| `repair.vanilla.yml` | What can be repaired, and with what. |
+| `salvage.vanilla.yml` | What can be salvaged, and what you get back. |
+| `potions.yml` | Alchemy's brewing recipes. |
+| `sounds.yml` | Each mcMMO sound: on/off, volume and pitch. |
+| `hidden.yml` | Internal values. ⚠️ **The only config that is never written to disk**: mcMMO reads it from inside the mod file, so you won't find it in `config/mcmmo/` and can't change it. |
+
+---
+
+## How do I…
 
 ### Turn a whole skill off
 
-The in-game settings screen's **Skills** section lists every skill with a switch. By hand: on **2.0 jars**, `settings.toml` → `[skills]`, for example `mining_enabled = false`. On **v1.5.2 and older**, `coreskills.yml` — one switch per skill (the screen edits this same file):
+Settings → **Skills** → switch the skill off (in `settings.toml`: `[skills]`, for example `mining_enabled = false`). On v1.5.2 and older it's `coreskills.yml`:
 
 ```yaml
 Mining:
     Enabled: false
 ```
 
-Disabling is total. The skill earns no XP from any source, none of its sub-skills proc, its super
-ability cannot be readied or activated, it shows no XP bar, it is omitted from `/mcstats`, and it
-grants no milestone plaques. A half-disabled skill is worse than none, so all six move together.
+Off means **completely** off: no XP from anything, no perks, no super ability, no XP bar, no line in `/mcstats`, no milestone popups.
 
-**Your level and XP are not touched.** Disabling is a pause, not a reset — turn the skill back on
-and you are exactly where you left off. That is also why it cannot be used to respec.
+**Your level and XP are kept.** Switch the skill back on and you're exactly where you left off, so this can't be used to reset a skill.
 
-There is **no per-sub-skill switch.** (Earlier versions of this page said there was; that was never
-true in this port.) To remove one mechanic without removing its skill, set its chance or bonus to
-`0` in `advanced.yml`, or push its unlock level out of reach in `skillranks.yml`.
+There's **no switch for a single perk.** To remove one perk but keep the skill, set its chance or bonus to `0` in `advanced.yml`, or push its unlock level out of reach in `skillranks.yml`.
 
 #### Salvage and Smelting
 
-Both are **child skills**: they earn no XP of their own, so their level keeps rising from their
-parents (Repair and Fishing; Mining and Repair) even while switched off. What the switch stops is
-their mechanics and their `/mcstats` line — which is what "disabled" means for every other skill too.
+These two are **child skills**: their level is the average of two other skills (Salvage: Repair and Fishing; Smelting: Mining and Repair), so it keeps rising even while they're switched off. Switching one off stops its perks and its `/mcstats` line.
 
 ### Make levelling faster or slower
 
-`experience.yml`:
+Settings → **Experience** → **Global XP Multiplier** (`experience_formula_multiplier_global`): `2` is twice as fast, `0.5` half. Settings → **XP Multipliers** does the same for one skill.
 
-```yaml
-Experience_Formula:
-    Multiplier:
-        Global: 1.0     # 2.0 = twice as fast
-```
-
-> **2.0 jars:** `settings.toml` → `[experience]` `experience_formula_multiplier_global`.
-
-Per-skill XP tables live under `Experience_Values`. See [XP and Levelling](XP-and-Levelling).
+To change what one particular block, mob or action pays, edit its value under `Experience_Values` in `experience.yml`. See [XP and Levelling](XP-and-Levelling).
 
 ### Switch from 1–1000 back to 1–100
 
-```yaml
-General:
-    RetroMode:
-        Enabled: false
-```
+Settings → **General** → switch off **Retro Mode** (`general_retro_mode_enabled`). Both level scales are already in every file, so nothing else needs changing. Best done before you start a world.
 
-> **2.0 jars:** `settings.toml` → `[general]` `general_retro_mode_enabled`.
+### Stop super abilities going off while you build
 
-Both ladders ship in every config, so nothing else needs changing.
+Type **`/mcability`** in game: it toggles abilities off and on, instantly. Or Settings → **Abilities** → **Only Activate When Sneaking** (`abilities_activation_only_activate_when_sneaking`).
 
-### Stop super abilities firing while you build
+### Restore the original mcMMO's off-hand rule
 
-Use `/mcability` in game — instant, per-player, no restart. Or require sneaking to arm them:
+The original mcMMO won't ready a tool while you hold anything in your off hand (unless you sneak or ride something). Since readying is how every super ability starts, that switches them **all** off while you carry, say, a torch. This mod ships with the rule off. To turn it on: Settings → **Abilities** → **Off-Hand Item Blocks Readying** (`abilities_activation_offhand_blocks_readying`).
 
-```yaml
-Abilities:
-    Activation:
-        Only_Activate_When_Sneaking: true
-```
+With it on, you get an occasional reminder when your off hand blocks a ready, so it never fails silently. mcMMO only looks at your **main hand** for the tool, so a pickaxe in your off hand readies nothing either way.
 
-> **2.0 jars:** `settings.toml` → `[abilities]` `abilities_activation_only_activate_when_sneaking`.
+### Change the items that trigger abilities
 
-### Restore upstream's off-hand rule
-
-Upstream mcMMO won't ready a tool while your off hand is occupied (unless you're sneaking or riding
-something). Readying is the first half of every super ability, so that rule turns **all** of them off
-whenever you carry, say, a torch in your off hand. This port ships it disabled:
-
-```yaml
-Abilities:
-    Activation:
-        Offhand_Blocks_Readying: true   # false by default
-```
-
-> **2.0 jars:** `settings.toml` → `[abilities]` `abilities_activation_offhand_blocks_readying`.
-
-With it on you get a throttled reminder whenever your off hand swallows a ready, so it never fails
-silently. Note this is only about which *right-click* arms a tool — mcMMO reads your **main hand**
-only, so an off-hand pickaxe readies nothing either way.
-
-### Change the ability trigger items
+In `config.yml` (these name an item, so they're not on the settings screen):
 
 ```yaml
 Skills:
@@ -146,11 +109,20 @@ Skills:
         Second_Wind_Item: FEATHER
     Stealth:
         Smoke_Bomb_Item: GUNPOWDER
+    Husbandry:
+        Herdsmans_Call_Item: GOAT_HORN
+    Taming:
+        Pet_Combat_Mode:
+            Toggle_Item: BONE
 ```
 
-Neither item is consumed. **They must differ from each other** — both listen on the same use-item event.
+The items aren't used up. **Give each a different item.** Second Wind, Smoke Bomb and Herdsman's Call all react to the same "use item" action, so two on one item means one fires and the other complains. Sharing the pet-stance item with one of them is worse: a single click fires that ability **and** switches your pets' stance.
 
-### Change the repair/salvage anvils
+A name that isn't a real item makes that gesture do nothing, silently, so check the spelling against the item's in-game id.
+
+### Change the Repair and Salvage anvils
+
+In `config.yml`:
 
 ```yaml
 Skills:
@@ -163,6 +135,8 @@ Skills:
 
 ### Stop pets following you through a teleport
 
+In `config.yml`:
+
 ```yaml
 Skills:
     Taming:
@@ -170,44 +144,24 @@ Skills:
         Pets_Follow_Teleport_Radius: 128
 ```
 
-On by default. `false` restores vanilla behaviour exactly — pets left outside your simulation distance stop being ticked and never catch up. The radius is measured from where you *left*, not where you arrived. A sitting, leashed or ridden pet is never moved either way, and cross-world moves are not covered.
-
-The radius was **32** before, and was raised to 128 because a pet pathing after a sprinting or flying owner is routinely further back than 32 blocks at the moment the teleport lands — so it simply wasn't collected. A `config.yml` that already holds the key keeps its value: mcMMO never changes a key already on disk.
+On by default: your pets within 128 blocks of where you **left** come with you when you teleport. `false` is vanilla behaviour: pets left far behind stop moving and never catch up. A sitting, leashed or ridden pet is never moved, and moving between dimensions isn't covered.
 
 ### Change how your pets pick their fights
 
-```yaml
-Skills:
-    Taming:
-        Pet_Combat_Mode:
-            Enabled: true
-            Toggle_Item: BONE
-            Aggressive_Radius: 32
-            Engage_Range: 32
-            Sweep_Interval_Ticks: 20
-```
+Your pets have a **combat stance**: *passive* (they only fight what you fight) or *aggressive* (idle pets attack the nearest hostile mob near you). It applies to all your pets at once. To switch it, sneak and right-click any of your pets while holding a bone (the item is `Toggle_Item` in `config.yml`). More on [Skills → Taming](Skills#taming).
 
-> **2.0 jars:** all but `Toggle_Item` are in `settings.toml` → `[abilities]`, as `skills_taming_pet_combat_mode_enabled`, `skills_taming_pet_combat_mode_aggressive_radius`, `skills_taming_pet_combat_mode_engage_range` and `skills_taming_pet_combat_mode_sweep_interval_ticks`. `Toggle_Item` stays in `config.yml`.
+The rest is on Settings → **Abilities**:
 
-Your pets have a **combat stance** — *passive* (they fight only what you fight) or *aggressive* (idle pets pick the nearest hostile to you). It's player-wide, not per-pet, and you switch it by sneaking and right-clicking any pet you own while holding `Toggle_Item`. The full player-facing description is on the [Taming section of Skills](Skills#taming).
+- **Pet Combat Mode**: off turns off the stance gesture, the aggressive mode and the chase-range fix, restoring vanilla pet behaviour exactly.
+- **Pets: Aggressive Search Radius** (default 32): how far **from you** an aggressive pet looks for a fight. It's measured from you, not from each pet, so the pack fights near you.
+- **Pets: Chase Range** (default 32): how far a pet will chase a target. This is the fix for "my pets ignore what I shoot": a wolf normally gives up past 16 blocks. Applies in both stances. ⚠️ Raise it with care: the game's pathfinding cost grows with the **cube** of this number. The maximum is 64.
+- **Pets: Aggressive Check Interval** (default 20 ticks = 1 second): how often aggressive pets look for a new fight. Lowering it gains nothing.
 
-`Enabled: false` turns off the gesture, the aggressive sweep **and** the chase-range fix below, restoring vanilla pet pathing exactly.
-
-**`Toggle_Item`** is what you must hold to switch stance. While it's in your main hand, sneak + right-click changes the stance *instead of* sitting the pet. It must differ from `Second_Wind_Item`, `Smoke_Bomb_Item` and `Herdsmans_Call_Item`. A name that doesn't resolve to a real item makes the gesture inert — your pet just sits, as vanilla intends — rather than breaking every entity interaction in the game.
-
-**`Aggressive_Radius`** is how far **from you** — not from each pet — an aggressive-mode pet looks for a fight. Measuring from the player means the whole pack shares one search, and a pet that lagged behind can't drag something home from somewhere you've never been.
-
-**`Engage_Range`** is how far a pet will chase a target. This is the fix for "my pets ignore what I shoot": a wolf's natural follow range is 16, and past that vanilla drops the target the moment the wolf takes it, so the wolf stays at your side. mcMMO raises the range the instant a pet takes a target, and takes it back off once the fight is over. It applies in **both** stances, and only while a pet actually has a target.
-
-> ⚠️ **1.5.2 and older jars:** the range was raised too late (on the next check, by which time vanilla had already dropped the target), so pets still ignored what you shot past 16 blocks. Found and fixed by the 2.0 play-test.
-
-> ⚠️ **Raise `Engage_Range` with care.** Path-search cost grows with the **cube** of this number, and it applies per pet and per repath. Values above **64** are clamped to 64 with a warning in the log.
-
-> 🔑 **`Aggressive_Radius` and `Engage_Range` share the default `32` on purpose, not by coincidence.** A mob found at 32 blocks is only worth targeting if a pet can actually *path* 32 blocks to it. If you move one, re-check the other — a search radius larger than the chase range just produces pets that acquire targets they then refuse to walk to, which is the exact bug the chase range was added to fix.
-
-**`Sweep_Interval_Ticks`** is how often aggressive pets look for a new fight. 20 ticks is one second, which is well inside what you'd notice; lowering it buys nothing and costs a box query every tick.
+🔑 The search radius and chase range share the default 32 on purpose: a pet should only pick a fight it can actually walk to. If you change one, check the other.
 
 ### Change what cooked food does when you eat it
+
+In `config.yml`:
 
 ```yaml
 Skills:
@@ -217,30 +171,22 @@ Skills:
             Bread: SPEED
 ```
 
-Delete a row to disable it; an unknown effect name disables that row and logs once. The amplifier is
-always 0 and is not configurable.
+Delete a line to turn that one off. An unknown effect name turns that line off and logs a warning once. The effect is always level 1.
 
-⚠️ **Never map an effect that fires every tick** — Saturation, Instant Health, Instant Damage,
-Hunger, Absorption, Bad Omen and Raid Omen all apply once *per tick* for their whole duration, so
-three seconds of Saturation is +60 food onto a 20-point bar. Fire Resistance and Water Breathing are
-banned for balance rather than cadence. [The reasoning](Cooking#power-cook--5-ranks).
+⚠️ **Never use an effect that fires every tick:** Saturation, Instant Health, Instant Damage, Hunger, Absorption, Bad Omen and Raid Omen apply once *per tick* for their whole duration (three seconds of Saturation is +60 food). Fire Resistance and Water Breathing are banned for balance. [Why](Cooking#power-cook--5-ranks).
 
 ### Cap a skill
 
-```yaml
-Skills:
-    Mining:
-        Level_Cap: 0     # 0 = no limit
-```
-
-> **2.0 jars:** `settings.toml` → `[level_caps]`, one per skill, for example `level_cap_mining`.
+Settings → **Skill Level Caps** → the skill (`[level_caps]`, for example `level_cap_mining`). `0` means no cap. To cap the total of all your skills, use **General** → **Power Level Cap**.
 
 ### Other mods' items, blocks and mobs
 
-When a world starts, mcMMO reads the tags of every item and block another mod adds. A modded sword in `#minecraft:swords` is a sword for Swords and Serrated Strikes (its tier, which sets how many mobs the ability hits, comes from its durability against the vanilla swords'). A modded ore in `#c:ores` pays Mining XP by the tool it needs. A modded log or crop pays Woodcutting or Herbalism XP, and Green Thumb replants a modded crop from its own seed. A modded hostile mob pays combat XP. Vanilla blocks, items and mobs are never changed by this.
+When a world starts, mcMMO reads the tags other mods give their items and blocks. A modded sword in `#minecraft:swords` counts for Swords and Serrated Strikes (its tier, which sets how many mobs the ability hits, comes from its durability compared with the vanilla swords). A modded ore in `#c:ores` pays Mining XP by the tool it needs. A modded log pays Woodcutting XP and works with Tree Feller; a modded crop pays Herbalism XP, and Green Thumb replants it from its own seed. A modded hostile mob pays combat XP. Vanilla blocks, items and mobs are never changed by this.
+
+The XP those defaults pay, and their switches:
 
 ```yaml
-# experience.yml: the XP those defaults pay
+# experience.yml
 Mod_Defaults:
     Mining:
         Ore_Needs_Diamond_Tool: 2400
@@ -253,9 +199,9 @@ Mod_Defaults:
         Crop: 50
     Combat:
         Monster: 1.0
-# config.yml: the switches
+# config.yml
 Mod_Defaults:
-    Enabled: true          # false = another mod's content gets nothing unless a row or the mod's own file names it
+    Enabled: true          # false = other mods' content gets nothing unless a row or the mod's own file names it
     Bonus_Drops:
         Mining: true
         Woodcutting: true
@@ -264,101 +210,101 @@ Mod_Defaults:
     Salvage: true          # modded gear salvages for at most what its cheapest recipe used
 ```
 
-To set one modded block or mob yourself, add a row keyed by its **full id, in quotes**, where its vanilla cousins are listed: `"othermod:ruby_ore": 1500` under `Experience_Values.Mining`, `"othermod:ruby_ore": false` under `Bonus_Drops.Mining`, `"othermod:goblin": 2.5` under `Experience_Values.Combat.Multiplier`. A row always wins over the defaults, and a `0` or `false` row switches that one id off. A bare key such as `Ruby_Ore` means `minecraft:ruby_ore` only.
+**To set one modded block or mob yourself,** add a line with its **full id, in quotes**, next to its vanilla cousins: `"othermod:ruby_ore": 1500` under `Experience_Values.Mining`, `"othermod:ruby_ore": false` under `Bonus_Drops.Mining`, `"othermod:goblin": 2.5` under `Experience_Values.Combat.Multiplier`. Your line always wins, and a `0` or `false` line switches that one id off. A key without quotes and a namespace, such as `Ruby_Ore`, means `minecraft:ruby_ore` only.
 
-A mod (or a modpack's data pack) can also ship its own mcMMO values for its content, in `data/<namespace>/mcmmo/compat/*.json`. The order is: **your row**, then **the mod's file**, then **the tag defaults** above. Your row still wins, and a mod's file can never change a vanilla block, item or mob. The server log names every file read and every entry it skipped, under `mcMMO/ModCompat`. In game, [`/mcmmo inspect`](Commands#mcmmo-inspect) shows the value mcMMO uses for a block, item or mob and which of these it came from. Mod authors: the file's format is on [Mod Compatibility](Mod-Compatibility).
+For example, to make another mod's giant mushrooms work with **Tree Feller**, give the stem **and** the cap blocks Woodcutting XP (vanilla's mushroom stem pays 80 and its caps 70):
 
-Modded tools, weapons and armor work at the Repair and Salvage anvils too. Repair takes the material the item's own vanilla anvil repair takes (when that is several, the one its recipe uses). Salvage gives back at most what the cheapest crafting or smithing recipe for the item used, and needs the Salvage level that vanilla gear of the same material needs (a modded diamond sword needs the diamond level). An item no recipe makes from its repair material cannot be salvaged. A row in `repair.vanilla.yml` or `salvage.vanilla.yml` keyed by the item's full id, in quotes, wins over both the mod's file and these defaults. The server log sums it up under `mcMMO/ModGear`.
+```yaml
+Experience_Values:
+    Woodcutting:
+        "othermod:giant_shroom_stem": 80
+        "othermod:giant_shroom_cap": 70
+```
+
+Tree Feller cuts every connected block that pays Woodcutting XP, so both parts come down together.
+
+A mod (or a modpack's data pack) can also ship its own mcMMO values, in `data/<namespace>/mcmmo/compat/*.json` (format on [Mod Compatibility](Mod-Compatibility)). mcMMO uses **your line** first, then **the mod's file**, then **the tag defaults** above. A mod's file can never change a vanilla block, item or mob. The game log lists every file read and every entry skipped, under `mcMMO/ModCompat`. In game, [`/mcmmo inspect`](Commands#mcmmo-inspect) shows the value mcMMO uses for a block, item or mob, and where it came from.
+
+Modded tools, weapons and armour work at the Repair and Salvage anvils too. Repair uses the material the item's own vanilla anvil repair takes (if there are several, the one its recipe uses). Salvage gives back at most what the item's cheapest crafting or smithing recipe used, and needs the Salvage level vanilla gear of the same material needs (a modded diamond sword needs the diamond level). An item no recipe makes from its repair material can't be salvaged. A line in `repair.vanilla.yml` or `salvage.vanilla.yml` with the item's full id, in quotes, wins over the mod's file and these defaults. The game log sums it up under `mcMMO/ModGear`.
 
 ### Quieten it down
 
-`sounds.yml` has a per-event enable plus volume and pitch. `config.yml` has `Abilities.Messages` and per-skill `Anvil_Messages` / `Anvil_*_Sounds`. On **2.0 jars**, the ones on the settings screen (the master volume, `Abilities.Messages`, the anvil messages) are in `settings.toml` instead.
+Settings → **General** → **Master Sound Volume**, and Settings → **Effects** for the particles, fireworks and anvil messages. `sounds.yml` turns single sounds on and off and sets their volume and pitch. Settings → **Abilities** → **Ability Messages** stops the "you ready your tool" messages.
 
 ### Choose the language
 
+In `config.yml`:
+
 ```yaml
 General:
-    Locale: auto    # each player reads mcMMO in their own client's language
+    Locale: auto    # each player reads mcMMO in their own game language
 ```
 
-`auto` is the default and the right value for almost everyone. A language code sends that language to every player instead: `de`, `de_de` and `pt_br` all work, and `en` forces English. A config written before mcMMO had translations holds `en_US`, which was never read back then, so `en_US` means `auto`; the log says so once when it loads. A code mcMMO does not ship logs a warning and reads English. This setting covers the messages the server sends; the settings screens and advancement plaques always follow each player's own client. The 21 languages and how to fix a string are on [Translations](Translations).
+`auto` is the default and right for almost everyone. A language code sends that language to every player instead: `de`, `de_de` and `pt_br` all work, and `en` forces English. `en_US`, found in configs from before mcMMO had translations, means `auto`. A code mcMMO doesn't have logs a warning and uses English. This covers mcMMO's chat messages; the settings screen and advancement popups always use each player's own game language. The 21 languages, and how to fix a translation, are on [Translations](Translations).
 
 ---
 
 ## Anti-cheat: the exploit gates
 
-Every automated XP farm mcMMO knows how to refuse has a switch, all of them under `ExploitFix` in
-`experience.yml`. They are also the **Anti-Cheat** section of the [in-game settings screen](Optional-Integrations#the-in-game-settings-screen), which on **2.0 jars** means they live in `settings.toml` → `[anti_cheat]`, not in `experience.yml`.
+mcMMO refuses to pay XP for things that would otherwise be endless, unattended XP farms. Every check has a switch on Settings → **[Anti-Cheat](Settings#anti-cheat)** (in `settings.toml`: `[anti_cheat]`). On 2.0, changing them in `experience.yml` does nothing.
 
-They are on by default. Turning one off is not "cheating" in a singleplayer world — it is your
-world — but each one exists because the thing it blocks is otherwise unbounded and usually
-unattended.
+They're all on by default. Turning one off isn't "cheating" in your own singleplayer world; each one exists because what it blocks would otherwise pay forever.
 
-| Key | What it refuses |
+| Check (in `experience.yml`'s `ExploitFix` on older jars) | What it stops |
 |---|---|
-| `PlacedBlocks` | Gathering rewards for blocks you placed by hand. **The big one**: without it, one stack of ore is infinite Mining XP. Also the master switch for the three below, which share its bookkeeping. |
-| `LavaStoneAndCobbleFarming` | Mining XP for stone, cobblestone and basalt made by a lava generator. Obsidian is exempt — making it costs the lava source, so it cannot loop. |
-| `SnowGolemExcavation` | Excavation XP for snow a snow golem laid down. |
-| `PistonCheating` | Laundering a placed block by pushing it — the flag travels with the block. |
-| `EndermanEndermiteFarms` | Combat XP for an enderman that an endermite lured in. |
+| `PlacedBlocks` | Rewards for blocks you placed yourself. **The big one**: without it, one stack of ore is endless Mining XP. Also the master switch for the next three, which share its records. |
+| `LavaStoneAndCobbleFarming` | Mining XP for stone, cobblestone and basalt made by a lava generator. Obsidian is exempt: making it uses up the lava. |
+| `SnowGolemExcavation` | Excavation XP for snow a snow golem left behind. |
+| `PistonCheating` | Pushing a placed block with a piston to make it pay again: the "placed" mark moves with the block. |
+| `EndermanEndermiteFarms` | Combat XP for an enderman lured by an endermite. |
 | `COTWBreeding` | Husbandry XP for breeding your own Call of the Wild summons. |
 | `PreventArmorStandInteraction` / `PreventMannequinInteraction` | Combat XP for hitting a decoration. |
-| `Fishing` (+ `Fishing_ExploitFix_Options`) | Re-casting into the same spot forever, and Fishing XP and treasure for a catch landed within 1 second of the last (the fish and its orb are kept). |
-| `Movement` | Self-inflicted damage feeding fall and dodge XP in Parkour, Swimming and Flying. |
-| `TreeFellerReducedXP` | Full per-log XP when a whole tree comes down at once. |
-| `LimitTallPlantFarming` | XP from bone-mealed plants grown past natural height. |
+| `Fishing` (+ `Fishing_ExploitFix_Options`) | Fishing the same spot forever (from the 10th catch in one spot, the catch is taken away until you move 3 blocks), and Fishing XP and treasure for a catch landed within 1 second of the last (you keep the fish and its XP orb). |
+| `Movement` | Hurting yourself on purpose to earn Parkour, Swimming and Flying XP from falls and dodges. |
+| `TreeFellerReducedXP` | Full XP per log when a whole tree comes down at once. |
+| `LimitTallPlantFarming` | XP from bone-mealed plants grown taller than they naturally grow. |
 | `Combat.XPCeiling` | One enormous hit paying out a modded mob's whole health bar. |
-| `Stealth.Require_Movement_Input` | Sneak XP while you are being *carried* — a taped-down shift key on a boat. |
-| `Unarmored.*` | Environmental damage, and one mob paying you forever. |
-| `Husbandry.*` | Milking the same cow on a loop, and one handful of feed paying for a whole pen. |
-| `Cooking.Max_Cooks_Per_Hour` | An unattended smoker array. **Cooking's only gate**, because an item has no spawn origin — see [Cooking](Cooking#the-hourly-cook-cap) before raising it. |
+| `Stealth.Require_Movement_Input` | Sneak XP while you're being *carried*, like a taped-down shift key on a boat. |
+| `Unarmored.*` | Damage from cactus, fire and so on, and one mob paying you forever. |
+| `Husbandry.*` | Milking the same cow over and over, and one handful of food paying for a whole pen. |
+| `Cooking.Max_Cooks_Per_Hour` | An unattended smoker array. **Cooking's only check**: see [Cooking](Cooking#the-hourly-cook-cap) before raising it. |
 
-Separately, `Experience_Formula` scales combat XP by **where a mob came from**:
+Combat XP also depends on **where a mob came from**. All but the last are on Settings → **Anti-Cheat** (the **XP From … Mobs** settings); `Player_Tamed` is in `experience.yml`:
 
 ```yaml
 Experience_Formula:
     Mobspawners:
         Multiplier: 0     # a spawner grinder pays nothing
     Eggs:
-        Multiplier: 0     # spawn-egg / /summon mobs
+        Multiplier: 0     # spawn-egg and /summon mobs
     Nether_Portal:
         Multiplier: 0     # portal and structure-placed mobs
     Breeding:
         Multiplier: 1.0   # bred animals pay in full
     Player_Tamed:
-        Multiplier: 0     # a creature a player tamed, when none of the above applies
+        Multiplier: 0     # a creature someone tamed, when none of the above applies
 ```
 
-On 2.0 jars, a swing at **your own** pet pays no XP and gets no mcMMO bonus damage whatever `Player_Tamed` says, as
-in upstream mcMMO. `Player_Tamed` covers every other hit on a tamed creature: an arrow into your own pet, or a
-friend's pet on LAN. Killing a tamed creature never counts for Hunter. **v1.5.2 and older** have no `Player_Tamed` key
-and pay full combat XP for hitting a tamed creature, your own pets included.
-
-> **Note for existing worlds:** `ExploitFix.PlacedBlocks` is a new key, so it is added to your
-> existing `experience.yml` automatically the next time you load a world. `PreventPluginNPCInteraction`
-> was removed — it guarded against Bukkit NPC plugins, which cannot exist here. If your config still
-> has that line it is simply ignored, and deleting it is safe.
+Hitting **your own** pet never pays XP or gets mcMMO bonus damage, whatever `Player_Tamed` says (as in the original mcMMO). `Player_Tamed` covers every other hit on a tamed creature: an arrow into your own pet, or a friend's pet on LAN. Killing a tamed creature never counts for Hunter.
 
 ---
 
-## When to expect a change to take effect
+## When does a change take effect?
 
-Most values are read **once at load time**, so:
+Most values are read **once, when a world loads**:
 
-- **Hand-edited YAML** — takes effect on the **next world load**.
-- **`settings.toml`** (2.0 jars), edited by hand or from the in-game screen — **next world load**.
-- **Mod Menu + Cloth Config edits** (v1.5.2 and older) — written straight back to the YAML on disk, and likewise take effect on the **next world load**, not instantly.
-
-A few things (`/mcability`, `/mcrefresh`) are runtime toggles and apply immediately.
+- **Settings screen or `settings.toml`**: the next time you load a world.
+- **A `.yml` file edited by hand**: the next time you load a world.
+- **`/mcability` and `/mcrefresh`** apply instantly.
 
 ---
 
 ## Configs from mcMMO 1.x
 
-mcMMO 2.0 does not read a 1.x config. It moves the whole 1.x `config/mcmmo/` folder aside to `config/mcmmo-1.x-backup/` and writes fresh files, so there are no renamed or moved keys to carry over. [Installation](Installation#from-mcmmo-1x-to-20--a-clean-break) has the details and the way back. Copy any tuning you want to keep from the backup by hand.
+mcMMO 2.0 doesn't read a 1.x config. It moves the whole old `config/mcmmo/` folder to `config/mcmmo-1.x-backup/` and writes fresh files. Copy any values you want to keep from the backup by hand, into `settings.toml` for anything on [Settings](Settings#every-setting) and into the `.yml` files for the rest. Details and the way back: [Installation](Installation#from-mcmmo-1x-to-20--a-clean-break).
 
 ---
 
-## Validation
+## Mistakes in a file
 
-Invalid values are handled rather than crashing where possible — an invalid `Experience_Formula.Curve` resets to `LINEAR`, for instance. But **invalid values in `Linear_Values` / `Exponential_Values` will stop mcMMO from starting** and print an error in the console. Check the log first if the mod seems to have done nothing at all.
+mcMMO handles most bad values instead of crashing: an unknown `Experience_Formula.Curve`, for example, goes back to `LINEAR`. But **bad values in `Linear_Values` or `Exponential_Values` stop mcMMO from starting**, with an error in the log. If mcMMO seems to do nothing at all, check `logs/latest.log` first.

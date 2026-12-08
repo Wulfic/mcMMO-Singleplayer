@@ -129,7 +129,7 @@ Two more gates are structural rather than config keys:
 - **[Hunter's spawn-origin gate](Hunter#the-spawn-origin-gate)** — spawner, bred, spawn-egg, `/summon` and structure-spawned creatures pay Hunter nothing, and never advance Mob Mastery or Trophy Hunter. The marker is persisted, so it survives a world reload and survives a mob converting into another mob.
 - **[Husbandry requires a real player](Husbandry#what-deliberately-pays-nothing)** mid-interaction with the animal for every harvest verb, which is what keeps an AFK dispenser-and-hopper wool farm worth zero. There is no toggle for it on purpose.
 
-There is also a **diminishing-returns** system, and `Skills.Herbalism.Prevent_AFK_Leveling` (shipped on), which stops crops harvested **from horseback** paying XP.
+There is also a **diminishing-returns** system, and **Herbalism: Prevent AFK Leveling** (Settings → General, shipped on), which stops crops harvested **from horseback** paying XP.
 
 > **Two entries in the `Diminished_Returns.Threshold` table aren't decorative.** Most skills sit far out of the throttle's reach, but a T4 boss at ~1,500 XP means fourteen [Hunter](Hunter) kills in ten minutes trips the 20,000 threshold — unreachable by hand, trivial for a farm. [Cooking](Cooking) reaches it the same way, off a smoker array. Both are at the same 20,000 as their neighbours; don't tidy them on the assumption they're inert.
 

@@ -4,6 +4,8 @@
 
 **Getting started**
 - [Installation](Installation)
+- [FAQ](FAQ)
+- [Settings](Settings)
 - [Commands](Commands)
 - [Troubleshooting](Troubleshooting)
 
@@ -23,6 +25,7 @@
 - [Translations](Translations)
 - [Optional Integrations](Optional-Integrations)
 - [Differences from mcMMO](Differences-from-mcMMO)
+- [Older Versions](Older-Versions)
 
 **Development**
 - [Building from Source](Building-from-Source)

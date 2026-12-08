@@ -220,7 +220,7 @@ The reserved backstop is a rolling per-mob-per-hour cap, **deliberately not buil
 | `advanced.yml` | `Skills.Hunter.MobMastery.Ranged_Damage_Multiplier` |
 | `advanced.yml` | `Skills.Hunter.TrophyHunter.ChanceMax` |
 | `skillranks.yml` | `Hunter.TrophyHunter`, `Hunter.QuarrySense` |
-| `config.yml` | `Skills.Hunter.Level_Cap`, `Enabled_For_PVE`, `Enabled_For_PVP` |
+| `config.yml` | `Skills.Hunter.Enabled_For_PVE`, `Enabled_For_PVP` (the level cap is on Settings → Skill Level Caps, `level_cap_hunter`) |
 
 > ⚠️ `Enabled_For_PVP: false` does not merely mute a bonus — Hunter's whole subject is the target's identity, so turning it off means player kills stop feeding the skill at all. That's the right answer for a single-player port, and it's stated here so nobody reads it as an oversight.
 

@@ -98,10 +98,10 @@ Reflects a small amount of damage back at whatever just punched you, while unarm
 | File | Section |
 |---|---|
 | `experience.yml` | `Experience_Values.Unarmored.Damage_Taken` |
-| `experience.yml` | `ExploitFix.Unarmored.{Require_Living_Attacker,Max_Awards_Per_Attacker}` |
+| `settings.toml` | `[anti_cheat]` `exploit_fix_unarmored_require_living_attacker`, `exploit_fix_unarmored_max_awards_per_attacker` (Settings → Anti-Cheat) |
 | `advanced.yml` | `Skills.Unarmored.IronSkin.Armor_Points` — the four tier values |
 | `advanced.yml` | `Skills.Unarmored.ThornySkin.MaxReflectDamage` |
 | `skillranks.yml` | `Unarmored.*` — which level each tier unlocks at |
-| `config.yml` | `Skills.Unarmored.Level_Cap` |
+| `settings.toml` | `[level_caps]` `level_cap_unarmored` (Settings → Skill Level Caps) |
 
 Iron Skin's four **ranks** are the four armour **tiers**, so a breakpoint moves in `skillranks.yml` only — the two files never need to be kept in step.

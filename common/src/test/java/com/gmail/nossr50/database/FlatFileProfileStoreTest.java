@@ -109,6 +109,47 @@ class FlatFileProfileStoreTest {
         }
     }
 
+    /**
+     * The wiki tells a player who updated to 2.0 that copying their world's
+     * {@code mcmmo-1.x-backup/players/<uuid>.yml} into {@code mcmmo/players/} brings their levels back
+     * (TODO.md §102). That holds only while 2.x reads v1.5.2's file shape: every non-child skill under
+     * its v1.5.2 constant name. The names are typed out here, as v1.5.2 wrote them (tag
+     * {@code mc26.3-v1.5.2}), not derived from today's enum, so a renamed skill fails this test instead of
+     * silently zeroing a restored level. A renamed cooldown key (v1.5.2's placeholder super abilities) is
+     * the one loss, and a cooldown is not progress.
+     */
+    @Test
+    void aProfileWrittenByV152LoadsEveryLevelAndXp(@TempDir Path dir) throws Exception {
+        final List<String> v152NonChildSkills = List.of("ALCHEMY", "ARCHERY", "AXES", "COOKING", "CROSSBOWS",
+                "EXCAVATION", "FISHING", "FLYING", "HERBALISM", "HUNTER", "HUSBANDRY", "MACES", "MINING", "PARKOUR",
+                "REPAIR", "SPEARS", "STEALTH", "SWIMMING", "SWORDS", "TAMING", "TRIDENTS", "UNARMED", "UNARMORED",
+                "WOODCUTTING");
+        final UUID uuid = UUID.randomUUID();
+        final StringBuilder file = new StringBuilder()
+                .append("uuid: ").append(uuid).append("\nname: Restored\nlastLogin: 1764000000000\n")
+                .append("scoreboardTipsShown: 0\nskills:\n");
+        for (int i = 0; i < v152NonChildSkills.size(); i++) {
+            file.append("  ").append(v152NonChildSkills.get(i)).append(": ").append(100 + i).append('\n');
+        }
+        file.append("experience:\n");
+        for (int i = 0; i < v152NonChildSkills.size(); i++) {
+            file.append("  ").append(v152NonChildSkills.get(i)).append(": ").append(i + 0.5).append('\n');
+        }
+        file.append("cooldowns:\n  BERSERK: 0\n  TRIDENTS_SUPER_ABILITY: 0\n")
+                .append("data:\n  CHIMAERA_WING_DATS: 0\nkills:\n  minecraft:zombie: 12\n");
+        Files.writeString(dir.resolve(uuid + ".yml"), file);
+
+        final PlayerProfile profile = new FlatFileProfileStore(dir).loadProfile(uuid, "Restored", STARTING_LEVEL);
+
+        assertEquals(v152NonChildSkills, SkillTools.NON_CHILD_SKILLS.stream().map(Enum::name).sorted().toList(),
+                "2.x's saved skills differ from v1.5.2's: update the list and the wiki's restore answer");
+        for (int i = 0; i < v152NonChildSkills.size(); i++) {
+            final PrimarySkillType skill = PrimarySkillType.valueOf(v152NonChildSkills.get(i));
+            assertEquals(100 + i, profile.getSkillLevel(skill), () -> skill + " level lost on restore");
+            assertEquals((float) (i + 0.5), profile.getSkillXpLevelRaw(skill), () -> skill + " XP lost on restore");
+        }
+    }
+
     @Test
     void anUnknownSkillKeyIsIgnoredOnReadAndNotWrittenBack(@TempDir Path dir)
             throws Exception {
