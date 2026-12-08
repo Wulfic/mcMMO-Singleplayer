@@ -121,9 +121,9 @@ A spear's jab already hits every mob along your aim inside its reach (2 to 4.5 b
 > you're sneaking or riding something. Because readying is step 1 of 2, that one rule switches off
 > **every** super ability at once — and a torch in the off hand is simply how people mine, so the
 > feature silently vanishes for the players most likely to want it. This port ships that rule
-> **disabled**. Set `Abilities.Activation.Offhand_Blocks_Readying: true` in `config.yml` (on 26.x
-> jars, `abilities_activation_offhand_blocks_readying` in `settings.toml`; or the Abilities section of
-> the settings screen) if you want upstream's behaviour; with it on, mcMMO tells you
+> **disabled**. Switch on Settings → **Abilities** → **Off-Hand Item Blocks Readying**
+> (`abilities_activation_offhand_blocks_readying` in `settings.toml`; `Abilities.Activation.Offhand_Blocks_Readying`
+> in `config.yml` on v1.5.2 and older) if you want upstream's behaviour; with it on, mcMMO tells you
 > once every five minutes when your off hand eats a ready, so it can't be silent.
 >
 > Either way the off-hand slot is **never** a tool slot: a pickaxe there readies nothing. mcMMO only
@@ -250,8 +250,8 @@ Abilities:
 
 - **`/mcability`** — toggles readying and activation for you, right now. The build-mode switch.
 - **`/mcrefresh`** — clears all your cooldowns and cancels any active ability. **Op level 2**: it removes the entire cost model of the super abilities, so it sits with `/addxp` rather than with `/mcability`.
-- **`Abilities.Enabled: false`** in `config.yml` — off globally.
-- **`coreskills.yml`** — set a skill's `Enabled: false` and its super ability can no longer be readied or activated, along with the rest of the skill. There is **no per-sub-skill switch**, so this cannot remove one super ability while leaving its skill intact; to do that, push its unlock level out of reach in `skillranks.yml`. See [Configuration](Configuration#turn-a-whole-skill-off).
+- Settings → **Abilities** → **Super Abilities Enabled** (`abilities_enabled` in `settings.toml`) — off globally.
+- Settings → **Skills** — switch a skill off and its super ability can no longer be readied or activated, along with the rest of the skill. There is **no per-sub-skill switch**, so this cannot remove one super ability while leaving its skill intact; to do that, push its unlock level out of reach in `skillranks.yml`. See [Configuration](Configuration#turn-a-whole-skill-off).
 
 ---
 

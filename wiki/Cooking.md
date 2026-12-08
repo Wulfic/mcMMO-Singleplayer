@@ -70,7 +70,7 @@ Both are therefore `0` under `Craft` **and only under `Craft`**. One flat sectio
 
 ## The hourly cook cap
 
-`experience.yml` → `ExploitFix.Cooking.Max_Cooks_Per_Hour`, default **1200**.
+Settings → **Anti-Cheat** → **Cooking: Max Paid Cooks Per Hour** (`settings.toml`: `exploit_fix_cooking_max_cooks_per_hour`; `experience.yml` → `ExploitFix.Cooking.Max_Cooks_Per_Hour` on v1.5.2 and older), default **1200**.
 
 > ### ⚠️ This is the only anti-farm gate Cooking has.
 
@@ -211,12 +211,12 @@ Shows your level and XP, then the live value of whichever passives you have unlo
 |---|---|
 | `experience.yml` → `Experience_Values.Cooking.Cook` | XP per furnace/smoker/campfire input |
 | `experience.yml` → `Experience_Values.Cooking.Craft` | XP per crafted item — ⚠️ keep the four `0` rows at 0 |
-| `experience.yml` → `ExploitFix.Cooking.Max_Cooks_Per_Hour` | The anti-farm cap; 0 disables |
+| Settings → Anti-Cheat → **Cooking: Max Paid Cooks Per Hour** (`exploit_fix_cooking_max_cooks_per_hour`) | The anti-farm cap; 0 disables |
 | `advanced.yml` → `Skills.Cooking.MasterChef.ChanceMax` | Second-helping chance ceiling |
 | `advanced.yml` → `Skills.Cooking.PowerCook.Seconds_Per_Rank` | Effect duration ladder |
 | `advanced.yml` → `Skills.Cooking.KitchenEfficiency.Multiplier_Per_Rank` | Burn-time ladder |
 | `skillranks.yml` → `Cooking` | Unlock levels, both ladders |
 | `config.yml` → `Skills.Cooking.Power_Cook_Effects` | Which food grants which effect |
 | `config.yml` → `Bonus_Drops.Cooking` | Which results Master Chef may double |
-| `config.yml` → `Skills.Cooking.Level_Cap` | 0 = no limit |
-| `coreskills.yml` → `Cooking.Enabled` | Turn the whole skill off |
+| Settings → Skill Level Caps → **Cooking** (`level_cap_cooking`) | 0 = no limit |
+| Settings → Skills → **Cooking** (`cooking_enabled`) | Turn the whole skill off |

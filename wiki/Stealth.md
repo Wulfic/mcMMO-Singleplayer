@@ -35,7 +35,7 @@ The reference speed is derived as vanilla walk speed (4.317) × the `sneaking_sp
 
 ### The anti-AFK gate
 
-`experience.yml` → `ExploitFix.Stealth.Require_Movement_Input: true`
+Settings → **Anti-Cheat** → **Stealth: Require Real Movement Input**, on by default (`settings.toml`: `exploit_fix_stealth_require_movement_input`; `experience.yml` → `ExploitFix.Stealth.Require_Movement_Input` on v1.5.2 and older)
 
 Sneak-distance is the most farmable XP source in the mod — a taped-down shift key in a water current, on a moving boat, or on a piston loop all change your position without you being at the keyboard.
 
@@ -101,8 +101,8 @@ Because it's item-triggered rather than tool-readied, it does **not** use the tw
 | File | Section |
 |---|---|
 | `experience.yml` | `Experience_Values.Stealth.Sneak` — baseline and reference speed |
-| `experience.yml` | `ExploitFix.Stealth.Require_Movement_Input` |
+| `settings.toml` | `[anti_cheat]` `exploit_fix_stealth_require_movement_input` (Settings → Anti-Cheat) |
 | `advanced.yml` | `Skills.Stealth.{Padfoot,Assassin,SmokeBomb}` |
 | `skillranks.yml` | `Stealth.*` — unlock levels |
-| `config.yml` | `Skills.Stealth` — level cap, `Smoke_Bomb_Item` |
-| `config.yml` | `Abilities.Cooldowns.Smoke_Bomb` |
+| `config.yml` | `Skills.Stealth.Smoke_Bomb_Item` (the level cap is `level_cap_stealth`, Settings → Skill Level Caps) |
+| `settings.toml` | `[abilities]` `cooldown_smoke_bomb` (Settings → Abilities) |

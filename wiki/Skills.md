@@ -16,7 +16,7 @@ Your **power level** is the sum of all skill levels except the two child skills:
 >
 > **The eight "Limit Break" sub-skills are off by default.** They are implemented — each grants a flat **+1 damage per rank**, from +1 at level 100 up to +10 at level 1000 — but they ship **disabled**, because against mobs that bonus is not nerfed the way it is against an armoured player in multiplayer, and +10 is more than a diamond sword's base damage.
 >
-> While they are off they are **completely invisible**: no damage, no `/mcstats` entry, no rank plaques. Nothing nags you about a mechanic you aren't using. Turn them on in **Settings → Abilities → Limit Break**, or set `Skills.General.LimitBreak.AllowPVE: true` in `advanced.yml`.
+> While they are off they are **completely invisible**: no damage, no `/mcstats` entry, no rank plaques. Nothing nags you about a mechanic you aren't using. Turn them on in **Settings → Abilities → Limit Break**, or set `skills_general_limit_break_allow_pve = true` in `settings.toml` (`Skills.General.LimitBreak.AllowPVE` in `advanced.yml` on v1.5.2 and older).
 >
 > ⚠️ Once enabled, the bonus applies to **every non-player entity** — so if you run mods that add humanoid NPCs, those NPCs take the full bonus damage from your hits too.
 
@@ -80,7 +80,7 @@ Earn XP by harvesting crops and plants, with any tool or none. Shroomlight and n
 
 Unlock levels are RetroMode, the shipped default; in Standard mode divide by ten.
 
-> **Note:** harvesting crops **from horseback pays no XP** (`Skills.Herbalism.Prevent_AFK_Leveling`, shipped on). This is an anti-AFK gate, not a bug.
+> **Note:** harvesting crops **from horseback pays no XP** (Settings → General → **Herbalism: Prevent AFK Leveling**, shipped on). This is an anti-AFK gate, not a bug.
 
 **Hylian Luck and Shroom Thumb have no rank ladder** and deliberately no `skillranks.yml` entry — they are gated by a chance that scales with Herbalism rather than by an unlock level. The same call Mob Mastery and Roll made.
 
@@ -437,7 +437,7 @@ Earn XP by brewing potions.
 
 > **Cooking is [Smelting](#smelting-child)'s other half.** The two share the furnace and split it by **input** — ore pays Smelting, food pays Cooking, and never both.
 
-> ⚠️ **Cooking has one anti-farm gate and only one: `ExploitFix.Cooking.Max_Cooks_Per_Hour`, default 1200 items.** An item has no spawn origin, so a hopper-fed smoker array pays exactly like a hand-fed one and none of the checks other skills use apply. 1200 is roughly two continuously-running smokers. Cooks past the cap still cook; they pay nothing, and you are told once per hour when that starts. [Details](Cooking#the-hourly-cook-cap).
+> ⚠️ **Cooking has one anti-farm gate and only one: the hourly cook cap (Settings → Anti-Cheat → **Cooking: Max Paid Cooks Per Hour**), default 1200 items.** An item has no spawn origin, so a hopper-fed smoker array pays exactly like a hand-fed one and none of the checks other skills use apply. 1200 is roughly two continuously-running smokers. Cooks past the cap still cook; they pay nothing, and you are told once per hour when that starts. [Details](Cooking#the-hourly-cook-cap).
 
 ---
 

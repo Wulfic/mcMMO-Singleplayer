@@ -71,6 +71,8 @@ At the shipped rates, a RetroMode level-1000 Husbandry is roughly **51 hours** o
 
 ### `ExploitFix.Husbandry.Harvest_Cooldown_Seconds` (default `300`)
 
+*Settings → Anti-Cheat → **Husbandry: Harvest Cooldown (sec)**; in `settings.toml`, `exploit_fix_husbandry_harvest_cooldown_seconds`.*
+
 **How long one animal must wait before it can pay a harvest award again.** Set to 0 to disable.
 
 It covers **milking and brushing, and only those two**, because they are the only harvest verbs vanilla rate-limits by nothing whatsoever. Right-clicking a cow with a bucket is free and infinitely repeatable on the *same* cow — unmitigated it would be the fastest XP in the mod. Brushing an armadillo *looks* rate-limited and is not: the brush loot table has no conditions and never touches the armadillo's scute-shed timer, which governs only the passive shed.
@@ -80,6 +82,8 @@ It covers **milking and brushing, and only those two**, because they are the onl
 The cooldown counts **world ticks**, not wall-clock time — pausing the game does not drain it.
 
 ### `ExploitFix.Husbandry.Breed_Xp_Awards_Per_Window` (default `8`) and `Breed_Xp_Award_Window_Seconds` (default `30`)
+
+*Settings → Anti-Cheat → **Husbandry: Paid Breedings Per Window** and **Husbandry: Breeding Window (sec)**; in `settings.toml`, `exploit_fix_husbandry_breed_xp_awards_per_window` and `exploit_fix_husbandry_breed_xp_award_window_seconds`.*
 
 **How many breedings pay Husbandry XP in a given window.** Set either to 0 to disable the cap.
 
@@ -237,9 +241,9 @@ Why a goat horn and not a breeding item: feeding animals is this skill's core lo
 | File | Section |
 |---|---|
 | `experience.yml` | `Experience_Values.Husbandry.*` — the six verbs and the breeding table |
-| `experience.yml` | `ExploitFix.Husbandry.Harvest_Cooldown_Seconds` |
+| `settings.toml` | `[anti_cheat]` `exploit_fix_husbandry_*`: the harvest cooldown and the breeding cap (Settings → Anti-Cheat) |
 | `advanced.yml` | `Skills.Husbandry.*` — one block per sub-skill |
 | `skillranks.yml` | `Husbandry.*` — unlock levels |
 | `treasures.yml` | `Husbandry:` — the Hidden Bounty table |
-| `config.yml` | `Skills.Husbandry.Level_Cap`, `Skills.Husbandry.Herdsmans_Call_Item` |
-| `config.yml` | `Abilities.Cooldowns.Herdsmans_Call`, `Abilities.Max_Seconds.Herdsmans_Call` |
+| `config.yml` | `Skills.Husbandry.Herdsmans_Call_Item` (the level cap is `level_cap_husbandry`, Settings → Skill Level Caps) |
+| `config.yml` | `Abilities.Max_Seconds.Herdsmans_Call` (the cooldown is `cooldown_herdsmans_call`, Settings → Abilities) |
