@@ -190,6 +190,13 @@ since session 148) then fast-forward push `wiki/`, `master-docs.py --force` + pu
   "Fishing: Over-Fish Limit" tooltip says catch quality drops; the code confiscates the catch.
 - **M3 backup (before any push):** live wiki `c9f5b2716` mirrored to `C:/Users/tyler/Repos/mcMMO-wiki-backup-2026-12-08.git`
   + `.bundle` ("complete history", head `c9f5b2716`, fsck clean).
+- **M3 RESULT (2026-12-08): ✅ DONE.** `054d4ff00` pushed to `mc/26.x`; CI 48015624956 green (gate 1 on 26.1.2 / 26.2 /
+  26.3, jars), release **skipped**, `v2.0.0+26.1-26.3` still Latest. Live wiki `c9f5b27 → fab01a2`, a fast-forward; its
+  staged tree equalled `054d4ff00:wiki/` blob for blob (20 files: 17 changed, 3 added, 0 removed). `master`
+  `946f15b1e → ed5dd94ca` by `master-docs.py --force` (dry run first: add 3, change 17, remove 0), pushed fast-forward.
+  Read back: wiki Home, Settings, FAQ, Older-Versions, Installation, Troubleshooting serve 200 with the new text.
+  **Undo:** wiki = `git revert fab01a2` in a wiki clone + push (backup above); `mc/26.x` = revert `054d4ff00`; `master`
+  = re-run `master-docs.py` from the reverted band. Never a force push.
 
 ---
 
