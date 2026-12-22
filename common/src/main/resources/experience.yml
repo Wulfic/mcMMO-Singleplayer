@@ -1193,6 +1193,9 @@ Experience_Values:
             Spider: 2.0
             Giant: 4.0
             Zombie: 2.0
+            # Frostbite (Minecraft 26.4+): a zombie variant (net.minecraft.world.entity.monster.zombie), so Zombie's 2.0.
+            # A monster with no row pays ZERO combat XP (CombatMultiplierCoverageTest). Starting value, 2026-12-22.
+            Frostbite: 2.0
             Slime: 2.0
             Ghast: 3.0
             Happy_Ghast: 1.0

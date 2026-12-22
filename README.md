@@ -7,8 +7,8 @@ plugin platform.
 
 | | |
 |---|---|
-| **Minecraft** | 26.1 – 26.3 on **2.0**, the current line; 1.21.11 **frozen** at v1.5.2; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — see [Supported versions](#supported-versions) |
-| **Mod loader** | **Fabric**, **Quilt**, **NeoForge** or **Forge** on 26.1 – 26.3, one jar for all four; Fabric only on 1.21.x |
+| **Minecraft** | 26.1 – 26.4.1 on **2.1**, the current line; 1.21.11 **frozen** at v1.5.2; 1.21 – 1.21.10 on the **archived** v1.4.0 jars — see [Supported versions](#supported-versions) |
+| **Mod loader** | **Fabric**, **NeoForge** or **Forge** on 26.1 – 26.4.1, and **Quilt** on 26.1 – 26.3 (not yet on 26.4), one jar for all of them; Fabric only on 1.21.x |
 | **Required mods** | Fabric and Quilt: Fabric API + Forge Config API Port · Forge: Forge Config API Port · NeoForge: none |
 | **Java** | **25+** on 26.x, which is Minecraft's own requirement there; 21+ on 1.21.x |
 | **License** | GPL‑3.0‑only (inherited from upstream mcMMO) |
@@ -29,6 +29,7 @@ the same file goes into a Fabric, Quilt, NeoForge or Forge `mods/` folder.
 
 | Minecraft | Jar file |
 |---|---|
+| **26.4 – 26.4.1** | `mcmmo-<version>+26.4-26.4.1-Fabric-Forge-NeoForge.jar` (no Quilt yet, see below) |
 | **26.3** | `mcmmo-<version>+26.3-Fabric-Quilt-Forge-NeoForge.jar` |
 | **26.2** | `mcmmo-<version>+26.2-Fabric-Quilt-Forge-NeoForge.jar` |
 | **26.1 – 26.1.2** | `mcmmo-<version>+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar` |
@@ -38,6 +39,10 @@ with, are on the wiki's [Installation → Supported versions](../../wiki/Install
 Pick the jar whose name contains your Minecraft version; the name is the whole answer. The jar also
 declares the same versions in each loader's own metadata, which the loader **enforces**: a mismatched
 install is stopped at startup with a clear message instead of misbehaving quietly.
+
+**Quilt on 26.4:** not yet. Every Fabric API and Forge Config API Port build for 26.4 needs Fabric Loader 0.20, and no
+Quilt Loader can stand in for that version yet, so Quilt refuses the 26.4 jar at startup. That jar's name leaves Quilt
+out for that reason. Quilt on 26.1 – 26.3 is unchanged. Support comes back once Quilt can run it.
 
 ### Frozen and archived jars
 
@@ -66,7 +71,7 @@ removed.
 Minecraft **1.21.10 and older are not supported** by current development — `1.21` through
 `1.21.10` are served by the **archived** jars above, whose final release is v1.4.0 and whose jars
 stay downloadable. Below `1.21` there has never been a build. The whole `26.x` line **is** current:
-the three 2.0 jars cover `26.1`, `26.1.1`, `26.1.2`, `26.2` and `26.3`.
+the four 2.1 jars cover `26.1`, `26.1.1`, `26.1.2`, `26.2`, `26.3`, `26.4` and `26.4.1`.
 
 ### What differs between bands
 
@@ -401,10 +406,10 @@ folder resets progression for that world only.
 
 Requires **JDK 25**. The current line, `mc/26.x`, is one [Stonecutter](https://stonecutter.kikugie.dev/)
 build: a loader‑free `common` project plus `fabric`, `neoforge` and `forge`, each with a node per
-Minecraft line (`26.1.2`, `26.2`, `26.3`). Quilt runs the Fabric jar.
+Minecraft line (`26.1.2`, `26.2`, `26.3`, `26.4.1`). Quilt runs the Fabric jar (not on `26.4.1`, which no Quilt Loader runs yet).
 
 ```bash
-./gradlew releaseJars                   # the three release jars, every loader in each, into build/release/
+./gradlew releaseJars                   # the four release jars, every loader in each, into build/release/
 ./gradlew :common:26.3:test             # one project's suite on one node
 ./gradlew :fabric:26.3:runServer        # a dev server for one loader and node
 ```
@@ -418,7 +423,7 @@ the build. More on the wiki's [Building from Source](../../wiki/Building-from-So
 
 | Branch | Minecraft | |
 |---|---|---|
-| `mc/26.x` | 26.1 – 26.3 | **current**: Fabric, Quilt, NeoForge and Forge, released as `v<version>+26.1-26.3` |
+| `mc/26.x` | 26.1 – 26.4.1 | **current**: Fabric, NeoForge and Forge, and Quilt on 26.1 – 26.3, released as `v<version>+26.1-26.4.1` |
 | `master` | — | **documentation only** (README, `BANDS.md`, the wiki); its 26.3 v1.5.2 code is kept at tag `mc26.3-v1.5.2` |
 | `mc/26.2`, `mc/26.1.2` | 26.2; 26.1 – 26.1.2 | **archived**: replaced by 2.0; their v1.5.2 releases were removed, the branches and tags kept |
 | `mc/1.21.11` | 1.21.11 | frozen at v1.5.2, Fabric only |
@@ -428,7 +433,7 @@ Fixes and features go to `mc/26.x` only. A frozen or archived branch is kept, no
 further fixes; its releases stay downloadable, except the three 26.x v1.5.2 releases that 2.0 replaced. The `1.21.x` branches pin `yarn_mappings`; the
 `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1`.
 
-From 2.0, one release carries all three jars, tagged `v<version>+26.1-26.3`. The frozen branches'
+From 2.1, one release carries all four jars, tagged `v<version>+26.1-26.4.1` (2.0 was `+26.1-26.3`, three jars). The frozen branches'
 releases were one per Minecraft line, tagged `mc<minecraft version>-v<mod version>`.
 
 ---

@@ -26,8 +26,6 @@ import com.gmail.nossr50.util.skills.SkillGating;
 import com.gmail.nossr50.util.skills.SkillTools;
 import com.gmail.nossr50.loader.LoaderEvents;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -42,6 +40,10 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.minecraft.commands.Commands;
+//? if >=26.4 {
+/*import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
+*///?}
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
@@ -142,8 +144,13 @@ public final class McMMOCommands {
      * difference to the <em>argument</em> on the next line — one token instead of an import, a type
      * and a call. Naming the concrete type here bought nothing and made this file diverge per band.
      */
+    // 26.4 removed Commands.LEVEL_*; 26.3's LEVEL_GAMEMASTERS was exactly this Require (javap of its <clinit>).
     static final Predicate<CommandSourceStack> CHEAT_COMMAND =
+            //? if >=26.4 {
+            /*Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
+            *///?} else {
             Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
+            //?}
 
     @VisibleForTesting
     static void registerAll(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -152,8 +159,8 @@ public final class McMMOCommands {
         dispatcher.register(literal("mcmmo").executes(ctx -> info(ctx.getSource())).then(InspectCommand.node()));
         dispatcher.register(literal("mcstats")
                 .executes(ctx -> stats(ctx.getSource()))
-                .then(skillScreen(argument("skill", StringArgumentType.word()).suggests(skillOnlySuggestions()),
-                        ctx -> StringArgumentType.getString(ctx, "skill"))));
+                .then(skillScreen(argument("skill", CommandArgs.word()).suggests(skillOnlySuggestions()),
+                        ctx -> CommandArgs.getString(ctx, "skill"))));
         registerSkillCommands(dispatcher);
         // Also ungated on purpose: /mcability only ever RESTRICTS the caller (it is the build-mode
         // switch that stops Super Breaker firing while you place blocks). Gating a self-imposed
@@ -168,16 +175,16 @@ public final class McMMOCommands {
 
         dispatcher.register(literal("addlevels")
                 .requires(CHEAT_COMMAND)
-                .then(argument("skill", StringArgumentType.word())
+                .then(argument("skill", CommandArgs.word())
                         .suggests(skillSuggestions())
-                        .then(argument("amount", IntegerArgumentType.integer(1))
+                        .then(argument("amount", CommandArgs.integer(1))
                                 .executes(McMMOCommands::addLevels))));
 
         dispatcher.register(literal("addxp")
                 .requires(CHEAT_COMMAND)
-                .then(argument("skill", StringArgumentType.word())
+                .then(argument("skill", CommandArgs.word())
                         .suggests(skillSuggestions())
-                        .then(argument("amount", IntegerArgumentType.integer(1))
+                        .then(argument("amount", CommandArgs.integer(1))
                                 .executes(McMMOCommands::addXp))));
     }
 
@@ -187,15 +194,15 @@ public final class McMMOCommands {
      * the command the player is already typing). One builder, so the two spellings cannot drift apart.
      */
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T skillScreen(
-            T node, Function<CommandContext<CommandSourceStack>, String> token) {
+            T node, Function<CommandContext<?>, String> token) {
         return node.executes(ctx -> statsForSkill(ctx.getSource(), token.apply(ctx)))
                 .then(literal("keep").executes(ctx -> keepXpUpdates(ctx.getSource(), token.apply(ctx))))
                 // TODO.md 88.D: one sub-skill's page. Brigadier tries the "keep" literal first, and no sub-skill's
                 // token is "keep" (SubSkillTokensTest).
-                .then(argument(SUB_SKILL_ARG, StringArgumentType.word())
+                .then(argument(SUB_SKILL_ARG, CommandArgs.word())
                         .suggests(subSkillSuggestions(token))
                         .executes(ctx -> subSkillPage(ctx.getSource(), token.apply(ctx),
-                                StringArgumentType.getString(ctx, SUB_SKILL_ARG))));
+                                CommandArgs.getString(ctx, SUB_SKILL_ARG))));
     }
 
     /** The argument after the skill in {@code /mcstats mining blast-mining} and {@code /mining blast-mining}. */
@@ -492,11 +499,11 @@ public final class McMMOCommands {
         }
 
         final List<PrimarySkillType> skills = resolveSkills(source,
-                StringArgumentType.getString(ctx, "skill"));
+                CommandArgs.getString(ctx, "skill"));
         if (skills == null) {
             return 0;
         }
-        final int amount = IntegerArgumentType.getInteger(ctx, "amount");
+        final int amount = CommandArgs.getInteger(ctx, "amount");
 
         for (PrimarySkillType skill : skills) {
             mmoPlayer.addLevels(skill, amount);
@@ -514,11 +521,11 @@ public final class McMMOCommands {
         }
 
         final List<PrimarySkillType> skills = resolveSkills(source,
-                StringArgumentType.getString(ctx, "skill"));
+                CommandArgs.getString(ctx, "skill"));
         if (skills == null) {
             return 0;
         }
-        final int amount = IntegerArgumentType.getInteger(ctx, "amount");
+        final int amount = CommandArgs.getInteger(ctx, "amount");
 
         for (PrimarySkillType skill : skills) {
             mmoPlayer.beginXpGain(skill, amount, XPGainReason.COMMAND, XPGainSource.COMMAND);
@@ -574,13 +581,13 @@ public final class McMMOCommands {
 
     /** Suggests every non-child skill name (lowercased enum) plus {@value #ALL_TOKEN}. */
     private static SuggestionProvider<CommandSourceStack> skillSuggestions() {
-        return (ctx, builder) -> {
+        return SuggestionProviders.of((ctx, builder) -> {
             builder.suggest(ALL_TOKEN);
             for (PrimarySkillType skill : SkillTools.NON_CHILD_SKILLS) {
                 builder.suggest(skill.name().toLowerCase(Locale.ROOT));
             }
             return builder.buildFuture();
-        };
+        });
     }
 
     /**
@@ -589,8 +596,8 @@ public final class McMMOCommands {
      * unknown name and would do so for every half-typed word.
      */
     private static SuggestionProvider<CommandSourceStack> subSkillSuggestions(
-            Function<CommandContext<CommandSourceStack>, String> token) {
-        return (ctx, builder) -> {
+            Function<CommandContext<?>, String> token) {
+        return SuggestionProviders.of((ctx, builder) -> {
             final String typed = token.apply(ctx).toUpperCase(Locale.ROOT);
             final String remaining = builder.getRemainingLowerCase();
             for (PrimarySkillType skill : PrimarySkillType.values()) {
@@ -605,16 +612,16 @@ public final class McMMOCommands {
                 }
             }
             return builder.buildFuture();
-        };
+        });
     }
 
     /** Suggests every skill name (including child skills) for {@code /mcstats <skill>}; no "all". */
     private static SuggestionProvider<CommandSourceStack> skillOnlySuggestions() {
-        return (ctx, builder) -> {
+        return SuggestionProviders.of((ctx, builder) -> {
             for (PrimarySkillType skill : PrimarySkillType.values()) {
                 builder.suggest(skill.name().toLowerCase(Locale.ROOT));
             }
             return builder.buildFuture();
-        };
+        });
     }
 }

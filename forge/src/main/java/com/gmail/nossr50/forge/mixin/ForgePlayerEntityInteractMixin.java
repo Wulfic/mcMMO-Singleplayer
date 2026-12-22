@@ -31,9 +31,17 @@ public abstract class ForgePlayerEntityInteractMixin {
         HusbandryListener.beginPlayerInteraction((Player) (Object) this, target);
     }
 
+    // Every exit: vanilla's (four on 26.1 - 26.3, five on 26.4) plus Forge's cancel exit (mixin-allow-audit.py --jar,
+    // TODO.md §103).
+    //? if >=26.4 {
+    /*@Inject(method = "interactOn(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;"
+            + "Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;",
+            allow = 6, at = @At("RETURN"))
+    *///?} else {
     @Inject(method = "interactOn(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;"
             + "Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;",
             allow = 5, at = @At("RETURN"))
+    //?}
     private void mcmmo$endInteraction(Entity target, InteractionHand hand, Vec3 hitPos,
             CallbackInfoReturnable<InteractionResult> cir) {
         HusbandryListener.endPlayerInteraction();

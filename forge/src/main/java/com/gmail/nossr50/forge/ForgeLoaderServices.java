@@ -3,7 +3,12 @@ package com.gmail.nossr50.forge;
 import com.gmail.nossr50.config.settings.McMMOSettingsSpec;
 import com.gmail.nossr50.loader.LoaderServices;
 import com.gmail.nossr50.mc.McMMOMod;
+// FCAP 26.4 moved its API to api.v6; the register signature is unchanged (javap of FCAP 26.4.4, TODO.md §103).
+//? if >=26.4 {
+/*import fuzs.forgeconfigapiport.forge.api.v6.NeoForgeConfigRegistry;
+*///?} else {
 import fuzs.forgeconfigapiport.forge.api.v5.NeoForgeConfigRegistry;
+//?}
 import java.nio.file.Path;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraftforge.fml.config.ModConfig;

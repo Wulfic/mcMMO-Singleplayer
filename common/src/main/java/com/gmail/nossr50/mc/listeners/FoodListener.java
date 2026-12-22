@@ -19,7 +19,6 @@ import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -231,12 +230,13 @@ public final class FoodListener {
     private static void applyBonus(ServerPlayer player, int bonusFood, int nutrition,
             float saturation) {
         final FoodData hunger = player.getFoodData();
-        final int newFoodLevel = Mth.clamp(hunger.getFoodLevel() + bonusFood, 0,
+        // Math.clamp, not Mth.clamp: 26.4 removed Mth.clamp. Same result here (both bounds are >= 0 and min <= max).
+        final int newFoodLevel = Math.clamp(hunger.getFoodLevel() + bonusFood, 0,
                 FoodConstants.MAX_FOOD);
         final float bonusSaturation = saturation * bonusFood / nutrition;
 
         hunger.setFoodLevel(newFoodLevel);
         hunger.setSaturation(
-                Mth.clamp(hunger.getSaturationLevel() + bonusSaturation, 0.0f, newFoodLevel));
+                Math.clamp(hunger.getSaturationLevel() + bonusSaturation, 0.0f, newFoodLevel));
     }
 }

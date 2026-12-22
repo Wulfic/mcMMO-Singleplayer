@@ -29,7 +29,11 @@ public final class McMMOForgeForwardProbe {
         McMMOForgeProbeContent.register(context.getModBusGroup());
         // Gate 14's driver (H.3): Forge's @Mod has no dist, so the client half is started from here.
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            //? if >=26.4 {
+            /*McMMOForgeProbeContentClient.register(context.getModBusGroup());
+            *///?} else {
             McMMOForgeProbeContentClient.register();
+            //?}
             McMMOForgeClientSmoke.init();
         }
         final String out = System.getProperty("mcmmo.forwardProbe");

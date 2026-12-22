@@ -221,7 +221,12 @@ class MixinAllowCoverageTest {
         // the guard. The authority for these numbers is scripts/mixin-allow-audit.py against the
         // Loom jar; they are expected to differ per band, which is exactly why the script exists.
         assertAllowOf("LivingEntityDamageMixin.java", "mcmmo$reduceAppliedDamage", 4);
+        // interactOn has five exits on 26.4, four on 26.1 - 26.3 (mixin-allow-audit.py, TODO.md §103).
+        //? if >=26.4 {
+        /*assertAllowOf("PlayerEntityInteractMixin.java", "mcmmo$endInteraction", 5);
+        *///?} else {
         assertAllowOf("PlayerEntityInteractMixin.java", "mcmmo$endInteraction", 4);
+        //?}
         assertAllowOf("FishingBobberUseMixin.java", "mcmmo$onFishCaught", 2);
         assertAllowOf("MobConversionOriginMixin.java", "mcmmo$carryOriginThroughConversion", 3);
     }

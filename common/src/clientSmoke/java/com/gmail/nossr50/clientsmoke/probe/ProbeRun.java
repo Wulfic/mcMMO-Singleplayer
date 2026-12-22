@@ -21,6 +21,10 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+//? if >=26.4 {
+/*import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.ParseContext;
+*///?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -266,12 +270,32 @@ public final class ProbeRun {
                 List.of()));
 
         // RegisterCommandsEvent: the tree mcMMO registered is the one the server dispatches from.
+        //? if >=26.4 {
+        /*// 26.4's Commands keeps its dispatcher behind ParseBox / SuggestionBox, with no getter (javap): the server's own
+        // parse box resolving the literal is the same question. Both literals execute bare, so unpack() throws only when
+        // the node is missing; the converse extra keeps the check from passing on a parse box that accepts anything.
+        steps.add(new Step("commandTree", 1, List.of(), List.of(), c -> { }, List.of(
+                new Extra("/mcmmo is in the dispatcher", c -> dispatches(c.server, "mcmmo")),
+                new Extra("/mcstats is in the dispatcher", c -> dispatches(c.server, "mcstats")),
+                new Extra("an unregistered command is not", c -> !dispatches(c.server, "mcmmo_probe_no_such_command")))));
+    }
+
+    private static boolean dispatches(MinecraftServer server, String command) {
+        try {
+            server.getCommands().parseBox().parse(command, ParseContext.of(server.createCommandSourceStack())).unpack();
+            return true;
+        } catch (CommandSyntaxException e) {
+            return false;
+        }
+    }
+    *///?} else {
         steps.add(new Step("commandTree", 1, List.of(), List.of(), c -> { }, List.of(
                 new Extra("/mcmmo is in the dispatcher",
                         c -> c.server.getCommands().getDispatcher().getRoot().getChild("mcmmo") != null),
                 new Extra("/mcstats is in the dispatcher",
                         c -> c.server.getCommands().getDispatcher().getRoot().getChild("mcstats") != null))));
     }
+    //?}
 
     // --- persistence (M22b): STAMP writes both markers, VERIFY reads them after a restart ---------------------------
 

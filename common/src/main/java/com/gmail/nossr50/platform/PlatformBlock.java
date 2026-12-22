@@ -107,6 +107,12 @@ public final class PlatformBlock {
             return Collections.emptyList();
         }
         final BlockEntity blockEntity = world.getBlockEntity(pos);
+        // 26.4 removed the 4-argument getDrops; on 26.3 it was the 6-argument one with no entity and an empty tool
+        // (javap of both bodies), which is what this passes.
+        //? if >=26.4 {
+        /*return Block.getDrops(getState(), serverWorld, pos, blockEntity, null, ItemStack.EMPTY);
+        *///?} else {
         return Block.getDrops(getState(), serverWorld, pos, blockEntity);
+        //?}
     }
 }

@@ -38,10 +38,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LiquidBlock.class)
 public abstract class FluidBlockFormationMixin {
 
+    // 26.4 added a fourth exit: water beside blue ice forms brittle ice (javap). The read-back below handles it; it
+    // pays no Mining XP, so markLavaFormed leaves it alone today and marks it the day it gains XP.
+    //? if >=26.4 {
+    /*@Inject(
+            method = "shouldSpreadLiquid(Lnet/minecraft/world/level/Level;"
+                    + "Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z", allow = 4,
+            at = @At("RETURN"))
+    *///?} else {
     @Inject(
             method = "shouldSpreadLiquid(Lnet/minecraft/world/level/Level;"
                     + "Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z", allow = 3,
             at = @At("RETURN"))
+    //?}
     private void mcmmo$onFluidFormedBlock(Level world, BlockPos pos, BlockState state,
             CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ()) {

@@ -103,7 +103,7 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
   run the node, so Quilt comes back rather than staying dropped by inertia (§103 M2).
 - **R-ao (owner, session 154):** the 26.4.1 node pins NeoForge's newest **betas** (no release on 26.4 / 26.4.1) and
   Forge's newest **`-latest`** (no `-recommended`), dated, with an *Open rows* entry each, as rulings 2 / 3 did for 26.1.
-  **R-ap:** the release that adds 26.4 is **2.1.0** (`v2.1.0+26.1-26.4`).
+  **R-ap:** the release that adds 26.4 is **2.1.0** (tag `v2.1.0+26.1-26.4.1`: the band label ends at the top node's last version).
 
 ---
 
@@ -277,6 +277,67 @@ own `fabric.mod.json` read):
   `v2.0.0+26.1-26.3` release (CI's publish step **deletes** it, `release.py cleanup --keep <new tag> --force`, owner
   session 143) and verify the backup, push `mc/26.x` (that push **is** the release), watch CI, read the release back,
   `master-docs.py` dry run then `--force` + push `master`, wiki push. Then `mod_version=2.1.1-SNAPSHOT`. → **stop.**
+
+- **Owner, after M0 (2026-12-22):** *"proceed and continue with m0-m6 in this run"*: every milestone, the M6 release
+  push included, approved in one go; no stop between milestones this run.
+- **M0 RESULT:** `d5846a758`.
+- **M1 RESULT (recon, 2026-12-22, no product code):**
+  - Gate 16, the `2.0.1-SNAPSHOT` 26.3 release jar on **26.4**: FAIL, 5,165 refs, **9 unresolved**:
+    `CycleButton$Builder.create(Component, OnValueChange)` + class `CycleButton$OnValueChange` (settings screen);
+    `IdentifierArgument.id()` + class `SharedSuggestionProvider` (InspectCommand; 26.4 removed the class);
+    `Commands.LEVEL_GAMEMASTERS` (McMMOCommands); `Mth.clamp(FFF)F` / `(III)I` (FoodListener);
+    `SoundEvents.GENERIC_EXPLODE` (ParticleEffectUtils); `Block.getDrops(BlockState, ServerLevel, BlockPos,
+    BlockEntity)` (PlatformBlock). 26.4.1: not cached yet (exit 2), runs once the node builds (M3).
+  - Mojang server jars (SHA-1 checked): data pack format **129** on 26.4 and 26.4.1 (26.3: 121), resource 104.
+    Advancement JSON **key shape identical** 26.3 → 26.4.1 over every vanilla advancement (1,866 → 1,919 files): the
+    only data kind mcMMO ships. New data registries `dispense_behavior` (dispensers are data-driven) and
+    `block_sound_set`; no mcMMO mixin targets a dispenser behaviour (grep), so the dispenser gates are a gate-15
+    question. Removed entity tags `freeze_immune_entity_types`, `ignores_poison_and_regen`: mcMMO uses neither.
+  - **New 26.4 content, listed for the owner, NOT given XP (NOT-doing list):** entity `frostbite`; blocks
+    `brittle_ice`, `ice_crystal`, `icicle`, `chiseled_packed_ice`, `packed_ice_bricks` (+ slab / stairs / wall),
+    `snow_bricks` (+ 3), `chiseled_soulshale`, `calcite_pillar`, `calcite_slab` / `stairs` / `wall`,
+    `polished_calcite` (+ 3), `polished_calcite_bricks` (+ 3). An unlisted block pays no XP. *(Corrected in M3: an
+    unlisted **monster** pays ZERO combat XP, so `frostbite` got a row.)*
+
+- **M2 RESULT:** `e1a7cec3d` (fabric 56 × 3 nodes, `scripts/test_*.py` 105, `releaseJars` self-test, three script
+  self-tests, all exit 0).
+- **M3: what 26.4 changed, and what the node does about each** (every fact javap / bytecode of the 26.4.1 jar, the
+  loaders' own jars or sources; each fix behind `//? if >=26.4`, the older nodes' code unchanged unless stated):
+  - **Toolchain:** Loom 1.17.13 cannot set 26.4.1 up (`NumberFormatException "3-mojang"`: LWJGL's id gained a
+    `-mojang` suffix); fixed upstream in Loom 1.19 (source read per tag). **Loom 1.19.7 + Gradle 9.8.2, every node**
+    (decisions.md). Fabric Loader 0.20 only on the new node.
+  - **Commands, the big one:** 26.4 serialises the command tree. `RequiredArgumentBuilder#suggests` must get a
+    `CustomSuggestion` and `Commands#argument` a `SerializableArgument` (Fabric API refuses a bare lambda /
+    `StringArgumentType` with `UnsupportedOperationException`; vanilla's packet `unwrapOrThrow`s on every loader).
+    Without the fix mcMMO's command registration throws on 26.4. New `SuggestionProviders` (a
+    `ServerOnlyCustomSuggestion` on 26.4) and `CommandArgs` (`StringArgument` / `IntegerArgument` on 26.4) hold the
+    only branch; `McMMOCommandsTest` (11) is the proof on 26.4.1. Also: `SharedSuggestionProvider` →
+    `SuggestionContext`, `Commands.LEVEL_GAMEMASTERS` → `new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)`
+    (26.3's own definition of it), `Commands#getDispatcher` removed (the probe parses through `parseBox()`).
+  - **Gameplay-visible:** `LiquidBlock#shouldSpreadLiquid` gained a 4th exit (water + blue ice → **brittle ice**):
+    `FluidBlockFormationMixin` allow 3 → 4 on 26.4 (it pays no Mining XP, so it is not marked today);
+    `Player#interactOn` one more exit (`allow` 4 → 5; NeoForge / Forge copies 5 → 6). **`frostbite`**, a new zombie
+    variant, had no combat-multiplier row and would pay **zero** combat XP (`CombatMultiplierCoverageTest`): row
+    `Frostbite: 2.0`, Zombie's, a starting value for the owner. (M1's "an unlisted mob pays the default" was wrong.)
+  - **API moves, no behaviour change:** `Mth.clamp` removed → `Math.clamp` (every node; same result at both call
+    sites); 4-arg `Block#getDrops` removed → the 6-arg one with no entity and an empty tool (26.3's own body);
+    `SoundType` → `BlockSoundSets` keys (probe content); entity renderers are a client registry
+    (`BuiltInClientRegistries.ENTITY_RENDERER`; NeoForge / Forge post `RegisterEvent` for it, `RegisterRenderers`
+    gone) — probe only.
+  - **FCAP 26.4:** API `v5` → `v6`; on Fabric `ModConfig` moved into FCAP and its types took FML 12's names
+    (`LOCAL` = what `COMMON` was, as NeoForge 26.3+); the screen factory gets a `ModContainer`.
+  - **Data:** `scripts/mc-ids.txt` + 26.4 / 26.4.1 (3,160 ids each, cross-checked exact); gate 4: the same 3 absent
+    ids as 26.3, nothing new. `scripts/lib/fcap.sh` + the two 26.4.4 rows (Modrinth SHA-1).
+  - **Docs the guards demanded now:** README + `wiki/Installation.md` (the 26.4 line, its minimums row, the Quilt
+    section); `ReleaseOnlyPinsTest.ALLOWED` + NeoForge 26.4.1 beta and ModMenu RC.
+
+- **M3 RESULT (2026-12-22):** gate 1, one invocation per branch × node, JUnit XML read: common 2,479 / 2,479 /
+  2,483 / **2,483** (26.1.2 / 26.2 / 26.3 / 26.4.1), fabric 56 each, neoforge 18 each, forge 29 each; 0 failures, 0
+  errors. The three old nodes equal their own last figures (fabric 54 + M2's 2). Gate 2: Fabric 26.4.1 + 26.3 PASS;
+  NeoForge `26.4.1.5-beta` patched jar PASS; Forge `68.0.1` `recompiled.jar` PASS. Gate 16: 4 release jars × 7
+  versions PASS (26.4 / 26.4.1: 5,194 refs, 0 unresolved), `--control` PASS (7 member + 5 class). `check-jars`: 4
+  jars, the 26.4 one `…+26.4-26.4.1-Fabric-Forge-NeoForge.jar`. Gate 4 `--self-test` + `--check` exit 0.
+  `scripts/test_*.py` 105 OK. No CRLF in any changed file.
 
 **Blast radius / rollback:**
 - M2 – M5 are local commits on `mc/26.x` (push hold): undo = `git revert`. Nothing outward-facing.

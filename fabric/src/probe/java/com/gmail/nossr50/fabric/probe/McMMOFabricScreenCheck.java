@@ -3,14 +3,23 @@ package com.gmail.nossr50.fabric.probe;
 import com.gmail.nossr50.clientsmoke.ClientSmoke;
 import com.gmail.nossr50.clientsmoke.SettingsScreenWalk;
 import com.gmail.nossr50.mc.McMMOMod;
+//? if >=26.4 {
+/*import fuzs.forgeconfigapiport.fabric.api.v6.client.ConfigScreenFactoryRegistry;
+*///?} else {
 import fuzs.forgeconfigapiport.fabric.api.v5.client.ConfigScreenFactoryRegistry;
+//?}
 import fuzs.forgeconfigapiport.fabric.impl.client.core.ConfigScreenFactoryRegistryImpl;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+// FCAP 26.4 moved its ConfigurationScreen port into its own package (javap of FCAP 26.4.4, TODO.md §103).
+//? if >=26.4 {
+/*import fuzs.forgeconfigapiport.fabric.neoforge.client.gui.ConfigurationScreen;
+*///?} else {
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+//?}
 import org.jetbrains.annotations.Nullable;
 
 /**

@@ -44,9 +44,16 @@ public abstract class PlayerEntityInteractMixin {
         HusbandryListener.beginPlayerInteraction((Player) (Object) this, target);
     }
 
+    // Every exit, by design (the stash's finally): 26.4's interactOn has five (javap), 26.1 – 26.3 four.
+    //? if >=26.4 {
+    /*@Inject(method = "interactOn(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;"
+            + "Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;",
+            allow = 5, at = @At("RETURN"))
+    *///?} else {
     @Inject(method = "interactOn(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;"
             + "Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;",
             allow = 4, at = @At("RETURN"))
+    //?}
     private void mcmmo$endInteraction(Entity target, InteractionHand hand, Vec3 hitPos,
             CallbackInfoReturnable<InteractionResult> cir) {
         HusbandryListener.endPlayerInteraction();

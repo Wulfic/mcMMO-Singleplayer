@@ -2,7 +2,7 @@ plugins {
     id 'dev.kikugie.stonecutter'
     // Loaded once here so every node shares one Loom classloader; build.gradle applies it per node. Every
     // node is a 26.x Minecraft, which ships unobfuscated, so it is the plain plugin (no remapping) on all.
-    id 'net.fabricmc.fabric-loom' version '1.17.13' apply false
+    id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
     // ModDevGradle, loaded once here for every neoforge node as Loom is above (TODO.md 85.G). Its version is in
     // gradle.properties.
     id 'net.neoforged.moddev' version "${moddev_version}" apply false

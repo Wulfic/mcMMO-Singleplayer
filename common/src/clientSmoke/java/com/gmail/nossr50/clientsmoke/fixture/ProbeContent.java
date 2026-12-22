@@ -17,7 +17,11 @@ import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
+//? if >=26.4 {
+/*import net.minecraft.world.level.block.sounds.BlockSoundSets;
+*///?} else {
 import net.minecraft.world.level.block.SoundType;
+//?}
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
@@ -74,7 +78,11 @@ public final class ProbeContent {
             built.put(ORE, new Block(ore(ORE)));
             built.put(FILED_ORE, new Block(ore(FILED_ORE)));
             built.put(CROP, new ProbeCrop(BlockBehaviour.Properties.of().setId(key(Registries.BLOCK, CROP))
+                    //? if >=26.4 {
+                    /*.mapColor(MapColor.PLANT).noCollision().randomTicks().instabreak().sound(BlockSoundSets.CROP)));
+                    *///?} else {
                     .mapColor(MapColor.PLANT).noCollision().randomTicks().instabreak().sound(SoundType.CROP)));
+                    //?}
             blocks = built;
         }
         return blocks;
@@ -118,7 +126,12 @@ public final class ProbeContent {
 
     private static BlockBehaviour.Properties ore(Identifier id) {
         return BlockBehaviour.Properties.of().setId(key(Registries.BLOCK, id)).mapColor(MapColor.STONE)
+                // 26.4 made block sounds a data registry (block_sound_set): sound() takes a ResourceKey (javap).
+                //? if >=26.4 {
+                /*.requiresCorrectToolForDrops().strength(3.0F, 3.0F).sound(BlockSoundSets.STONE);
+                *///?} else {
                 .requiresCorrectToolForDrops().strength(3.0F, 3.0F).sound(SoundType.STONE);
+                //?}
     }
 
     private static Item.Properties itemProperties(Identifier id) {

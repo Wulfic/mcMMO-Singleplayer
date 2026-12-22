@@ -42,7 +42,11 @@ class ReleaseOnlyPinsTest {
     private static final Map<String, String> ALLOWED = Map.of(
             "gradle.properties:quilt_dev_loader_version", "2026-10-29, TODO.md 85.F ruling 7: the Quilt DEV run "
                     + "only. Release 0.30.1's development mode never runs mcMMO's entrypoint; no newer release "
-                    + "exists. Production proofs use quilt_loader_version, a release.");
+                    + "exists. Production proofs use quilt_loader_version, a release.",
+            "gradle.properties:neoforge_version.26.4.1", "2026-12-22, TODO.md §103 ruling R-ao: NeoForge has no "
+                    + "release build for 26.4 or 26.4.1 (maven.neoforged.net metadata); 26.4.1.5-beta is the newest.",
+            "gradle.properties:modmenu_version.26.4.1", "2026-12-22, TODO.md §103: ModMenu has no release for 26.4 "
+                    + "(Modrinth / maven.terraformersmc.com); 22.0.0-rc.3 is the newest. Dev classpath only, never shipped.");
 
     /** Not dependencies: this mod's own version, and the JDK level. */
     private static final Set<String> NOT_PINS = Set.of("mod_version", "java_version");

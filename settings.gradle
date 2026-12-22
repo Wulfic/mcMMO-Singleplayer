@@ -28,18 +28,18 @@ stonecutter {
     centralScript = 'build.gradle'
     create(rootProject) {
         branch('common') {
-            versions '26.1.2', '26.2', '26.3'
+            versions '26.1.2', '26.2', '26.3', '26.4.1'
         }
         branch('fabric') {
-            versions '26.1.2', '26.2', '26.3'
+            versions '26.1.2', '26.2', '26.3', '26.4.1'
         }
         // TODO.md 85.G. Compiles common's node of the same name into the NeoForge jar, as fabric does.
         branch('neoforge') {
-            versions '26.1.2', '26.2', '26.3'
+            versions '26.1.2', '26.2', '26.3', '26.4.1'
         }
         // TODO.md 85.H. Compiles common's node of the same name into the Forge jar, as neoforge does.
         branch('forge') {
-            versions '26.1.2', '26.2', '26.3'
+            versions '26.1.2', '26.2', '26.3', '26.4.1'
         }
         vcsVersion = '26.3'
     }

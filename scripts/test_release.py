@@ -147,14 +147,16 @@ class LayoutTest(unittest.TestCase):
         return release.band_layout(branch, {k: v for k, v in
                                             (l.split("=", 1) for l in text.splitlines() if "=" in l)})
 
-    def test_the_real_gradle_properties_plans_three_jars_with_every_loader(self):
+    def test_the_real_gradle_properties_plans_four_jars_quilt_on_all_but_26_4(self):
+        # TODO.md §103 / R-an: the 26.4.1 node ships 26.4 + 26.4.1 and is quilt_unsupported.
         band = release.band_layout("mc/26.x", release.read_properties(REPO / "gradle.properties"))
-        self.assertEqual(band.label, LABEL)
-        self.assertEqual([n.name for n in band.nodes], ["26.1.2", "26.2", "26.3"])
-        self.assertEqual(band.jar_names("2.0.0"), [
-            "mcmmo-2.0.0+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar",
-            "mcmmo-2.0.0+26.2-Fabric-Quilt-Forge-NeoForge.jar",
-            "mcmmo-2.0.0+26.3-Fabric-Quilt-Forge-NeoForge.jar"])
+        self.assertEqual(band.label, "26.1-26.4.1")
+        self.assertEqual([n.name for n in band.nodes], ["26.1.2", "26.2", "26.3", "26.4.1"])
+        self.assertEqual(band.jar_names("2.1.0"), [
+            "mcmmo-2.1.0+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar",
+            "mcmmo-2.1.0+26.2-Fabric-Quilt-Forge-NeoForge.jar",
+            "mcmmo-2.1.0+26.3-Fabric-Quilt-Forge-NeoForge.jar",
+            "mcmmo-2.1.0+26.4-26.4.1-Fabric-Forge-NeoForge.jar"])
 
     def test_the_jar_names_match_release_gradle(self):
         # release.gradle releaseName: "${base}-${version}+${range}-${loaders.join('-')}.jar", the range first-last.

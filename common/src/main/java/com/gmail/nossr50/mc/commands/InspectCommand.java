@@ -22,7 +22,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.commands.CommandSourceStack;
+//? if >=26.4 {
+/*import net.minecraft.commands.suggestions.SuggestionContext;
+*///?} else {
 import net.minecraft.commands.SharedSuggestionProvider;
+//?}
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -88,7 +92,12 @@ final class InspectCommand {
     }
 
     private static SuggestionProvider<CommandSourceStack> ids(Registry<?> registry) {
-        return (ctx, builder) -> SharedSuggestionProvider.suggestResource(registry.keySet(), builder);
+        // 26.4 moved suggestResource from SharedSuggestionProvider (removed) onto SuggestionContext, same signature (javap).
+        //? if >=26.4 {
+        /*return SuggestionProviders.of((ctx, builder) -> SuggestionContext.suggestResource(registry.keySet(), builder));
+        *///?} else {
+        return SuggestionProviders.of((ctx, builder) -> SharedSuggestionProvider.suggestResource(registry.keySet(), builder));
+        //?}
     }
 
     // --- the two forms ------------------------------------------------------------

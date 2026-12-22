@@ -34,7 +34,8 @@ final class NeoForgeLoaderServices implements LoaderServices {
      *
      * <p>FML 12 renamed the config types (measured from each pin's FML, M25 C4): FML 11 (NeoForge 26.1.x, 26.2) calls
      * a both-sides, unsynced, global-directory config {@code COMMON}; FML 12 (NeoForge 26.3) calls the same thing
-     * {@code LOCAL}, and its javadoc defines it so. The Fabric and Forge ports keep {@code COMMON}.
+     * {@code LOCAL}, and its javadoc defines it so. Forge's port keeps {@code COMMON}; FCAP's Fabric port uses
+     * {@code LOCAL} from its 26.4 line (TODO.md §103).
      */
     @Override
     public void registerCommonConfig(ModConfigSpec spec, String fileName) {
