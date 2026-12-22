@@ -95,10 +95,23 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
   the clean break). 2.0 does not read 1.5.2 player profiles or configs. The 1.x migration code (MovedPath, Retunes,
   the YAML → `settings.toml` seed, legacy profile keys) is deleted, and players start fresh. How the 1.x files are
   handled (set aside, never deleted) is §90.A.
+- 🔴 **R-an (owner, session 154, 2026-12-22): the 26.4 node ships WITHOUT Quilt.** Asked with "port now, hold the
+  release until Quilt catches up" recommended; owner chose to ship without it. An exception to AGENTS.md *Every node
+  ships all four* for the `26.4.1` node **only**: every 26.4 Fabric API and FCAP needs `fabricloader >=0.20.0`, and
+  every Quilt Loader (0.30.2 and `0.31.0-beta.9`, 2026-12-19) provides 0.19.5. Quilt stays a proven loader on every
+  other node. The exception is a **guarded per-node fact**, never an absence: a test fails the day a Quilt Loader can
+  run the node, so Quilt comes back rather than staying dropped by inertia (§103 M2).
+- **R-ao (owner, session 154):** the 26.4.1 node pins NeoForge's newest **betas** (no release on 26.4 / 26.4.1) and
+  Forge's newest **`-latest`** (no `-recommended`), dated, with an *Open rows* entry each, as rulings 2 / 3 did for 26.1.
+  **R-ap:** the release that adds 26.4 is **2.1.0** (`v2.1.0+26.1-26.4`).
 
 ---
 
-## Status: 2.0.0 shipped; maintenance (§100 and §101, session 152; §100 is in the section-101 archive)
+## Status: 2.0.0 shipped; **§103 open: Minecraft 26.4 joins as the `26.4.1` node** (session 154)
+
+§103 below is the open section. The maintenance list that follows is what reopened it (26.4 is a full release).
+
+### Before §103: maintenance (§100 and §101, session 152; §100 is in the section-101 archive)
 
 Ruling 39's road is done: §88, §90, §92 – §99 closed, §85 closed by §100, `v2.0.0+26.1-26.3` is the Latest release.
 **No work is open** until one of these happens, each its own Tier:
@@ -200,6 +213,85 @@ since session 148) then fast-forward push `wiki/`, `master-docs.py --force` + pu
 
 ---
 
+## §103 — Minecraft 26.4 joins the band as the `26.4.1` node (session 154) — Tier 2, OPEN
+
+**Owner, 2026-12-22 (session 154):** *"lets start working on upgrading to support mc version 26.4, ask any questions you
+have early. you make the major technical decisions."* Asked up front, answered: **R-an** (ship 26.4 without Quilt),
+**R-ao** (NeoForge betas / Forge `-latest`), **R-ap** (2.1.0). Rulings block above.
+
+**The matrix, measured 2026-12-22** (Mojang `version_manifest_v2.json`, `meta.fabricmc.net`, `meta.quiltmc.org` + Quilt
+Maven, `maven.neoforged.net` metadata, Forge `promotions_slim.json` + Maven, Modrinth `version_type`; each Fabric jar's
+own `fabric.mod.json` read):
+
+| | 26.4 (2026-12-08) | 26.4.1 (2026-12-17) | |
+|---|---|---|---|
+| Minecraft / Java | `release` / 25 | `release` / 25 | ✅ |
+| Fabric Loader | 0.20.1 (`stable`) | same | ✅ new minor; 0.20.0 is what FAPI / FCAP require |
+| Fabric API | `0.170.0+26.4.1` release, declares both | same | ✅ `fabricloader >=0.20.0` |
+| FCAP | `26.4.4` release, fabric / neoforge / forge, both | same | ✅ fabric jar `fabricloader >=0.20.0` |
+| Quilt | ❌ | ❌ | **R-an.** every Quilt Loader provides `fabricloader` 0.19.5; Quilt meta's game list stops at `26.4-pre-1` |
+| NeoForge | `26.4.0.34-beta` | `26.4.1.5-beta` | ⚠️ R-ao: 0 releases on either line |
+| Forge | `67.0.8` `-latest` | `68.0.1` `-latest` | ⚠️ R-ao: no `-recommended` |
+| ModMenu (dev only) | `22.0.0-rc.3` | same | ⚠️ only RCs; dated `ReleaseOnlyPinsTest.ALLOWED` entry + open row |
+
+**Technical decisions (mine, per the owner's delegation; `decisions.md` 2026-12-22):**
+- **One node, `26.4.1`, shipping `26.4` and `26.4.1`** (R-af revised: one jar per line; the `26.1.2` precedent). Its
+  NeoForge and Forge ranges are a union of one interval per Minecraft version, each floored at the build proven on it
+  and closed before the next hotfix: `[26.4.0.34-beta,26.4.1),[26.4.1.5-beta,26.4.2)`, `[67.0.8,68),[68.0.1,69)`.
+  `loader_floor.26.4.1=0.20.0`. Every gate runs on both versions (*A node's declared range is a claim*).
+- **The other three nodes' pins do not move** in this section. The newest-build rule (§98) is satisfied by booting
+  the jars on newer in-range builds (M5), never by re-pinning.
+- **Quilt, per node (R-an):** a `quilt_unsupported.<node>=<dated reason>` key in `gradle.properties`. `QuiltFloorTest`
+  turns **converse** on such a node: it asserts Quilt Loader **refuses** the jar (the floor is above what the Quilt pin
+  provides) and **fails the day that stops being true**, which is the signal to bring Quilt back. A node with the key
+  but a Quilt that could run it, and a node without the key whose floor Quilt cannot meet, both fail.
+  `boot-check.sh` / `client-world-check.sh` / `dev-server-smoke.sh` with `--loader quilt` on such a node refuse with
+  the dated reason (exit 2, nothing proven), never a silent skip. README, wiki Installation and the release notes
+  say *Quilt: 26.1 – 26.3 only*, held by the existing docs guards.
+
+**Milestones — I stop after each for review (AGENTS.md *Working with the owner*):**
+- **M0** this plan + the rulings + the decision record. → **stop.**
+- **M1 recon, no product code.** What 26.4 breaks, measured before anything is edited: gate 16 (`jar-linkage-check.py`)
+  of the shipped 26.3 jars against 26.4 and 26.4.1; `mixin-allow-audit.py` targets against 26.4.1's jar; the
+  vanilla data formats mcMMO ships (loot modifiers, advancements, recipes, tags, `pack.mcmeta` format) read from the
+  26.4.1 jar; Fabric's client GameTest API version; `extract-mc-ids.py` (dry run) for the id diff 26.3 → 26.4.1 and
+  `config-id-audit.py`. Output: the breakage list in this section. New 26.4 blocks / items / mobs are **listed for
+  the owner**, not given XP (that is a gameplay decision). → **stop.**
+- **M2 Quilt-per-node mechanism**, on the three existing nodes only, so it lands green on its own: the key, the
+  converse `QuiltFloorTest` + its self-tests (bad input in: key on a Quilt-runnable node; missing key on a refused
+  node), the three scripts' refusal + self-test cases. Gate 1 on all nodes. One commit. → **stop.**
+- **M3 the node.** `settings.gradle` (all four branches), `gradle.properties` pins, `//? if` conditions and every fix
+  M1 found; `mc-ids.txt` regenerated for 26.4 / 26.4.1 (`--write`, reviewed diff); hard-coded fixture lists
+  (`scripts/lib/fcap.sh` table, CI/test fixtures) grown. Gate 2 (Fabric, NeoForge, Forge against 26.4.1), gate 1
+  on every branch × node (each node against its own last figure), gate 16 on both versions + `--control`, gate 4.
+  One commit for the node (it cannot be split green: `node-props.sh` refuses branches with different nodes), a
+  separate one per unrelated fix. ⚠️ `./gradlew "Reset active project"` before each commit. → **stop.**
+- **M4 the node in a running game.** `dev-server-smoke.sh` on 26.4.1 × fabric / neoforge / forge; gate 3 (probe, two
+  boots) and gate 14 on 3 loaders × {26.4, 26.4.1}; gate 15 whole registry on the same 6 cells, `--control` on one
+  per loader; gate 5 on Fabric 26.4.1. Fixes as they surface, each with a test. → **stop.**
+- **M5 the 2.1.0 release proof** (AGENTS.md *Launch the game*, all of it): 2.1.0 re-ships 26.1 – 26.3 too, so gates
+  3 / 14 / 15 on **every** loader × Minecraft version the band claims (Quilt on 26.1 – 26.3), plus the newest
+  in-range build of each loader per node where it is above the pin (§98). Results recorded here. → **stop.**
+- **M6 docs + release.** README / wiki (support table, Installation minimums, Older-Versions, the Quilt line),
+  `CHANGELOG`/release notes, caveat-expiry pass; `mod_version=2.1.0`. **Only on the owner's go:** back up the
+  `v2.0.0+26.1-26.3` release (CI's publish step **deletes** it, `release.py cleanup --keep <new tag> --force`, owner
+  session 143) and verify the backup, push `mc/26.x` (that push **is** the release), watch CI, read the release back,
+  `master-docs.py` dry run then `--force` + push `master`, wiki push. Then `mod_version=2.1.1-SNAPSHOT`. → **stop.**
+
+**Blast radius / rollback:**
+- M2 – M5 are local commits on `mc/26.x` (push hold): undo = `git revert`. Nothing outward-facing.
+- `mc-ids.txt` `--write` rewrites a committed file: it is in git, reviewed as a diff before commit.
+- M6 release: deletes the `v2.0.0+26.1-26.3` GitHub release (jars) — backed up first to
+  `C:/Users/tyler/Repos/mcMMO-proof-jars-2.0.0-release-backup/` with SHA-256 checked against the release's own assets;
+  the tag stays (`cleanup` deletes tags too: its log prints each restore command, `git tag <t> <sha> && git push`).
+  A bad 2.1.0 = re-publish 2.0.0 from the backup, revert the band, push `2.1.1-SNAPSHOT`.
+
+**NOT doing:** moving any 26.1.2 / 26.2 / 26.3 pin; a Quilt shim, an older Fabric API on 26.4, or bundling
+anything for Quilt; XP / gameplay for new 26.4 content without the owner's call; Fabric Loader 0.20 on the other
+nodes; editing archives; a push or release before M6's go.
+
+---
+
 ## Closed sections — where `§n` resolves
 
 Every closed section's one-line outcome, the `§n` → archive map and the notes on numbers cited in source comments
@@ -226,6 +318,12 @@ something outside this repo does.
   - NeoForge `26.1.0.19-beta` / `26.1.1.15-beta`, the 26.1.2 node's floors for 26.1 / 26.1.1 (2026-10-28): NeoForge
     has no release on those lines. Move each to a release if one ships (`maven.neoforged.net` metadata).
   - Forge `62.0.9` / `63.0.2`, the 26.1.2 node's floors: `-latest`, not `-recommended`. Move if Forge promotes a build.
+  - NeoForge `26.4.0.34-beta` / `26.4.1.5-beta`, the 26.4.1 node's pins + floors (2026-12-22, R-ao): no release on
+    either line. Move each to a release if one ships. *(Lands with §103 M3.)*
+  - Forge `67.0.8` / `68.0.1`, the 26.4.1 node's floors: `-latest`, not `-recommended` (2026-12-22, R-ao).
+  - ModMenu `22.0.0-rc.3`, the 26.4.1 node's dev classpath only (2026-12-22): no release for 26.4.
+  - **Quilt on the 26.4.1 node (R-an):** not shipped. Comes back when a Quilt Loader **release** provides
+    `fabricloader >=0.20.0`; the converse `QuiltFloorTest` fails that day (§103 M2).
   - `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt **dev** run only (2026-10-29, 85.F ruling 7): Quilt
     0.30.1 / 0.30.2's dev mode never runs mcMMO's entrypoint. Move to a release that does, then drop its
     `ReleaseOnlyPinsTest.ALLOWED` entry.
