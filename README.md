@@ -24,8 +24,8 @@ current band; `master` holds documentation only. Every band, its versions and st
 
 ## Supported versions
 
-From **2.0**, mcMMO‑SP ships **one jar per Minecraft line**, and each jar carries **every loader**:
-the same file goes into a Fabric, Quilt, NeoForge or Forge `mods/` folder.
+From **2.0**, mcMMO‑SP ships **one jar per Minecraft line**, and each jar carries **every loader** (the 26.4 jar:
+every loader but Quilt, see below): the same file goes into a Fabric, Quilt, NeoForge or Forge `mods/` folder.
 
 | Minecraft | Jar file |
 |---|---|
@@ -50,7 +50,7 @@ These jars are **no longer updated**, and their **jars are still published and s
 are Fabric only: download them from the
 [Releases page](https://github.com/Wulfic/mcMMO-Singleplayer/releases) and install them with Fabric
 Loader ≥ 0.19.3, Fabric API and Java 21+. What stopped is new development — fixes and features land
-on 2.0's line only. **2.0 does not read what they wrote** (see
+on the 2.x line only. **2.0 and later do not read what they wrote** (see
 [Installation](../../wiki/Installation#from-mcmmo-1x-to-20--a-clean-break)).
 
 | Minecraft | Jar file | Fabric API | Mod Menu | Cloth Config |

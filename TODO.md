@@ -339,6 +339,14 @@ own `fabric.mod.json` read):
   jars, the 26.4 one `…+26.4-26.4.1-Fabric-Forge-NeoForge.jar`. Gate 4 `--self-test` + `--check` exit 0.
   `scripts/test_*.py` 105 OK. No CRLF in any changed file.
 
+- **M4 finding (2026-12-22): a 2.0 → 2.1 upgrade writes `experience.yml` once, by design.** `ConfigLoader
+  #copyMissingDefaults` back-fills every default key a player's file lacks, so the new `Frostbite` row lands in every
+  existing file on first start (the player's own values kept; measured: `exponent: 1.8` survived). Gates 3 / 14's YAML
+  guard (`scripts/lib/yaml-guard.sh`, "never rewritten") failed on install dirs holding November YAML: quilt 26.3,
+  fabric 0.20.1 26.3. **Not a defect; the release notes say it.** The proof runs each cell from a fresh mcMMO config
+  (the stale dir moved aside to `mcmmo.stale-<time>`, never deleted), so boot 2 still proves boot 1's files are never
+  rewritten; a gate 15 that followed the back-fill in the same dir is valid (its snapshot already holds the row).
+
 **Blast radius / rollback:**
 - M2 – M5 are local commits on `mc/26.x` (push hold): undo = `git revert`. Nothing outward-facing.
 - `mc-ids.txt` `--write` rewrites a committed file: it is in git, reviewed as a diff before commit.

@@ -6,8 +6,8 @@ This is an unofficial port of [mcMMO](https://github.com/mcMMO-Dev/mcMMO), which
 
 | | |
 |---|---|
-| **Minecraft** | 26.1 – 26.3 (mcMMO 2.0). Older versions: see [Older Versions](Older-Versions) |
-| **Mod loader** | **Fabric**, **Quilt**, **NeoForge** or **Forge**: one file works on all four |
+| **Minecraft** | 26.1 – 26.4.1 (mcMMO 2.1). Older versions: see [Older Versions](Older-Versions) |
+| **Mod loader** | **Fabric**, **NeoForge** or **Forge**, and **Quilt** up to Minecraft 26.3 ([not yet on 26.4](Installation#quilt-on-minecraft-264)): one file per Minecraft version works on all of them |
 | **Also needs** | Fabric and Quilt: **Fabric API** + **Forge Config API Port** · Forge: **Forge Config API Port** · NeoForge: nothing |
 | **Java** | 25 or newer |
 

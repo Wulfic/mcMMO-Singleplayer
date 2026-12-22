@@ -1,6 +1,6 @@
 # Older Versions
 
-This page is for players on an **older mcMMO-SP jar**: **v1.5.2** (Minecraft 1.21.11) or the **v1.4.0** jars (Minecraft 1.21 – 1.21.10). Everything else in this wiki describes **2.0**, for Minecraft 26.1 – 26.3.
+This page is for players on an **older mcMMO-SP jar**: **v1.5.2** (Minecraft 1.21.11) or the **v1.4.0** jars (Minecraft 1.21 – 1.21.10). Everything else in this wiki describes **2.0 and later**, for Minecraft 26.1 – 26.3.
 
 These older jars are **no longer updated**, but they're **still published and still work**. New fixes and features only go into 2.0.
 
