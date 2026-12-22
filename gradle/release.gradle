@@ -2,7 +2,8 @@
 // One release jar per Minecraft line (TODO.md 85.I M29 part B; R-af revised; ruling 4). Applied by the root
 // (stonecutter.gradle). `./gradlew releaseJars` merges each node's Fabric, NeoForge and Forge jars into
 //     build/release/mcmmo-<mod_version>+<range>-Fabric-Quilt-Forge-NeoForge.jar
-// with <range> = the node's supported_minecraft_versions, first-last (26.1-26.1.2, 26.2, 26.3).
+// with <range> = the node's supported_minecraft_versions, first-last (26.1-26.1.2, 26.2, 26.3). A node with
+// quilt_unsupported.<node>=<dated reason> (TODO.md R-an) has no Quilt in its name: ...-Fabric-Forge-NeoForge.jar.
 //
 // The merge is ../CTCL/gradle/release.gradle's (read 2026-11-04): every path two loader jars share must have the same
 // bytes, and the manifests' main attributes must agree, or it refuses. What differs from CTCL, and why:
@@ -269,9 +270,10 @@ class ReleaseJarMerge {
         [file: out, injectors: injectors]
     }
 
-    // The release jar's name for one node: its loaders, read from the jars' metadata.
-    static String releaseName(String base, String version, String range, List<File> jars) {
-        def loaders = LOADER_ORDER.findAll { loader -> jars.any { loadersIn(it).contains(loader) } }
+    // The release jar's name for one node: its loaders, read from the jars' metadata, less Quilt where the node is
+    // quilt_unsupported (fabric.mod.json alone cannot say Quilt refuses it: Quilt answers its fabricloader floor).
+    static String releaseName(String base, String version, String range, List<File> jars, boolean quilt) {
+        def loaders = LOADER_ORDER.findAll { loader -> jars.any { loadersIn(it).contains(loader) } && (quilt || loader != 'Quilt') }
         "${base}-${version}+${range}-${loaders.join('-')}.jar"
     }
 
@@ -371,7 +373,12 @@ class ReleaseJarMerge {
         def neo = jar(dir, 'mcmmo-neoforge-1.0.0+mc1.0.jar', [:], common + neoOwn)
 
         def clean = [fabric, forge, neo]
-        def name = releaseName('mcmmo', '1.0.0', '1.0', clean)
+        def noQuilt = releaseName('mcmmo', '1.0.0', '1.0', clean, false)
+        if (noQuilt != 'mcmmo-1.0.0+1.0-Fabric-Forge-NeoForge.jar') {
+            throw new GradleException("self-test: a quilt_unsupported node's jar is named ${noQuilt}")
+        }
+        log << 'OK: a quilt_unsupported node names Fabric-Forge-NeoForge'
+        def name = releaseName('mcmmo', '1.0.0', '1.0', clean, true)
         if (name != 'mcmmo-1.0.0+1.0-Fabric-Quilt-Forge-NeoForge.jar') {
             throw new GradleException("releaseName misnames a four-loader jar: ${name}")
         }
@@ -386,7 +393,7 @@ class ReleaseJarMerge {
             throw new GradleException("A clean merge holds ${entries.sort()}, not ${expected.sort()}")
         }
         log << 'OK: a clean merge names Fabric-Quilt-Forge-NeoForge, keeps every entry and both manifests\' attributes'
-        if (releaseName('mcmmo', '1.0.0', '1.0', [forge, neo]) != 'mcmmo-1.0.0+1.0-Forge-NeoForge.jar') {
+        if (releaseName('mcmmo', '1.0.0', '1.0', [forge, neo], true) != 'mcmmo-1.0.0+1.0-Forge-NeoForge.jar') {
             throw new GradleException('releaseName names a loader whose metadata is not in the jars')
         }
         log << 'OK: a loader is named only when its metadata is in the jars'
@@ -497,6 +504,9 @@ def ranges = releaseNodes.collectEntries { node ->
     }
     [(node): versions.size() == 1 ? versions.first() : "${versions.first()}-${versions.last()}".toString()]
 }
+// Whether Quilt runs each node's jar: false where gradle.properties says quilt_unsupported.<node> (scripts/release.py
+// refuses an undated reason, QuiltFloorTest the day Quilt could run it).
+def quiltRuns = releaseNodes.collectEntries { node -> [(node): !project.findProperty("quilt_unsupported.${node}")] }
 // The loader jars, resolved once every project is configured (when the configuration cache stores this task).
 def loaderJars = providers.provider {
     releaseNodes.collectEntries { node ->
@@ -526,13 +536,14 @@ tasks.register('releaseJars') {
     def nodes = releaseNodes
     def names = expectedNames
     def lineRanges = ranges
+    def quiltByNode = quiltRuns
     def version = modVersion
     def base = baseName
     doLast {
         def jars = loaderJars.get()
         def plan = nodes.collectEntries { node ->
             ReleaseJarMerge.checkNames([jars[node], names[node]].transpose().collectEntries { [(it[0]): it[1]] })
-            [(ReleaseJarMerge.releaseName(base, version, lineRanges[node], jars[node])): jars[node]]
+            [(ReleaseJarMerge.releaseName(base, version, lineRanges[node], jars[node], quiltByNode[node])): jars[node]]
         }
         def dir = out.get().asFile
         dir.mkdirs()

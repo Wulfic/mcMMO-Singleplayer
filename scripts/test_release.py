@@ -182,6 +182,41 @@ class LayoutTest(unittest.TestCase):
                 self.layout(text, branch)
             self.assertIn(expected.strip(), str(caught.exception))
 
+    def test_a_quilt_unsupported_node_drops_quilt_from_its_name_only(self):
+        # TODO.md R-an: the key drops Quilt from that node's jar name and from no other node's.
+        band = self.layout(PROPS.format(version="2.1.0")
+                           + "quilt_unsupported.26.3=2026-12-22: no Quilt Loader provides fabricloader 0.20\n")
+        self.assertEqual(band.jar_names("2.1.0"), [
+            "mcmmo-2.1.0+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar",
+            "mcmmo-2.1.0+26.2-Fabric-Quilt-Forge-NeoForge.jar",
+            "mcmmo-2.1.0+26.3-Fabric-Forge-NeoForge.jar"])
+        self.assertEqual([n.loaders for n in band.nodes][-1], ("Fabric", "Forge", "NeoForge"))
+
+    def test_quilt_unsupported_refusals(self):
+        base = PROPS.format(version="2.1.0")
+        cases = {
+            "carries no date": base + "quilt_unsupported.26.3=no Quilt yet\n",
+            "carries no date ": base + "quilt_unsupported.26.3=\n",
+            "names no declared node": base + "quilt_unsupported.26.4=2026-12-22: typo\n",
+            "every node is quilt_unsupported": base + "".join(
+                f"quilt_unsupported.{n}=2026-12-22: x\n" for n in NODES),
+        }
+        for expected, text in cases.items():
+            with self.subTest(expected), self.assertRaises(release.ReleaseError) as caught:
+                self.layout(text)
+            self.assertIn(expected.strip(), str(caught.exception))
+
+    def test_the_notes_say_not_quilt_for_a_quilt_unsupported_node(self):
+        node = release.Node("26.3", ("26.3",), "2026-12-22: x")
+        claims = mock.Mock(fabric={"depends": {"fabricloader": ">=0.20.0", "forgeconfigapiport": ">=26.4.4"}},
+                           neoforge={"deps": {"neoforge": "[1,2)"}}, forge={"deps": {"forge": "[1,2)"}})
+        table = release.requirements_table([(node, Path("a.jar"), claims),
+                                            (release.Node("26.2", ("26.2",)), Path("b.jar"), claims)], "0.30.2")
+        rows = table.splitlines()
+        self.assertIn("**not Quilt**", rows[2])
+        self.assertNotIn("Quilt Loader 0.30.2", rows[2])
+        self.assertIn("Quilt Loader 0.30.2", rows[3])
+
     def test_frozen_and_foreign_tags_are_never_the_bands(self):
         band = self.layout(PROPS.format(version="2.0.0"))
         tags = ["mc26.3-v1.5.2", "mc26.1.2-v1.5.2", "mc1.21.11-v1.5.2", "v3.0.0+27.1-27.2", "v1.0.0+26.10-26.12",

@@ -552,6 +552,7 @@ STUB
 
     echo
     echo "boot-check self-test: Quilt (TODO.md 85.F F.3a)"
+    quilt_refusal_self_test; fail=$((fail + $?))
     argchk "quilt with no --loader-version -> exit 2"       2 --loader quilt "$tmp/fake-mcmmo.jar" 26.3
     argchk "a garbage Quilt version -> exit 2"              2 --loader quilt --loader-version 0.30 "$tmp/fake-mcmmo.jar" 26.3
     argchk "quilt with no Minecraft version -> exit 2"      2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar"
@@ -926,6 +927,7 @@ case "$LOADER_KIND" in
         # The node that SHIPS this Minecraft, so its fabric-api is the default; never the active node's.
         Q_NODE="$(node_for_minecraft "$MC")" \
             || { echo "error: no node declares Minecraft $MC in supported_minecraft_versions (nodes: $(declared_nodes | paste -sd' '))" >&2; exit 2; }
+        refuse_unsupported_quilt "$Q_NODE" || exit 2
         LOADER="$LOADER_BUILD"
         FAPI="${3:-$(MCMMO_NODE="$Q_NODE" prop fabric_version)}"
         QUILT_INSTALLER_VERSION="$(prop quilt_installer_version)"

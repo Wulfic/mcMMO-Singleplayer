@@ -6,6 +6,7 @@ Ported from ../CTCL 10765e8 tools/release.py, reshaped for this repo's layout:
 * The band branch is `mc/<major>.x` (today `mc/26.x`). Its nodes are the `supported_minecraft_versions.<node>` keys
   in gradle.properties, and each node ships ONE jar carrying all four loaders (gradle/release.gradle releaseJars):
       mcmmo-<version>+<first>-<last>-Fabric-Quilt-Forge-NeoForge.jar     (or +<only> for a one-version node)
+  A node with `quilt_unsupported.<node>=<dated reason>` (TODO.md R-an) drops `Quilt` from its name: ...-Fabric-Forge-NeoForge.jar
 * The band owns the tags `v<x.y.z>+<base>` and `v<x.y.z>+<base>-<last>`, where <base> is the band's lowest Minecraft
   version and the label after `+` is the band's whole range (`v2.0.0+26.1-26.3`). The frozen per-line tags
   (`mc26.3-v1.5.2`) never match, so nothing here can touch a frozen release.
@@ -54,6 +55,9 @@ BRANCH = re.compile(r"^mc/(\d+)\.x$")
 MC_VERSION = re.compile(r"^\d+\.\d+(?:\.\d+)?$")
 # Every jar carries every loader (AGENTS.md: no loader is dropped from a node), in release.gradle's name order.
 LOADERS = ("Fabric", "Quilt", "Forge", "NeoForge")
+# gradle.properties `quilt_unsupported.<node>=<dated reason>`: Quilt Loader cannot run that node's Fabric jar (R-an).
+QUILT_UNSUPPORTED = "quilt_unsupported."
+DATED = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 # The per-node pins a node must have for each loader that builds its own jar; Quilt rides the Fabric jar.
 NODE_PINS = ("loader_version", "fabric_version", "neoforge_version", "forge_version")
 NEOFORGE_TOML = "META-INF/neoforge.mods.toml"
@@ -119,6 +123,12 @@ def read_properties(path: Path) -> dict[str, str]:
 class Node:
     name: str
     versions: tuple[str, ...]
+    # Why Quilt cannot run this node's jar (gradle.properties quilt_unsupported.<node>, TODO.md R-an); "" = it can.
+    quilt_unsupported: str = ""
+
+    @property
+    def loaders(self) -> tuple[str, ...]:
+        return tuple(l for l in LOADERS if l != "Quilt" or not self.quilt_unsupported)
 
     @property
     def label(self) -> str:
@@ -126,7 +136,7 @@ class Node:
         return self.versions[0] if len(self.versions) == 1 else f"{self.versions[0]}-{self.versions[-1]}"
 
     def jar_name(self, archives: str, version: str) -> str:
-        return f"{archives}-{version}+{self.label}-{'-'.join(LOADERS)}.jar"
+        return f"{archives}-{version}+{self.label}-{'-'.join(self.loaders)}.jar"
 
 
 @dataclass(frozen=True)
@@ -186,9 +196,20 @@ def band_layout(branch: str, props: dict[str, str]) -> Band:
         missing = [f"{pin}.{name}" for pin in NODE_PINS if not props.get(f"{pin}.{name}")]
         if missing:
             raise ReleaseError(f"node {name} has no {', '.join(missing)}: every node ships every loader")
-        nodes.append(Node(name, versions))
+        quilt_unsupported = props.get(f"{QUILT_UNSUPPORTED}{name}", "")
+        if f"{QUILT_UNSUPPORTED}{name}" in props and not DATED.search(quilt_unsupported):
+            raise ReleaseError(f"{QUILT_UNSUPPORTED}{name}={quilt_unsupported!r} carries no date (YYYY-MM-DD): a "
+                               "dropped loader needs a dated reason (AGENTS.md Build matrix, TODO.md R-an)")
+        nodes.append(Node(name, versions, quilt_unsupported))
     if not nodes:
         raise ReleaseError("gradle.properties declares no supported_minecraft_versions.<node>: nothing to release")
+    stray = sorted(k for k in props if k.startswith(QUILT_UNSUPPORTED)
+                   and k.removeprefix(QUILT_UNSUPPORTED) not in {n.name for n in nodes})
+    if stray:
+        raise ReleaseError(f"{', '.join(stray)} names no declared node: a typo would leave Quilt claimed on the real one")
+    if all(n.quilt_unsupported for n in nodes):
+        raise ReleaseError("every node is quilt_unsupported: Quilt would vanish from the band; that is an owner ruling, "
+                           "not a key")
     if not props.get("quilt_loader_version"):
         raise ReleaseError("gradle.properties has no quilt_loader_version: Quilt is a loader in its own right")
     nodes.sort(key=lambda n: version_key(n.versions[0]))
@@ -395,8 +416,10 @@ def requirements_table(checked: Sequence[tuple[Node, Path, JarClaims]], quilt: s
     betas = []
     for node, path, claims in checked:
         dep = claims.fabric["depends"]
+        quilt_cell = ("**not Quilt**: no Quilt Loader can run this Minecraft line yet" if node.quilt_unsupported
+                      else f"Quilt Loader {quilt}")
         fabric = (f"Fabric Loader `{dep.get('fabricloader', '?')}`, Fabric API, Forge Config API Port "
-                  f"`{dep.get('forgeconfigapiport', '?')}`; Quilt Loader {quilt}")
+                  f"`{dep.get('forgeconfigapiport', '?')}`; {quilt_cell}")
         neo = f"`{claims.neoforge['deps'].get('neoforge', '?')}`"
         forge = (f"`{claims.forge['deps'].get('forge', '?')}`, Forge Config API Port "
                  f"`{claims.forge['deps'].get('forgeconfigapiport', '?')}`")
@@ -414,7 +437,7 @@ def release_notes(band: Band, version: str, checked, quilt: str, notes_file: str
     parts = []
     if notes_file:
         parts.append(Path(notes_file).read_text(encoding="utf-8").strip())
-    parts.append("## Downloads\n\nOne jar per Minecraft line; each jar runs on all four loaders.\n\n"
+    parts.append("## Downloads\n\nOne jar per Minecraft line; each jar runs on every loader its name lists.\n\n"
                  + requirements_table(checked, quilt))
     if previous:
         log_lines = runner(["git", "log", "--no-merges", "--format=- %s", f"{previous}..{sha}"]).strip()

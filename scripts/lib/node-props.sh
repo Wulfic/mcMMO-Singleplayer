@@ -86,3 +86,32 @@ prop() {  # key -> the node's value: `<key>.<node>`, else the shared `<key>`; wh
     [[ -n "$v" ]] || v="$(grep -E "^$1=" "$REPO/gradle.properties" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '[:space:]')"
     printf '%s\n' "$v"
 }
+
+quilt_unsupported_reason() {  # node -> its quilt_unsupported.<node> value, raw (CR stripped); empty when Quilt runs it
+    grep -E "^quilt_unsupported\.${1//./\\.}=" "$REPO/gradle.properties" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '\r'
+}
+
+# TODO.md R-an: a node whose jar Quilt Loader cannot run says so in gradle.properties (quilt_unsupported.<node>=<dated
+# reason>). A Quilt gate on it would only measure that refusal, so it is refused up front: exit 2, nothing proven,
+# never a pass and never a silent skip. QuiltFloorTest fails the day Quilt could run it.
+refuse_unsupported_quilt() {  # node -> 0 when Quilt runs it; else prints why and returns 2
+    local r; r="$(quilt_unsupported_reason "$1")"
+    [[ -z "$r" ]] && return 0
+    echo "❌ REFUSED (exit 2, nothing proven): Quilt Loader cannot run node $1's jar -- gradle.properties quilt_unsupported.$1=$r (TODO.md R-an). Not a pass." >&2
+    return 2
+}
+
+# The refusal, fed planted gradle.properties. Prints one line per case; returns the failure count.
+quilt_refusal_self_test() {
+    local tmp fails=0 rc
+    tmp="$(mktemp -d)"
+    printf '%s\n' 'quilt_unsupported.9.9.1=2026-12-22: no Quilt Loader provides fabricloader 0.20' 'loader_version.9.9=1' > "$tmp/gradle.properties"
+    ( REPO="$tmp"; refuse_unsupported_quilt 9.9.1 ) 2>/dev/null; rc=$?
+    if [[ $rc == 2 ]]; then echo "  PASS  quilt on a quilt_unsupported node -> refused (2)"; else echo "  FAIL  quilt on a quilt_unsupported node: rc $rc, want 2"; fails=$((fails+1)); fi
+    ( REPO="$tmp"; refuse_unsupported_quilt 9.9 ) 2>/dev/null; rc=$?
+    if [[ $rc == 0 ]]; then echo "  PASS  quilt on a node with no key -> allowed (0)"; else echo "  FAIL  quilt on a node with no key: rc $rc, want 0"; fails=$((fails+1)); fi
+    ( REPO="$tmp"; refuse_unsupported_quilt 9.9.1.0 ) 2>/dev/null; rc=$?
+    if [[ $rc == 0 ]]; then echo "  PASS  a longer node id is not matched by a prefix -> allowed (0)"; else echo "  FAIL  prefix match on 9.9.1.0: rc $rc"; fails=$((fails+1)); fi
+    rm -rf "$tmp"
+    return $fails
+}

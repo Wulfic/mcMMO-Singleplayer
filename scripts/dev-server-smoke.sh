@@ -84,6 +84,7 @@ resolve_loader() {  # loader [repo]
         quilt)
             require_node || return 2
             node="$(mcmmo_node)"
+            REPO="$repo" refuse_unsupported_quilt "$node" || return 2
             qv="$(REPO="$repo" prop quilt_dev_loader_version)"
             if [[ ! "$qv" =~ ^[0-9A-Za-z.+-]+$ ]]; then
                 echo "gradle.properties has no usable quilt_dev_loader_version ('$qv') under $repo (TODO.md 85.F F.2)." >&2
@@ -453,6 +454,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     else echo "  FAIL  fabric/build.gradle no longer roots its runs at run/fabric/<node>/; the run dir above is stale"; fail=$((fail+1)); fi
     MCMMO_NODE=1.0.0-not-a-node lchk "a node settings.gradle does not declare is refused" 2 fabric
     MCMMO_NODE=1.0.0-not-a-node lchk "quilt on a node settings.gradle does not declare is refused" 2 quilt
+    quilt_refusal_self_test; fail=$((fail + $?))
     resolved="$(resolve_loader quilt 2>/dev/null)"
     task="${resolved%%|*}"; rest="${resolved#*|}"; rundir="${rest%%|*}"; rest="${rest#*|}"; qinit="${rest%%|*}"; qloader="${rest#*|}"
     if [[ "$task" == ":fabric:${node}:runQuiltServer" && "$rundir" == "run/quilt/${node}/server" ]]; then echo "  PASS  quilt starts :fabric:${node}:runQuiltServer in run/quilt/${node}/server"; pass=$((pass+1))

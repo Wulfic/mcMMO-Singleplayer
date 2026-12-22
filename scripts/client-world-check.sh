@@ -488,6 +488,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     else
         echo "  PASS  a node settings.gradle does not declare is refused"; pass=$((pass+1))
     fi
+    quilt_refusal_self_test; fail=$((fail + $?))  # TODO.md R-an
 
     # --- NeoForge (TODO.md 85.G M14) ---
     ivchk() {  # name, loader, mc, build, client_rc, console-content ('' = no file), result-content ('' = no file), want
@@ -882,6 +883,7 @@ case "$LOADER_KIND" in
         # The node that SHIPS this Minecraft, so its fabric-api is the default; never the active node's (as gate 3).
         mc_node="$(node_for_minecraft "$mc")" \
             || { echo "error: no node declares Minecraft $mc in supported_minecraft_versions (nodes: $(declared_nodes | paste -sd' '))" >&2; exit 2; }
+        if [[ "$kind" == quilt ]]; then refuse_unsupported_quilt "$mc_node" || exit 2; fi
         fapi="${positional[2]:-$(MCMMO_NODE="$mc_node" prop fabric_version)}"
         FABRIC_INSTALLER_VERSION="$(prop fabric_installer_version)"
         QUILT_INSTALLER_VERSION="$(prop quilt_installer_version)"

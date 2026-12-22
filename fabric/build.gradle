@@ -130,6 +130,10 @@ tasks.named('test', Test) {
     inputs.property 'mcmmo.build.loaderFloor', resolvedLoaderFloor
     systemProperty 'mcmmo.build.loaderVersion', resolvedLoaderVersion
     systemProperty 'mcmmo.build.loaderFloor', resolvedLoaderFloor
+    // TODO.md R-an: why Quilt cannot run this node ("" = it can). QuiltFloorTest turns converse when it is set.
+    def quiltUnsupported = (project.findProperty("quilt_unsupported.${node}") ?: '').toString()
+    inputs.property 'mcmmo.build.quiltUnsupported', quiltUnsupported
+    systemProperty 'mcmmo.build.quiltUnsupported', quiltUnsupported
     // FabricNestedMixinExtrasTest reads the BUILT jar: Loom writes the nested jars only there.
     def builtJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
     def pinnedMixinExtras = project.mixinextras_version.toString()
