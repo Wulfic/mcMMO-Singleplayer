@@ -347,6 +347,34 @@ own `fabric.mod.json` read):
   (the stale dir moved aside to `mcmmo.stale-<time>`, never deleted), so boot 2 still proves boot 1's files are never
   rewritten; a gate 15 that followed the back-fill in the same dir is valid (its snapshot already holds the row).
 
+- **M4 + M5 RESULT, the 2.1.0 release proof (2026-12-22 – 23), on `mod_version=2.1.0` (`8c3e3697f`; later commits touch
+  only tests, the harness and docs). Release jars' SHA-256, re-checked before every cell, unchanged throughout:**
+  `…+26.1-26.1.2-…` `7c2515d1`, `…+26.2-…` `769326b7`, `…+26.3-…` `a18dea76`, `…+26.4-26.4.1-Fabric-Forge-NeoForge.jar`
+  `84901ccf`. Every gate run, every row (no later pass hides an earlier failure), is in
+  [plans/proofs/2.1.0-release-proof.md](plans/proofs/2.1.0-release-proof.md).
+
+  | gate | scope | result |
+  |---|---|---|
+  | dev server (rung 3) | 26.4.1 × Fabric / NeoForge / Forge, `checks/boot.txt` | 3 / 3 PROVEN (`/mcmmo`, `/mcstats` on a real 26.4.1 server) |
+  | Quilt refusal | 26.4.1: dev server, gate 3, gate 14 with `--loader quilt` | 3 / 3 refused, exit 2, the dated reason printed |
+  | 3 boot + 14 client world | 37 cells: Fabric 26.1 – 26.4.1 (pins, floors 0.19.4 / 0.20.0, newest 0.20.1 + newest FAPI), Quilt 0.30.2 on 26.1 – 26.3, NeoForge 7 pins + 3 newest releases, Forge 7 pins + 3 newest `-recommended` | 37 / 37 exit 0 (latest run of each) |
+  | 15 whole registry | the same 37 cells | **37 / 37 at 240 / 240, exit 0** (the latest run of every cell) |
+  | 15 `--control` | one cell per loader (Fabric / NeoForge / Forge 26.4.1, Quilt 26.3) | 4 / 4: every scenario FAILED, as it must |
+  | catalysis fix | `--only alchemy.catalysis`, every cell, new probe; `--control` per loader | 36 / 37 PASS + Forge 64.1.8 by its whole registry on the new probe; 4 / 4 FAIL |
+
+  - **Load, not mcMMO:** 8 lanes at once (69 % CPU) failed about one timing-bound scenario per cell (effect ticks read
+    late, cooldown-weakened hits, fishing waits, pet reach, 1-tick server draws), a different one each run; 4 lanes about
+    one per 4 cells. Every cell short of 240 re-ran; each re-run failed a different scenario or passed; none repeated.
+    NeoForge 26.2.0.93, Forge 62.0.9 and Fabric 26.1.1 re-ran ALONE: 240 / 240 each. **Forge 64.1.8** (26.1.2's newest
+    `-recommended`) took five whole-registry runs: 239, (one discarded: a collision), 237 and 239 while another
+    session's servers and Gradle ran on this machine, each failing a different timing scenario that re-passed with
+    `--only`; then **240 / 240 exit 0** on a quiet machine (grid8). No scenario failed twice on any cell.
+  - **A real check bug, fixed (`0c872e1e6`):** `alchemy.catalysis` divided the shared start-of-brew lag by the speed;
+    see the commit and decisions.md. Harness only; the jars carry no clientsmoke class.
+  - **Runner mistakes, mine, recorded:** Fabric's gate 3 got `--loader-version` (re-run correctly); editing `cell.sh`
+    while it ran re-ran three cells' gates (extra rows, reported); one sweep cell collided with a lane on the same
+    install dir (that run discarded, re-run). gotchas.md has each.
+
 **Blast radius / rollback:**
 - M2 – M5 are local commits on `mc/26.x` (push hold): undo = `git revert`. Nothing outward-facing.
 - `mc-ids.txt` `--write` rewrites a committed file: it is in git, reviewed as a diff before commit.
