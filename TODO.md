@@ -104,13 +104,21 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
 - **R-ao (owner, session 154):** the 26.4.1 node pins NeoForge's newest **betas** (no release on 26.4 / 26.4.1) and
   Forge's newest **`-latest`** (no `-recommended`), dated, with an *Open rows* entry each, as rulings 2 / 3 did for 26.1.
   **R-ap:** the release that adds 26.4 is **2.1.0** (tag `v2.1.0+26.1-26.4.1`: the band label ends at the top node's last version).
+- 🔴 **R-aq (owner, session 155, 2026-12-23): 2.1.1's launch proof runs on the 26.4 node ONLY.** Asked twice: first
+  "hold for later" recommended (owner: *"full releases but only test on 26.4"*), then with "26.4 full + boot and
+  world-join on 26.1 – 26.3" recommended against the AGENTS.md rule; owner chose **"26.4 only, as I said"**, a
+  **one-off for 2.1.1**, not a standing rule. Gates 3 / 14 / 15 (+ controls, newest builds) run on the `26.4.1` node's
+  cells (Fabric, NeoForge, Forge × 26.4, 26.4.1). The `26.1.2` / `26.2` / `26.3` jars ship on CI gate 1 (unit suites)
+  and gate 16 (offline jar linkage) only: **no game is launched for them.** Risk, stated: #20 was one data-file line
+  on one version, and 2.1.1's changes (a lang string, `experience.yml` rows) are that kind of change on every node.
+  Every later release returns to the full rule.
 
 ---
 
 ## Status: **2.1.0 shipped** (`v2.1.0+26.1-26.4.1`, Minecraft 26.1 – 26.4.1; §103, session 154); maintenance
 
-§103 is closed. The list below is what reopens work; 26.4 is done, and the open rows track Quilt on 26.4 and the
-26.4 beta / `-latest` pins.
+**Open: §104 (session 155), 2.1.1**: the Over-Fish tooltip, XP for the 26.4 blocks, a release proven on 26.4 only
+(R-aq). §103 is closed; the open rows track Quilt on 26.4 and the 26.4 beta / `-latest` pins.
 
 ### Before §103: maintenance (§100 and §101, session 152; §100 is in the section-101 archive)
 
@@ -400,6 +408,40 @@ own `fabric.mod.json` read):
 **NOT doing:** moving any 26.1.2 / 26.2 / 26.3 pin; a Quilt shim, an older Fabric API on 26.4, or bundling
 anything for Quilt; XP / gameplay for new 26.4 content without the owner's call; Fabric Loader 0.20 on the other
 nodes; editing archives; a push or release before M6's go.
+
+---
+
+## §104 — 2.1.1: the Over-Fish tooltip, XP for the 26.4 blocks (session 155) — Tier 2 (a release)
+
+**Owner, 2026-12-23 (session 155):** *"continue with the project, ask any questions you have early. you make the
+major technical decisions."* Re-checked at start: 0 open issues, CI green, Minecraft latest `26.4.1`, Quilt newest
+release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5-beta`), Forge 26.4 / 26.4.1 still
+`-latest` only (`67.0.8` / `68.0.1`): no reopen trigger fired. The three open owner calls were asked; answers:
+1. **Over-Fish tooltip:** fix it, push a snapshot (recommended). The tooltip says *"Casts in one spot before the catch
+   quality starts dropping"* in all 34 locales; the code (`FishingManager#isExploitingFishing`, `FishingListener`)
+   counts **catches** and, at the limit, **confiscates** the catch with no XP (upstream mcMMO's behaviour).
+2. **26.4 blocks:** follow the existing convention (recommended): a full block that **generates naturally or in a
+   structure** pays its base block's XP; crafted-only blocks, slabs, stairs and walls pay none (as today).
+   Brittle ice formed by water + blue ice is marked placed if it pays XP.
+3. **Frostbite:** keeps `2.0` (recommended). The call is closed.
+4. **2.1.1 release now, proof on 26.4 only:** ruling **R-aq** (RULINGS).
+
+**Milestones (stop for the owner after each):**
+- **M1:** the tooltip, all 34 locales, + a regression test that fails on the old text; common + fabric suites green;
+  push `2.1.1-SNAPSHOT` (CI: no release).
+- **M2:** which new 26.4 blocks generate (the 26.4.1 data-generator dump + worldgen / structure data, read, not
+  recalled); rows in `experience.yml`; `config-id-audit.py` (26.4-only ids are absent on older nodes by design);
+  `FluidBlockFormationMixin` marks brittle ice if it pays; tests; push snapshot.
+- **M3:** `mod_version=2.1.1`; R-aq's proof on the `26.4.1` node (gates 3 / 14 / 15 + `--control` per loader, newest
+  builds); back up the `v2.1.0` release assets (CI cleanup deletes the release); push = release; record results;
+  `2.1.2-SNAPSHOT`; master docs / wiki if docs moved.
+
+**Rollback:** M1 / M2 are snapshot pushes (revert commit + push). M3's cleanup deletes `v2.1.0+26.1-26.4.1`: its
+assets are backed up first with SHA-256 checked against the release; a bad 2.1.1 = re-publish 2.1.0 from the backup
+(`gh release create` with the tag, which cleanup's log prints the restore for), revert the band, push `2.1.2-SNAPSHOT`.
+
+**NOT doing:** XP for slabs / stairs / walls or crafted-only blocks; changing any other XP value; moving any pin;
+Quilt on 26.4 (R-an stands); launching the game on 26.1 – 26.3 (R-aq); editing archives.
 
 ---
 
