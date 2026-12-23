@@ -445,6 +445,27 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
   Declared common tests 2,415 → 2,416. Suites (JUnit XML, every `test-results/*`): common 26.1.2 2,485 · 26.2 2,485 ·
   26.3 2,489 · 26.4.1 2,489; fabric 26.3 56 · 26.4.1 56; 0 failures / 0 errors / 0 skipped; build exit 0.
 
+- **M2 RESULT (2026-12-23): the convention, applied to the data, gives NO new XP rows; no code change.** Read from
+  the 26.4.1 server jar (Loom's cache): every `data/minecraft` JSON (8,768) and gzip NBT structure (1,511) searched
+  for each of the 25 new block ids, plus the deobf jar's bytecode for `Blocks.<FIELD>` uses. Controls: `stone_bricks`
+  found in NBT only (strongholds' code too: `StrongholdPieces`), `prismarine_bricks` in `OceanMonumentPieces`,
+  `packed_ice` / `snow_block` / `calcite` in worldgen JSON. Result:
+  - Generated: **`brittle_ice`** (`ice_crevasse`; and water + blue ice, `LiquidBlock`), **`ice_crystal`**
+    (`ice_crystals` cave feature), **`icicle`** (`icicle_cluster`). Nothing else is placed by worldgen or a structure.
+  - `brittle_ice`: tag `#ice`, drops only with Silk Touch, forms from water: it is **Ice**, which pays 0 (only
+    Packed / Blue Ice pay 15). `icicle`: tag `#speleothems` with **Pointed Dripstone**, which pays 0. `ice_crystal`:
+    not a full block. → all three stay unlisted. Every other new block is crafted only (`BlockFamilies`, recipes), and
+    `chiseled_soulshale` is chest loot only (`VanillaChestLoot`).
+  - The generator guard is already dynamic: `BlockRules#markLavaFormed` marks a formed block when it pays Mining XP
+    at that moment (`BlockRulesTest#lavaGeneratedBlocksThatPayMiningXpAreFlagged`), so brittle ice is marked the day
+    anyone gives it a row, as the 2.1.0 notes say. **Frostbite stays 2.0.** Both owner calls closed.
+- **M2 FINDING, not fixed (owner's call, open row below):** Super Breaker activation and the Mining branch of
+  `BlockBreakXp` key on `MaterialMapStore`'s hand list `intendedToolPickAxe` (187 ids, upstream's: `legacy/` has 186)
+  or a Mining XP row; `TagDefaults` reads `#mineable/pickaxe` for **modded** namespaces only. Measured on 26.4.1:
+  **333 of 563** pickaxe-mineable vanilla blocks are in neither (concrete, terracotta, copper, deepslate / tuff /
+  resin / sulfur / cinnabar variants; ores are not in it, they pay XP), 20 of them new in 26.4.
+  A readied pickaxe striking one does not start Super Breaker. Inherited from upstream on every node.
+
 **Rollback:** M1 / M2 are snapshot pushes (revert commit + push). M3's cleanup deletes `v2.1.0+26.1-26.4.1`: its
 assets are backed up first with SHA-256 checked against the release; a bad 2.1.1 = re-publish 2.1.0 from the backup
 (`gh release create` with the tag, which cleanup's log prints the restore for), revert the band, push `2.1.2-SNAPSHOT`.
@@ -489,6 +510,9 @@ something outside this repo does.
   - `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt **dev** run only (2026-10-29, 85.F ruling 7): Quilt
     0.30.1 / 0.30.2's dev mode never runs mcMMO's entrypoint. Move to a release that does, then drop its
     `ReleaseOnlyPinsTest.ALLOWED` entry.
+- [ ] **Super Breaker misses 333 of 563 pickaxe-mineable vanilla blocks** (§104 M2 finding, measured on 26.4.1): the
+      hand list `MaterialMapStore#intendedToolPickAxe` is upstream's; `#mineable/pickaxe` is read for modded blocks
+      only. Owner's call whether to read the tag for vanilla too (a behaviour change on every node, away from upstream).
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 
 ---
