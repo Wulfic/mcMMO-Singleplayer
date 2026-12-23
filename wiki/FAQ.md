@@ -147,7 +147,7 @@ If you make data packs or mods, you can ship the same values in a data pack file
 
 ### Which file do I download?
 
-The one whose name contains **your Minecraft version**. One file works on Fabric, Quilt, NeoForge and Forge. See [Installation](Installation).
+The one whose name contains **your Minecraft version**. One file works on Fabric, NeoForge and Forge, and on Quilt up to Minecraft 26.3 (Quilt can't run 26.4 yet: [why](Installation#quilt-on-minecraft-264)). See [Installation](Installation).
 
 ### Does it work in multiplayer?
 

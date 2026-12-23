@@ -1,6 +1,6 @@
 # Building from Source
 
-This page is about the current line, branch **`mc/26.x`** (Minecraft 26.1 – 26.3, mcMMO 2.0 and later). The frozen and archived branches are described [at the end](#branches-bands-and-releases).
+This page is about the current line, branch **`mc/26.x`** (Minecraft 26.1 – 26.4.1, mcMMO 2.0 and later). The frozen and archived branches are described [at the end](#branches-bands-and-releases).
 
 ## Requirements
 
@@ -8,18 +8,19 @@ This page is about the current line, branch **`mc/26.x`** (Minecraft 26.1 – 26
 
 ## Build
 
-`mc/26.x` is one [Stonecutter](https://stonecutter.kikugie.dev/) build. It has a loader-free **`common`** project and one project per loader jar, **`fabric`**, **`neoforge`** and **`forge`**, and each project has a **node** per Minecraft line: `26.1.2` (which ships to 26.1, 26.1.1 and 26.1.2), `26.2` and `26.3`. Quilt runs the Fabric jar, so it has no project of its own.
+`mc/26.x` is one [Stonecutter](https://stonecutter.kikugie.dev/) build. It has a loader-free **`common`** project and one project per loader jar, **`fabric`**, **`neoforge`** and **`forge`**, and each project has a **node** per Minecraft line: `26.1.2` (which ships to 26.1, 26.1.1 and 26.1.2), `26.2`, `26.3` and `26.4.1` (which ships to 26.4 and 26.4.1). Quilt runs the Fabric jar, so it has no project of its own; `gradle.properties`' `quilt_unsupported.<node>` names a node no Quilt Loader can run yet (26.4.1), and a test fails the day one can.
 
 ```bash
 ./gradlew releaseJars
 ```
 
-That writes the three release jars, one per Minecraft line with every loader inside, to `build/release/`:
+That writes the four release jars, one per Minecraft line with every loader inside (no Quilt in the 26.4 one: no Quilt Loader runs 26.4 yet), to `build/release/`:
 
 ```
 mcmmo-<version>+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar
 mcmmo-<version>+26.2-Fabric-Quilt-Forge-NeoForge.jar
 mcmmo-<version>+26.3-Fabric-Quilt-Forge-NeoForge.jar
+mcmmo-<version>+26.4-26.4.1-Fabric-Forge-NeoForge.jar
 ```
 
 Before it writes them, it checks that each merged jar holds what its loader jars held. One project's own output is under `<project>/versions/<node>/build/`.
@@ -107,7 +108,7 @@ Every project runs its own suite on every node: the loader-free `common` suite h
 
 | Branch | Minecraft | |
 |---|---|---|
-| `mc/26.x` | 26.1 – 26.3 | **current**: Fabric, Quilt, NeoForge and Forge |
+| `mc/26.x` | 26.1 – 26.4.1 | **current**: Fabric, NeoForge and Forge; Quilt on 26.1 – 26.3 |
 | `master` | — | **documentation only** (README, `BANDS.md`, this wiki), written from `mc/26.x` by `scripts/master-docs.py`; never merged with a band. Its 26.3 v1.5.2 code is kept at tag `mc26.3-v1.5.2` |
 | `mc/26.2` | 26.2 | **archived**: replaced by 2.0; its v1.5.2 release removed, branch and tag kept |
 | `mc/26.1.2` | 26.1 – 26.1.2 | **archived**: replaced by 2.0; its v1.5.2 release removed, branch and tag kept |
@@ -123,7 +124,7 @@ Every project runs its own suite on every node: the loader-free `common` suite h
 
 The frozen branches are each a single-version Fabric build: a branch pins its own `minecraft_version`, `java_version` and band range in `fabric.mod.json`, and `./gradlew build` produces its jar in `build/libs/`. The `1.21.x` branches also pin `yarn_mappings`; the `26.x` line has no such key, because Minecraft ships unobfuscated from `26.1` and yarn publishes nothing for it.
 
-**Releases.** From 2.0, one release carries all three jars and is tagged `v<version>+26.1-26.3`. GitHub Actions (`.github/workflows/ci.yml`) builds and tests every node on every push to `mc/26.x`; `mod_version` in `gradle.properties` decides the rest. A `-SNAPSHOT` version (`2.0.1-SNAPSHOT`) is built and never released, and a plain one (`2.0.1`) is released once, with the band's older 2.x release removed so that only the newest stays. A plain version that was already released from another commit fails the run, so a forgotten version bump is an error rather than a second release under the same name. The frozen branches released one jar per Minecraft line, tagged `mc<minecraft version>-v<mod version>` (the jar itself is named like `mcmmo-<version>+mc1.21.6-1.21.8.jar`); each line's `mc<version>-v` prefix is how the old release automation found and retired that line's previous release.
+**Releases.** One release carries every jar of the line and is tagged with the line's range: 2.1 is `v<version>+26.1-26.4.1` (four jars; 2.0 was `+26.1-26.3`, three). GitHub Actions (`.github/workflows/ci.yml`) builds and tests every node on every push to `mc/26.x`; `mod_version` in `gradle.properties` decides the rest. A `-SNAPSHOT` version (`2.0.1-SNAPSHOT`) is built and never released, and a plain one (`2.0.1`) is released once, with the band's older 2.x release removed so that only the newest stays. A plain version that was already released from another commit fails the run, so a forgotten version bump is an error rather than a second release under the same name. The frozen branches released one jar per Minecraft line, tagged `mc<minecraft version>-v<mod version>` (the jar itself is named like `mcmmo-<version>+mc1.21.6-1.21.8.jar`); each line's `mc<version>-v` prefix is how the old release automation found and retired that line's previous release.
 
 ---
 

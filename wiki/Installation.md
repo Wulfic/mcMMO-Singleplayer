@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Minecraft** | 26.1, 26.1.1, 26.1.2, 26.2 or 26.3. Older Minecraft: see [Older Versions](Older-Versions) |
-| **Mod loader** | **Fabric**, **Quilt**, **NeoForge** or **Forge**. One mcMMO file works on all four |
+| **Minecraft** | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1. Older Minecraft: see [Older Versions](Older-Versions) |
+| **Mod loader** | **Fabric**, **NeoForge** or **Forge**, and **Quilt** up to Minecraft 26.3 ([not yet on 26.4](#quilt-on-minecraft-264)). One mcMMO file works on all of them |
 | **Other mods** | Fabric and Quilt: **Fabric API** and **Forge Config API Port**. Forge: **Forge Config API Port**. NeoForge: nothing |
 | **Java** | 25 or newer (Minecraft 26.x needs it anyway) |
 
@@ -17,7 +17,7 @@ Download mcMMO from the [Releases page](https://github.com/Wulfic/mcMMO-Singlepl
 
 **Fabric or Quilt**
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) or [Quilt Loader](https://quiltmc.org/install/) for your Minecraft version.
+1. Install [Fabric Loader](https://fabricmc.net/use/) or [Quilt Loader](https://quiltmc.org/install/) for your Minecraft version. On Minecraft 26.4, use Fabric Loader: [Quilt can't run it yet](#quilt-on-minecraft-264).
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port) in your `mods` folder.
 3. Put the mcMMO file in your `mods` folder.
 4. Optional: add [Mod Menu](https://modrinth.com/mod/modmenu) to get the in-game [settings screen](Settings).
@@ -46,11 +46,19 @@ Each mcMMO file works on **every loader**. Its name tells you which Minecraft ve
 
 | Minecraft | File |
 |---|---|
+| **26.4 – 26.4.1** | `mcmmo-<version>+26.4-26.4.1-Fabric-Forge-NeoForge.jar` |
 | **26.3** | `mcmmo-<version>+26.3-Fabric-Quilt-Forge-NeoForge.jar` |
 | **26.2** | `mcmmo-<version>+26.2-Fabric-Quilt-Forge-NeoForge.jar` |
 | **26.1 – 26.1.2** | `mcmmo-<version>+26.1-26.1.2-Fabric-Quilt-Forge-NeoForge.jar` |
 
 If you pick the wrong one, the game refuses to start and says why.
+
+### Quilt on Minecraft 26.4
+
+Not yet, which is why the 26.4 file's name has no "Quilt" in it. Fabric API and Forge Config API Port for 26.4 both need
+Fabric Loader 0.20 or newer, and no Quilt Loader can stand in for that yet, so Quilt stops at startup and names what's
+missing. Quilt on 26.1 – 26.3 works as before. Use Fabric Loader on 26.4 for now; Quilt support comes back once Quilt
+catches up.
 
 Minecraft **1.21.10 and older are not supported** by current development. Minecraft 1.21 – 1.21.11 have older, Fabric-only mcMMO files that still work but are no longer updated: see [Older Versions](Older-Versions). There has never been a build for Minecraft below 1.21.
 
@@ -60,13 +68,15 @@ Most players can skip this. It's the oldest loader version each file accepts (`�
 
 | Minecraft | Fabric Loader | Fabric API | Forge Config API Port | NeoForge | Forge |
 |---|---|---|---|---|---|
+| **26.4 – 26.4.1** | ≥ 0.20.0 | `0.170.0+26.4.1` | ≥ 26.4.4 | 26.4: ≥ 26.4.0.34-beta · 26.4.1: ≥ 26.4.1.5-beta | 26.4: ≥ 67.0.8 · 26.4.1: ≥ 68.0.1 |
 | **26.3** | ≥ 0.19.4 | `0.161.0+26.3` | ≥ 26.3.1 | ≥ 26.3.0.99 | ≥ 66.1.9 |
 | **26.2** | ≥ 0.19.3 | `0.158.0+26.2` | ≥ 26.2.1 | ≥ 26.2.0.93 | ≥ 65.1.5 |
 | **26.1 – 26.1.2** | ≥ 0.19.3 | `0.155.2+26.1.2` | ≥ 26.1.5 | 26.1: ≥ 26.1.0.19-beta · 26.1.1: ≥ 26.1.1.15-beta · 26.1.2: ≥ 26.1.2.124 | 26.1: ≥ 62.0.9 · 26.1.1: ≥ 63.0.2 · 26.1.2: ≥ 64.1.5 |
 
-- **Quilt** uses the Fabric part of the file, with Fabric API and Forge Config API Port, just like Fabric. It is tested on Quilt Loader 0.30.2.
-- **NeoForge on 26.1 and 26.1.1** only has beta versions; NeoForge never released a full version for those two.
-- **Mod Menu** (optional, Fabric and Quilt) was tested at `21.0.0` on 26.3, `20.0.1` on 26.2 and `18.0.0` on 26.1 – 26.1.2.
+- **Quilt** uses the Fabric part of the file, with Fabric API and Forge Config API Port, just like Fabric, on 26.1 – 26.3 (not 26.4, [see above](#quilt-on-minecraft-264)). It is tested on Quilt Loader 0.30.2.
+- **NeoForge on 26.1, 26.1.1, 26.4 and 26.4.1** only has beta versions; NeoForge has no full version for those yet.
+- **Forge on 26.1, 26.1.1, 26.4 and 26.4.1** has no "recommended" build; those minimums are Forge's newest ("latest") builds.
+- **Mod Menu** (optional, Fabric and Quilt) was tested at `22.0.0-rc.3` on 26.4 – 26.4.1 (its newest; no full release yet), `21.0.0` on 26.3, `20.0.1` on 26.2 and `18.0.0` on 26.1 – 26.1.2.
 
 ---
 
