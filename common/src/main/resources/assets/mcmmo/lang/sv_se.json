@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Fiske: flyttavstånd (block)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Hur långt du måste flytta dig innan fiske på samma ställe räknas igen.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Fiske: gräns för överfiske",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Antal kast på ett ställe innan fångstens kvalitet börjar sjunka.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Från så många fångster på samma ställe tas varje fångst ifrån dig och ger ingen XP, tills du flyttar dig.",
   "mcmmo.configuration.exploit_fix_movement": "Antiutnyttjande vid rörelse",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Hindrar självförvållad skada från att ge XP för fall och undvikande.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Trädfällare ger mindre XP",

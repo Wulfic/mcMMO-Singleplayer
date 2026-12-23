@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Fishing: Move Range (blocks)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "How far you must move before fishing the same spot counts again.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Fishing: Over-Fish Limit",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Casts in one spot before the catch quality starts dropping.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "From this many catches in one spot on, each catch is taken away and pays no XP until you move.",
   "mcmmo.configuration.exploit_fix_movement": "Movement Anti-Exploit",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Blocks self-inflicted damage from feeding fall and dodge XP.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Tree Feller Pays Reduced XP",

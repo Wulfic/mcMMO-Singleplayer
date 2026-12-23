@@ -552,7 +552,7 @@ public final class McMMOSettings {
                 "How far you must move before fishing the same spot counts again."));
         list.add(ConfigSetting.integer("fishing_exploit_fix_options_over_fish_limit", CAT_EXPLOITS, EXPERIENCE_YML,
                 "Fishing_ExploitFix_Options.OverFishLimit", 10, 0, 1000, "Fishing: Over-Fish Limit",
-                "Casts in one spot before the catch quality starts dropping."));
+                "From this many catches in one spot on, each catch is taken away and pays no XP until you move."));
         list.add(ConfigSetting.bool("exploit_fix_movement", CAT_EXPLOITS, EXPERIENCE_YML, "ExploitFix.Movement", true,
                 "Movement Anti-Exploit",
                 "Blocks self-inflicted damage from feeding fall and dodge XP."));

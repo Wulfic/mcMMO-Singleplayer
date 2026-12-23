@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Angeln: Bewegungsabstand (Blöcke)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Wie weit du dich bewegen musst, bevor Angeln an derselben Stelle wieder zählt.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Angeln: Überfischungs-Grenze",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Würfe an einer Stelle, bevor die Qualität des Fangs sinkt.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Ab so vielen Fängen an einer Stelle wird jeder Fang weggenommen und bringt keine XP, bis du dich bewegst.",
   "mcmmo.configuration.exploit_fix_movement": "Bewegung: Anti-Exploit",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Verhindert, dass selbst zugefügter Schaden Fall- und Ausweich-XP bringt.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Baumfäller gibt weniger XP",

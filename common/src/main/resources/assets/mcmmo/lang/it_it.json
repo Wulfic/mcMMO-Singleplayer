@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Pesca: Distanza di Spostamento (blocchi)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Quanto devi spostarti prima che pescare nello stesso punto conti di nuovo.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Pesca: Limite di Pesca Eccessiva",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Lanci nello stesso punto prima che la qualità del pescato cominci a calare.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Da questo numero di pescate nello stesso punto in poi, ogni pescata viene tolta e non dà XP finché non ti sposti.",
   "mcmmo.configuration.exploit_fix_movement": "Anti-Exploit del Movimento",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Impedisce che i danni autoinflitti diano XP di caduta e di schivata.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Abbattitore d'Alberi Dà XP Ridotti",

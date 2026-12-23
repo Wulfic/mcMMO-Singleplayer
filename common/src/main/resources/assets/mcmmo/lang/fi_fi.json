@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Kalastus: siirtymäetäisyys (kuutiota)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Kuinka kauas sinun täytyy siirtyä, ennen kuin samassa paikassa kalastaminen lasketaan taas.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Kalastus: ylikalastuksen raja",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Heittojen määrä yhteen paikkaan, ennen kuin saaliin laatu alkaa heiketä.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Näin monesta saaliista samassa paikassa alkaen jokainen saalis otetaan pois eikä anna XP:tä, kunnes siirryt.",
   "mcmmo.configuration.exploit_fix_movement": "Liikkumisen väärinkäytön esto",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Estää itse aiheutettua vahinkoa antamasta putoamisen ja väistön XP:tä.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Puunkaataja antaa vähemmän XP:tä",

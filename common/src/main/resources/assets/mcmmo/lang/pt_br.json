@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Pesca: distância de movimento (blocos)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Quanto você precisa se mover para que pescar no mesmo lugar volte a contar.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Pesca: limite de pesca excessiva",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Lançamentos num lugar antes de a qualidade da pesca começar a cair.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "A partir desse número de capturas no mesmo lugar, cada captura é tirada de você e não rende XP até você se mover.",
   "mcmmo.configuration.exploit_fix_movement": "Movimento: anti-exploit",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Impede que dano causado a si mesmo renda XP de queda e de esquiva.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Lenhador rende menos XP",

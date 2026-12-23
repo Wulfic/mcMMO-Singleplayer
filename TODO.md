@@ -436,6 +436,15 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
   builds); back up the `v2.1.0` release assets (CI cleanup deletes the release); push = release; record results;
   `2.1.2-SNAPSHOT`; master docs / wiki if docs moved.
 
+- **M1 RESULT (2026-12-23):** English → *"From this many catches in one spot on, each catch is taken away and pays no
+  XP until you move."* through the Translations.md route: `clientLang --write` (en_us), `--retire` (dry run: 20
+  lines, 1 key, then `--write`), 20 fragments `--apply` (dry run each, 0 refusals, then `--write`), `--stale` 0,
+  `clientLang --write` (33). `wiki/Settings.md` row corrected (it said "past this": off by one). New
+  `FishingManagerTest#overFishTooltipDescribesWhatTheLimitDoes` (the gate first stops catch number = the setting's
+  default; the tooltip names catches / taken away / no XP); **mutation: the old tooltip back → 1 failed**, restored.
+  Declared common tests 2,415 → 2,416. Suites (JUnit XML, every `test-results/*`): common 26.1.2 2,485 · 26.2 2,485 ·
+  26.3 2,489 · 26.4.1 2,489; fabric 26.3 56 · 26.4.1 56; 0 failures / 0 errors / 0 skipped; build exit 0.
+
 **Rollback:** M1 / M2 are snapshot pushes (revert commit + push). M3's cleanup deletes `v2.1.0+26.1-26.4.1`: its
 assets are backed up first with SHA-256 checked against the release; a bad 2.1.1 = re-publish 2.1.0 from the backup
 (`gh release create` with the tag, which cleanup's log prints the restore for), revert the band, push `2.1.2-SNAPSHOT`.

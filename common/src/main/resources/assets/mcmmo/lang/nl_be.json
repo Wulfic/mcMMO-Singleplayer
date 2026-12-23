@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Vissen: verplaatsafstand (blokken)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Hoe ver je moet verplaatsen voordat vissen op dezelfde plek weer telt.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Vissen: overbevissingslimiet",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Aantal worpen op één plek voordat de kwaliteit van de vangst afneemt.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Vanaf zoveel vangsten op één plek wordt elke vangst afgenomen en levert die geen XP op, tot je verplaatst.",
   "mcmmo.configuration.exploit_fix_movement": "Beweging: anti-misbruik",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Voorkomt dat zelf toegebrachte schade val- en ontwijk-XP oplevert.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Boom Feller geeft minder XP",

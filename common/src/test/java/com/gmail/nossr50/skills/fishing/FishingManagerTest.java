@@ -25,11 +25,14 @@ import com.gmail.nossr50.datatypes.treasure.FishingTreasure;
 import com.gmail.nossr50.datatypes.treasure.ItemSpec;
 import com.gmail.nossr50.datatypes.treasure.Rarity;
 import com.gmail.nossr50.mc.McMMOMod;
+import com.gmail.nossr50.mc.client.settings.ConfigSetting;
+import com.gmail.nossr50.mc.client.settings.McMMOSettings;
 import com.gmail.nossr50.platform.PlatformPlayer;
 import com.gmail.nossr50.util.player.UserManager;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -253,6 +256,39 @@ class FishingManagerTest {
             fishingManager.processExploiting(0, 64, 0);
         }
         assertTrue(fishingManager.isExploitingFishing(), "10 casts at the same spot trips the limit");
+    }
+
+    /**
+     * The settings-screen tooltip of OverFishLimit says what the limit does (§104 M1): it counts <em>catches</em>, and
+     * from the limit-th catch at one spot on, the catch is taken away with no XP until the player moves. The text it
+     * replaced said casts lowered the catch quality, which nothing in mcMMO does. The measured half: the first catch the
+     * gate stops is exactly the setting's default, so "from this many catches on" holds.
+     */
+    @Test
+    void overFishTooltipDescribesWhatTheLimitDoes() {
+        final ConfigSetting setting = McMMOSettings.all().stream()
+                .filter(s -> s.id().equals("fishing_exploit_fix_options_over_fish_limit"))
+                .findFirst().orElseThrow();
+        final int limit = ((Number) setting.def()).intValue();
+        assertEquals(limit, McMMOMod.getExperienceConfig().getFishingExploitingOptionOverFishLimit(),
+                "the screen's default is the bundled experience.yml's");
+
+        int firstStopped = 0;
+        for (int catchNo = 1; catchNo <= limit + 5 && firstStopped == 0; catchNo++) {
+            fishingManager.processExploiting(0, 64, 0);
+            if (fishingManager.isExploitingFishing()) {
+                firstStopped = catchNo;
+            }
+        }
+        assertEquals(limit, firstStopped, "the gate first stops the limit-th catch at one spot");
+
+        final String tooltip = setting.tooltip();
+        assertNotNull(tooltip);
+        final String lower = tooltip.toLowerCase(Locale.ROOT);
+        assertTrue(lower.contains("catches") && lower.contains("taken away") && lower.contains("no xp")
+                && lower.contains("until you move"), "the tooltip names what happens: " + tooltip);
+        assertFalse(lower.contains("quality") || lower.contains("cast"),
+                "the gate counts catches and confiscates; it never lowers quality or counts casts: " + tooltip);
     }
 
     @Test

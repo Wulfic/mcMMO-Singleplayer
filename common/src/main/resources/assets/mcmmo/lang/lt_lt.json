@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Žvejybos įgūdžiai: judėjimo atstumas (blokai)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Kiek turite pasislinkti, kad žvejyba toje pačioje vietoje vėl būtų skaičiuojama.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Žvejybos įgūdžiai: perteklinės žvejybos riba",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Užmetimai vienoje vietoje, kol laimikio kokybė pradeda prastėti.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Nuo tiek laimikių toje pačioje vietoje kiekvienas laimikis atimamas ir neduoda XP, kol nepasislinksite.",
   "mcmmo.configuration.exploit_fix_movement": "Judėjimas: apsauga nuo piktnaudžiavimo",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Neleidžia sau padaryta žala maitinti kritimo ir išsisukimo XP.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "Medžių Kirtėjas duoda mažiau XP",

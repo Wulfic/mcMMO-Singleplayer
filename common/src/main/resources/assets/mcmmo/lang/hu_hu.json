@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "Horgászat: elmozdulási távolság (blokk)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "Mennyit kell elmozdulnod, mielőtt ugyanazon a helyen a horgászat újra számít.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "Horgászat: túlhalászási korlát",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Dobások száma egy helyen, mielőtt a fogás minősége romlani kezd.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "Ennyi fogástól kezdve ugyanazon a helyen minden fogást elvesznek tőled, és nem ad XP-t, amíg el nem mozdulsz.",
   "mcmmo.configuration.exploit_fix_movement": "Mozgás: kihasználás elleni védelem",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "Megakadályozza, hogy önsebzés táplálja az esési és kitérési XP-t.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "A Fadöntés kevesebb XP-t ad",

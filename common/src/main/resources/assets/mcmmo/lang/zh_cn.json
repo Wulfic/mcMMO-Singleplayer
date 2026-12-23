@@ -240,7 +240,7 @@
   "mcmmo.configuration.fishing_exploit_fix_options_move_range": "钓鱼: 移动距离 (格)",
   "mcmmo.configuration.fishing_exploit_fix_options_move_range.tooltip": "你需要移动多远, 在同一地点钓鱼才会重新计数.",
   "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit": "钓鱼: 过度捕捞上限",
-  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "在同一地点抛竿多少次后, 渔获质量开始下降.",
+  "mcmmo.configuration.fishing_exploit_fix_options_over_fish_limit.tooltip": "在同一地点钓到这么多次起, 每次的收获都会被没收且不给经验, 直到你移动.",
   "mcmmo.configuration.exploit_fix_movement": "移动防刷",
   "mcmmo.configuration.exploit_fix_movement.tooltip": "阻止自己造成的伤害刷取摔落和闪避经验.",
   "mcmmo.configuration.exploit_fix_tree_feller_reduced_xp": "伐木工经验减少",
