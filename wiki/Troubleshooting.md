@@ -118,9 +118,9 @@ To level all three faster or slower, change Settings → **Experience** → **Mo
 
 ## "Shearing a mooshroom gave me shears instead of mushrooms"
 
-Not mcMMO: it's a bug in Forge itself on **Minecraft 26.1, 26.1.1 and 26.1.2** (Forge 62.0.9, 63.0.2, 64.1.5 and 64.1.6, every version mcMMO was tested with there, up to November 2026). Forge hands you five copies of your shears instead of the five red mushrooms. mcMMO doesn't touch that code, and it still pays the right Husbandry XP.
+Not mcMMO: it's a bug in Forge itself on **Minecraft 26.1, 26.1.1 and 26.1.2** (Forge 62.0.9, 63.0.2, 64.1.5, 64.1.6 and 64.1.8, every version mcMMO was tested with there, up to December 2026). Forge hands you five copies of your shears instead of the five red mushrooms. mcMMO doesn't touch that code, and it still pays the right Husbandry XP.
 
-Forge on 26.2 and 26.3, and Fabric, Quilt and NeoForge on every version, give the mushrooms normally. Until Forge fixes it, shear mooshrooms on one of those.
+Forge on 26.2 and later (26.2, 26.3, 26.4 and 26.4.1), Fabric and NeoForge on every version, and Quilt on every version it runs, give the mushrooms normally. Until Forge fixes it, shear mooshrooms on one of those.
 
 ---
 

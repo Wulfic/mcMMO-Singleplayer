@@ -648,10 +648,33 @@ final class RepairAlchemyBonusScenarios {
         stand.setItem(Brews.FUEL, new ItemStack(Items.BLAZE_POWDER, 64));
     }
 
+    /**
+     * A vanilla brew with blaze powder, on every node: 26.1 / 26.2 set 400 ticks, 26.3+ 400 x the fuel's speed
+     * multiplier, which is 1 for blaze powder (javap; every Alchemy 0 pair measured 399 / 399).
+     */
+    static final int VANILLA_BREW_TICKS = 400;
+
+    /**
+     * The owned stand's expected brew length, from the twin's measured one (TODO.md §103 M5). Both stands are loaded in
+     * the same tick and first seen brewing in the same poll, so both lengths lose the SAME start lag; the twin is
+     * vanilla, so that lag is {@code 400 - twin}. The owned brew is {@code 400 / speed} long and loses the same lag.
+     * The old {@code twin / speed} divided that lag by the speed too, so a lag of 2+ ticks (a loaded machine polls the
+     * server less often) failed a correct Catalysis: twin 398, owned 158, expected 159.2 +/- 1.
+     */
+    static double expectedOwnedTicks(long twinLength, double speed) {
+        return VANILLA_BREW_TICKS / speed - (VANILLA_BREW_TICKS - twinLength);
+    }
+
+    /** Each brew's end is seen only at a poll, so either length may run long by up to the widest gap between polls. */
+    static double tolerance(long widestPollGap) {
+        return Math.max(1.0D, widestPollGap);
+    }
+
     /** The owned and the twin stand brew the same thing from the same tick at Alchemy {@code level}; both timed. */
     private static Step brewPair(int level) {
         final Timing owned = new Timing();
         final Timing twin = new Timing();
+        final long[] polls = {-1L, 1L};  // the last poll's game time, the widest gap between two polls
         return Step.sequence("Alchemy " + level, List.of(
                 Step.server("Alchemy " + level + "; both stands loaded", ctx -> {
                     ctx.setLevel(PrimarySkillType.ALCHEMY, level);
@@ -664,6 +687,10 @@ final class RepairAlchemyBonusScenarios {
                 }),
                 Step.untilServer("both brews over", ctx -> {
                     final long now = ctx.level().getGameTime();
+                    if (polls[0] >= 0) {
+                        polls[1] = Math.max(polls[1], now - polls[0]);
+                    }
+                    polls[0] = now;
                     final boolean ownedOver = owned.poll(ctx, ownedStand(ctx), now);
                     final boolean twinOver = twin.poll(ctx, twinStand(ctx), now);
                     return ownedOver && twinOver;
@@ -671,12 +698,13 @@ final class RepairAlchemyBonusScenarios {
                         + ", twin " + twin.start + " - " + twin.end),
                 Step.server("Alchemy " + level + ": the owned brew is the twin's over the speed", ctx -> {
                     final double speed = catalysisSpeed(level);
-                    final double expected = twin.length() / speed;
+                    final double expected = expectedOwnedTicks(twin.length(), speed);
+                    final double slack = tolerance(polls[1]);
                     ctx.note("Alchemy " + level + ": speed " + speed + ", owned " + owned.length() + " ticks, twin "
-                            + twin.length());
-                    check(Math.abs(owned.length() - expected) <= 1.0D, "Alchemy " + level + ": the owned stand brewed "
+                            + twin.length() + ", widest poll gap " + polls[1]);
+                    check(Math.abs(owned.length() - expected) <= slack, "Alchemy " + level + ": the owned stand brewed "
                             + "in " + owned.length() + " ticks, the unowned twin in " + twin.length() + "; at speed "
-                            + speed + " the owned one must take " + expected + " (+/- 1)");
+                            + speed + " the owned one must take " + expected + " (+/- " + slack + ")");
                 })));
     }
 
