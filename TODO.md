@@ -69,7 +69,7 @@ releases, Fabric only:
 
 | branch | Minecraft | release |
 |---|---|---|
-| `mc/26.x` | `26.1` – `26.3` | `v2.0.0+26.1-26.3` (Latest) |
+| `mc/26.x` | `26.1` – `26.4.1` | `v2.1.0+26.1-26.4.1` (Latest; 2.0.0's release and tag were deleted by CI's cleanup after a verified backup, `C:/Users/tyler/Repos/mcMMO-release-backup-v2.0.0`, tag target `50181f862`) |
 | `mc/1.21.11` | `1.21.11` | `mc1.21.11-v1.5.2` |
 | `mc/1.21.1`, `mc/1.21.3`, `mc/1.21.4`, `mc/1.21.5`, `mc/1.21.8`, `mc/1.21.10` | `1.21` – `1.21.10` | `mc<VER>-v1.4.0` |
 
@@ -107,9 +107,10 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
 
 ---
 
-## Status: 2.0.0 shipped; **§103 open: Minecraft 26.4 joins as the `26.4.1` node** (session 154)
+## Status: **2.1.0 shipped** (`v2.1.0+26.1-26.4.1`, Minecraft 26.1 – 26.4.1; §103, session 154); maintenance
 
-§103 below is the open section. The maintenance list that follows is what reopened it (26.4 is a full release).
+§103 is closed. The list below is what reopens work; 26.4 is done, and the open rows track Quilt on 26.4 and the
+26.4 beta / `-latest` pins.
 
 ### Before §103: maintenance (§100 and §101, session 152; §100 is in the section-101 archive)
 
@@ -213,7 +214,7 @@ since session 148) then fast-forward push `wiki/`, `master-docs.py --force` + pu
 
 ---
 
-## §103 — Minecraft 26.4 joins the band as the `26.4.1` node (session 154) — Tier 2, OPEN
+## §103 — Minecraft 26.4 joins the band as the `26.4.1` node (session 154) — Tier 2, ✅ DONE (2.1.0 shipped)
 
 **Owner, 2026-12-22 (session 154):** *"lets start working on upgrading to support mc version 26.4, ask any questions you
 have early. you make the major technical decisions."* Asked up front, answered: **R-an** (ship 26.4 without Quilt),
@@ -375,6 +376,19 @@ own `fabric.mod.json` read):
     while it ran re-ran three cells' gates (extra rows, reported); one sweep cell collided with a lane on the same
     install dir (that run discarded, re-run). gotchas.md has each.
 
+- **M6 RESULT (2026-12-23): ✅ 2.1.0 RELEASED.** `mc/26.x` `4ccab9cae..8035eac5b` pushed; CI 51436384129 green (plan,
+  jars, gate 1 × 4 nodes, release). `v2.1.0+26.1-26.4.1` is Latest, target `8035eac5b`, 4 assets whose GitHub
+  digests equal the proven jars' SHA-256 (all 4 MATCH); the notes table says **not Quilt** on the 26.4 jar. CI's
+  cleanup deleted `v2.0.0+26.1-26.3` (release + tag), as designed; backup verified beforehand (jars == GitHub
+  digests, notes, metadata); local tag kept. `master` `ed5dd94ca → 2f07665b3` (`master-docs.py`, dry run first: change
+  8, add / remove 0), pushed fast-forward. Live wiki `fab01a2 → f0b3933` (backup
+  `C:/Users/tyler/Repos/mcMMO-wiki-backup-2026-12-23.bundle`, complete history; staged tree == `8035eac5b:wiki` by
+  hash, 6 pages), fast-forward. Read back: wiki Home / Installation / FAQ and master BANDS.md serve the 26.4 text.
+  Then `mod_version=2.1.1-SNAPSHOT`.
+  **Undo:** 2.1.0 = `gh release delete` + tag delete, then restore 2.0.0 from the backup (`git push origin
+  v2.0.0+26.1-26.3` from the local tag, `gh release create` with the 3 jars and `body.md`); wiki = `git revert f0b3933`
+  in a wiki clone; `master` = re-run `master-docs.py` from a reverted band. Never a force push.
+
 **Blast radius / rollback:**
 - M2 – M5 are local commits on `mc/26.x` (push hold): undo = `git revert`. Nothing outward-facing.
 - `mc-ids.txt` `--write` rewrites a committed file: it is in git, reviewed as a diff before commit.
@@ -416,7 +430,7 @@ something outside this repo does.
     has no release on those lines. Move each to a release if one ships (`maven.neoforged.net` metadata).
   - Forge `62.0.9` / `63.0.2`, the 26.1.2 node's floors: `-latest`, not `-recommended`. Move if Forge promotes a build.
   - NeoForge `26.4.0.34-beta` / `26.4.1.5-beta`, the 26.4.1 node's pins + floors (2026-12-22, R-ao): no release on
-    either line. Move each to a release if one ships. *(Lands with §103 M3.)*
+    either line. Move each to a release if one ships.
   - Forge `67.0.8` / `68.0.1`, the 26.4.1 node's floors: `-latest`, not `-recommended` (2026-12-22, R-ao).
   - ModMenu `22.0.0-rc.3`, the 26.4.1 node's dev classpath only (2026-12-22): no release for 26.4.
   - **Quilt on the 26.4.1 node (R-an):** not shipped. Comes back when a Quilt Loader **release** provides
