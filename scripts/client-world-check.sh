@@ -678,7 +678,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     argchk "a Forge maven version as the build -> exit 2" 2 --loader forge --loader-version 26.3-66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3
     argchk "forge with no --probe -> exit 2"              2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar" 26.3
     argchk "forge with no Minecraft version -> exit 2"    2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"
-    argchk "forge on a Minecraft no node ships -> exit 2" 2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.4
+    argchk "forge on a Minecraft no node ships -> exit 2" 2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 25.9
     argchk "forge with a 3rd positional -> exit 2"        2 --loader forge --loader-version 66.1.0 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar" 26.3 x
     argchk "--scenarios on the dev tree -> exit 2"        2 --scenarios
     argchk "--control without --scenarios -> exit 2"      2 --control --loader neoforge --loader-version 26.3.0.99 --probe "$tmp/fake-probe.jar" "$tmp/fake-mcmmo.jar"

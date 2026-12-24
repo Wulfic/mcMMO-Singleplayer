@@ -533,7 +533,7 @@ STUB
     argchk "a garbage Forge build -> exit 2"                2 --loader forge --loader-version 66.1 "$tmp/fake-mcmmo.jar" 26.3
     argchk "a Forge maven version as the build -> exit 2"   2 --loader forge --loader-version 26.3-66.1.0 "$tmp/fake-mcmmo.jar" 26.3
     argchk "forge with no Minecraft version -> exit 2"      2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar"
-    argchk "forge on a Minecraft no node ships -> exit 2"   2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar" 26.4
+    argchk "forge on a Minecraft no node ships -> exit 2"   2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar" 25.9
     argchk "forge with a 3rd positional -> exit 2"          2 --loader forge --loader-version 66.1.0 "$tmp/fake-mcmmo.jar" 26.3 x
     argchk "forge: a missing probe jar -> exit 2"           2 --loader forge --loader-version 66.1.0 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar" 26.3
     # The converse: valid Forge arguments stage mcMMO AND the probe, no fabric-api, and a stale jar goes.
@@ -556,7 +556,7 @@ STUB
     argchk "quilt with no --loader-version -> exit 2"       2 --loader quilt "$tmp/fake-mcmmo.jar" 26.3
     argchk "a garbage Quilt version -> exit 2"              2 --loader quilt --loader-version 0.30 "$tmp/fake-mcmmo.jar" 26.3
     argchk "quilt with no Minecraft version -> exit 2"      2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar"
-    argchk "a Minecraft no node ships -> exit 2"            2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.4
+    argchk "a Minecraft no node ships -> exit 2"            2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 25.9
     argchk "quilt: a missing probe jar -> exit 2"           2 --loader quilt --loader-version 0.30.1 --probe "$tmp/nope.jar" "$tmp/fake-mcmmo.jar" 26.3
     argchk "quilt with a 4th positional -> exit 2"          2 --loader quilt --loader-version 0.30.1 "$tmp/fake-mcmmo.jar" 26.3 x y
     # The converse: valid Quilt arguments stage mcMMO + the fabric-api of the node that SHIPS that Minecraft (26.1 is the
@@ -586,7 +586,9 @@ STUB
     nmchk 26.1   26.1.2
     nmchk 26.1.1 26.1.2
     nmchk 26.3   26.3
-    nmchk 26.4   ""
+    nmchk 26.4   26.4.1
+    nmchk 26.4.1 26.4.1
+    nmchk 25.9   ""
     nmchk 26     ""
     got_qart="$(QUILT_INSTALLER_VERSION=0.15.1 loader_artifact quilt 0.30.1)"
     if [[ "$got_qart" == "0.30.1 https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer/0.15.1/quilt-installer-0.15.1" ]] \
