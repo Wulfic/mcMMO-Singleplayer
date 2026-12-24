@@ -120,6 +120,9 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
   (Super Breaker activation, and the Mining branch a pickaxe break belongs to). **XP and bonus drops do not move**:
   they stay keyed to `experience.yml` rows and `config.yml` `Bonus_Drops.Mining` (C-D3's reason, a data pack must not
   pay XP behind the player's back, still holds for those).
+- 🔴 **R-as (owner, session 156, 2026-12-24): 2.1.1 is pushed once every cell's latest gate run exits 0, without
+  stopping first.** Asked with "push when all green" recommended (the other option: stop with the proof done). A red cell
+  that cannot be cleared stops the push. Applies to 2.1.1 only.
 
 ---
 
@@ -459,6 +462,17 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
 - **M4: 2.1.1 released, the FULL rule** (R-aq lapsed): `mod_version=2.1.1`; gates 3 / 14 / 15 (whole registry) on every
   loader × Minecraft version 26.1 – 26.4.1, newest builds, `--control` per loader; back up the `v2.1.0` assets (CI
   cleanup deletes the release); push = release; record; `2.1.2-SNAPSHOT`; master docs / wiki.
+  - **M4 plan (session 156, 2026-12-24).** Newest builds looked up at start (Mojang manifest, meta.fabricmc.net,
+    meta.quiltmc.org, maven.neoforged.net, Forge `promotions_slim.json`, Modrinth): Minecraft latest still `26.4.1`;
+    Fabric Loader newest stable 0.20.1; Quilt newest release 0.30.2; NeoForge unchanged since 2.1.0 (26.1.2.130,
+    26.2.0.95, 26.3.0.119 releases; 26.4 / 26.4.1 betas = pins); Forge `-recommended` unchanged (64.1.8, 65.1.10,
+    66.1.13), **26.4.1 `-latest` now `68.0.2`** (in `[68.0.1,69)`); **Fabric API 26.4.1 now `0.170.1+26.4.1`**.
+    Grid = 2.1.0's 37 cells, plus **Forge 68.0.2 × 26.4.1**; the Fabric 0.20.1 × 26.4 / 26.4.1 cells take the newest
+    Fabric API 0.170.1 (the pin 0.170.0 stays proven by the 0.20.0 floor cell). **38 cells** × gates 3 / 14 / 15
+    (241 scenarios) + `--control` on Fabric / NeoForge / Forge 26.4.1 and Quilt 26.3. Runners: 2.1.0's `cell.sh` /
+    `lane.sh` (scratchpad), **4 lanes** (2.1.0 measured 8 at once as load-bound flakes); the release jars' SHA-256
+    re-checked before every cell. Before the grid: gates 3 / 14 `--self-test`, exits recorded. A cell short of 241
+    re-runs; a scenario that fails twice on one cell is a finding, not a flake.
 
 - **M1 RESULT (2026-12-23):** English → *"From this many catches in one spot on, each catch is taken away and pays no
   XP until you move."* through the Translations.md route: `clientLang --write` (en_us), `--retire` (dry run: 20
@@ -515,13 +529,15 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
   - Not run in M3, stated: dev-server smoke (the real-client gate 15 above covers the same path, stronger); an
     in-game mutation of the scan (the unit test's precondition holds `deepslate_tiles` out of the hand list, so the
     scenario cannot pass on the hand list alone).
+  - Pushed `9eb810b3e` + `fa85003d2`: CI run `51482737524` **success** on `fa85003d2`, release skipped (snapshot);
+    `v2.1.0+26.1-26.4.1` still Latest.
 
 **Rollback:** M1 / M2 / M3 are snapshot pushes (revert commit + push). M4's cleanup deletes `v2.1.0+26.1-26.4.1`: its
 assets are backed up first with SHA-256 checked against the release; a bad 2.1.1 = re-publish 2.1.0 from the backup
 (`gh release create` with the tag, which cleanup's log prints the restore for), revert the band, push `2.1.2-SNAPSHOT`.
 
 **NOT doing:** XP for slabs / stairs / walls or crafted-only blocks; changing any other XP value; moving any pin;
-Quilt on 26.4 (R-an stands); launching the game on 26.1 – 26.3 (R-aq); editing archives.
+Quilt on 26.4 (R-an stands); editing archives. (~~launching the game on 26.1 – 26.3 (R-aq)~~: lapsed, R-ar.)
 
 ---
 
