@@ -15,6 +15,7 @@ import com.gmail.nossr50.config.SoundConfig;
 import com.gmail.nossr50.mc.commands.McMMOCommands;
 import com.gmail.nossr50.mc.compat.CompatLoader;
 import com.gmail.nossr50.mc.compat.GearScan;
+import com.gmail.nossr50.mc.compat.PickaxeMineableTagScan;
 import com.gmail.nossr50.mc.compat.TagDefaultsScan;
 import com.gmail.nossr50.config.experience.ExperienceConfig;
 import com.gmail.nossr50.database.FlatFileProfileStore;
@@ -47,6 +48,7 @@ import com.gmail.nossr50.runnables.player.ClearRegisteredXPGainTask;
 import com.gmail.nossr50.runnables.player.XpChatFlushTask;
 import com.gmail.nossr50.util.experience.FormulaManager;
 import com.gmail.nossr50.util.MaterialMapStore;
+import com.gmail.nossr50.util.PickaxeMineableTag;
 import com.gmail.nossr50.util.PlacedBlockTracker;
 import com.gmail.nossr50.util.TransientEntityTracker;
 import com.gmail.nossr50.util.player.UserManager;
@@ -330,6 +332,9 @@ public class McMMOMod {
             // closed on its own: a throw installs no defaults and logs, and never takes the session down.
             TagDefaultsScan.run(generalConfig == null || generalConfig.getModDefaultsEnabled(),
                     getMaterialMapStore());
+            // TODO.md §104 M3 (R-ar): vanilla's #mineable/pickaxe widens upstream's hand list of pickaxe blocks (Super
+            // Breaker activation; never XP). Same moment and fail-closed contract as the scan above.
+            PickaxeMineableTagScan.run();
             // TODO.md §88.C C.3: other mods' own mcMMO files (data/<ns>/mcmmo/compat/*.json), the middle link of
             // YAML -> mod files -> tag defaults. Same moment, same fail-closed contract as the scan above.
             CompatLoader.run(startingServer);
@@ -435,6 +440,7 @@ public class McMMOMod {
             AlchemyListener.clearOwners();
             // §88.C C.2: the tag defaults belong to the stopping server's registries and data packs.
             TagDefaults.reset();
+            PickaxeMineableTag.reset();
             CompatTable.reset();
             GearDefaults.Resolution.reset();
             // Pass 2 (Cooking): the campfire-owner tracker is a third map of the same kind and has

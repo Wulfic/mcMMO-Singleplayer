@@ -36,6 +36,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -79,7 +80,8 @@ final class MiningScenarios {
                 motherLodeRate(),
                 superBreakerDropRate(),
                 superBreaker(),
-                superBreakerStorageBlocks());
+                superBreakerStorageBlocks(),
+                superBreakerTaggedBlocks());
     }
 
     // --- the block lists, from this Minecraft's registry and mcMMO's config ------------------------------------------
@@ -580,6 +582,38 @@ final class MiningScenarios {
                 Abilities.readies("right-click the iron block", BlockSweeps::second, FACE, ToolType.PICKAXE),
                 Actions.strike("strike the iron block with the readied pickaxe", BlockSweeps::second, FACE),
                 Abilities.on(SuperAbilityType.SUPER_BREAKER, "a readied pickaxe striking an iron block"),
+                Abilities.ends(SuperAbilityType.SUPER_BREAKER)));
+    }
+
+    /**
+     * Super Breaker starts on every vanilla block in {@code #minecraft:mineable/pickaxe} (TODO.md §104 M3, ruling R-ar):
+     * deepslate tiles are in the tag but in neither upstream's hand list nor a Mining XP row, so before R-ar a readied
+     * pickaxe striking them fired nothing. In game this proves the server-start scan read the bound tag. And the strike
+     * pays no Mining XP: the tag widens which blocks count as pickaxe blocks, never what pays.
+     */
+    static Scenario superBreakerTaggedBlocks() {
+        final float[] mining = new float[1];
+        return new Scenario("mining.super_breaker.tagged_blocks",
+                "a readied pickaxe striking deepslate tiles (tagged, unlisted) pays no Mining XP", List.of(
+                Step.server("set up: Mining at Super Breaker's unlock, an iron pickaxe, deepslate tiles", ctx -> {
+                    require(Blocks.DEEPSLATE_TILES.defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE),
+                            "deepslate tiles are not in #minecraft:mineable/pickaxe on this Minecraft");
+                    require(expectedXp(PrimarySkillType.MINING, Blocks.DEEPSLATE_TILES) == 0,
+                            "deepslate tiles have a Mining XP row, so they test nothing about the tag");
+                    ctx.setLevel(PrimarySkillType.MINING, Math.max(
+                            RankUtils.getSuperAbilityUnlockRequirement(SuperAbilityType.SUPER_BREAKER),
+                            Math.max(1, PlayerLevelUtils.EARLY_GAME_CUTOFF)));
+                    ctx.holdInMainHand(new ItemStack(Items.IRON_PICKAXE));
+                    ctx.place(first(ctx), Blocks.DEEPSLATE_TILES.defaultBlockState());
+                    mining[0] = ctx.xp(PrimarySkillType.MINING);
+                    Rolls.set(Rolls.Mode.OFF);
+                }),
+                Abilities.readies("right-click the deepslate tiles", BlockSweeps::first, FACE, ToolType.PICKAXE),
+                Actions.strike("strike the deepslate tiles with the readied pickaxe", BlockSweeps::first, FACE),
+                Abilities.on(SuperAbilityType.SUPER_BREAKER, "a readied pickaxe striking deepslate tiles"),
+                Step.server("the strike paid no Mining XP", ctx -> check(ctx.xp(PrimarySkillType.MINING) == mining[0],
+                        "striking deepslate tiles moved Mining XP from " + mining[0] + " to "
+                                + ctx.xp(PrimarySkillType.MINING))),
                 Abilities.ends(SuperAbilityType.SUPER_BREAKER)));
     }
 

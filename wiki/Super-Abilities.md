@@ -129,6 +129,13 @@ A spear's jab already hits every mob along your aim inside its reach (2 to 4.5 b
 > Either way the off-hand slot is **never** a tool slot: a pickaxe there readies nothing. mcMMO only
 > ever looks at your main hand.
 
+### Super Breaker: which blocks
+
+A readied pickaxe fires Super Breaker on any block a pickaxe is meant for: every block in vanilla's
+`#minecraft:mineable/pickaxe` tag (on **2.1.1** and newer), every block with Mining XP in `experience.yml`, and
+another mod's blocks from the same tag ([Mod Compatibility](Mod-Compatibility)). Striking a block that pays no
+Mining XP (deepslate tiles, a copper bulb) still starts the ability; it just pays nothing itself.
+
 ### Super Breaker and bonus drops
 
 Super Breaker does **two** things to your loot, and until recently only the second one existed:

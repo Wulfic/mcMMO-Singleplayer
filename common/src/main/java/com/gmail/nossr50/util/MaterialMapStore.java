@@ -19,7 +19,8 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p><b>Another mod's items and blocks</b> (TODO.md §88.C C.2): the sets here are vanilla's alone, keyed by path, and
  * a modded id's key is its whole id, so no modded id is ever in one. The classifiers below then ask the session's
- * {@link TagDefaults}, which knows only non-{@code minecraft} ids, from their tags. A vanilla answer is unchanged.
+ * {@link TagDefaults}, which knows only non-{@code minecraft} ids, from their tags. A vanilla answer is unchanged by
+ * it. The one vanilla answer a tag widens is {@link #isIntendedToolPickaxe} ({@link PickaxeMineableTag}, §104 M3).
  */
 public class MaterialMapStore {
 
@@ -1400,8 +1401,14 @@ public class MaterialMapStore {
         toolBlackList.add("spruce_log");
     }
 
+    /**
+     * Whether a pickaxe is meant for this block: upstream's hand list, this session's vanilla members of
+     * {@code #minecraft:mineable/pickaxe} ({@link PickaxeMineableTag}, §104 M3 R-ar: the hand list misses most of it),
+     * or a modded block from its tags.
+     */
     public boolean isIntendedToolPickaxe(@NotNull String string) {
-        return intendedToolPickAxe.contains(string) || modded().isPickaxeMineable(string);
+        return intendedToolPickAxe.contains(string) || PickaxeMineableTag.contains(string)
+                || modded().isPickaxeMineable(string);
     }
 
     public @NotNull HashSet<String> getNetheriteArmor() {

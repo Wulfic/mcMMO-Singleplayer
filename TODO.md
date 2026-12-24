@@ -112,13 +112,21 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
   and gate 16 (offline jar linkage) only: **no game is launched for them.** Risk, stated: #20 was one data-file line
   on one version, and 2.1.1's changes (a lang string, `experience.yml` rows) are that kind of change on every node.
   Every later release returns to the full rule.
+  ⚠️ **Lapsed the same session by R-ar:** 2.1.1 now carries a code change on every node, so its proof is the full rule.
+- 🔴 **R-ar (owner, session 155, 2026-12-23): Super Breaker reads vanilla's `#minecraft:mineable/pickaxe`, folded into
+  2.1.1.** Asked with "release 2.1.1 now, fix in 2.1.2" recommended; owner chose **"Fold into 2.1.1"**, the option
+  that said the release then needs the **full** launch proof on 26.1 – 26.4.1 and R-aq no longer applies. Scope (my
+  call, owner: *"you make the major technical decisions"*): the tag widens which blocks count as **pickaxe blocks**
+  (Super Breaker activation, and the Mining branch a pickaxe break belongs to). **XP and bonus drops do not move**:
+  they stay keyed to `experience.yml` rows and `config.yml` `Bonus_Drops.Mining` (C-D3's reason, a data pack must not
+  pay XP behind the player's back, still holds for those).
 
 ---
 
 ## Status: **2.1.0 shipped** (`v2.1.0+26.1-26.4.1`, Minecraft 26.1 – 26.4.1; §103, session 154); maintenance
 
-**Open: §104 (session 155), 2.1.1**: the Over-Fish tooltip, XP for the 26.4 blocks, a release proven on 26.4 only
-(R-aq). §103 is closed; the open rows track Quilt on 26.4 and the 26.4 beta / `-latest` pins.
+**Open: §104 (session 155), 2.1.1**: the Over-Fish tooltip, XP for the 26.4 blocks, Super Breaker on every vanilla
+pickaxe block (R-ar), a release under the full launch rule (R-aq lapsed). §103 is closed; the open rows track Quilt on 26.4 and the 26.4 beta / `-latest` pins.
 
 ### Before §103: maintenance (§100 and §101, session 152; §100 is in the section-101 archive)
 
@@ -432,9 +440,25 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
 - **M2:** which new 26.4 blocks generate (the 26.4.1 data-generator dump + worldgen / structure data, read, not
   recalled); rows in `experience.yml`; `config-id-audit.py` (26.4-only ids are absent on older nodes by design);
   `FluidBlockFormationMixin` marks brittle ice if it pays; tests; push snapshot.
-- **M3:** `mod_version=2.1.1`; R-aq's proof on the `26.4.1` node (gates 3 / 14 / 15 + `--control` per loader, newest
-  builds); back up the `v2.1.0` release assets (CI cleanup deletes the release); push = release; record results;
-  `2.1.2-SNAPSHOT`; master docs / wiki if docs moved.
+- ~~**M3:** `mod_version=2.1.1`; R-aq's proof on the `26.4.1` node~~ → replaced by M3 / M4 below (R-ar).
+- **M3 (R-ar): Super Breaker on every vanilla pickaxe block.** Design (file by file):
+  - `util/PickaxeMineableTag` (new, Minecraft-free): the session's **vanilla** members of `#minecraft:mineable/pickaxe`
+    as `RegistryKeys.key` strings; `install(ids)` keeps vanilla ids only (modded ones stay `TagDefaults`', behind
+    `Mod_Defaults.Enabled`), `reset()`, `contains`. Empty until installed and after a session: the hand list is the
+    floor, so a failed scan is upstream's behaviour, never less.
+  - `mc/compat/PickaxeMineableTagScan` (new): at server start, beside `TagDefaultsScan`, reads the bound tag from
+    `BuiltInRegistries.BLOCK`, installs it, logs `INFO` with the count; a count of 0 logs `WARN`; a throw logs `ERROR`
+    and installs nothing (fail closed). `McMMOMod` calls it at start and resets it at stop.
+  - `MaterialMapStore#isIntendedToolPickaxe`: hand list ∪ vanilla tag ∪ modded tag.
+  - Tests: unit (vanilla-only filter, reset, `BlockRules#affectedBySuperBreaker` and `BlockBreakXp` branch / reward on
+    `deepslate_tiles`: Mining branch, **no XP**), mutation-checked; gate-15 scenario `mining.super_breaker.tagged_blocks`
+    (readied pickaxe on deepslate tiles → Super Breaker on, no Mining XP; `EXPECTED_COUNT` + 1); `--only mining` on
+    the 26.4.1 Fabric cell as the stop's grid, plus its `--control`.
+  - Docs: the wiki's Super Breaker text + the release notes; caveat-expiry grep for the symptom.
+  - Push `2.1.1-SNAPSHOT` (CI: no release). **Stop for the owner.**
+- **M4: 2.1.1 released, the FULL rule** (R-aq lapsed): `mod_version=2.1.1`; gates 3 / 14 / 15 (whole registry) on every
+  loader × Minecraft version 26.1 – 26.4.1, newest builds, `--control` per loader; back up the `v2.1.0` assets (CI
+  cleanup deletes the release); push = release; record; `2.1.2-SNAPSHOT`; master docs / wiki.
 
 - **M1 RESULT (2026-12-23):** English → *"From this many catches in one spot on, each catch is taken away and pays no
   XP until you move."* through the Translations.md route: `clientLang --write` (en_us), `--retire` (dry run: 20
@@ -465,8 +489,34 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
   **333 of 563** pickaxe-mineable vanilla blocks are in neither (concrete, terracotta, copper, deepslate / tuff /
   resin / sulfur / cinnabar variants; ores are not in it, they pay XP), 20 of them new in 26.4.
   A readied pickaxe striking one does not start Super Breaker. Inherited from upstream on every node.
+  ⚠️ **Corrected in M3 (measured, not counted from source):** the compiled hand list holds **246** ids (the 187 counted
+  `add("…")` lines and missed the `DYE_COLORS` loops: every `*_concrete` and dyed / glazed terracotta **is** listed),
+  so the gap is **301 of 563**, not 333: the copper families, deepslate / tuff / calcite / resin / sulfur / cinnabar
+  bricks and tiles, most stone slabs / stairs / walls, shulker boxes, raw ore blocks, infested stone, cauldrons. Method:
+  the hand list dumped by reflection from the built `MaterialMapStore`, the tag resolved (nested tags followed) from
+  the 26.4.1 server jar's `data/minecraft/tags/block/mineable/pickaxe.json`, minus `experience.yml` Mining rows > 0.
 
-**Rollback:** M1 / M2 are snapshot pushes (revert commit + push). M3's cleanup deletes `v2.1.0+26.1-26.4.1`: its
+- **M3 RESULT (2026-12-23):** `PickaxeMineableTag` + `PickaxeMineableTagScan` as designed; `isIntendedToolPickaxe` =
+  hand list ∪ vanilla tag ∪ modded tag. `PickaxeMineableTagTest` (3: vanilla-only filter; `deepslate_tiles` → Super
+  Breaker + Mining branch + **no XP** reward, reset drops it; hand list / XP rows are the floor). **Mutation: the union
+  without the tag → 1 failed**, restored. New gate-15 scenario `mining.super_breaker.tagged_blocks`
+  (`EXPECTED_COUNT` 240 → 241). Wiki: a *Differences* row + *Super Abilities → Super Breaker: which blocks*;
+  `release-notes/2.1.1.md` (Super Breaker + the Over-Fish tooltip). Caveat-expiry grep: nothing stale.
+  - `./gradlew build` exit 0. Suites (JUnit XML, every `test-results/*`): common 26.1.2 2,488 · 26.2 2,488 · 26.3
+    2,492 · 26.4.1 2,492 (each +3); fabric 56 ×4; forge 29 ×4; neoforge 18 ×4; 0 failures / 0 errors / 0 skipped.
+  - Gate 15, the stop's grid, **built jar** on Fabric Loader 0.20.1 × 26.4.1: `--only mining` **exit 0, 15/15
+    pass**; `--control --only mining` **exit 0, 15/15 FAILED** as required. The game log: *"Pickaxe blocks: 563
+    vanilla blocks in #minecraft:mineable/pickaxe (565 members in all)"*: 563 = the offline count from the jar.
+  - 🔴 **Found and fixed: both launch gates' `--self-test` were RED since §103** added the 26.4.1 node (their
+    "a Minecraft no node ships" input was `26.4`). `client-world-check.sh` 4 FAIL (one real; its leftover directory
+    failed the next three), `boot-check.sh` 2 FAIL, and Quilt's case passing for the wrong reason (R-an). Input now
+    `25.9`, plus `node_for_minecraft 26.4 → 26.4.1`. **Self-tests: 107/107 and 145/145, exit 0.** The 2.1.0 proof
+    records no self-test run; M4's proof records each one.
+  - Not run in M3, stated: dev-server smoke (the real-client gate 15 above covers the same path, stronger); an
+    in-game mutation of the scan (the unit test's precondition holds `deepslate_tiles` out of the hand list, so the
+    scenario cannot pass on the hand list alone).
+
+**Rollback:** M1 / M2 / M3 are snapshot pushes (revert commit + push). M4's cleanup deletes `v2.1.0+26.1-26.4.1`: its
 assets are backed up first with SHA-256 checked against the release; a bad 2.1.1 = re-publish 2.1.0 from the backup
 (`gh release create` with the tag, which cleanup's log prints the restore for), revert the band, push `2.1.2-SNAPSHOT`.
 
@@ -510,9 +560,8 @@ something outside this repo does.
   - `quilt_dev_loader_version=0.31.0-beta.4`, the Quilt **dev** run only (2026-10-29, 85.F ruling 7): Quilt
     0.30.1 / 0.30.2's dev mode never runs mcMMO's entrypoint. Move to a release that does, then drop its
     `ReleaseOnlyPinsTest.ALLOWED` entry.
-- [ ] **Super Breaker misses 333 of 563 pickaxe-mineable vanilla blocks** (§104 M2 finding, measured on 26.4.1): the
-      hand list `MaterialMapStore#intendedToolPickAxe` is upstream's; `#mineable/pickaxe` is read for modded blocks
-      only. Owner's call whether to read the tag for vanilla too (a behaviour change on every node, away from upstream).
+- [ ] **Super Breaker misses 301 of 563 pickaxe-mineable vanilla blocks** (§104 M2 finding, corrected in M3): owner
+      chose to fix it in 2.1.1 (R-ar); §104 M3 reads the vanilla tag. Closes when 2.1.1 ships (M4).
 - The owner's uncommitted `.gitignore` line (`scratchpad/`) is not ours: never stage it.
 
 ---
