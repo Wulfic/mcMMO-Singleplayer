@@ -165,6 +165,13 @@ being released**, from that band's own checkout:
 5. Record every result — band, loader, version, exit codes, date — in `TODO.md`, in the section doing
    the release.
 
+**How much of step 3 a release runs (owner ruling R-au, 2026-12-24; from the first release after 2.1.1):**
+- **A new Minecraft version:** all of the above, on **its own band only**. Bands whose files do not change are not re-run.
+- **A bug fix:** every band whose jars change. On **every loader × version** of each: steps 1 and 2, and step 3 with
+  `--only` the skills the fix touches. The **whole** registry on **one loader** per band (rotate it, and record which).
+- **Anything else** (a feature, a toolchain or library bump) and **any doubt**: the full rule. Which bands changed is
+  measured by comparing jars, never declared (TODO.md §105 D4); until that check exists, every band counts as changed.
+
 - **Exit 1 blocks the push.** Fix it on the current band (`mc/26.x`), then re-run on every band.
 - **Exit 2 means the game never launched and nothing was proven. It is never a pass.** Fix the
   environment and re-run. If the harness truly cannot run, a person launches the game by hand with
@@ -205,6 +212,12 @@ to the **current band only**: the `26.x` band, Minecraft `26.1` – `26.3`. Ever
 downloadable, except the three `26.x` `v1.5.2` releases that 2.0 replaced (85.L, session 150: deleted
 after a verified backup, tags kept). It gets no fixes, no features and no back-ports unless the owner
 asks for that specific one.
+
+**Owner rulings R-at and R-av (2026-12-24): a band per Minecraft line, a jar per loader, and five back-ports.** From the first
+release after 2.1.1, a band is **one Minecraft line with its own version** (a Stonecutter node, not a git branch), and
+each band ships a separate file for Fabric, Quilt, Forge and NeoForge (TODO.md §105). Back-ports to `1.21.1`, `1.20.1`,
+`1.19.2`, `1.16.5` and `1.7.10` are asked for by name and planned in §106. The first four join this tree as nodes on
+Mojang's names. The frozen `mc/1.21.1` branch stays frozen: it is a reference for behaviour, never the base.
 
 | | branch | final release |
 |---|---|---|
@@ -305,6 +318,9 @@ treat a gap below as open work, never as permission.
   proof: the dev server, client world check and built-jar boot run on Quilt Loader too, and the
   Fabric jar is published for Quilt. **No loader is dropped from a node to get a release out.** If a
   loader has no build for a Minecraft version, that version doesn't join the band: stop and ask.
+  **R-at / R-av (2026-12-24):** once TODO.md §105 lands, Quilt gets its own file and its gates run on that file. A loader
+  that **never existed** for a back-port's version (NeoForge before 1.20.1; Fabric and Quilt on 1.7.10) is not a dropped
+  loader: §106's table says which exist.
 - **Minecraft: full releases only, never snapshots.** A version is supportable only when Mojang's
   `version_manifest_v2.json` lists it with `"type": "release"`; pre-releases and release
   candidates are typed `snapshot` there too. No snapshot node, no porting ahead against a snapshot,

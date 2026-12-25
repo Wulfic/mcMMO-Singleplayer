@@ -3,7 +3,8 @@
 **Scope (§85, owner 2026-10-27):** **one development branch, `mc/26.x`**, a Stonecutter build with nodes `26.1.2`
 (ships `26.1` – `26.1.2`), `26.2` and `26.3`, on **Fabric, Quilt, NeoForge and Forge**. Every other branch is
 **frozen**: kept, its release still downloadable, no fixes or back-ports unless the owner names one (R-ad, R-al).
-`1.21.x` stays Fabric only. The `1.20` line is out of scope on **scope grounds, never measured** (R-x).
+The frozen `1.21.x` branches stay Fabric only. **Planned (session 157):** a band per Minecraft line with a jar per loader
+(R-at, §105), then back-ports to `1.21.1`, `1.20.1`, `1.19.2`, `1.16.5` and `1.7.10` (R-av, §106).
 
 **Strategy:** the CTCL layout (R-ae). `master` is **docs only**, no code and no tooling (85.K, §99; owner s147). A new
 Minecraft version joins `mc/26.x` as a Stonecutter node once its full suite passes and it boots. A new band branch
@@ -123,13 +124,32 @@ The full rulings table, and the R-m′ lesson, are in the section-85-M27 archive
 - 🔴 **R-as (owner, session 156, 2026-12-24): 2.1.1 is pushed once every cell's latest gate run exits 0, without
   stopping first.** Asked with "push when all green" recommended (the other option: stop with the proof done). A red cell
   that cannot be cleared stops the push. Applies to 2.1.1 only.
+- 🔴 **R-at (owner, session 157, 2026-12-24): a band per Minecraft line, a jar per loader.** *"lets build a band for each
+  version ... jar files compiled separately moving forward, so a jar for forge, neoforge, fabric, and quilt for each mc
+  version."* Asked how fine: **one per Minecraft line** (recommended): `26.1.x`, `26.2`, `26.3`, `26.4.x`, then each
+  back-port. **Starts with the first release after 2.1.1**, which ships in the old merged form (asked; owner chose
+  *"Finish 2.1.1 as it is"* over the recommended split-first). Supersedes R-af revised (one jar with every loader) and
+  R-ag's *"no separate Quilt jar"*. The design is §105.
+- 🔴 **R-au (owner, session 157): how much of the game each band's release launches.** Asked with the option chosen
+  recommended, its risk stated in the question.
+  - **A new Minecraft version:** the full rule (the whole registry on every loader × version), **on its own band only**.
+  - **A bug fix:** every band whose jars change. On **every loader × version** of it: gate 3, gate 14, and gate 15 with
+    `--only` the skills the fix touches. The **whole** registry on **one loader** per band. Accepted risk: a break in an
+    unrelated skill on one of the other loaders can slip through.
+  - Not covered by the ruling, so the full rule stays: a feature release, a toolchain or library bump, and 2.1.1.
+- **R-av (owner, session 157): back-ports to 1.21.1, 1.20.1, 1.19.2, 1.16.5 and 1.7.10**, *"since these are the most popular
+  versions"*. Named by the owner, so R-ad's freeze and R-x (no `1.20` line) give way **for these five versions only**.
+  This session writes the plan (§106); no back-port code yet.
+- **R-aw (owner, session 157): the release process does not change.** *"the download tracking happens on curseforge for
+  me, so change nothing about the releases."* One GitHub release per version, marked Latest, and CI's cleanup keeps deleting
+  the one before it.
 
 ---
 
 ## Status: **2.1.0 shipped** (`v2.1.0+26.1-26.4.1`, Minecraft 26.1 – 26.4.1; §103, session 154); maintenance
 
 **Open: §104 (session 155), 2.1.1**: the Over-Fish tooltip, XP for the 26.4 blocks, Super Breaker on every vanilla
-pickaxe block (R-ar), a release under the full launch rule (R-aq lapsed). §103 is closed; the open rows track Quilt on 26.4 and the 26.4 beta / `-latest` pins.
+pickaxe block (R-ar), a release under the full launch rule (R-aq lapsed). **Next, planned:** §105, then §106. §103 is closed; the open rows track Quilt on 26.4 and the 26.4 beta / `-latest` pins.
 
 ### Before §103: maintenance (§100 and §101, session 152; §100 is in the section-101 archive)
 
@@ -541,6 +561,132 @@ Quilt on 26.4 (R-an stands); editing archives. (~~launching the game on 26.1 –
 
 ---
 
+## §105 — a band per Minecraft line, a jar per loader (session 157) — Tier 2, PLANNED, starts after 2.1.1 ships
+
+**Goal (R-at, R-au, R-aw).** Today one version bump re-ships and re-proves every Minecraft line: 2.1.1's grid is 42 runs at
+about 65 minutes each, for a tooltip and one block tag. After this, a release proves only the bands it changes, and
+each file is one loader on one Minecraft line, so CurseForge's counts say which ones people use.
+
+**Technical decisions (mine, per the owner's delegation; `decisions.md` 2026-12-24):**
+- **D1. A band is a Stonecutter node with its own version, not a git branch.** One source tree, so a fix is written once.
+  Branch-per-version is what R-a had: 10 branches, five propagation guards, and hand-translated back-ports. Everything stays
+  on `mc/26.x`; the name is historical once older nodes join, and renaming it is not part of this.
+- **D2. `band_version.<node>` in `gradle.properties`**, beside `mod_version`. `mod_version` names the release; a band's
+  version is the release that last changed it. In release 2.2.0, a band last changed in 2.1.2 still ships its 2.1.2 files.
+- **D3. An unchanged band ships the same bytes again.** The release needs every band's jars (R-aw: one release, the old one
+  deleted), so CI copies an unchanged band's jars from the previous release, SHA-256 checked, **before** cleanup runs.
+  Those bytes are already proven, and there is nothing new to upload to CurseForge for them.
+- **D4. "Unchanged" is measured, never declared.** CI rebuilds every band at its own `band_version` and compares it with
+  the shipped jar: resources byte for byte, classes with debug info stripped (a Stonecutter block added for another node
+  moves line numbers and nothing else). A difference on a band that was not bumped **fails the plan** and names the
+  band and the entries. This is the guard for *"a shared change quietly reached a band nobody tested"*. A toolchain
+  bump that changes output trips it too, which is correct: those bytes were never launched.
+- **D5. File names:** `mcmmo-<band version>+<range>-<Loader>.jar`, e.g. `mcmmo-2.2.0+26.1-26.1.2-NeoForge.jar`. The same shape
+  as today with one loader at the end, so sorting and `release.py`'s parsing survive.
+- **D6. The Quilt jar is the Fabric jar with `quilt.mod.json` in place of `fabric.mod.json`**, generated from the same values.
+  Same classes, but Fabric refuses it and says so, so a Quilt download is a Quilt player. Quilt's gates run on **this** jar.
+  If Quilt's own metadata breaks an entrypoint or a dependency, the fallback is the Fabric jar under a Quilt name; record it.
+- **D7. The merge is deleted, its checks are kept.** `release.gradle`'s "no loader jar carries another loader's paths", the
+  array-shape scan and the LF rule run per jar. `MixinAnnotationShapeTest` stays.
+- **D8. The proof grid becomes a committed tool.** `lane.sh` / `cell.sh` / `summary.py` have been rebuilt in a scratchpad each
+  release. `scripts/proof-grid.py` takes the changed bands and the R-au class, computes the cells, runs them on N lanes,
+  resumes after a crash, and prints the table the proof doc records. Default **2 lanes**: 4 lanes ran out of memory
+  (Forge 68.0.1 control) and 3 lanes were running when the PC went down on 2026-12-24.
+
+**Files:** `gradle/release.gradle`, `gradle/node-keys.gradle`, `gradle.properties`, `fabric/build.gradle` + a `quilt.mod.json`
+template; `scripts/release.py`, `test_release.py`, `test_ci_workflow.py`, `ci.yml`; `jar-linkage-check.py`, `boot-check.sh`,
+`client-world-check.sh` (Quilt takes the Quilt jar); `scripts/proof-grid.py` + tests; README, `wiki/Installation.md`,
+`wiki/Building-from-Source.md`, `master-docs/BANDS.md`; AGENTS.md *Build matrix*.
+
+**Milestones (stop for the owner after each):**
+- **B1. Per-loader jars.** D5 – D7. Each jar's classes must equal the merged jar's for that loader (compared once, before
+  the merge code goes). Suites, gate 16, `test_release.py` with its refusals. Quilt jar: gates 3 + 14 on one cell.
+- **B2. Bands.** D2 – D4. Tests feed the bad input: shared change without a bump → refused, naming the band; line numbers only
+  → unchanged; a previous release missing a jar or with a wrong SHA-256 → refused and **nothing deleted**.
+- **B3. The grid tool.** D8. Tests: an empty band list refuses; exit 2 is never green; a cell cut off mid-run is not green;
+  a changed jar SHA-256 stops the lane.
+- **B4. Docs, then ship.** Every 26.x band's files are new, so each is proven once. Rides with the next release that
+  carries something for players, the 1.21.1 band at the latest, so one grid pays for both.
+
+**Rollback:** B1 – B3 are snapshot pushes: revert and push. Until B4 nothing players see changes.
+
+**Destructive step:** CI's cleanup of the previous release, unchanged (R-aw). D3 adds a dependency on it: the carried jars must
+be uploaded to the new release and read back before the delete. `cmd_publish` already reads back; B2 orders it and tests it.
+
+**NOT doing:** changing cleanup or the Latest badge; one file per exact version (`26.1.1` alone); renaming the branch; reviving
+the propagation guards (one source tree has nothing to keep in step).
+
+---
+
+## §106 — back-ports: 1.21.1, 1.20.1, 1.19.2, 1.16.5, 1.7.10 (session 157) — Tier 2 each, PLANNED, starts after §105
+
+**What exists upstream, measured 2026-12-24** (Mojang manifest, `meta.fabricmc.net`, `meta.quiltmc.org`, Forge
+`promotions_slim.json`, NeoForged Maven, Modrinth `version_type=release`):
+
+| band | Java | Fabric + API | Quilt | Forge | NeoForge | config library | files |
+|---|---|---|---|---|---|---|---|
+| `1.21.1` | 21 | ✅ `0.116.19` | ✅ | `52.1.22` recommended | `21.1.268` | FCAP: Fabric, Forge, NeoForge | 4 |
+| `1.20.1` | 17 | ✅ `0.92.13` | ✅ | `47.4.32` recommended | `47.1.106` | FCAP on Fabric; Forge's own spec elsewhere | 4 |
+| `1.19.2` | 17 | ✅ `0.77.0` | ✅ | `43.5.0` recommended | ❌ never existed | same | 3 |
+| `1.16.5` | 8 | ✅ `0.42.0` | ✅ | `36.2.34` recommended | ❌ never existed | same | 3 |
+| `1.7.10` | 8 | ❌ | ❌ | `10.13.4.1614` recommended | ❌ never existed | none: Forge's `Configuration` | 1 |
+
+15 new files, 30 with the 26.x bands. ⚠️ **"Forge, NeoForge, Fabric and Quilt for each version" cannot be met on the last
+three:** the first NeoForge was for 1.20.1, and official Fabric and Quilt start at 1.14. AGENTS.md's *no loader is dropped*
+means loaders that exist. Legacy Fabric, an unofficial project, does list 1.7.10; it is left out unless the owner wants it.
+
+**What has to be ported.** `common`'s main source is 341 files / 60,058 lines. **221 files / 37,231 lines (62 %) import no
+Minecraft class** and should carry over; 120 files / 22,827 lines do, 52 of them mixins and accessors. Then 1,998 lines of
+loader code, and the in-game test harness (115 files / 31,094 lines), without which gates 14 and 15 prove nothing.
+
+**Technical decisions (mine):**
+- **E1. Order: 1.21.1 → 1.20.1 → 1.19.2 → 1.16.5 → 1.7.10.** Newest first, so each step fixes only what changed since the last
+  one and the API gap is never crossed in one jump.
+- **E2. The first four are Stonecutter nodes in this tree, on Mojang's official names.** Mojang publishes mappings for all four
+  (measured), so source names mostly match `26.x`. The frozen yarn-mapped `mc/1.21.1` branch is a **reference for behaviour**, not
+  a base: it is 1.4.0, Fabric only, and across the mapping boundary. It stays frozen as it is.
+- **E3. `1.7.10` is its own build in this repo** (`legacy-1.7.10/`): no Mojang mappings, no data packs, tags, components, commands
+  API or block states. It compiles `common`'s Minecraft-free source plus a platform layer of its own.
+- **E4. Java.** `common` is held to the oldest language level its nodes allow. `1.16.5` and `1.7.10` need Java 8 bytecode from
+  source that uses records (37 files), sealed types (8) and pattern matching (41): JvmDowngrader 2.0.1 does this on the finished
+  jar, with its helper classes shaded in. Rewriting 200+ files in Java 8 style would make every other band worse.
+- **E5. Build tools, each to be proven by its band's first step:** Fabric: `fabric-loom-remap`. Forge / NeoForge 1.21.1:
+  ForgeGradle 7 / ModDevGradle, as now. Forge 1.20.1 and 1.19.2: ModDevGradle's `legacyforge` plugin (documented for 1.17 –
+  1.20.1). Forge 1.16.5: Architectury Loom (tested by its authors from 1.14.4; ForgeGradle 7 has had 1.16.5 bugs filed).
+  1.7.10: RetroFuturaGradle 2.0.10 + UniMixins 0.3.2.
+- **E6. A skill or sub-skill whose item does not exist on a version is hidden**, through `SkillAvailability.GATED` as Spears and Maces
+  already are: no command, no menu entry, no advancement. Never a dead entry. Each band's wiki row lists what is absent.
+- **E7. Exact versions only:** the `1.21.1` jar declares `1.21.1`, not `1.21`. Every declared version costs a proof, and the owner
+  named these five.
+- **E8. 2.x's clean break applies (ruling 40):** a 1.4.0 player on 1.21.1 starts fresh, the old files set aside and never
+  deleted. Say so at the top of the release notes; `1.4.0` stays downloadable.
+
+**Every back-port runs the same steps, with a stop for the owner after each:**
+1. **Recon, no product code.** The band's toolchain builds a one-class mod on each loader. The mixin targets, the config ids and gate 16's
+   unresolved references are measured against that version's jar. Output: the breakage list, and the skills it lacks.
+2. **Compiles, suites green** on the new node, and every existing band still measures *unchanged* (§105 D4).
+3. **In a running game:** dev server, gates 3 and 14 on every loader, then gate 15, with scenarios for absent features skipped **by
+   name** and counted.
+4. **Release proof (R-au: full, this band only), docs, release.**
+
+**What each step is expected to hit** (to be confirmed in its recon, not relied on):
+
+| band | main differences from the band before it |
+|---|---|
+| `1.21.1` | obfuscated again, so jars are remapped; no Spears; items, blocks and mobs added after 1.21.1 leave the configs |
+| `1.20.1` | item data is NBT, not components; Java 17 (no switch patterns); no Maces; loot and enchantments are code, not data; Forge runs on SRG names; NeoForge here is still Forge's code under `net.minecraftforge` |
+| `1.19.2` | damage types and registries are the older code form; creative tabs and screens differ |
+| `1.16.5` | Java 8; no deepslate or copper; no `#mineable/*` tags, so Super Breaker falls back to its hand list; the lower world height |
+| `1.7.10` | everything in E3; metadata ids, no off-hand, no advancements (341 of ours), so no Tridents, Crossbows or Maces. **Closer to a rewrite of the platform layer than a port.** |
+
+**Stop rule.** If 1.7.10's recon shows that less than half the skills can work as they do elsewhere, or that it needs its own copy of
+the skill code, stop with the numbers and ask before building it.
+
+**NOT doing:** the versions between these (1.18, 1.19.4, 1.20.4 …); fixes to the frozen `1.21.x` branches; reading 1.x data;
+Legacy Fabric; any new feature on an old band that `26.x` does not have.
+
+---
+
 ## Closed sections — where `§n` resolves
 
 Every closed section's one-line outcome, the `§n` → archive map and the notes on numbers cited in source comments
@@ -659,7 +805,8 @@ retired with the propagation guards (R-al). Open:
 ## Deferred (explicitly out of scope)
 
 - **NeoForge / Forge / Quilt on `1.21.x`.** That line is frozen and Fabric only (R-ad). On `26.x` all four ship (§85, done).
-- **The whole `1.20` line, and anything older** (R-x, 2026-08-20). ⚠️ Withdrawn on **scope**, not on measured cost:
+- **The `1.20` line and anything older, except `1.20.1`, `1.19.2`, `1.16.5` and `1.7.10`** (R-x, 2026-08-20; the four named by
+  R-av, 2026-12-24, §106). ⚠️ Withdrawn on **scope**, not on measured cost:
   no `1.20` cost figure exists in this repo, and none may be written from memory.
 - **Snapshot targets.** AGENTS.md *Build matrix*: full releases only, and no declared range that admits a snapshot.
 - **Test-suite split by cost** (old Phase 4.4). Trigger: any node's build exceeding ~30 min.
