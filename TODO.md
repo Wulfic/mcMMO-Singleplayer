@@ -493,6 +493,21 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
     `lane.sh` (scratchpad), **4 lanes** (2.1.0 measured 8 at once as load-bound flakes); the release jars' SHA-256
     re-checked before every cell. Before the grid: gates 3 / 14 `--self-test`, exits recorded. A cell short of 241
     re-runs; a scenario that fails twice on one cell is a finding, not a flake.
+  - **M4 progress (session 158, 2026-12-25):** the PC was switched off at 23:27 on 12-24, cutting the second grid; 27 of 42 runs were
+    green. The other 15 run from 01:26 on 2 lanes (owner: PC stays on). Newest builds re-checked 01:36: unchanged. First-run reds, each one
+    scenario on one cell: `spears.momentum` (Fabric 0.20.0 and Forge 68.0.2 on 26.4.1: a Speed duration read 11 and 19 ticks after the hit,
+    the test allows 10), `tridents.tempest` (Forge 66.1.13 on 26.3), and four INCONCLUSIVE.
+  - **M4 PROOF RESULT (2026-12-25 12:43): 42/42 green.** 38 cells × gates 3 / 14 / 15, each cell's last gate-15 run **241/241**; `--control` on
+    Fabric, NeoForge, Forge (26.4.1) and Quilt (26.3): 0/241 passed, exit 0. Every run, the misses included, with the jars' SHA-256:
+    [plans/proofs/2.1.1-release-proof.md](plans/proofs/2.1.1-release-proof.md). No scenario missed twice on one cell. Newest loader builds looked
+    up again just before the push: unchanged. `v2.1.0` backup checked against GitHub's own digests: 4/4.
+  - **M4 FOLLOW-UP, open (needs a probe rebuild, so after 2.1.1): tests that misread a slow PC.** Fix the reading, never widen a slack:
+    - [ ] `compat.salvage`, `AnvilScenarios#salvagedOrRefused`, `RepairAlchemyBonusScenarios` (*"still in hand"*): assert the hand no longer holds
+      the salvaged **item**, not that it is empty (the player can already have picked the yield up). A kept sword must still fail.
+    - [ ] `swords.rupture`: stamp the hit's tick in the server-side hit, not in the step after it. `spears.momentum`: the same for the Speed read.
+    - [ ] `fishing.magic_hunter` (`Fishing.bonusCatch`) and `tridents.tempest`: **cause not proven.** Make the failure text list every item, orb and
+      bolt with its position, and the hook's, so a repeat can be explained.
+    - [ ] Never run a release grid beside another heavy job: on 12-25, 4 of 7 runs in a row missed one while a Godot job shared the PC.
 
 - **M1 RESULT (2026-12-23):** English → *"From this many catches in one spot on, each catch is taken away and pays no
   XP until you move."* through the Translations.md route: `clientLang --write` (en_us), `--retire` (dry run: 20
@@ -589,13 +604,13 @@ each file is one loader on one Minecraft line, so CurseForge's counts say which 
 - **D7. The merge is deleted, its checks are kept.** `release.gradle`'s "no loader jar carries another loader's paths", the
   array-shape scan and the LF rule run per jar. `MixinAnnotationShapeTest` stays.
 - **D8. The proof grid becomes a committed tool.** `lane.sh` / `cell.sh` / `summary.py` have been rebuilt in a scratchpad each
-  release. `scripts/proof-grid.py` takes the changed bands and the R-au class, computes the cells, runs them on N lanes,
+  release. `scripts/proof_grid.py` takes the changed bands and the R-au class, computes the cells, runs them on N lanes,
   resumes after a crash, and prints the table the proof doc records. Default **2 lanes**: 4 lanes ran out of memory
   (Forge 68.0.1 control) and 3 lanes were running when the PC went down on 2026-12-24.
 
 **Files:** `gradle/release.gradle`, `gradle/node-keys.gradle`, `gradle.properties`, `fabric/build.gradle` + a `quilt.mod.json`
 template; `scripts/release.py`, `test_release.py`, `test_ci_workflow.py`, `ci.yml`; `jar-linkage-check.py`, `boot-check.sh`,
-`client-world-check.sh` (Quilt takes the Quilt jar); `scripts/proof-grid.py` + tests; README, `wiki/Installation.md`,
+`client-world-check.sh` (Quilt takes the Quilt jar); `scripts/proof_grid.py` + tests; README, `wiki/Installation.md`,
 `wiki/Building-from-Source.md`, `master-docs/BANDS.md`; AGENTS.md *Build matrix*.
 
 **Milestones (stop for the owner after each):**
@@ -605,6 +620,31 @@ template; `scripts/release.py`, `test_release.py`, `test_ci_workflow.py`, `ci.ym
   → unchanged; a previous release missing a jar or with a wrong SHA-256 → refused and **nothing deleted**.
 - **B3. The grid tool.** D8. Tests: an empty band list refuses; exit 2 is never green; a cell cut off mid-run is not green;
   a changed jar SHA-256 stops the lane.
+- **B3 plan (session 158, 2026-12-25; owner OK'd it out of order, while 2.1.1's proof runs).** New files only:
+  `scripts/proof_grid.py` + `scripts/test_proof_grid.py`. Nothing the running proof reads is touched, and neither file is
+  committed until 2.1.1 is out (the release push must not carry it). A band is a node (D1); B2 later feeds `--bands` from D4.
+  - `plan --bands <node,…> --class full|bugfix [--touched mining.,fishing.] [--whole <band>=<loader>,…]`: looks up each loader's
+    newest build (a failed lookup refuses; it never falls back to the pins), writes `run/proof/<version>/plan.json`: the
+    cells, the gates of each, and the SHA-256 of every release and probe jar. An empty band list, an unknown band, a missing
+    jar or an existing plan refuses. **Fabric:** floor, pin and newest loader on the node's own version, the pin on its others.
+    **NeoForge / Forge:** each range segment's lower bound, the pin, the newest. **Quilt:** the pin and a newer full release,
+    never on a `quilt_unsupported` node. One `--control` per loader. `bugfix` (R-au): gate 15 is `--only <touched>`, and whole
+    on one named loader per band, on every Minecraft version of that band.
+  - `run [--lanes 2] [--retry-red]`: both launch gates' `--self-test` first, recorded; then the cells. Every result is
+    one appended, fsynced line. Resume = run it again: a gate with a recorded exit 0 is skipped, one that started and never
+    ended runs again, a red one only with `--retry-red`. The jars' SHA-256 is checked before every gate; a change stops every lane.
+  - `status`: the proof doc's table and the verdict. Exit 0 = every gate of every cell green; 1 = a red gate, or a scenario that
+    failed twice on one cell (a finding, not a flake); 2 = unfinished, or a gate that proved nothing. An exit 0 from gate 15
+    without its `SUMMARY` line, or with a count that does not add up, is recorded as 2.
+  - Golden test: from the builds published on 2026-12-24, `--class full` on all four bands gives 2.1.1's hand-written grid: 38 cells + 4 controls.
+  - **Destructive:** none. mcMMO configs from earlier runs are renamed aside, as `cell.sh` did; nothing is deleted.
+  - **B3 RESULT so far (2026-12-25, session 158), NOT committed (waits for 2.1.1):** `scripts/proof_grid.py` + 33 tests, all green;
+    21 mutations, 20 killed, 1 equivalent (a failed lookup returning an empty list still refuses). Live `plan --class full` on
+    the four bands gives 2.1.1's grid: 38 cells + 4 controls. Real `boot-check.sh` driven through it in stage-only mode on
+    one cell per loader: exit 0 ×4, after it first caught every gate refusing its work directory (an inherited `PWD=C:/…`).
+    Two things the scratchpad runner lacked: cells sharing a game directory (a control and its cell) never run at once, and
+    a scenario that failed twice on a cell stays red after a later pass. **Left:** one cell launched for real through it
+    (after 2.1.1's grid), the AGENTS.md row, commit, push, owner review.
 - **B4. Docs, then ship.** Every 26.x band's files are new, so each is proven once. Rides with the next release that
   carries something for players, the 1.21.1 band at the latest, so one grid pays for both.
 
