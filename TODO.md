@@ -501,6 +501,13 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
     Fabric, NeoForge, Forge (26.4.1) and Quilt (26.3): 0/241 passed, exit 0. Every run, the misses included, with the jars' SHA-256:
     [plans/proofs/2.1.1-release-proof.md](plans/proofs/2.1.1-release-proof.md). No scenario missed twice on one cell. Newest loader builds looked
     up again just before the push: unchanged. `v2.1.0` backup checked against GitHub's own digests: 4/4.
+  - **M4 RELEASED (2026-12-25):** pushed `bba23f753`, CI run `51824040244` success (all 4 nodes, jars, release). **`v2.1.1+26.1-26.4.1` is
+    Latest**; its 4 assets downloaded and SHA-256 identical to the proven jars. CI's cleanup deleted `v2.1.0+26.1-26.4.1` only (backup:
+    `C:/Users/tyler/Repos/mcMMO-release-backup-v2.1.0`). `master` `2f07665b3 → 5581c8ab7` (`master-docs.py`, dry run first: change 3).
+    Live wiki `f0b3933 → c8e5fe0b9`, tree == `bba23f753:wiki` (backup `C:/Users/tyler/Repos/mcMMO-wiki-backup-2026-12-25.bundle`).
+    🔴 The first wiki push (`20c188002`) rewrote 22 more pages with CRLF: the clone had `autocrlf` on, and the tree check before it
+    failed without stopping the script (`set -e` is ignored in this shell). Undone by the next commit; no text was ever wrong. **Sync the
+    wiki with `git commit-tree <band>:wiki`, never by copying files, and guard with `if … exit`, never `set -e`.**
   - **M4 FOLLOW-UP, open (needs a probe rebuild, so after 2.1.1): tests that misread a slow PC.** Fix the reading, never widen a slack:
     - [ ] `compat.salvage`, `AnvilScenarios#salvagedOrRefused`, `RepairAlchemyBonusScenarios` (*"still in hand"*): assert the hand no longer holds
       the salvaged **item**, not that it is empty (the player can already have picked the yield up). A kept sword must still fail.
@@ -638,13 +645,15 @@ template; `scripts/release.py`, `test_release.py`, `test_ci_workflow.py`, `ci.ym
     without its `SUMMARY` line, or with a count that does not add up, is recorded as 2.
   - Golden test: from the builds published on 2026-12-24, `--class full` on all four bands gives 2.1.1's hand-written grid: 38 cells + 4 controls.
   - **Destructive:** none. mcMMO configs from earlier runs are renamed aside, as `cell.sh` did; nothing is deleted.
-  - **B3 RESULT so far (2026-12-25, session 158), NOT committed (waits for 2.1.1):** `scripts/proof_grid.py` + 33 tests, all green;
+  - **B3 RESULT (2026-12-25, session 158):** `scripts/proof_grid.py` + 33 tests, all green;
     21 mutations, 20 killed, 1 equivalent (a failed lookup returning an empty list still refuses). Live `plan --class full` on
     the four bands gives 2.1.1's grid: 38 cells + 4 controls. Real `boot-check.sh` driven through it in stage-only mode on
     one cell per loader: exit 0 ×4, after it first caught every gate refusing its work directory (an inherited `PWD=C:/…`).
     Two things the scratchpad runner lacked: cells sharing a game directory (a control and its cell) never run at once, and
-    a scenario that failed twice on a cell stays red after a later pass. **Left:** one cell launched for real through it
-    (after 2.1.1's grid), the AGENTS.md row, commit, push, owner review.
+    a scenario that failed twice on a cell stays red after a later pass. **Launched for real** after 2.1.1
+    shipped, on its proven jars: Fabric 0.20.1 × 26.4.1, NeoForge 26.3.0.119, Quilt × 26.2, Forge 62.0.9 × 26.1, plus Quilt's `--control` on 26.3; gate 15
+    on 4 scenarios. **15/15 gate runs exit 0** in 22 minutes on 2 lanes, self-tests included; `run` again launched nothing. Not covered: a whole
+    241-scenario registry through it (the first release after 2.1.1 is that run). **Left:** owner review.
 - **B4. Docs, then ship.** Every 26.x band's files are new, so each is proven once. Rides with the next release that
   carries something for players, the 1.21.1 band at the latest, so one grid pays for both.
 
