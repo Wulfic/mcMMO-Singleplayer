@@ -190,7 +190,7 @@ mcMMO refuses to pay XP for things that would otherwise be endless, unattended X
 | **Mannequins Are Not Opponents** | Hitting a mannequin trains no combat skill. | On | on / off | `exploit_fix_prevent_mannequin_interaction` |
 | **Fishing Anti-Exploit** | The "move to another spot" limit. Off = fish the same spot forever, and a catch within 1 second of the last still pays. | On | on / off | `exploit_fix_fishing` |
 | **Fishing: Move Range (blocks)** | How far (in blocks) you must move your bobber before it counts as a new spot. | 3 | 0 – 64 | `fishing_exploit_fix_options_move_range` |
-| **Fishing: Over-Fish Limit** | How many catches one spot gives before it is "overfished": past this, the catch is taken away and pays no XP until you move. | 10 | 0 – 1000 | `fishing_exploit_fix_options_over_fish_limit` |
+| **Fishing: Over-Fish Limit** | From this many catches in one spot on, each catch is taken away and pays no XP until you move. At 10, the first 9 are kept. | 10 | 0 – 1000 | `fishing_exploit_fix_options_over_fish_limit` |
 | **Movement Anti-Exploit** | Blocks self-inflicted damage from feeding fall and dodge XP. | On | on / off | `exploit_fix_movement` |
 | **Tree Feller Pays Reduced XP** | Felling a whole tree at once pays less per log than cutting it by hand. | On | on / off | `exploit_fix_tree_feller_reduced_xp` |
 | **Limit Bone-Meal Plant Farming** | Caps XP from unnaturally tall plants, such as bone-mealed sugar cane. | On | on / off | `exploit_fix_limit_tall_plant_farming` |
