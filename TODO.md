@@ -508,13 +508,51 @@ release 0.30.2, NeoForge 26.4 / 26.4.1 still betas (`26.4.0.34-beta` / `26.4.1.5
     🔴 The first wiki push (`20c188002`) rewrote 22 more pages with CRLF: the clone had `autocrlf` on, and the tree check before it
     failed without stopping the script (`set -e` is ignored in this shell). Undone by the next commit; no text was ever wrong. **Sync the
     wiki with `git commit-tree <band>:wiki`, never by copying files, and guard with `if … exit`, never `set -e`.**
-  - **M4 FOLLOW-UP, open (needs a probe rebuild, so after 2.1.1): tests that misread a slow PC.** Fix the reading, never widen a slack:
-    - [ ] `compat.salvage`, `AnvilScenarios#salvagedOrRefused`, `RepairAlchemyBonusScenarios` (*"still in hand"*): assert the hand no longer holds
-      the salvaged **item**, not that it is empty (the player can already have picked the yield up). A kept sword must still fail.
-    - [ ] `swords.rupture`: stamp the hit's tick in the server-side hit, not in the step after it. `spears.momentum`: the same for the Speed read.
-    - [ ] `fishing.magic_hunter` (`Fishing.bonusCatch`) and `tridents.tempest`: **cause not proven.** Make the failure text list every item, orb and
-      bolt with its position, and the hook's, so a repeat can be explained.
+  - **M4 FOLLOW-UP: tests that misread a slow PC.** Fix the reading, never widen a slack:
+    - [x] The three *"still in hand"* salvage checks, `swords.rupture`, `spears.momentum`, `tridents.tempest` (cause found), and the
+      *"polled too slowly"* ability timers: M5 below.
+    - [ ] `fishing.magic_hunter`: **cause still not proven** (it passed 5 of 5 catches with a 300 ms slower client). A repeat now names every item
+      and orb with its position.
     - [ ] Never run a release grid beside another heavy job: on 12-25, 4 of 7 runs in a row missed one while a Godot job shared the PC.
+
+- **M5 PLAN (session 159, 2026-12-29): the tests that misread a slow PC.** Owner's OK: "continue" after the 2.1.1 report. Tier 1: probe jar only,
+  no mod code changes, so no player-visible change and no release. **One cause behind 8 of the 12 misses:** the harness reads the server through
+  steps the *client* posts one per client tick, so a slow client reads several server ticks late.
+  - **Reproduce first.** `-Dmcmmo.scenarios.lagMs=<n>` (off by default, passed with `JAVA_TOOL_OPTIONS`) sleeps the client thread each scenario tick. The
+    seven scenarios below run with it **before** any fix; the ones that go red are the baseline the fix is judged against.
+  - `ServerTicks` (new) + one probe mixin at `MinecraftServer.tickServer` TAIL (as `TravelRecordProbeMixin`): samples on every server tick. `Watch` records
+    the tick a condition turned on and off; `Step.everyServerTick` polls there instead of from the client.
+  - `abilities.duration`, `abilities.tool_lowers`, `stealth.smoke_bomb` (`Abilities.within`): length = off − on from a `Watch`, ±1 tick. The
+    bracket and its *"polled too slowly"* INCONCLUSIVE go away.
+  - `swords.rupture`: the hit's tick stamped in `HitHealthProbeMixin`, the end read by `everyServerTick`; the length must be 100 ±1 (was −5 / +10).
+  - `spears.momentum`, `maces.cripple`: ticks left = length − (read tick − hit tick), ±1 (was: up to 10 ticks short passes).
+  - `tridents.tempest`: **cause found.** The bolt lives 20 server ticks (`Tempest.BOLT_LIFE_TICKS`) and the test looks several client steps after
+    the strike. Bolts are recorded as the level accepts them (`ServerLevel.addFreshEntity`), with tick and position.
+  - `compat.salvage`, `salvage.*`, `RepairAlchemyBonusScenarios`: the hand must not hold the salvaged item, and may hold only what the salvage popped.
+  - `fishing.*` (`Fishing.bonusCatch`): cause still not proven. The timeout names every item and orb with its position, and the hook's.
+  - **Proof:** unit tests for the pure parts, mutation-checked; the seven scenarios with and without lag on Fabric 26.3; without lag on one cell per
+    loader across the four nodes, plus `--control`. Not the whole registry: that is the next release's proof.
+  - **NOT doing:** widening any slack; `archery.*` / `crossbows.*` draws (the client's own hold length *is* the lag there; honest INCONCLUSIVE).
+
+- **M5 RESULT (2026-12-29): done, as planned, plus two finds.** Under lag Rupture's second hit was timed on the client and came after the first
+  bleed's end: now 40 server ticks into it. Tempest's "went on" is watched too: the ability can be over before the strike is read.
+  - **Reproduced, then fixed** (Fabric 26.3, 2.1.1's jar, old probe against new):
+
+    | scenario | slow client | old test | new test |
+    |---|---|---|---|
+    | `abilities.duration`, `abilities.tool_lowers` | 300 ms (new: 800 ms) | INCONCLUSIVE, *polled too slowly* | PASS: 59 / 99 / 79 ticks for 60 / 100 / 80 |
+    | `stealth.smoke_bomb` | 800 ms | INCONCLUSIVE, *polled too slowly* | PASS: 439 for 440 |
+    | `compat.salvage` | 800 ms | FAIL, *still in hand (2 iron_ingot)* | PASS |
+    | `swords.rupture` | 300 ms | FAIL, *ended 91 ticks after the hit* | PASS: 100 |
+    | `spears.momentum`, `maces.cripple` | 300 ms | FAIL | PASS |
+    | `tridents.tempest` | 150 ms | FAIL, *0 lightning bolt(s)* | PASS |
+    | `fishing.magic_hunter` | 300 ms | PASS (not reproduced) | not run under lag |
+
+  - Unit tests: `ServerTicksTest` 8, `AnvilsTakenTest` 2, `ProbeRecorderDamageHealthTest` extended; **12 mutations, 12 killed.** `./gradlew build` on
+    every branch × node exit 0: common 2,498 / 2,498 / 2,502 / 2,502, fabric 56, neoforge 18, forge 29 on each node, 0 failures.
+  - In game without lag, through `proof_grid.py`, on 2.1.1's jars with the new probes: gates 3 / 14 exit 0 and gate 15 **19/19** on Fabric
+    0.20.1 × 26.4.1, Quilt 0.30.2 × 26.2, NeoForge 26.1.0.19-beta × 26.1, Forge 66.1.13 × 26.3; `--control` on NeoForge 26.4.1: 0/19 passed, exit 0.
+  - Not run, stated: the whole registry (the next release's proof), and the other loader × version cells.
 
 - **M1 RESULT (2026-12-23):** English → *"From this many catches in one spot on, each catch is taken away and pays no
   XP until you move."* through the Translations.md route: `clientLang --write` (en_us), `--retire` (dry run: 20

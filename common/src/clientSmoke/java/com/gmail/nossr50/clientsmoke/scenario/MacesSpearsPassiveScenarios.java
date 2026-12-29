@@ -45,8 +45,6 @@ final class MacesSpearsPassiveScenarios {
     private static final float STURDY_HEALTH = 100.0F;
     /** The player's hurt frames (vanilla 20 ticks) waited out before the next strike on them, with slack. */
     private static final int PLAYER_IFRAME_TICKS = 25;
-    /** An effect read in the step after the swing may have run this many ticks already. */
-    private static final int EFFECT_READ_LAG = 10;
     /**
      * Momentum's Speed: III (amplifier 2) for 2 seconds per rank (TODO.md §87.E7b, the wiki's Skills page). Literals,
      * never {@code SpearsManager}'s own methods: the harness runs in the same JVM as the jar under test, so an
@@ -125,7 +123,8 @@ final class MacesSpearsPassiveScenarios {
      * A fresh sturdy husk, the swing's level, weapon, husk and player set-up, its draws pinned; one swing at a full
      * charge (held sneaking when the swing says so). Then: the skill did not level and was paid, no skill moved but it
      * and {@code alsoPaid}, the swing was at a full charge. Remembers {@code key.lost}, {@code key.v} (the husk's
-     * velocity in the poll that read the hit), {@code key.draws} and {@code key.target}.
+     * velocity in the poll that read the hit), {@code key.draws}, {@code key.target} and {@code key.tick} (the server tick
+     * the hit landed).
      */
     private static Step swing(String what, String key, Swing swing) {
         final LivingEntity[] target = new LivingEntity[1];
@@ -157,6 +156,7 @@ final class MacesSpearsPassiveScenarios {
             ctx.remember(key + ".lost", lost);
             ctx.remember(key + ".v", ctx.recall(HIT + ".v", Vec3.class));
             ctx.remember(key + ".target", target[0]);
+            ctx.remember(key + ".tick", ctx.recallInt(HIT + ".tick"));
             require(ctx.mmo().getAttackStrength() >= 0.999F, key + ": the swing was not at a full charge ("
                     + ctx.mmo().getAttackStrength() + ")");
             require(ctx.skillLevel(swing.skill()) == at[0], key + ": " + swing.skill() + " levelled on the hit");
@@ -267,6 +267,7 @@ final class MacesSpearsPassiveScenarios {
         return Step.sequence(what, List.of(
                 swing(what, key, swing),
                 Step.server(what + ": the husk's Slowness", ctx -> {
+                    ctx.remember(key + ".elapsed", ctx.server().getTickCount() - ctx.recallInt(key + ".tick"));
                     final MobEffectInstance effect = target(ctx, key).getEffect(MobEffects.SLOWNESS);
                     ctx.remember(key + ".crippled", effect != null);
                     if (effect != null) {
@@ -277,13 +278,13 @@ final class MacesSpearsPassiveScenarios {
 
     /** Server thread: {@code key}'s husk was slowed by Cripple's own effect, as copied right after the hit. */
     private static void scoreCrippled(ScenarioContext ctx, String key) {
+        final int length = advanced().getCrippleDurationTicks();
+        ServerTicks.requireInTime(key + ": Slowness", length, ctx.recallInt(key + ".elapsed"));
         final MobEffectInstance effect = slowness(ctx, key);
         check(effect != null, key + ": the won draw left the husk unslowed");
-        final int length = advanced().getCrippleDurationTicks();
         check(effect.getAmplifier() == advanced().getCrippleSlownessLevel(), key + ": Slowness amplifier "
                 + effect.getAmplifier() + ", advanced.yml's Slowness_Level is " + advanced().getCrippleSlownessLevel());
-        check(effect.getDuration() <= length && effect.getDuration() >= length - EFFECT_READ_LAG, key + ": Slowness "
-                + "has " + effect.getDuration() + " ticks left, Duration_Ticks is " + length);
+        ServerTicks.checkLeft(key + ": Slowness", effect.getDuration(), length, ctx.recallInt(key + ".elapsed"));
         ctx.note(String.format("%s: Slowness %d for %d ticks", key, effect.getAmplifier(), effect.getDuration()));
     }
 
@@ -367,13 +368,14 @@ final class MacesSpearsPassiveScenarios {
 
     /** Server thread: the player has Momentum's Speed for {@code rank}'s length, read right after the hit. */
     private static void scoreSped(ScenarioContext ctx, String key, int rank) {
+        final int length = MOMENTUM_TICKS_PER_RANK * rank;
+        ServerTicks.requireInTime(key + ": Speed", length, ctx.recallInt(key + ".elapsed"));
         check(ctx.recall(key + ".sped", Boolean.class), key + ": the won draw gave the player no Speed");
         final MobEffectInstance speed = ctx.recall(key + ".speed", MobEffectInstance.class);
-        final int length = MOMENTUM_TICKS_PER_RANK * rank;
         check(speed.getAmplifier() == MOMENTUM_AMPLIFIER, key + ": Speed amplifier "
                 + speed.getAmplifier() + ", not " + MOMENTUM_AMPLIFIER);
-        check(speed.getDuration() <= length && speed.getDuration() >= length - EFFECT_READ_LAG, key + ": Speed has "
-                + speed.getDuration() + " ticks left, rank " + rank + " gives " + length);
+        ServerTicks.checkLeft(key + ": rank " + rank + "'s Speed", speed.getDuration(), length,
+                ctx.recallInt(key + ".elapsed"));
         ctx.note(String.format("%s: Speed %d for %d ticks", key, speed.getAmplifier(), speed.getDuration()));
     }
 
@@ -383,6 +385,7 @@ final class MacesSpearsPassiveScenarios {
         return Step.sequence(what, List.of(
                 swing(what, key, swingOf(PrimarySkillType.SPEARS, level, spear(), pin)),
                 Step.server(what + ": the player's Speed", ctx -> {
+                    ctx.remember(key + ".elapsed", ctx.server().getTickCount() - ctx.recallInt(key + ".tick"));
                     final MobEffectInstance speed = ctx.player().getEffect(MobEffects.SPEED);
                     ctx.remember(key + ".sped", speed != null);
                     if (speed != null) {

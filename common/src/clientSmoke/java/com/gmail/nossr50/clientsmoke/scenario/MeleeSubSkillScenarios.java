@@ -56,15 +56,15 @@ final class MeleeSubSkillScenarios {
     private static final int PLAYER_IFRAME_TICKS = 25;
     /** Rupture's damage interval ({@link RuptureTask#DAMAGE_TICK_INTERVAL}), restated: advanced.yml says twice a second. */
     private static final int BLEED_INTERVAL = 10;
+    /**
+     * Server ticks into the bleed the second swing is prepared, well before its end: timed on the client it came after the
+     * bleed was over on a slow PC (TODO.md §104 M5).
+     */
+    private static final int RESTART_AFTER = 40;
     /** How far past the first hit's end a restarted bleed is read, still bleeding and not exploded. */
     private static final int BEFORE_END = 5;
-    /** An explosion's tick may land this much later than the bleed's length after the hit (the scheduler's poll). */
+    /** How long past a bleed's length a wait on it goes on. */
     private static final int END_SLACK = 10;
-    /**
-     * The hit's tick is read by the step after the swing, up to this many ticks after the hit landed: smoke 5 (fabric
-     * 26.3) read every bleed ending 98 ticks after it, for a 100-tick bleed.
-     */
-    private static final int HIT_READ_LAG = 5;
     private static final int ARROW_TIMEOUT_TICKS = 40;
     private static final int TIMEOUT_TICKS = 20 * 60 * 4;
     private static final String HIT = CombatScenarios.HIT;
@@ -120,7 +120,7 @@ final class MeleeSubSkillScenarios {
      * A fresh sturdy zombie ({@code prepare} may change it), {@code skill} at {@code level}, {@code held} in hand,
      * {@code pin} pins the swing's rolls; one swing at a full charge. Then: {@code skill} did not level and was paid, no
      * other skill moved, the swing was at a full charge. Remembers {@code key.lost} (what the hit took), {@code
-     * key.target}, {@code key.tick} (the server tick of the read) and {@code key.after} (the health right after).
+     * key.target}, {@code key.tick} (the server tick the hit landed) and {@code key.after} (the health right after).
      */
     private static Step swing(String what, String key, PrimarySkillType skill, ToIntFunction<ScenarioContext> level,
             Supplier<ItemStack> held, Consumer<LivingEntity> prepare, Consumer<ScenarioContext> pin) {
@@ -147,7 +147,7 @@ final class MeleeSubSkillScenarios {
                     ctx.remember(key + ".lost", lost);
                     ctx.remember(key + ".after", ctx.recallFloat(HIT + ".after"));
                     ctx.remember(key + ".target", target[0]);
-                    ctx.remember(key + ".tick", ctx.server().getTickCount());
+                    ctx.remember(key + ".tick", ctx.recallInt(HIT + ".tick"));
                     require(ctx.mmo().getAttackStrength() >= 0.999F, key + ": the swing was not at a full charge ("
                             + ctx.mmo().getAttackStrength() + ")");
                     require(ctx.skillLevel(skill) == at[0], key + ": " + skill + " levelled on the hit");
@@ -237,10 +237,11 @@ final class MeleeSubSkillScenarios {
     }
 
     /**
-     * Polled every tick until {@code key}'s zombie no longer bleeds: remembers {@code key.endTick}, {@code key.drop} (what
-     * it lost in that last tick: the bleed's final tick and the explosion), {@code key.end} (its health then) and the
+     * Read on every server tick until {@code key}'s zombie no longer bleeds: remembers {@code key.endTick}, {@code
+     * key.drop} (what it lost in that last tick: the bleed's final tick and the explosion), {@code key.end} (its health then) and the
      * skill snapshot taken right after the hit is compared: neither the bleed nor the explosion pays anything. FAIL when
-     * it still bleeds past the bleed's length and {@link #END_SLACK}.
+     * it still bleeds past the bleed's length and {@link #END_SLACK}, or when the bleed's length, from the server tick
+     * {@code fromKey}'s hit landed, is not {@link #bleedTicks}.
      */
     private static Step bleedEnds(String what, String key, String fromKey) {
         final float[] previous = new float[1];
@@ -259,7 +260,7 @@ final class MeleeSubSkillScenarios {
                     diedBleeding[0] = false;
                     trail.clear();
                 }),
-                Step.untilServer(what, ctx -> {
+                Step.everyServerTick(what, ctx -> {
                     final LivingEntity living = target(ctx, key);
                     trail.add(ctx.server().getTickCount() + ":" + living.getHealth() + (bleeding(living) ? "b" : ""));
                     if (trail.size() > 6) {
@@ -283,8 +284,8 @@ final class MeleeSubSkillScenarios {
                     moved.removeIf(line -> line.startsWith(PrimarySkillType.HUNTER + " ") && !living.isAlive());
                     check(moved.isEmpty(), key + ": the bleed or its explosion paid " + moved);
                     final int ticks = ctx.server().getTickCount() - ctx.recallInt(fromKey + ".tick");
-                    check(ticks >= bleedTicks() - HIT_READ_LAG && ticks <= bleedTicks() + END_SLACK, key + ": the bleed ended "
-                            + ticks + " ticks after the hit that started it, not about " + bleedTicks());
+                    check(Math.abs(ticks - bleedTicks()) <= ServerTicks.SLACK_TICKS, key + ": the bleed ended "
+                            + ticks + " ticks after the hit that started it, not " + bleedTicks());
                     return true;
                 }, RuptureTask.MAX_RUPTURE_TICKS + 3 * END_SLACK, Verdict.Kind.FAIL, () -> key + " still bleeds")));
     }
@@ -311,7 +312,7 @@ final class MeleeSubSkillScenarios {
      * Swords 0 with every roll ON: no bleed. Rank 1, a draw above p: no bleed, and nothing lost {@link #bleedTicks} +
      * {@link #END_SLACK} later. A draw below p: it bleeds, has not exploded while it still bleeds (read every tick), then
      * its last tick takes the tick plus the explosion: 10 ticks and Explosion_Damage in all, nothing paid. A second hit
-     * 60 ticks in restarts it: no explosion at the first one's end. Rank 4: its own tick and explosion. An armoured
+     * {@link #RESTART_AFTER} ticks in restarts it: no explosion at the first one's end. Rank 4: its own tick and explosion. An armoured
      * zombie's explosion = what {@code CombatUtils.safeDealDamage} of Explosion_Damage takes from an identical one. A
      * zombie left with 4 health: alive on 0.01 through the ticks, killed by the explosion.
      */
@@ -346,12 +347,12 @@ final class MeleeSubSkillScenarios {
         // (3) a restart
         steps.add(ruptureHit("(3) rank 1, a draw below p", "rup.first", ctx -> unlock(SubSkillType.SWORDS_RUPTURE, 1),
                 ctx -> rupturePAt(1) - Rolls.BOUNDARY, plain));
-        steps.add(Step.waitTicks(60));
+        steps.add(Step.untilServer("(3) into the bleed", ctx -> ctx.server().getTickCount()
+                >= ctx.recallInt("rup.first.tick") + RESTART_AFTER, RuptureTask.MAX_RUPTURE_TICKS, Verdict.Kind.INCONCLUSIVE));
         steps.add(Actions.attack("(3) a second hit on the bleeding zombie", "rup.second", ctx -> target(ctx,
                 "rup.first")));
-        steps.add(Step.server("(3) the second hit's tick", ctx -> {
+        steps.add(Step.server("(3) after the second hit", ctx -> {
             Rolls.set(Rolls.Mode.OFF);
-            ctx.remember("rup.second.tick", ctx.server().getTickCount());
             ctx.remember("rup.first.after", target(ctx, "rup.first").getHealth());
             require(bleeding(target(ctx, "rup.first")), "(3) the zombie stopped bleeding at the second hit");
         }));

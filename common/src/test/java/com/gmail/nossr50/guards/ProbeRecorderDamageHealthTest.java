@@ -66,36 +66,41 @@ class ProbeRecorderDamageHealthTest {
     @Test
     void theAfterIsTheTargetsLastHurtSinceTheMarkNotALaterHeal() {
         damage(-9301, 20.0F);
-        ProbeRecorder.recordHurt(-9301, 15.0F); // before the mark: an earlier hit
+        ProbeRecorder.recordHurt(-9301, 15.0F, 100); // before the mark: an earlier hit
         final int mark = ProbeRecorder.count("allowDamage");
         damage(-9301, 20.0F); // the strike's forward
-        ProbeRecorder.recordHurt(-9302, 9.0F); // a sweep on another creature, same handling
-        ProbeRecorder.recordHurt(-9301, 13.0F); // the strike lands: 20 -> 13
+        ProbeRecorder.recordHurt(-9302, 9.0F, 140); // a sweep on another creature, same handling
+        ProbeRecorder.recordHurt(-9301, 13.0F, 141); // the strike lands: 20 -> 13
         // The allay heals 1 before the poll; nothing is recorded for a heal, so the poll's 14 is never consulted.
         final OptionalDouble after = ProbeRecorder.healthAfterLastHurtAfter(-9301, mark);
         assertTrue(after.isPresent(), "the strike's hurt was not found");
         assertEquals(13.0D, after.getAsDouble(), 1e-9);
         assertEquals(9.0D, ProbeRecorder.healthAfterLastHurtAfter(-9302, mark).getAsDouble(), 1e-9);
+        // The same hurt's server tick (TODO.md §104 M5): when the strike landed, however late it is read.
+        assertEquals(141, ProbeRecorder.tickOfLastHurtAfter(-9301, mark).getAsInt());
+        assertEquals(140, ProbeRecorder.tickOfLastHurtAfter(-9302, mark).getAsInt());
     }
 
     @Test
     void aSecondHurtInTheSameHandlingEndsWhereTheLastOneLeftIt() {
         final int mark = ProbeRecorder.count("allowDamage");
         damage(-9401, 20.0F);
-        ProbeRecorder.recordHurt(-9401, 12.0F);
-        ProbeRecorder.recordHurt(-9401, 10.0F); // a bonus hurt on the same creature, no new forward
+        ProbeRecorder.recordHurt(-9401, 12.0F, 200);
+        ProbeRecorder.recordHurt(-9401, 10.0F, 200); // a bonus hurt on the same creature, no new forward
         assertEquals(10.0D, ProbeRecorder.healthAfterLastHurtAfter(-9401, mark).getAsDouble(), 1e-9);
     }
 
     @Test
     void noHurtAfterTheMarkIsEmptySoThePollStands() {
         damage(-9501, 20.0F);
-        ProbeRecorder.recordHurt(-9501, 11.0F);
+        ProbeRecorder.recordHurt(-9501, 11.0F, 300);
         final int mark = ProbeRecorder.count("allowDamage");
         assertTrue(ProbeRecorder.healthAfterLastHurtAfter(-9501, mark).isEmpty(),
                 "a hurt from before the mark was taken as the strike's");
+        assertTrue(ProbeRecorder.tickOfLastHurtAfter(-9501, mark).isEmpty(),
+                "the tick of a hurt from before the mark was taken as the strike's");
         damage(-9502, 20.0F);
-        ProbeRecorder.recordHurt(-9502, 4.0F);
+        ProbeRecorder.recordHurt(-9502, 4.0F, 301);
         assertTrue(ProbeRecorder.healthAfterLastHurtAfter(-9501, mark).isEmpty(),
                 "another creature's hurt was taken as the target's");
     }

@@ -33,18 +33,6 @@ final class Abilities {
     static final int LOWER_TICKS = 4 * 20;
     /** A bound on any ability's length here (the levels used stay under 20 s), so a FAIL, not a hang. */
     static final int END_TIMEOUT_TICKS = 20 * 60;
-    /**
-     * Server ticks either side of a measured bracket the true length may lie (§87.D1): a poll runs between ticks, so
-     * which tick it reads is off by one at either end.
-     */
-    static final int BRACKET_SLACK_TICKS = 1;
-    /**
-     * The widest bracket a length may be judged in (§87.D1): the true length is inside it, so a length off by more than
-     * the width falls outside; at 20 or wider a length one second off could hide inside, and the measurement is
-     * INCONCLUSIVE, never a PASS. 15 = the widest seen (11, the first activation after the world join, when the client
-     * stalls; every other read 5 – 9, run 3) plus headroom, still under 20.
-     */
-    static final int MAX_BRACKET_TICKS = 15;
 
     private Abilities() {
     }
@@ -84,23 +72,6 @@ final class Abilities {
     /** A right-click on {@code face} of the block at {@code pos}: a real use-on packet. */
     static Step rightClick(String what, Function<ScenarioContext, BlockPos> pos, Direction face) {
         return Actions.useItemOn(what, pos, face);
-    }
-
-    /**
-     * Server thread: {@code ticks} is a length the server really took, judged in a bracket (§87.D1). Every server read
-     * is a poll the client posts once per client tick, so neither end is read on the tick it happens: the start lies in
-     * [{@code before}, {@code firstOn}] (the read just before the action, the first read that saw it), the end in
-     * ({@code lastOn}, {@code firstOff}], each ±{@link #BRACKET_SLACK_TICKS}. FAIL when {@code ticks} is outside it;
-     * INCONCLUSIVE when it is wider than {@link #MAX_BRACKET_TICKS}. Returns the bracket, for the note.
-     */
-    static String within(String what, int ticks, int before, int firstOn, int lastOn, int firstOff) {
-        final int shortest = lastOn - firstOn - BRACKET_SLACK_TICKS;
-        final int longest = firstOff - before + BRACKET_SLACK_TICKS;
-        final String bracket = shortest + " .. " + longest + " server ticks";
-        check(ticks >= shortest && ticks <= longest, what + " lasted " + bracket + ", which cannot be " + ticks);
-        require(longest - shortest <= MAX_BRACKET_TICKS, what + ": the client polled too slowly to tell: " + bracket
-                + " is wider than " + MAX_BRACKET_TICKS);
-        return bracket;
     }
 
     /** {@link #rightClick}, then {@code tool} is readied (FAIL when not). */

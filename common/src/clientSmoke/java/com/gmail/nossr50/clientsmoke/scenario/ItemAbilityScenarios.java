@@ -107,6 +107,8 @@ final class ItemAbilityScenarios {
         int uses;
         int before = -1;
         int firstOn = -1;
+        /** The ability from before the press on; null when the press is for none. */
+        ServerTicks.Watch on;
         int pollsAfter;
         double jump;
         Vec3 lastVelocity;
@@ -148,6 +150,9 @@ final class ItemAbilityScenarios {
                 Step.server(what + ": the forwards before", ctx -> {
                     press.uses = ctx.forwards("useItem");
                     press.before = ctx.server().getTickCount();
+                    if (ability != null) {
+                        press.on = ServerTicks.watch(() -> ctx.mmo().getAbilityMode(ability));
+                    }
                 }),
                 new Step() {
                     @Override
@@ -211,23 +216,17 @@ final class ItemAbilityScenarios {
     }
 
     /**
-     * {@code ability} ends on its own, and its length in server ticks, from {@code press}, is {@code ticks} inside the
-     * bracket ({@link Abilities#within}). {@code end[0]} is the first poll that saw it off.
+     * {@code ability} ends on its own, and its length in server ticks, from {@code press}, is {@code ticks}
+     * ({@link ServerTicks.Watch}). {@code end[0]} is the server tick it was off again.
      */
     private static Step lasts(String what, SuperAbilityType ability, Press press, int[] ticks, int[] end) {
-        final int[] lastOn = new int[1];
         return Step.sequence(what, List.of(
-                Step.untilServer(what + ": " + ability + " ends on its own", ctx -> {
-                    if (ctx.mmo().getAbilityMode(ability)) {
-                        lastOn[0] = ctx.server().getTickCount();
-                        return false;
-                    }
-                    end[0] = ctx.server().getTickCount();
-                    return true;
-                }, Abilities.END_TIMEOUT_TICKS, Verdict.Kind.FAIL),
-                Step.server(what + ": it lasted the restated length", ctx -> ctx.note(what + ": " + ticks[0]
-                        + " ticks, " + Abilities.within(what + ": " + ability, ticks[0], press.before, press.firstOn,
-                        Math.max(lastOn[0], press.firstOn), end[0])))));
+                Step.untilServer(what + ": " + ability + " ends on its own", ctx -> press.on.over(),
+                        Abilities.END_TIMEOUT_TICKS, Verdict.Kind.FAIL),
+                Step.server(what + ": it lasted the restated length", ctx -> {
+                    end[0] = press.on.off();
+                    ctx.note(what + ": " + ticks[0] + " ticks, " + press.on.lasted(what + ": " + ability, ticks[0]));
+                })));
     }
 
     /**

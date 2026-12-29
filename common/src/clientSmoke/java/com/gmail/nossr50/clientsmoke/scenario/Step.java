@@ -44,6 +44,60 @@ public interface Step {
         return new ServerStep(what, condition, timeoutTicks, onTimeout, detail);
     }
 
+    /**
+     * As {@link #untilServer}, but {@code condition} runs at the end of every server tick ({@link ServerTicks}) and
+     * {@code timeoutTicks} counts server ticks: for a condition that must see each tick, or the very tick it turned.
+     */
+    static Step everyServerTick(String what, Predicate<ScenarioContext> condition, int timeoutTicks,
+            Verdict.Kind onTimeout, Supplier<String> detail) {
+        return new Step() {
+            private boolean added;
+            private int ticks;
+            private volatile boolean satisfied;
+            private volatile RuntimeException thrown;
+
+            @Override
+            public boolean tick(ScenarioContext ctx) {
+                if (!added) {
+                    added = true;
+                    ServerTicks.add(tick -> sample(ctx));
+                }
+                if (thrown != null) {
+                    throw thrown;
+                }
+                return satisfied;
+            }
+
+            private boolean sample(ScenarioContext ctx) {
+                try {
+                    if (condition.test(ctx)) {
+                        satisfied = true;
+                        return true;
+                    }
+                } catch (Verdict.Failed | Verdict.Inconclusive | Verdict.Skip e) {
+                    thrown = e;
+                    return true;
+                } catch (RuntimeException e) {
+                    ScenarioRunner.LOGGER.error("mcMMO scenarios: '{}' threw on the server thread", what, e);
+                    thrown = new Verdict.Failed(what + " threw " + e);
+                    return true;
+                }
+                if (++ticks >= timeoutTicks) {
+                    final String seen = detail.get();
+                    thrown = Verdict.of(onTimeout, what + ": not within " + timeoutTicks + " server ticks"
+                            + (seen.isEmpty() ? "" : " (" + seen + ")"));
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
+            public String what() {
+                return what;
+            }
+        };
+    }
+
     /** Run {@code action} once on the client thread (sending a packet, as the player's input does). */
     static Step client(String what, Consumer<ScenarioContext> action) {
         return new Step() {

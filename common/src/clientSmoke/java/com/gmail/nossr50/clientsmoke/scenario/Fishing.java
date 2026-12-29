@@ -480,6 +480,7 @@ public final class Fishing {
         final String key = "bonus." + name;
         final Start[] start = new Start[1];
         final int[] quiet = new int[1];
+        final String[] seen = {"never polled"};
         final List<Step> steps = new ArrayList<>();
         steps.add(Step.server("the arena cleared, then " + name, ctx -> {
             Taming.home(ctx);
@@ -499,8 +500,9 @@ public final class Fishing {
             final boolean onGround = !ctx.level().getEntitiesOfClass(ItemEntity.class, arena(ctx)).isEmpty()
                     || !ctx.level().getEntitiesOfClass(ExperienceOrb.class, arena(ctx)).isEmpty();
             quiet[0] = onGround || caughtStacks(ctx).isEmpty() ? 0 : quiet[0] + 1;
+            seen[0] = describeArrival(ctx);
             return quiet[0] >= QUIET_POLLS;
-        }, ARRIVAL_TIMEOUT_TICKS, Verdict.Kind.FAIL, () -> "nothing arrived, or it stayed on the ground"));
+        }, ARRIVAL_TIMEOUT_TICKS, Verdict.Kind.FAIL, () -> seen[0]));
         steps.add(Step.server("score " + name, ctx -> {
             final Arrival arrival = new Arrival(caughtStacks(ctx), start[0].before(), start[0].fishingXp(),
                     start[0].experience(), start[0].draws(), LAST_BOOST.getAndSet(null));
@@ -514,6 +516,25 @@ public final class Fishing {
 
     /** What a {@link #bonusCatch} read before the cast. */
     private record Start(Map<PrimarySkillType, String> before, float fishingXp, int experience, int draws) {
+    }
+
+    /**
+     * Server thread: where everything a catch brought is, for a timeout's message. 2.1.1's proof had one catch that never
+     * arrived, and nothing said whether an item, an orb or nothing was there (TODO.md §104 M5: cause not proven).
+     */
+    private static String describeArrival(ScenarioContext ctx) {
+        final List<String> loose = new ArrayList<>();
+        for (ItemEntity item : ctx.level().getEntitiesOfClass(ItemEntity.class, arena(ctx))) {
+            loose.add(item.getItem() + " at " + item.position() + " moving " + item.getDeltaMovement() + ", age "
+                    + item.tickCount + (item.isInWater() ? ", in water" : "")
+                    + (item.hasPickUpDelay() ? ", no pickup yet" : ""));
+        }
+        for (ExperienceOrb orb : ctx.level().getEntitiesOfClass(ExperienceOrb.class, arena(ctx))) {
+            loose.add("an orb of " + orb.getValue() + " at " + orb.position() + ", age " + orb.tickCount);
+        }
+        final FishingHook hook = ctx.player().fishing;
+        return "in the inventory " + caughtStacks(ctx) + "; loose " + loose + "; the player at " + ctx.player().position()
+                + "; the hook " + (hook == null ? "is in" : "at " + hook.position());
     }
 
     private static AABB arena(ScenarioContext ctx) {

@@ -11,6 +11,7 @@ import com.gmail.nossr50.mc.McMMOMod;
 import com.gmail.nossr50.skills.repair.repairables.Repairable;
 import com.gmail.nossr50.skills.salvage.salvageables.Salvageable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -258,6 +259,16 @@ final class Anvils {
                 Step.server("after click 1", afterFirst),
                 Actions.useItemOn("click 2", Anvils::anvil, Direction.UP),
                 Step.server("after click 2", afterSecond)));
+    }
+
+    /**
+     * Click 2 took {@code item}: the hand is empty, or holds one of {@code popped}. What a salvage pops lands at the
+     * player's feet, and on a slow PC they had it back in the empty hand before the check read it (TODO.md §104 M5).
+     */
+    static void checkTaken(ItemStack hand, String what, Item item, Item... popped) {
+        check(!hand.is(item), what + ": still in hand after click 2 (" + hand + ")");
+        check(hand.isEmpty() || Arrays.stream(popped).anyMatch(hand::is), what + ": the hand holds " + hand
+                + " after click 2, which the salvage never pops");
     }
 
     /** {@code item} on the ground around the anvil plus in the inventory. */

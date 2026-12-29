@@ -394,8 +394,7 @@ final class CompatScenarios {
                     check(ctx.mainHand().is(item(ProbeContent.SWORD)), "click 1 salvaged it: no confirmation asked");
                     check(Anvils.yieldCount(ctx, Items.IRON_INGOT) == 0, "click 1 popped a yield");
                 }, ctx -> {
-                    check(ctx.mainHand().isEmpty(), "the sword is still in hand after click 2 (" + ctx.mainHand()
-                            + ")");
+                    Anvils.checkTaken(ctx.mainHand(), "the sword", item(ProbeContent.SWORD), Items.IRON_INGOT);
                     final int popped = Anvils.yieldCount(ctx, Items.IRON_INGOT);
                     check(popped == RECIPE_INGOTS, "salvaging the whole sword popped " + popped + " iron ingots; "
                             + "its recipe cost " + RECIPE_INGOTS);

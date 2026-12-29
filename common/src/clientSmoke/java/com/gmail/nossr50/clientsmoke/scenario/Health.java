@@ -44,12 +44,15 @@ final class Health {
      * handles its own hits, or a player, whose {@code actuallyHurt} is its own). The poll runs a server tick or more
      * after the hit, and a creature that heals in {@code aiStep} reads high there: an allay at 13 polled 14 and a
      * correct 16 XP read as one health too many (§92 M1, two whole-registry runs, a different victim each time).
+     * {@code key.tick} is the server tick of that same hurt, or of the poll when none is kept (§104 M5).
      */
     static void afterTheHit(ScenarioContext ctx, String key, int entityId, int forwardsBefore, float polled) {
         final OptionalDouble atHit = ProbeRecorder.healthAfterLastHurtAfter(entityId, forwardsBefore);
         final float after = atHit.isPresent() ? (float) atHit.getAsDouble() : polled;
         ctx.remember(key + ".after", after);
         ctx.remember(key + ".afterPolled", polled);
+        ctx.remember(key + ".tick", ProbeRecorder.tickOfLastHurtAfter(entityId, forwardsBefore)
+                .orElse(ctx.server().getTickCount()));
         if (after != polled) {
             ctx.note(String.format("%s: the target had %.2f health as the hit landed and %.2f when polled", key,
                     after, polled));

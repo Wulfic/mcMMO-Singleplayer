@@ -920,6 +920,8 @@ final class RangedScenarios {
     private static final double TEMPEST_RANGE = 8.0D;
     /** Ticks for a Tempest bolt to have lived its server life (20) and been removed, with a margin. */
     private static final int BOLT_GONE_TICKS = 30;
+    /** A Tempest bolt's server life ({@code Tempest.BOLT_LIFE_TICKS}), restated. */
+    private static final int BOLT_LIFE_TICKS = 20;
     /** How far from the struck zombie's feet the bolt may stand: it is called at them. */
     private static final double BOLT_SLACK = 0.5D;
 
@@ -964,6 +966,12 @@ final class RangedScenarios {
                 .inflate(3.0D), bolt -> bolt.position().distanceTo(at) <= BOLT_SLACK);
     }
 
+    /** Every bolt the level accepted since the throw's snapshot at the strike ({@link #boltsAtTheStrike}'s place). */
+    private static List<Lightning.Called> calledAtTheStrike(ScenarioContext ctx) {
+        final Vec3 at = ctx.recall(SHOT + ".at", Vec3.class);
+        return Lightning.called().stream().filter(bolt -> bolt.at().distanceTo(at) <= BOLT_SLACK).toList();
+    }
+
     /** Server thread: the Loyalty the trident that struck carried. */
     private static byte struckLoyalty(ScenarioContext ctx) {
         final Object shot = ctx.recall(SHOT + ".projectile", Object.class);
@@ -971,12 +979,13 @@ final class RangedScenarios {
         return ((ThrownTrident) shot).getEntityData().get(ThrownTridentLoyaltyAccessor.mcmmo$loyalty());
     }
 
-    /** Server: no XP into the level and the skills, before a throw. */
+    /** Server: no XP into the level and the skills, and no bolt called, before a throw. */
     private static Step tempestSnapshot(String what, Map<PrimarySkillType, String> before) {
         return Step.server(what + ": no XP into the level, the skills", ctx -> {
             ctx.setLevel(PrimarySkillType.TRIDENTS, ctx.skillLevel(PrimarySkillType.TRIDENTS));
             before.clear();
             before.putAll(ctx.skillSnapshot());
+            Lightning.reset();
         });
     }
 
@@ -992,6 +1001,7 @@ final class RangedScenarios {
     static Scenario tempest() {
         final Strike[] strike = new Strike[1];
         final float[] plainLoss = new float[1];
+        final ServerTicks.Watch[] on = new ServerTicks.Watch[1];
         final Map<PrimarySkillType, String> before = new EnumMap<>(PrimarySkillType.class);
         final Ranged.Launcher trident = Ranged.Launcher.trident("a trident");
         return new Scenario("tridents.tempest", "the unhooked control: a throw nobody hooks pays nothing",
@@ -1016,7 +1026,7 @@ final class RangedScenarios {
                     check(!ctx.mmo().getToolPreparationMode(ToolType.TRIDENTS), "(1) a plain throw readied the "
                             + "trident");
                     check(!ctx.mmo().getAbilityMode(TEMPEST), "(1) a plain throw turned Tempest on");
-                    check(boltsAtTheStrike(ctx).isEmpty(), "(1) a plain throw called a lightning bolt");
+                    check(Lightning.called().isEmpty(), "(1) a plain throw called " + Lightning.called());
                     check(struckLoyalty(ctx) == 0, "(1) a plain trident flew with Loyalty " + struckLoyalty(ctx));
                     plainLoss[0] = ctx.recallFloat(SHOT + ".before") - ctx.recallFloat(SHOT + ".after");
                     check(plainLoss[0] > 0.0F, "(1) the zombie lost " + plainLoss[0]);
@@ -1026,14 +1036,22 @@ final class RangedScenarios {
                     strike[0] = tempestTarget(ctx);
                 }),
                 tempestSnapshot("(2)", before),
+                Step.server("(2) watch Tempest", ctx -> on[0] = ServerTicks.watch(
+                        () -> ctx.mmo().getAbilityMode(TEMPEST))),
                 Abilities.withShift("(2) sneaking", Ranged.shot("(2) a sneaking throw at the zombie", SHOT,
                         ctx -> strike[0].zombie(), trident)),
                 Abilities.letGoOfShift(),
-                Abilities.on(TEMPEST, "(2) the sneaking throw"),
+                // Watched, not read now: on a slow PC the ability can be over before the strike is read.
+                Step.server(TEMPEST + " went on", ctx -> check(on[0].wasOn(), "(2) the sneaking throw did not turn "
+                        + TEMPEST + " on")),
                 Step.server("(2) a bolt at the zombie; Loyalty 3; Bonus_Damage more; Tridents paid", ctx -> {
-                    final List<LightningBolt> bolts = boltsAtTheStrike(ctx);
-                    check(bolts.size() == 1, "(2) " + bolts.size() + " lightning bolt(s) stood at the zombie's feet; "
-                            + "Tempest calls one");
+                    final List<Lightning.Called> bolts = calledAtTheStrike(ctx);
+                    check(bolts.size() == 1, "(2) " + bolts.size() + " lightning bolt(s) stood at the zombie's feet, "
+                            + ctx.recall(SHOT + ".at", Vec3.class) + "; Tempest calls one; the level accepted "
+                            + Lightning.called());
+                    final int age = ctx.server().getTickCount() - bolts.get(0).tick();
+                    check(age >= BOLT_LIFE_TICKS || !bolts.get(0).bolt().isRemoved(), "(2) the bolt was gone " + age
+                            + " ticks after it was called; it stands for " + BOLT_LIFE_TICKS);
                     check(struckLoyalty(ctx) == 3, "(2) the trident flew with Loyalty " + struckLoyalty(ctx)
                             + "; Tempest sends it back with 3");
                     final float loss = ctx.recallFloat(SHOT + ".before") - ctx.recallFloat(SHOT + ".after");

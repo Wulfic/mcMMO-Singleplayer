@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -18,7 +19,7 @@ public final class ProbeRecorder {
     static final int DAMAGE_HISTORY = 256;
     /** {forward number, entity id, health} for each recent damage forward, oldest first. */
     private static final Deque<double[]> DAMAGES = new ArrayDeque<>();
-    /** {forward number, entity id, health} for each recent return from {@code actuallyHurt}, oldest first. */
+    /** {forward number, entity id, health, server tick} for each recent return from {@code actuallyHurt}, oldest first. */
     private static final Deque<double[]> HURTS = new ArrayDeque<>();
 
     private ProbeRecorder() {
@@ -60,8 +61,8 @@ public final class ProbeRecorder {
      * forward (it fires before {@code actuallyHurt}, see {@link #recordDamage}). {@code HitHealthProbeMixin}, server
      * thread.
      */
-    public static synchronized void recordHurt(int entityId, float health) {
-        HURTS.addLast(new double[] {count("allowDamage"), entityId, health});
+    public static synchronized void recordHurt(int entityId, float health, int tick) {
+        HURTS.addLast(new double[] {count("allowDamage"), entityId, health, tick});
         while (HURTS.size() > DAMAGE_HISTORY) {
             HURTS.removeFirst();
         }
@@ -75,10 +76,21 @@ public final class ProbeRecorder {
      * {@code AbstractHorse} 1 in 900 a tick), and a correct payment read as one health too many.
      */
     public static synchronized OptionalDouble healthAfterLastHurtAfter(int entityId, int forwardsBefore) {
-        OptionalDouble last = OptionalDouble.empty();
+        final double[] last = lastHurtAfter(entityId, forwardsBefore);
+        return last == null ? OptionalDouble.empty() : OptionalDouble.of(last[2]);
+    }
+
+    /** The server tick of that same hurt: when the hit landed, not when a scenario got round to reading it. */
+    public static synchronized OptionalInt tickOfLastHurtAfter(int entityId, int forwardsBefore) {
+        final double[] last = lastHurtAfter(entityId, forwardsBefore);
+        return last == null ? OptionalInt.empty() : OptionalInt.of((int) last[3]);
+    }
+
+    private static double[] lastHurtAfter(int entityId, int forwardsBefore) {
+        double[] last = null;
         for (double[] hurt : HURTS) {
             if (hurt[0] > forwardsBefore && hurt[1] == entityId) {
-                last = OptionalDouble.of(hurt[2]);
+                last = hurt;
             }
         }
         return last;

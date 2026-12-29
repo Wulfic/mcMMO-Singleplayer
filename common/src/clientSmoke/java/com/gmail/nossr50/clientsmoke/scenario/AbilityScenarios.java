@@ -135,17 +135,14 @@ final class AbilityScenarios {
 
     /**
      * One activation at {@code level}: readied, struck between two wall-clock reads, the stored deactivation (whole
-     * seconds) between those reads plus the restated length, and the real length in server ticks inside a bracket
-     * ({@link Abilities#within}). A difference of two polls (the first draft) read 57 or 58 ticks for 60 on every run,
-     * and 56 when the client stalled after the world join (§87.D1 run 1).
+     * seconds) between those reads plus the restated length, and the real length in server ticks, read on the server's
+     * own ticks ({@link ServerTicks.Watch}). Read from the client's polls it was 57 or 58 ticks for 60 on every run
+     * (§87.D1 run 1), and on a slow PC too wide a bracket to judge (§104 M5).
      */
     private static Step timedActivation(String what, ToIntFunction<ScenarioContext> level) {
         final long[] before = new long[1];
         final int[] expected = new int[1];
-        final int[] beforeTick = new int[1];
-        final int[] onTick = new int[1];
-        final int[] lastOnTick = new int[1];
-        final int[] offTick = new int[1];
+        final ServerTicks.Watch[] on = new ServerTicks.Watch[1];
         return Step.sequence(what, List.of(
                 Step.server("the level and a fresh sand block", ctx -> {
                     final int at = level.applyAsInt(ctx);
@@ -154,34 +151,25 @@ final class AbilityScenarios {
                     expected[0] = Abilities.seconds(GIGA, at);
                 }),
                 Abilities.readies(what + ": ready the shovel", AbilityScenarios::third, FACE, ToolType.SHOVEL),
-                Step.server("the time and tick before the strike", ctx -> {
+                Step.server("the time before the strike, and the watch", ctx -> {
                     before[0] = System.currentTimeMillis();
-                    beforeTick[0] = ctx.server().getTickCount();
+                    on[0] = ServerTicks.watch(() -> ctx.mmo().getAbilityMode(GIGA));
                 }),
                 Actions.strike(what + ": strike the sand", BlockSweeps::first, FACE),
                 Step.server("on, and stamped with the restated length", ctx -> {
                     final long after = System.currentTimeMillis();
                     check(ctx.mmo().getAbilityMode(GIGA), what + ": the readied strike did not turn Giga Drill "
                             + "Breaker on");
-                    onTick[0] = ctx.server().getTickCount();
-                    lastOnTick[0] = onTick[0];
                     final long stamp = ctx.profile().getAbilityDATS(GIGA);
                     final long low = (before[0] + expected[0] * 1000L) / 1000L;
                     final long high = (after + expected[0] * 1000L) / 1000L;
                     check(stamp >= low && stamp <= high, what + ": the stored deactivation is " + stamp + " s, not "
                             + "the strike + " + expected[0] + " s (" + low + " .. " + high + ")");
                 }),
-                Step.untilServer(what + ": Giga Drill Breaker ends on its own", ctx -> {
-                    if (ctx.mmo().getAbilityMode(GIGA)) {
-                        lastOnTick[0] = ctx.server().getTickCount();
-                        return false;
-                    }
-                    offTick[0] = ctx.server().getTickCount();
-                    return true;
-                }, Abilities.END_TIMEOUT_TICKS, Verdict.Kind.FAIL),
+                Step.untilServer(what + ": Giga Drill Breaker ends on its own", ctx -> on[0].over(),
+                        Abilities.END_TIMEOUT_TICKS, Verdict.Kind.FAIL),
                 Step.server("it lasted the restated length", ctx -> ctx.note(what + ": " + expected[0] + " s, "
-                        + Abilities.within(what + ": Giga Drill Breaker", expected[0] * 20, beforeTick[0], onTick[0],
-                                lastOnTick[0], offTick[0])))));
+                        + on[0].lasted(what + ": Giga Drill Breaker", expected[0] * 20)))));
     }
 
     /** Legacy's rank gate sits on the strike, not on the ready: below the unlock the tool readies, nothing activates. */
@@ -206,39 +194,28 @@ final class AbilityScenarios {
     }
 
     /**
-     * {@code ToolLowerTask}: a readied tool lowers {@link Abilities#LOWER_TICKS} later (in a bracket, as the duration),
+     * {@code ToolLowerTask}: a readied tool lowers {@link Abilities#LOWER_TICKS} later (watched, as the duration),
      * and then strikes nothing.
      */
     static Scenario toolLowers() {
-        final int[] beforeTick = new int[1];
-        final int[] readyTick = new int[1];
-        final int[] lastReadyTick = new int[1];
-        final int[] lowTick = new int[1];
+        final ServerTicks.Watch[] ready = new ServerTicks.Watch[1];
         return new Scenario("abilities.tool_lowers", "readied again and struck at once, it activates", List.of(
                 Step.server("set up: Excavation at Giga Drill Breaker's unlock", ctx -> {
                     shovelAndSand(ctx);
                     ctx.setLevel(PrimarySkillType.EXCAVATION, Abilities.unlock(GIGA));
                 }),
-                Step.server("the tick before the ready", ctx -> beforeTick[0] = ctx.server().getTickCount()),
+                Step.server("watch the shovel", ctx -> ready[0] = ServerTicks.watch(
+                        () -> ctx.mmo().getToolPreparationMode(ToolType.SHOVEL))),
                 Abilities.readies("ready the shovel", AbilityScenarios::third, FACE, ToolType.SHOVEL),
-                Step.server("the tick it was seen ready, its lower task scheduled", ctx -> {
-                    readyTick[0] = ctx.server().getTickCount();
-                    lastReadyTick[0] = readyTick[0];
+                Step.server("its lower task scheduled", ctx -> {
                     // Every settle waits for this count to reach 0: one that never sees a task waits for nothing.
                     require(Abilities.abilityTasks() >= 1, "a ready scheduled no ToolLowerTask the probe can see: "
                             + "every ability scenario's settle would be vacuous");
                 }),
-                Step.untilServer("the shovel lowers on its own", ctx -> {
-                    if (ctx.mmo().getToolPreparationMode(ToolType.SHOVEL)) {
-                        lastReadyTick[0] = ctx.server().getTickCount();
-                        return false;
-                    }
-                    lowTick[0] = ctx.server().getTickCount();
-                    return true;
-                }, Abilities.LOWER_TICKS + 40, Verdict.Kind.FAIL),
-                Step.server("it lowered 4 s after the ready", ctx -> ctx.note("lowered in " + Abilities.within(
-                        "the readied shovel", Abilities.LOWER_TICKS, beforeTick[0], readyTick[0], lastReadyTick[0],
-                        lowTick[0]))),
+                Step.untilServer("the shovel lowers on its own", ctx -> ready[0].over(), Abilities.LOWER_TICKS + 40,
+                        Verdict.Kind.FAIL),
+                Step.server("it lowered 4 s after the ready", ctx -> ctx.note("lowered in " + ready[0].lasted(
+                        "the readied shovel", Abilities.LOWER_TICKS))),
                 Actions.strike("strike the sand with the lowered shovel", BlockSweeps::first, FACE),
                 Abilities.off(GIGA, "a strike after the shovel lowered"),
                 Abilities.readies("ready the shovel again", AbilityScenarios::third, FACE, ToolType.SHOVEL),

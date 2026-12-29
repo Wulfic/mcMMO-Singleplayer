@@ -256,7 +256,27 @@ public final class ScenarioRunner implements ClientDriver {
         prepared = true;
     }
 
+    /**
+     * A slow client on purpose (TODO.md §104 M5): {@code -Dmcmmo.scenarios.lagMs=<n>} sleeps the client thread this long
+     * every scenario tick, while the server keeps its pace. Off unless set. A reading that goes wrong under it depends
+     * on how fast the PC is, not on mcMMO.
+     */
+    private static final long LAG_MS = Long.getLong("mcmmo.scenarios.lagMs", 0L);
+
+    private static void lag() {
+        if (LAG_MS <= 0L) {
+            return;
+        }
+        try {
+            Thread.sleep(LAG_MS);
+        } catch (InterruptedException e) {
+            LOGGER.warn("mcMMO scenarios: the lag was interrupted", e);
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private void runScenarios(Minecraft minecraft) {
+        lag();
         if (current == null) {
             if (index >= scenarios.size()) {
                 writeResult(minecraft, true);
@@ -293,6 +313,8 @@ public final class ScenarioRunner implements ClientDriver {
         // Nor a movement key, nor the travel record (§87.C7): a held sprint would carry into the next arena.
         Travel.releaseKeys(minecraft);
         Travel.stop();
+        ServerTicks.reset();
+        Lightning.reset();
         final BlockPos origin = base.offset(ARENA_SPACING * (index + 1), 0, 0);
         context = new ScenarioContext(minecraft, server(minecraft), playerId, origin, forwardCount);
         final List<Step> steps = new ArrayList<>();
@@ -319,6 +341,7 @@ public final class ScenarioRunner implements ClientDriver {
             Travel.releaseKeys(context.minecraft());
         }
         Travel.stop();
+        ServerTicks.reset();
         final long ms = (System.nanoTime() - scenarioStart) / 1_000_000L;
         final String line = line(kind, scenario.id(), ms, why, context == null ? List.of() : context.notes());
         lines.add(line);

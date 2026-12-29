@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * A hit's "after" health, read where the hit landed (TODO.md §92 M1): {@code Actions.attack} polled it a server tick or
+ * A hit's "after" health and its server tick, read where the hit landed (TODO.md §92 M1, §104 M5): {@code Actions.attack} polled it a server tick or
  * more later, and a creature that heals in {@code aiStep} (an allay 1 every 10 ticks, a horse 1 in 900) read one health
  * high, so a correct payment failed {@code combat.xp.every_entity} on whichever creature healed in that window. Every
  * return of vanilla's {@code actuallyHurt}, the method that takes the health, on every loader; mcMMO's own damage
@@ -25,6 +25,6 @@ abstract class HitHealthProbeMixin {
     private void mcmmoScenario$healthWhereTheHitLanded(ServerLevel level, DamageSource source, float amount,
             CallbackInfo ci) {
         final LivingEntity self = (LivingEntity) (Object) this;
-        ProbeRecorder.recordHurt(self.getId(), self.getHealth());
+        ProbeRecorder.recordHurt(self.getId(), self.getHealth(), level.getServer().getTickCount());
     }
 }

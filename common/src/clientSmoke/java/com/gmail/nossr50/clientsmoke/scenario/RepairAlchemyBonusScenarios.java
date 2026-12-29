@@ -479,7 +479,8 @@ final class RepairAlchemyBonusScenarios {
     /** Click 2 took the item, popped its yield, and the book is exactly the round's (or there is none). */
     private static void salvaged(ScenarioContext ctx, String path, SalvageRound round) {
         final Salvageable salvageable = Anvils.salvageable(path);
-        check(ctx.mainHand().isEmpty(), round.name() + ": " + path + " still in hand (" + ctx.mainHand() + ")");
+        Anvils.checkTaken(ctx.mainHand(), round.name() + ": " + path, Anvils.item(path, "the item"),
+                Anvils.item(salvageable.getSalvageMaterial(), "the salvage material"), Items.ENCHANTED_BOOK);
         final int popped = Anvils.yieldCount(ctx, Anvils.item(salvageable.getSalvageMaterial(), "the salvage material"));
         check(popped == ctx.recallInt(EXPECTED_YIELD), round.name() + ": popped " + popped + " "
                 + salvageable.getSalvageMaterial() + ", the config says " + ctx.recallInt(EXPECTED_YIELD));

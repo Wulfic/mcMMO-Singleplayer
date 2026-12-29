@@ -216,7 +216,7 @@ final class AnvilScenarios {
             check(ctx.mainHand().is(Anvils.item(path, "the item")), path + ": refused as too damaged, yet taken");
             check(popped == 0, path + ": refused as too damaged, yet " + popped + " popped");
         } else {
-            check(ctx.mainHand().isEmpty(), path + ": still in hand after click 2 (" + ctx.mainHand() + ")");
+            Anvils.checkTaken(ctx.mainHand(), path, Anvils.item(path, "the item"), yieldItem(path));
             check(popped == expected, path + ": salvage at level " + level + " popped " + popped + " "
                     + yieldItem(path) + ", the config says " + expected);
         }

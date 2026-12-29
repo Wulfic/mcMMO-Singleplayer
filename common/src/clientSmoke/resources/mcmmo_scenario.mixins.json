@@ -35,11 +35,13 @@
     "FurnaceProbeAccessor",
     "HitHealthProbeMixin",
     "HusbandryManagerProbeAccessor",
+    "LightningProbeMixin",
     "MovementManagerProbeAccessor",
     "PlayerProfileProbeAccessor",
     "RollDrawProbeMixin",
     "SelectiveBreedingProbeMixin",
     "ServerGamePacketListenerProbeAccessor",
+    "ServerTickProbeMixin",
     "TickSchedulerEntryProbeAccessor",
     "TickSchedulerProbeAccessor",
     "TravelRecordProbeMixin"
